@@ -18,6 +18,10 @@ import {
 import { copySnapshotInto } from './SnapshotInterpolator';
 
 const MAX_VISUAL_OFFSET = 48;
+/** Remotes mispredict more than local; larger soft clamp avoids mid-run teleports. */
+const MAX_REMOTE_VISUAL_OFFSET = 128;
+const REMOTE_HARD_DISCONTINUITY = 160;
+const REMOTE_OFFSET_EPSILON = 0.5;
 /** Monotonic correction decay. Never carries momentum through a collision stop. */
 const VISUAL_CORRECTION_FREQUENCY = 6;
 /**
@@ -126,10 +130,10 @@ function dist2(a: Vec2, b: Vec2): number {
   return dx * dx + dy * dy;
 }
 
-function clampOffset(offset: Vec2): Vec2 {
+function clampOffset(offset: Vec2, maxOffset = MAX_VISUAL_OFFSET): Vec2 {
   const len = Math.hypot(offset.x, offset.y);
-  if (len <= MAX_VISUAL_OFFSET || len === 0) return offset;
-  const scale = MAX_VISUAL_OFFSET / len;
+  if (len <= maxOffset || len === 0) return offset;
+  const scale = maxOffset / len;
   return { x: offset.x * scale, y: offset.y * scale };
 }
 
@@ -149,12 +153,12 @@ export class LocalPredictor {
   private localPlayerId = 0;
   private sequence = 0;
   private readonly localRing = new TickInputRing(INPUT_RING_CAPACITY);
-  private visualOffset: Vec2 = { x: 0, y: 0 };
+  private visualOffsets = new Map<number, Vec2>();
+  private lastPresentedPositions = new Map<number, Vec2>();
   private prevPos: Vec2 | null = null;
   private prevHookPos: Vec2 | null = null;
   private currPos: Vec2 | null = null;
   private currHookPos: Vec2 | null = null;
-  private lastPresentedPosition: Vec2 | null = null;
   private lastRenderIntra = 1;
   private reconciliationTelemetry: ReconciliationTelemetry | null = null;
   private predTick = 0;
@@ -184,7 +188,8 @@ export class LocalPredictor {
   }
 
   getVisualOffset(): Vec2 {
-    return { ...this.visualOffset };
+    const offset = this.visualOffsets.get(this.localPlayerId);
+    return offset ? { ...offset } : { x: 0, y: 0 };
   }
 
   getReconciliationTelemetry(): ReconciliationTelemetry | null {
@@ -319,8 +324,8 @@ export class LocalPredictor {
     if (!this.prediction || this.localPlayerId === 0) return;
 
     const before = this.localPosition();
-    const beforePresented = this.lastPresentedPosition
-      ? cloneVec2(this.lastPresentedPosition)
+    const beforePresented = this.lastPresentedPositions.has(this.localPlayerId)
+      ? cloneVec2(this.lastPresentedPositions.get(this.localPlayerId)!)
       : this.presentedBodyPosition(this.lastRenderIntra);
     const previousAuthLocal = this.authSnapshot?.players.find((player) => player.id === this.localPlayerId);
     const local = snapshot.players.find((player) => player.id === this.localPlayerId);
@@ -352,21 +357,33 @@ export class LocalPredictor {
     // while render sits between previous/current prediction ticks.
     const correctedBase = this.interpolatedBodyPosition(this.lastRenderIntra);
     if (hardDiscontinuity || !beforePresented || !correctedBase) {
-      this.visualOffset = { x: 0, y: 0 };
-      this.lastPresentedPosition = correctedBase ? cloneVec2(correctedBase) : null;
+      this.visualOffsets.delete(this.localPlayerId);
+      if (correctedBase) {
+        this.lastPresentedPositions.set(this.localPlayerId, cloneVec2(correctedBase));
+      } else {
+        this.lastPresentedPositions.delete(this.localPlayerId);
+      }
     } else {
       const unclampedOffset = {
         x: beforePresented.x - correctedBase.x,
         y: beforePresented.y - correctedBase.y,
       };
-      this.visualOffset = clampOffset(unclampedOffset);
-      this.lastPresentedPosition = this.constrainPresentedPosition(correctedBase, this.visualOffset);
+      const newOffset = clampOffset(unclampedOffset);
+      this.visualOffsets.set(this.localPlayerId, newOffset);
+      this.lastPresentedPositions.set(
+        this.localPlayerId,
+        this.constrainPresentedPosition(correctedBase, newOffset),
+      );
     }
+
+    // Roll tip history before remote offsets so correction uses the same
+    // previousTip→tip blend base as composeRenderSnapshot.
     if (previousAuthLocal?.physics.hook.phase !== local?.physics.hook.phase && this.currHookPos) {
       this.prevHookPos = cloneVec2(this.currHookPos);
     }
+    this.previousTipSnapshot = this.tipSnapshot ?? this.previousTipSnapshot;
     this.tipSnapshot = this.prediction.createSnapshot();
-    if (tip <= snapshot.tick) this.previousTipSnapshot = cloneSnapshot(this.tipSnapshot);
+    this.updateRemoteVisualOffsets();
 
     if (import.meta.env.DEV) {
       const afterPresented = this.presentedBodyPosition(this.lastRenderIntra);
@@ -380,13 +397,15 @@ export class LocalPredictor {
   }
 
   tickVisual(dt: number): void {
-    if (this.visualOffset.x === 0 && this.visualOffset.y === 0) return;
+    if (this.visualOffsets.size === 0) return;
     const seconds = Math.max(0, dt);
     const decay = Math.exp(-VISUAL_CORRECTION_FREQUENCY * seconds);
-    this.visualOffset.x *= decay;
-    this.visualOffset.y *= decay;
-    if (Math.hypot(this.visualOffset.x, this.visualOffset.y) < 0.05) {
-      this.visualOffset = { x: 0, y: 0 };
+    for (const [id, offset] of this.visualOffsets.entries()) {
+      offset.x *= decay;
+      offset.y *= decay;
+      if (Math.hypot(offset.x, offset.y) < 0.05) {
+        this.visualOffsets.delete(id);
+      }
     }
   }
 
@@ -404,7 +423,7 @@ export class LocalPredictor {
 
   /**
    * DDNet hybrid: remotes from AntiPing prediction (with optional smooth),
-   * local from tip + predIntra. `remoteSnap` used as fallback / aim discrete fields.
+   * local from tip + predIntra. `remoteSnap` used as fallback / discrete fields.
    */
   composeRenderSnapshot(
     remoteSnap: GameSnapshotV1,
@@ -428,14 +447,17 @@ export class LocalPredictor {
 
     merged.players = merged.players.map((player) => {
       if (player.id === this.localPlayerId) return localRender;
-      return player;
+      return this.buildRemoteRenderPlayer(player, tipSnap, predIntra);
     });
     if (!merged.players.some((player) => player.id === this.localPlayerId)) {
       merged.players.push(localRender);
       merged.players.sort((a, b) => a.id - b.id);
     }
 
-    const remoteGrenades = merged.grenades.filter((grenade) => grenade.ownerId !== this.localPlayerId);
+    const timeAdvance = Math.max(0, (this.predTick - remoteSnap.tick) * DT);
+    const remoteGrenades = merged.grenades
+      .filter((grenade) => grenade.ownerId !== this.localPlayerId)
+      .map((grenade) => this.advanceRemoteGrenade(grenade, timeAdvance));
     const predictedLocalGrenades = this.buildLocalRenderGrenades(tipSnap, predIntra);
     const authLocalGrenades = remoteSnap.grenades.filter(
       (grenade) => grenade.ownerId === this.localPlayerId,
@@ -630,7 +652,8 @@ export class LocalPredictor {
       ? lerpVec2(this.prevHookPos, this.currHookPos, t)
       : localRender.physics.hook.position;
 
-    const presentedPosition = this.constrainPresentedPosition(body, this.visualOffset);
+    const offset = this.visualOffsets.get(this.localPlayerId) ?? { x: 0, y: 0 };
+    const presentedPosition = this.constrainPresentedPosition(body, offset);
     const appliedOffset = {
       x: presentedPosition.x - body.x,
       y: presentedPosition.y - body.y,
@@ -641,13 +664,162 @@ export class LocalPredictor {
       y: hook.y + appliedOffset.y,
     };
     this.lastRenderIntra = t;
-    this.lastPresentedPosition = cloneVec2(localRender.physics.position);
+    this.lastPresentedPositions.set(this.localPlayerId, cloneVec2(localRender.physics.position));
 
     if (aim) {
       localRender.aimDirection = cloneVec2(aim.aimDirection);
       localRender.aimDistance = aim.aimDistance ?? PHYSICS_TUNING.hookLength;
     }
     return localRender;
+  }
+
+  private buildRemoteRenderPlayer(
+    remotePlayer: PlayerSnapshotV1,
+    tipSnap: GameSnapshotV1,
+    predIntra: number,
+  ): PlayerSnapshotV1 {
+    const predictedRemote = tipSnap.players.find((player) => player.id === remotePlayer.id);
+    if (!predictedRemote || !predictedRemote.alive) {
+      this.visualOffsets.delete(remotePlayer.id);
+      const lastPresented = this.lastPresentedPositions.get(remotePlayer.id);
+      if (lastPresented) {
+        // Hold last AntiPing pose instead of popping to delayed interpolator snap.
+        return {
+          ...remotePlayer,
+          physics: {
+            ...remotePlayer.physics,
+            position: cloneVec2(lastPresented),
+          },
+        };
+      }
+      if (predictedRemote) {
+        this.lastPresentedPositions.set(remotePlayer.id, cloneVec2(predictedRemote.physics.position));
+      } else {
+        this.lastPresentedPositions.delete(remotePlayer.id);
+      }
+      return remotePlayer;
+    }
+
+    const t = Math.min(1, Math.max(0, predIntra));
+    const prior = this.previousTipSnapshot?.players.find((player) => player.id === remotePlayer.id);
+    const body = prior
+      ? lerpVec2(prior.physics.position, predictedRemote.physics.position, t)
+      : predictedRemote.physics.position;
+    const hook = prior
+      ? lerpVec2(prior.physics.hook.position, predictedRemote.physics.hook.position, t)
+      : predictedRemote.physics.hook.position;
+    const velocity = prior
+      ? lerpVec2(prior.physics.velocity, predictedRemote.physics.velocity, t)
+      : predictedRemote.physics.velocity;
+    const aimDirection = prior
+      ? lerpVec2(prior.aimDirection, predictedRemote.aimDirection, t)
+      : predictedRemote.aimDirection;
+
+    const offset = this.visualOffsets.get(remotePlayer.id) ?? { x: 0, y: 0 };
+    const presentedPosition = this.constrainPresentedPosition(body, offset);
+    const appliedOffset = {
+      x: presentedPosition.x - body.x,
+      y: presentedPosition.y - body.y,
+    };
+    this.lastPresentedPositions.set(remotePlayer.id, cloneVec2(presentedPosition));
+
+    return {
+      ...remotePlayer,
+      physics: {
+        ...remotePlayer.physics,
+        position: presentedPosition,
+        velocity: cloneVec2(velocity),
+        hook: {
+          ...remotePlayer.physics.hook,
+          ...predictedRemote.physics.hook,
+          position: {
+            x: hook.x + appliedOffset.x,
+            y: hook.y + appliedOffset.y,
+          },
+          direction: cloneVec2(predictedRemote.physics.hook.direction),
+        },
+      },
+      aimDirection: cloneVec2(aimDirection),
+    };
+  }
+
+  private advanceRemoteGrenade(grenade: GrenadeSnapshotV1, timeAdvance: number): GrenadeSnapshotV1 {
+    if (timeAdvance <= 0) {
+      return {
+        ...grenade,
+        position: cloneVec2(grenade.position),
+        velocity: cloneVec2(grenade.velocity),
+      };
+    }
+    const gravity = TUNING.grenade.gravity;
+    return {
+      ...grenade,
+      position: {
+        x: grenade.position.x + grenade.velocity.x * timeAdvance,
+        y: grenade.position.y
+          + grenade.velocity.y * timeAdvance
+          + 0.5 * gravity * timeAdvance * timeAdvance,
+      },
+      velocity: {
+        x: grenade.velocity.x,
+        y: grenade.velocity.y + gravity * timeAdvance,
+      },
+      age: grenade.age + timeAdvance,
+    };
+  }
+
+  private updateRemoteVisualOffsets(): void {
+    if (!this.prediction || !this.tipSnapshot) return;
+    const liveIds = new Set<number>();
+    const t = Math.min(1, Math.max(0, this.lastRenderIntra));
+    for (const tipPlayer of this.tipSnapshot.players) {
+      if (tipPlayer.id === this.localPlayerId) continue;
+      liveIds.add(tipPlayer.id);
+
+      const beforePresented = this.lastPresentedPositions.get(tipPlayer.id);
+      if (!beforePresented || !tipPlayer.alive) {
+        this.visualOffsets.delete(tipPlayer.id);
+        if (tipPlayer.alive) {
+          this.lastPresentedPositions.set(tipPlayer.id, cloneVec2(tipPlayer.physics.position));
+        } else {
+          this.lastPresentedPositions.delete(tipPlayer.id);
+        }
+        continue;
+      }
+
+      const prior = this.previousTipSnapshot?.players.find((player) => player.id === tipPlayer.id);
+      const correctedBase = prior
+        ? lerpVec2(prior.physics.position, tipPlayer.physics.position, t)
+        : tipPlayer.physics.position;
+      const unclampedOffset = {
+        x: beforePresented.x - correctedBase.x,
+        y: beforePresented.y - correctedBase.y,
+      };
+      const correction = Math.hypot(unclampedOffset.x, unclampedOffset.y);
+      if (correction < REMOTE_OFFSET_EPSILON) continue;
+      if (correction > REMOTE_HARD_DISCONTINUITY) {
+        this.visualOffsets.delete(tipPlayer.id);
+        this.lastPresentedPositions.set(tipPlayer.id, cloneVec2(correctedBase));
+        continue;
+      }
+
+      const newOffset = clampOffset(unclampedOffset, MAX_REMOTE_VISUAL_OFFSET);
+      this.visualOffsets.set(tipPlayer.id, newOffset);
+      this.lastPresentedPositions.set(
+        tipPlayer.id,
+        this.constrainPresentedPosition(correctedBase, newOffset),
+      );
+    }
+
+    for (const id of [...this.visualOffsets.keys()]) {
+      if (id === this.localPlayerId || liveIds.has(id)) continue;
+      this.visualOffsets.delete(id);
+      this.lastPresentedPositions.delete(id);
+    }
+    for (const id of [...this.lastPresentedPositions.keys()]) {
+      if (id === this.localPlayerId || liveIds.has(id)) continue;
+      this.lastPresentedPositions.delete(id);
+    }
   }
 
   private localPosition(): Vec2 | null {
@@ -663,7 +835,8 @@ export class LocalPredictor {
 
   private presentedBodyPosition(intraTick: number): Vec2 | null {
     const body = this.interpolatedBodyPosition(intraTick);
-    return body ? this.constrainPresentedPosition(body, this.visualOffset) : null;
+    const offset = this.visualOffsets.get(this.localPlayerId) ?? { x: 0, y: 0 };
+    return body ? this.constrainPresentedPosition(body, offset) : null;
   }
 
   private constrainPresentedPosition(body: Vec2, offset: Vec2): Vec2 {
@@ -679,12 +852,12 @@ export class LocalPredictor {
   }
 
   private resetVisualState(): void {
-    this.visualOffset = { x: 0, y: 0 };
+    this.visualOffsets.clear();
+    this.lastPresentedPositions.clear();
     this.prevPos = null;
     this.prevHookPos = null;
     this.currPos = null;
     this.currHookPos = null;
-    this.lastPresentedPosition = null;
     this.lastRenderIntra = 1;
     this.reconciliationTelemetry = null;
   }

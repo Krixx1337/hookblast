@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeathmatchMode, Simulation, type PlayerInput } from '@hookblast/game-core';
+import { DT, DeathmatchMode, Simulation, TUNING, type PlayerInput } from '@hookblast/game-core';
 import { LocalPredictor } from './LocalPredictor';
 
 const moveRight = (): PlayerInput => ({
@@ -105,7 +105,7 @@ describe('LocalPredictor', () => {
     expect(predictedPlayer.position.y).toBeCloseTo(controlPlayer.position.y, 4);
   });
 
-  it('composeRenderSnapshot uses predicted local and authoritative remotes', () => {
+  it('composeRenderSnapshot uses predicted local and AntiPing remotes', () => {
     const { snapshot, playerId } = bootMatch();
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
@@ -127,14 +127,157 @@ describe('LocalPredictor', () => {
     const local = composed.players.find((player) => player.id === playerId)!;
     const other = composed.players.find((player) => player.id !== playerId)!;
     const predicted = predictor.simulation!.players.find((player) => player.id === playerId)!;
-    const otherId = other.id;
+    const predictedOther = predictor.simulation!.players.find((player) => player.id === other.id)!;
 
     expect(local.physics.position.x).toBeCloseTo(predicted.position.x, 4);
     expect(local.aimDirection).toEqual({ x: 0, y: -1 });
     expect(local.aimDistance).toBe(250);
-    expect(other.physics.position.x).toBe(999);
-    expect(other.aimDirection).toEqual(remote.players.find((p) => p.id === otherId)!.aimDirection);
+    expect(other.physics.position.x).toBeCloseTo(predictedOther.position.x, 4);
+    expect(other.aimDirection).toEqual(predictedOther.aimDirection);
     expect(predictor.composeRenderSnapshot(remote, aim, 1)).toBe(composed);
+  });
+
+  it('smooths remote presentation after AntiPing correction and decays the offset', () => {
+    const { snapshot, playerId } = bootMatch();
+    const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+
+    for (let i = 0; i < 8; i++) predictor.predict(moveRight());
+    const before = predictor.composeRenderSnapshot(snapshot, undefined, 1)!
+      .players.find((player) => player.id === otherId)!;
+    const beforeX = before.physics.position.x;
+
+    const corrected = structuredClone(predictor.simulation!.createSnapshot());
+    const correctedOther = corrected.players.find((player) => player.id === otherId)!;
+    correctedOther.physics.position.x -= 24;
+    correctedOther.physics.velocity = { x: 0, y: 0 };
+    corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(corrected);
+
+    const after = predictor.composeRenderSnapshot(corrected, undefined, 1)!
+      .players.find((player) => player.id === otherId)!;
+    expect(after.physics.position.x).toBeCloseTo(beforeX, 4);
+
+    const tipOther = predictor.simulation!.players.find((player) => player.id === otherId)!;
+    const positions = [after.physics.position.x];
+    for (let frame = 0; frame < 40; frame++) {
+      predictor.tickVisual(1 / 60);
+      positions.push(predictor.composeRenderSnapshot(corrected, undefined, 1)!
+        .players.find((player) => player.id === otherId)!.physics.position.x);
+    }
+    expect(positions.at(-1)!).toBeLessThan(beforeX);
+    expect(Math.abs(positions.at(-1)! - tipOther.position.x)).toBeLessThan(
+      Math.abs(beforeX - tipOther.position.x),
+    );
+  });
+
+  it('advances remote grenades visually by the prediction lead', () => {
+    const { snapshot, playerId } = bootMatch();
+    const remoteOwnerId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    snapshot.grenades.push({
+      id: 42,
+      ownerId: remoteOwnerId,
+      spawnSequence: 7,
+      position: { x: 500, y: 400 },
+      velocity: { x: 120, y: -80 },
+      age: 0.2,
+      lifetime: 2,
+    });
+
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    for (let i = 0; i < 6; i++) predictor.predict(moveRight());
+
+    const remoteSnap = structuredClone(snapshot);
+    remoteSnap.tick = snapshot.tick;
+    const composed = predictor.composeRenderSnapshot(remoteSnap)!;
+    const grenade = composed.grenades.find((candidate) => candidate.id === 42)!;
+    const timeAdvance = Math.max(0, (predictor.currentPredTick - remoteSnap.tick) * DT);
+    expect(timeAdvance).toBeGreaterThan(0);
+    expect(grenade.age).toBeCloseTo(0.2 + timeAdvance, 8);
+    expect(grenade.position.x).toBeCloseTo(500 + 120 * timeAdvance, 6);
+    expect(grenade.position.y).toBeCloseTo(
+      400 + (-80) * timeAdvance + 0.5 * TUNING.grenade.gravity * timeAdvance * timeAdvance,
+      6,
+    );
+    expect(grenade.velocity.y).toBeCloseTo(-80 + TUNING.grenade.gravity * timeAdvance, 6);
+  });
+
+  it('lerps remote bodies between previous tip and tip with predIntra', () => {
+    const { snapshot, playerId } = bootMatch();
+    const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+
+    for (let i = 0; i < 4; i++) predictor.predict(moveRight());
+
+    const moving = structuredClone(predictor.simulation!.createSnapshot());
+    const other = moving.players.find((player) => player.id === otherId)!;
+    other.input.moveX = 1;
+    other.physics.velocity = { x: 400, y: 0 };
+    moving.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(moving);
+    for (let i = 0; i < 3; i++) predictor.predict(moveRight());
+
+    const prevX = predictor.composeRenderSnapshot(snapshot, undefined, 0)!
+      .players.find((player) => player.id === otherId)!.physics.position.x;
+    const tipX = predictor.composeRenderSnapshot(snapshot, undefined, 1)!
+      .players.find((player) => player.id === otherId)!.physics.position.x;
+    const midX = predictor.composeRenderSnapshot(snapshot, undefined, 0.5)!
+      .players.find((player) => player.id === otherId)!.physics.position.x;
+
+    expect(Math.abs(tipX - prevX)).toBeGreaterThan(1);
+    expect(midX).toBeGreaterThan(Math.min(prevX, tipX));
+    expect(midX).toBeLessThan(Math.max(prevX, tipX));
+    expect(midX).not.toBeCloseTo(tipX, 4);
+  });
+
+  it('keeps remote presentation continuous for moderate tip corrections while ahead', () => {
+    const { snapshot, playerId } = bootMatch();
+    const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    for (let i = 0; i < 10; i++) predictor.predict(moveRight());
+
+    const before = predictor.composeRenderSnapshot(snapshot, undefined, 0.4)!
+      .players.find((player) => player.id === otherId)!;
+    const beforePos = { ...before.physics.position };
+
+    const corrected = structuredClone(predictor.simulation!.createSnapshot());
+    corrected.tick = Math.max(0, corrected.tick - 4);
+    const correctedOther = corrected.players.find((player) => player.id === otherId)!;
+    correctedOther.physics.position.x -= 80;
+    correctedOther.physics.velocity = { x: 0, y: 0 };
+    corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(corrected);
+
+    const after = predictor.composeRenderSnapshot(corrected, undefined, 0.4)!
+      .players.find((player) => player.id === otherId)!;
+    expect(after.physics.position.x).toBeCloseTo(beforePos.x, 2);
+    expect(after.physics.position.y).toBeCloseTo(beforePos.y, 2);
+  });
+
+  it('hard-resets remote smooth offset on huge tip corrections', () => {
+    const { snapshot, playerId } = bootMatch();
+    const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    for (let i = 0; i < 6; i++) predictor.predict(moveRight());
+    predictor.composeRenderSnapshot(snapshot, undefined, 1);
+
+    const corrected = structuredClone(predictor.simulation!.createSnapshot());
+    const correctedOther = corrected.players.find((player) => player.id === otherId)!;
+    correctedOther.physics.position.x += 220;
+    correctedOther.physics.velocity = { x: 0, y: 0 };
+    corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(corrected);
+
+    const tipOther = predictor.simulation!.players.find((player) => player.id === otherId)!;
+    const rendered = predictor.composeRenderSnapshot(corrected, undefined, 1)!
+      .players.find((player) => player.id === otherId)!;
+    expect(rendered.physics.position.x).toBeCloseTo(tipOther.position.x, 4);
+    expect(rendered.physics.position.y).toBeCloseTo(tipOther.position.y, 4);
   });
 
   it('holds confirmed death pose until authoritative respawn without blending positions', () => {
