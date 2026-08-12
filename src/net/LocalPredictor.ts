@@ -170,6 +170,7 @@ export class LocalPredictor {
   private previousTipSnapshot: GameSnapshotV1 | null = null;
   private tipSnapshot: GameSnapshotV1 | null = null;
   private composedSnapshot: GameSnapshotV1 | null = null;
+  private antiPingPlayers = false;
 
   get active(): boolean {
     return this.prediction !== null;
@@ -190,6 +191,12 @@ export class LocalPredictor {
   getVisualOffset(): Vec2 {
     const offset = this.visualOffsets.get(this.localPlayerId);
     return offset ? { ...offset } : { x: 0, y: 0 };
+  }
+
+  setAntiPingPlayers(enabled: boolean): void {
+    if (this.antiPingPlayers === enabled) return;
+    this.antiPingPlayers = enabled;
+    if (!enabled) this.clearRemotePresentationState();
   }
 
   getReconciliationTelemetry(): ReconciliationTelemetry | null {
@@ -447,6 +454,7 @@ export class LocalPredictor {
 
     merged.players = merged.players.map((player) => {
       if (player.id === this.localPlayerId) return localRender;
+      if (!this.antiPingPlayers) return player;
       return this.buildRemoteRenderPlayer(player, tipSnap, predIntra);
     });
     if (!merged.players.some((player) => player.id === this.localPlayerId)) {
@@ -762,7 +770,7 @@ export class LocalPredictor {
   }
 
   private updateRemoteVisualOffsets(): void {
-    if (!this.prediction || !this.tipSnapshot) return;
+    if (!this.antiPingPlayers || !this.prediction || !this.tipSnapshot) return;
     const liveIds = new Set<number>();
     const t = Math.min(1, Math.max(0, this.lastRenderIntra));
     for (const tipPlayer of this.tipSnapshot.players) {
@@ -853,6 +861,17 @@ export class LocalPredictor {
     this.currHookPos = null;
     this.lastRenderIntra = 1;
     this.reconciliationTelemetry = null;
+  }
+
+  private clearRemotePresentationState(): void {
+    for (const id of [...this.visualOffsets.keys()]) {
+      if (id === this.localPlayerId) continue;
+      this.visualOffsets.delete(id);
+    }
+    for (const id of [...this.lastPresentedPositions.keys()]) {
+      if (id === this.localPlayerId) continue;
+      this.lastPresentedPositions.delete(id);
+    }
   }
 
   private resetCosmeticState(): void {

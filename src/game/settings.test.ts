@@ -29,7 +29,14 @@ describe('game settings', () => {
   it('loads valid fields and defaults invalid fields', () => {
     const storage = new MemoryStorage();
     storage.value = JSON.stringify({ cameraShake: false, mouseSensitivity: 'fast' });
-    expect(loadSettings(storage)).toEqual({ cameraShake: false, cameraZoom: 0.75, speedZoom: true, mouseSensitivity: 1, masterVolume: 0.8, sfxVolume: 1, killConfirmationSound: false, hudScale: 1 });
+    expect(loadSettings(storage)).toEqual({ cameraShake: false, cameraZoom: 0.75, speedZoom: true, antiPingPlayers: false, mouseSensitivity: 1, masterVolume: 0.8, sfxVolume: 1, killConfirmationSound: false, hudScale: 1 });
+  });
+
+  it('defaults antiPingPlayers to false and accepts explicit true', () => {
+    const storage = new MemoryStorage();
+    expect(loadSettings(storage).antiPingPlayers).toBe(false);
+    storage.value = JSON.stringify({ antiPingPlayers: true });
+    expect(loadSettings(storage).antiPingPlayers).toBe(true);
   });
 
   it('clamps and rounds camera zoom while preserving reasonable view limits', () => {
@@ -63,8 +70,8 @@ describe('game settings', () => {
   it('persists sanitized settings under versioned key', () => {
     const writes: Array<[string, string]> = [];
     const storage: SettingsStorage = { getItem: () => null, setItem: (key, value) => writes.push([key, value]) };
-    const settings = { cameraShake: false, cameraZoom: 0.1, speedZoom: false, mouseSensitivity: 8, masterVolume: 2, sfxVolume: -1, killConfirmationSound: false, hudScale: 2 };
-    const expected = { cameraShake: false, cameraZoom: 0.75, speedZoom: false, mouseSensitivity: 4, masterVolume: 1, sfxVolume: 0, killConfirmationSound: false, hudScale: 1.5 };
+    const settings = { cameraShake: false, cameraZoom: 0.1, speedZoom: false, antiPingPlayers: false, mouseSensitivity: 8, masterVolume: 2, sfxVolume: -1, killConfirmationSound: false, hudScale: 2 };
+    const expected = { cameraShake: false, cameraZoom: 0.75, speedZoom: false, antiPingPlayers: false, mouseSensitivity: 4, masterVolume: 1, sfxVolume: 0, killConfirmationSound: false, hudScale: 1.5 };
     expect(saveSettings(settings, storage)).toEqual(expected);
     expect(writes).toEqual([[SETTINGS_STORAGE_KEY, JSON.stringify(expected)]]);
   });

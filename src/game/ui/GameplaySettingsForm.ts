@@ -21,6 +21,7 @@ export function gameplaySettingsMarkup(settings: GameSettings): string {
           <div class="settings-group-body">
             <label class="field-label toggle-setting">CAMERA SHAKE <input id="camera-shake" type="checkbox" class="setting-toggle" ${settings.cameraShake ? 'checked' : ''}></label>
             <label class="field-label toggle-setting">SPEED ZOOM <input id="speed-zoom" type="checkbox" class="setting-toggle" ${settings.speedZoom ? 'checked' : ''}></label>
+            <label class="field-label toggle-setting">ANTI-PING PLAYERS <input id="anti-ping-players" type="checkbox" class="setting-toggle" ${settings.antiPingPlayers ? 'checked' : ''}></label>
             <label class="field-label">CAMERA ZOOM
               <div class="range-setting"><input id="camera-zoom" type="range" class="setting-range" min="${MIN_CAMERA_ZOOM}" max="${MAX_CAMERA_ZOOM}" step="${CAMERA_ZOOM_STEP}" value="${settings.cameraZoom}"><output id="camera-zoom-value" class="setting-output">${Math.round(settings.cameraZoom * 100)}%</output></div>
             </label>
@@ -61,6 +62,7 @@ export function bindGameplaySettings(
 
   const shake = root.querySelector('#camera-shake') as HTMLInputElement | null;
   const speedZoom = root.querySelector('#speed-zoom') as HTMLInputElement | null;
+  const antiPingPlayers = root.querySelector('#anti-ping-players') as HTMLInputElement | null;
   const cameraZoom = root.querySelector('#camera-zoom') as HTMLInputElement | null;
   const cameraZoomOutput = root.querySelector('#camera-zoom-value') as HTMLOutputElement | null;
   const hudScale = root.querySelector('#hud-scale') as HTMLInputElement | null;
@@ -78,6 +80,9 @@ export function bindGameplaySettings(
   }, { signal });
   speedZoom?.addEventListener('change', () => {
     emit({ ...current, speedZoom: speedZoom.checked });
+  }, { signal });
+  antiPingPlayers?.addEventListener('change', () => {
+    emit({ ...current, antiPingPlayers: antiPingPlayers.checked });
   }, { signal });
   cameraZoom?.addEventListener('input', () => {
     const next = { ...current, cameraZoom: Number(cameraZoom.value) };

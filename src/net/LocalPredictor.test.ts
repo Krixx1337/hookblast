@@ -109,6 +109,7 @@ describe('LocalPredictor', () => {
     const { snapshot, playerId } = bootMatch();
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
     for (let i = 0; i < 8; i++) predictor.predict(moveRight());
 
     const remote = structuredClone(snapshot);
@@ -137,11 +138,33 @@ describe('LocalPredictor', () => {
     expect(predictor.composeRenderSnapshot(remote, aim, 1)).toBe(composed);
   });
 
+  it('falls back to interpolator remotes when AntiPingPlayers is disabled', () => {
+    const { snapshot, playerId } = bootMatch();
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
+    for (let i = 0; i < 8; i++) predictor.predict(moveRight());
+    predictor.setAntiPingPlayers(false);
+
+    const remote = structuredClone(snapshot);
+    remote.players[0]!.physics.position.x = 10;
+    remote.players[1]!.physics.position.x = 999;
+
+    const composed = predictor.composeRenderSnapshot(remote, undefined, 1)!;
+    const local = composed.players.find((player) => player.id === playerId)!;
+    const other = composed.players.find((player) => player.id !== playerId)!;
+    const predicted = predictor.simulation!.players.find((player) => player.id === playerId)!;
+
+    expect(local.physics.position.x).toBeCloseTo(predicted.position.x, 4);
+    expect(other.physics.position.x).toBe(999);
+  });
+
   it('smooths remote presentation after AntiPing correction and decays the offset', () => {
     const { snapshot, playerId } = bootMatch();
     const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
 
     for (let i = 0; i < 8; i++) predictor.predict(moveRight());
     const before = predictor.composeRenderSnapshot(snapshot, undefined, 1)!
@@ -209,6 +232,7 @@ describe('LocalPredictor', () => {
     const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
 
     for (let i = 0; i < 4; i++) predictor.predict(moveRight());
 
@@ -238,6 +262,7 @@ describe('LocalPredictor', () => {
     const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
     for (let i = 0; i < 10; i++) predictor.predict(moveRight());
 
     const before = predictor.composeRenderSnapshot(snapshot, undefined, 0.4)!
@@ -263,6 +288,7 @@ describe('LocalPredictor', () => {
     const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
     for (let i = 0; i < 6; i++) predictor.predict(moveRight());
     predictor.composeRenderSnapshot(snapshot, undefined, 1);
 
@@ -522,6 +548,7 @@ describe('LocalPredictor', () => {
 
     const predictor = new LocalPredictor();
     predictor.start(snapshot, playerId);
+    predictor.setAntiPingPlayers(true);
     for (let i = 0; i < 6; i++) predictor.predict(moveRight());
     predictor.composeRenderSnapshot(snapshot, undefined, 1);
 

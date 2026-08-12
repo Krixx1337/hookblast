@@ -273,6 +273,10 @@ export class NetworkSession {
     this.latestAim = input;
   }
 
+  setAntiPingPlayers(enabled: boolean): void {
+    this.predictor.setAntiPingPlayers(enabled);
+  }
+
   tickVisual(dt: number): void {
     this.predictor.tickVisual(dt);
   }

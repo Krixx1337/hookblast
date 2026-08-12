@@ -97,6 +97,7 @@ export class GameApp {
     this.audio.setVolumes(this.gameSettings.masterVolume, this.gameSettings.sfxVolume);
     this.audio.setKillConfirmationSound(this.gameSettings.killConfirmationSound);
     this.hud.setScale(this.gameSettings.hudScale);
+    this.net.setAntiPingPlayers(this.gameSettings.antiPingPlayers);
     this.syncAudioListener();
     void this.audio.preload();
     this.audio.bindEvents(this.events);
@@ -462,6 +463,7 @@ export class GameApp {
     this.audio.setVolumes(settings.masterVolume, settings.sfxVolume);
     this.audio.setKillConfirmationSound(settings.killConfirmationSound);
     this.hud.setScale(settings.hudScale);
+    this.net.setAntiPingPlayers(settings.antiPingPlayers);
   }
 
   private savePlayerName(playerName: string): string {

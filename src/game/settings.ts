@@ -2,6 +2,7 @@ export interface GameSettings {
   cameraShake: boolean;
   cameraZoom: number;
   speedZoom: boolean;
+  antiPingPlayers: boolean;
   mouseSensitivity: number;
   masterVolume: number;
   sfxVolume: number;
@@ -29,6 +30,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   cameraShake: true,
   cameraZoom: MIN_CAMERA_ZOOM,
   speedZoom: true,
+  antiPingPlayers: false,
   mouseSensitivity: 1,
   masterVolume: 0.8,
   sfxVolume: 1,
@@ -66,6 +68,9 @@ export function sanitizeGameSettings(value: unknown): GameSettings {
     cameraShake: typeof candidate.cameraShake === 'boolean' ? candidate.cameraShake : DEFAULT_GAME_SETTINGS.cameraShake,
     cameraZoom: clampCameraZoom(candidate.cameraZoom),
     speedZoom: typeof candidate.speedZoom === 'boolean' ? candidate.speedZoom : DEFAULT_GAME_SETTINGS.speedZoom,
+    antiPingPlayers: typeof candidate.antiPingPlayers === 'boolean'
+      ? candidate.antiPingPlayers
+      : DEFAULT_GAME_SETTINGS.antiPingPlayers,
     mouseSensitivity: clampMouseSensitivity(candidate.mouseSensitivity),
     masterVolume: clampAudioVolume(candidate.masterVolume, DEFAULT_GAME_SETTINGS.masterVolume),
     sfxVolume: clampAudioVolume(candidate.sfxVolume, DEFAULT_GAME_SETTINGS.sfxVolume),
