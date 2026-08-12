@@ -270,9 +270,10 @@ export class SimulationRenderAdapter {
       else {
         if (!output.hook) output.hook = { ...player.hook, position: { ...player.hook.position }, direction: { ...player.hook.direction } };
         const samePhase = previous?.hookPhase === player.hook.phase;
+        const blendTip = samePhase && player.hook.phase !== 'attached';
         output.hook.phase = player.hook.phase;
-        output.hook.position.x = samePhase ? previous.hookX + (player.hook.position.x - previous.hookX) * alpha : player.hook.position.x;
-        output.hook.position.y = samePhase ? previous.hookY + (player.hook.position.y - previous.hookY) * alpha : player.hook.position.y;
+        output.hook.position.x = blendTip ? previous.hookX + (player.hook.position.x - previous.hookX) * alpha : player.hook.position.x;
+        output.hook.position.y = blendTip ? previous.hookY + (player.hook.position.y - previous.hookY) * alpha : player.hook.position.y;
         output.hook.direction.x = player.hook.direction.x;
         output.hook.direction.y = player.hook.direction.y;
         output.hook.travelled = player.hook.travelled;

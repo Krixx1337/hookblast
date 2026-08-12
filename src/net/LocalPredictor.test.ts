@@ -506,9 +506,83 @@ describe('LocalPredictor', () => {
     const rendered = predictor.composeRenderSnapshot(changed, undefined, 0.25)!
       .players.find((player) => player.id === playerId)!;
     const predicted = predictor.simulation!.players.find((player) => player.id === playerId)!;
+    expect(rendered.physics.hook.position.x).toBeCloseTo(predicted.physics.hook.position.x, 8);
+    expect(rendered.physics.hook.position.y).toBeCloseTo(predicted.physics.hook.position.y, 8);
+  });
+
+  it('keeps remote attached hook tip pinned while body smooth offset moves', () => {
+    const { snapshot, playerId } = bootMatch();
+    const otherId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const attach = { x: 1400, y: 600 };
+    const other = snapshot.players.find((player) => player.id === otherId)!;
+    other.physics.hook.phase = 'attached';
+    other.physics.hook.position = { ...attach };
+    other.physics.hook.direction = { x: 1, y: 0 };
+    other.input.hook = true;
+
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    for (let i = 0; i < 6; i++) predictor.predict(moveRight());
+    predictor.composeRenderSnapshot(snapshot, undefined, 1);
+
+    const corrected = structuredClone(predictor.simulation!.createSnapshot());
+    const correctedOther = corrected.players.find((player) => player.id === otherId)!;
+    correctedOther.physics.position.x -= 40;
+    correctedOther.physics.velocity = { x: 0, y: 0 };
+    correctedOther.physics.hook.phase = 'attached';
+    correctedOther.physics.hook.position = { ...attach };
+    correctedOther.input.hook = true;
+    corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(corrected);
+
+    const tipOther = predictor.simulation!.players.find((player) => player.id === otherId)!;
+    const rendered = predictor.composeRenderSnapshot(corrected, undefined, 1)!
+      .players.find((player) => player.id === otherId)!;
+    expect(Math.hypot(
+      rendered.physics.position.x - tipOther.position.x,
+      rendered.physics.position.y - tipOther.position.y,
+    )).toBeGreaterThan(1);
+    expect(rendered.physics.hook.phase).toBe('attached');
+    expect(rendered.physics.hook.position.x).toBeCloseTo(tipOther.physics.hook.position.x, 8);
+    expect(rendered.physics.hook.position.y).toBeCloseTo(tipOther.physics.hook.position.y, 8);
+    expect(rendered.physics.hook.position.x).toBeCloseTo(attach.x, 8);
+    expect(rendered.physics.hook.position.y).toBeCloseTo(attach.y, 8);
+  });
+
+  it('keeps local attached hook tip pinned while body soft-corrects', () => {
+    const { snapshot, playerId } = bootMatch();
+    const attach = { x: 1300, y: 620 };
+    const local = snapshot.players.find((player) => player.id === playerId)!;
+    local.physics.hook.phase = 'attached';
+    local.physics.hook.position = { ...attach };
+    local.physics.hook.direction = { x: 0, y: -1 };
+    local.input.hook = true;
+
+    const holdHook = { ...moveRight(), hook: true };
+    const predictor = new LocalPredictor();
+    predictor.start(snapshot, playerId);
+    for (let i = 0; i < 8; i++) predictor.predict(holdHook);
+    predictor.composeRenderSnapshot(snapshot, undefined, 1);
+
+    const corrected = structuredClone(predictor.simulation!.createSnapshot());
+    const correctedLocal = corrected.players.find((player) => player.id === playerId)!;
+    correctedLocal.physics.position.x -= 30;
+    correctedLocal.physics.hook.phase = 'attached';
+    correctedLocal.physics.hook.position = { ...attach };
+    correctedLocal.input.hook = true;
+    correctedLocal.input.lastSequence = predictor.lastSequence;
+    predictor.reconcile(corrected);
+
     const offset = predictor.getVisualOffset();
-    expect(rendered.physics.hook.position.x).toBeCloseTo(predicted.physics.hook.position.x + offset.x, 8);
-    expect(rendered.physics.hook.position.y).toBeCloseTo(predicted.physics.hook.position.y + offset.y, 8);
+    expect(Math.hypot(offset.x, offset.y)).toBeGreaterThan(1);
+    const tipLocal = predictor.simulation!.players.find((player) => player.id === playerId)!;
+    expect(tipLocal.physics.hook.phase).toBe('attached');
+    const rendered = predictor.composeRenderSnapshot(corrected, undefined, 1)!
+      .players.find((player) => player.id === playerId)!;
+    expect(rendered.physics.hook.position.x).toBeCloseTo(tipLocal.physics.hook.position.x, 8);
+    expect(rendered.physics.hook.position.y).toBeCloseTo(tipLocal.physics.hook.position.y, 8);
+    expect(rendered.physics.hook.position.x).toBeCloseTo(attach.x, 8);
+    expect(rendered.physics.hook.position.y).toBeCloseTo(attach.y, 8);
   });
 
   it('keeps predicted local grenades in compose over remote locals', () => {

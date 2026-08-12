@@ -171,7 +171,7 @@ function evolveSnapshotInto(out: GameSnapshotV1, snapshot: GameSnapshotV1, ticks
     if (!player.alive) continue;
     player.physics.position.x += player.physics.velocity.x * dt;
     player.physics.position.y += player.physics.velocity.y * dt;
-    if (player.physics.hook.phase === 'flying' || player.physics.hook.phase === 'attached') {
+    if (player.physics.hook.phase === 'flying') {
       player.physics.hook.position.x += player.physics.velocity.x * dt;
       player.physics.hook.position.y += player.physics.velocity.y * dt;
     }

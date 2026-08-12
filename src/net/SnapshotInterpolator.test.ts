@@ -112,6 +112,32 @@ describe('SnapshotInterpolator', () => {
     expect(sampled!.snapshot.players[0]!.physics.position.x).toBeGreaterThan(100);
   });
 
+  it('does not evolve attached hook tips with player velocity', () => {
+    const interpolator = new SnapshotInterpolator();
+    const snap = makeSnapshot({ tick: 20, x: 100 });
+    const attach = { x: 400, y: -50 };
+    snap.players[0]!.physics.hook.phase = 'attached';
+    snap.players[0]!.physics.hook.position = { ...attach };
+    snap.players[0]!.physics.velocity = { x: 200, y: 0 };
+    interpolator.push(makeSnapshot({ tick: 10, x: 0 }), []);
+    interpolator.push(snap, []);
+    const sampled = interpolator.sample(20 + INTERP_DELAY_TICKS + 2);
+    expect(sampled!.snapshot.players[0]!.physics.position.x).toBeGreaterThan(100);
+    expect(sampled!.snapshot.players[0]!.physics.hook.position).toEqual(attach);
+  });
+
+  it('still evolves flying hook tips past newest snapshot', () => {
+    const interpolator = new SnapshotInterpolator();
+    const snap = makeSnapshot({ tick: 20, x: 100 });
+    snap.players[0]!.physics.hook.phase = 'flying';
+    snap.players[0]!.physics.hook.position = { x: 160, y: 0 };
+    snap.players[0]!.physics.velocity = { x: 200, y: 0 };
+    interpolator.push(makeSnapshot({ tick: 10, x: 0 }), []);
+    interpolator.push(snap, []);
+    const sampled = interpolator.sample(20 + INTERP_DELAY_TICKS + 2);
+    expect(sampled!.snapshot.players[0]!.physics.hook.position.x).toBeGreaterThan(160);
+  });
+
   it('lerps continuous fields between surrounding snapshots by tick', () => {
     const interpolator = new SnapshotInterpolator();
     interpolator.push(makeSnapshot({ tick: 10, x: 0 }), []);

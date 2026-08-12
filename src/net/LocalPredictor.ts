@@ -648,21 +648,18 @@ export class LocalPredictor {
     const body = interpolate && this.prevPos && this.currPos
       ? lerpVec2(this.prevPos, this.currPos, t)
       : localRender.physics.position;
-    const hook = interpolate && this.prevHookPos && this.currHookPos
-      ? lerpVec2(this.prevHookPos, this.currHookPos, t)
-      : localRender.physics.hook.position;
+    const attached = localRender.physics.hook.phase === 'attached';
+    const hook = attached
+      ? localRender.physics.hook.position
+      : interpolate && this.prevHookPos && this.currHookPos
+        ? lerpVec2(this.prevHookPos, this.currHookPos, t)
+        : localRender.physics.hook.position;
 
     const offset = this.visualOffsets.get(this.localPlayerId) ?? { x: 0, y: 0 };
     const presentedPosition = this.constrainPresentedPosition(body, offset);
-    const appliedOffset = {
-      x: presentedPosition.x - body.x,
-      y: presentedPosition.y - body.y,
-    };
     localRender.physics.position = presentedPosition;
-    localRender.physics.hook.position = {
-      x: hook.x + appliedOffset.x,
-      y: hook.y + appliedOffset.y,
-    };
+    // Tip is world-anchored; body smooth must not drag it (DDNet HookPos).
+    localRender.physics.hook.position = cloneVec2(hook);
     this.lastRenderIntra = t;
     this.lastPresentedPositions.set(this.localPlayerId, cloneVec2(localRender.physics.position));
 
@@ -705,9 +702,12 @@ export class LocalPredictor {
     const body = prior
       ? lerpVec2(prior.physics.position, predictedRemote.physics.position, t)
       : predictedRemote.physics.position;
-    const hook = prior
-      ? lerpVec2(prior.physics.hook.position, predictedRemote.physics.hook.position, t)
-      : predictedRemote.physics.hook.position;
+    const attached = predictedRemote.physics.hook.phase === 'attached';
+    const hook = attached
+      ? predictedRemote.physics.hook.position
+      : prior
+        ? lerpVec2(prior.physics.hook.position, predictedRemote.physics.hook.position, t)
+        : predictedRemote.physics.hook.position;
     const velocity = prior
       ? lerpVec2(prior.physics.velocity, predictedRemote.physics.velocity, t)
       : predictedRemote.physics.velocity;
@@ -717,10 +717,6 @@ export class LocalPredictor {
 
     const offset = this.visualOffsets.get(remotePlayer.id) ?? { x: 0, y: 0 };
     const presentedPosition = this.constrainPresentedPosition(body, offset);
-    const appliedOffset = {
-      x: presentedPosition.x - body.x,
-      y: presentedPosition.y - body.y,
-    };
     this.lastPresentedPositions.set(remotePlayer.id, cloneVec2(presentedPosition));
 
     return {
@@ -732,10 +728,7 @@ export class LocalPredictor {
         hook: {
           ...remotePlayer.physics.hook,
           ...predictedRemote.physics.hook,
-          position: {
-            x: hook.x + appliedOffset.x,
-            y: hook.y + appliedOffset.y,
-          },
+          position: cloneVec2(hook),
           direction: cloneVec2(predictedRemote.physics.hook.direction),
         },
       },
