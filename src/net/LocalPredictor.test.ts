@@ -766,5 +766,49 @@ describe('LocalPredictor', () => {
     expect(second).toHaveLength(1);
     expect(second[0]).toMatchObject({ type: 'explosion', ownerId: playerId });
   });
+
+  it('PreInput moves remote tip vs sticky snap hold', () => {
+    const { snapshot, playerId } = bootMatch();
+    const remoteId = snapshot.players.find((player) => player.id !== playerId)!.id;
+    const remoteSnap = snapshot.players.find((player) => player.id === remoteId)!;
+    const idle: PlayerInput = {
+      moveX: 0,
+      aimDirection: { x: 1, y: 0 },
+      aimDistance: 400,
+      jump: false,
+      fire: false,
+      hook: false,
+    };
+
+    const sticky = new LocalPredictor();
+    sticky.start(snapshot, playerId);
+    sticky.setAntiPingPlayers(true);
+    for (let i = 0; i < 12; i++) sticky.predict(idle);
+
+    const withPreInput = new LocalPredictor();
+    withPreInput.start(snapshot, playerId);
+    withPreInput.setAntiPingPlayers(true);
+    withPreInput.ingestRemoteInput(remoteId, [{
+      intendedTick: snapshot.tick + 1,
+      sequence: remoteSnap.input.lastSequence + 1,
+      input: {
+        moveX: 1,
+        aimDirection: { x: 1, y: 0 },
+        aimDistance: 400,
+        jump: false,
+        fire: false,
+        hook: false,
+      },
+    }]);
+    for (let i = 0; i < 12; i++) withPreInput.predict(idle);
+
+    const stickyRemote = sticky.simulation!.players.find((player) => player.id === remoteId)!;
+    const preInputRemote = withPreInput.simulation!.players.find((player) => player.id === remoteId)!;
+    expect(preInputRemote.position.x).toBeGreaterThan(stickyRemote.position.x + 1);
+
+    const composed = withPreInput.composeRenderSnapshot(snapshot, idle, 1)!;
+    const renderedRemote = composed.players.find((player) => player.id === remoteId)!;
+    expect(renderedRemote.physics.position.x).toBeCloseTo(preInputRemote.position.x, 1);
+  });
 });
 

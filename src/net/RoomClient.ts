@@ -146,6 +146,9 @@ export class RoomClient {
     room.onMessage('inputTiming', (message: Omit<Extract<ServerMessage, { type: 'inputTiming' }>, 'type'>) => {
       handlers.onMessage({ ...message, type: 'inputTiming' });
     });
+    room.onMessage('remote_input', (message: Omit<Extract<ServerMessage, { type: 'remote_input' }>, 'type'>) => {
+      handlers.onMessage({ ...message, type: 'remote_input' });
+    });
     room.onMessage('resync.full', (message: Omit<Extract<ServerMessage, { type: 'resync.full' }>, 'type'>) => {
       this.pendingEvents = [];
       this.lastEventId = message.lastEventId;

@@ -172,6 +172,7 @@ export class LocalPredictor {
   private tipSnapshot: GameSnapshotV1 | null = null;
   private composedSnapshot: GameSnapshotV1 | null = null;
   private antiPingPlayers = false;
+  private remoteRings = new Map<number, TickInputRing>();
 
   get active(): boolean {
     return this.prediction !== null;
@@ -200,6 +201,31 @@ export class LocalPredictor {
     if (!enabled) this.clearRemotePresentationState();
   }
 
+  ingestRemoteInput(
+    playerId: number,
+    frames: ReadonlyArray<{ intendedTick: SimulationTick; sequence: number; input: PlayerInput }>,
+  ): void {
+    if (playerId === this.localPlayerId || frames.length === 0) return;
+    let ring = this.remoteRings.get(playerId);
+    if (!ring) {
+      ring = new TickInputRing(INPUT_RING_CAPACITY);
+      this.remoteRings.set(playerId, ring);
+    }
+    for (const frame of frames) {
+      ring.push(frame.intendedTick, frame.sequence, frame.input);
+    }
+  }
+
+  clearRemoteInputs(): void {
+    this.remoteRings.clear();
+  }
+
+  pruneRemoteInputs(authTick: SimulationTick): void {
+    for (const ring of this.remoteRings.values()) {
+      ring.pruneBefore(authTick);
+    }
+  }
+
   getReconciliationTelemetry(): ReconciliationTelemetry | null {
     return this.reconciliationTelemetry ? { ...this.reconciliationTelemetry } : null;
   }
@@ -210,6 +236,7 @@ export class LocalPredictor {
     this.localPlayerId = 0;
     this.sequence = 0;
     this.localRing.clear();
+    this.remoteRings.clear();
     this.predTick = 0;
     this.previousTipSnapshot = null;
     this.tipSnapshot = null;
@@ -225,6 +252,7 @@ export class LocalPredictor {
     this.tipSnapshot = this.prediction.createSnapshot();
     this.previousTipSnapshot = cloneSnapshot(this.tipSnapshot);
     this.localRing.clear();
+    this.remoteRings.clear();
     this.resetCosmeticState();
     const local = snapshot.players.find((player) => player.id === localPlayerId);
     this.sequence = local?.input.lastSequence ?? 0;
@@ -344,6 +372,7 @@ export class LocalPredictor {
     // Server may apply late input at a newer tick than originally intended.
     // Keep every unacknowledged sequence and replay it after auth state.
     this.localRing.rebaseAfterSequence(ackedSequence, snapshot.tick + 1);
+    this.pruneRemoteInputs(snapshot.tick);
 
     const tip = Math.max(
       this.predTick,
@@ -510,6 +539,7 @@ export class LocalPredictor {
           input: cloneInput(localEntry.input),
         });
       }
+      this.appendRemoteInputFrames(frames, tick);
       const stepResult = this.prediction.step(frames, DT, { predictionOwnerId: this.localPlayerId });
       this.predTick = tick;
 
@@ -550,11 +580,30 @@ export class LocalPredictor {
     const frames = [];
     const localEntry = this.localRing.getForTick(tick);
     if (localEntry) frames.push({ playerId: this.localPlayerId, sequence: localEntry.sequence, targetTick: tick, input: cloneInput(localEntry.input) });
+    this.appendRemoteInputFrames(frames, tick);
     const result = this.prediction.step(frames, DT, { predictionOwnerId: this.localPlayerId });
     this.predTick = tick;
     this.queueLocalActionCosmetics(result.events);
     const after = this.captureLocalGrenades(this.prediction);
     this.queueDetonationsForMissingGrenades(before, after, result.events);
+  }
+
+  private appendRemoteInputFrames(
+    frames: Array<{ playerId: number; sequence: number; targetTick: SimulationTick; input: PlayerInput }>,
+    tick: SimulationTick,
+  ): void {
+    if (!this.prediction || this.remoteRings.size === 0) return;
+    for (const player of this.prediction.players) {
+      if (player.id === this.localPlayerId) continue;
+      const entry = this.remoteRings.get(player.id)?.getForTick(tick);
+      if (!entry) continue;
+      frames.push({
+        playerId: player.id,
+        sequence: entry.sequence,
+        targetTick: tick,
+        input: cloneInput(entry.input),
+      });
+    }
   }
 
   private composeExplosions(

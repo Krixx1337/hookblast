@@ -416,9 +416,19 @@ export class NetworkSession {
       case 'inputTiming':
         this.adjustPredictionMargin(message.intendedTick, message.timeLeftMs);
         break;
+      case 'remote_input':
+        if (
+          this.inMatch
+          && message.epoch === this.eventEpoch
+          && message.playerId !== this.localPlayerId
+        ) {
+          this.predictor.ingestRemoteInput(message.playerId, message.frames);
+        }
+        break;
       case 'match.end':
         this.interpolator.push(message.snapshot, []);
         this.predictor.reconcile(message.snapshot);
+        this.predictor.clearRemoteInputs();
         this.onlineResults = message.results;
         this.nextArenaId = message.nextArenaId ?? null;
         this.inMatch = false;

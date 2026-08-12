@@ -119,7 +119,7 @@ export class MatchRoom extends Room<{ state: HookblastRoomState; client: Hookbla
       else void this.lock();
     });
     this.onMessage('input', inputSchema, (client, message) => {
-      this.handleInputPacket(client.userData!.playerId, { ...message, lastEventId: message.lastEventId ?? 0 });
+      this.handleInputPacket(client, client.userData!.playerId, { ...message, lastEventId: message.lastEventId ?? 0 });
     });
     this.onMessage('ping', pingSchema, (client, message) => {
       const serverReceiveMs = performance.now();
@@ -320,6 +320,9 @@ export class MatchRoom extends Room<{ state: HookblastRoomState; client: Hookbla
       case 'inputTiming':
         client.send('inputTiming', message);
         return;
+      case 'remote_input':
+        client.send('remote_input', message);
+        return;
       case 'error':
         client.send('error', message);
         return;
@@ -421,6 +424,7 @@ export class MatchRoom extends Room<{ state: HookblastRoomState; client: Hookbla
   }
 
   private handleInputPacket(
+    client: HookblastClient,
     playerId: EntityId,
     packet: z.infer<typeof inputSchema>,
   ): void {
@@ -463,6 +467,15 @@ export class MatchRoom extends Room<{ state: HookblastRoomState; client: Hookbla
     this.wireInput.set(playerId, finalInput);
     this.lastActionId.set(playerId, latestAction);
     this.authority.handleInput(playerId, packet.ackTick, frames);
+
+    const playing = this.authority.phase === 'countdown' || this.authority.phase === 'playing';
+    if (playing && frames.length > 0) {
+      this.broadcast('remote_input', {
+        epoch: packet.epoch,
+        playerId,
+        frames,
+      }, { except: client });
+    }
   }
 
   private applyActionCursors(): void {

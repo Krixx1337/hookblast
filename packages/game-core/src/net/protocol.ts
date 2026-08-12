@@ -81,6 +81,12 @@ export type ServerPayload =
   | { type: 'state'; snapshot: GameSnapshotV1; events: GameEvent[]; serverNowMs: number; tickOriginMs: number; eventEpoch: number; lastProcessedInputByPlayer: Record<string, number> }
   | { type: 'match.end'; snapshot: GameSnapshotV1; results: MatchResult; eventEpoch: number; serverNowMs?: number; tickOriginMs?: number; nextArenaId?: ArenaId }
   | { type: 'inputTiming'; intendedTick: SimulationTick; timeLeftMs: number }
+  | {
+    type: 'remote_input';
+    epoch: number;
+    playerId: EntityId;
+    frames: TickInputFrame[];
+  }
   | { type: 'resync.full'; snapshot: GameSnapshotV1; eventEpoch: number; lastEventId: number }
   | { type: 'error'; message: string };
 
