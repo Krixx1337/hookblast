@@ -272,7 +272,8 @@ describe('LocalPredictor', () => {
     const corrected = structuredClone(predictor.simulation!.createSnapshot());
     corrected.tick = Math.max(0, corrected.tick - 4);
     const correctedOther = corrected.players.find((player) => player.id === otherId)!;
-    correctedOther.physics.position.x -= 80;
+    // Larger than the old soft clamp (128) — must still glide, not teleport.
+    correctedOther.physics.position.x -= 200;
     correctedOther.physics.velocity = { x: 0, y: 0 };
     corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
     predictor.reconcile(corrected);
@@ -294,7 +295,8 @@ describe('LocalPredictor', () => {
 
     const corrected = structuredClone(predictor.simulation!.createSnapshot());
     const correctedOther = corrected.players.find((player) => player.id === otherId)!;
-    correctedOther.physics.position.x += 220;
+    // Must exceed REMOTE_HARD_DISCONTINUITY (800) to force an instant snap.
+    correctedOther.physics.position.x += 900;
     correctedOther.physics.velocity = { x: 0, y: 0 };
     corrected.players.find((player) => player.id === playerId)!.input.lastSequence = predictor.lastSequence;
     predictor.reconcile(corrected);

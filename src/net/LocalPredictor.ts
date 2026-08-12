@@ -18,12 +18,13 @@ import {
 import { copySnapshotInto } from './SnapshotInterpolator';
 
 const MAX_VISUAL_OFFSET = 48;
-/** Remotes mispredict more than local; larger soft clamp avoids mid-run teleports. */
-const MAX_REMOTE_VISUAL_OFFSET = 128;
-const REMOTE_HARD_DISCONTINUITY = 160;
+/** Remotes mispredict more than local; absorb large errors into a glide offset. */
+const MAX_REMOTE_VISUAL_OFFSET = 600;
+const REMOTE_HARD_DISCONTINUITY = 800;
 const REMOTE_OFFSET_EPSILON = 0.5;
-/** Monotonic correction decay. Never carries momentum through a collision stop. */
-const VISUAL_CORRECTION_FREQUENCY = 6;
+/** Local snaps back fast; remotes glide slowly to hide AntiPing mispredictions. */
+const LOCAL_CORRECTION_FREQ = 6;
+const REMOTE_CORRECTION_FREQ = 2.5;
 /**
  * Must cover fuse detonations for a fire that lands near the prediction tip.
  * Old cap of 120 == fuse ticks, so airburst tip sims never reached explode.
@@ -406,8 +407,10 @@ export class LocalPredictor {
   tickVisual(dt: number): void {
     if (this.visualOffsets.size === 0) return;
     const seconds = Math.max(0, dt);
-    const decay = Math.exp(-VISUAL_CORRECTION_FREQUENCY * seconds);
+    const localDecay = Math.exp(-LOCAL_CORRECTION_FREQ * seconds);
+    const remoteDecay = Math.exp(-REMOTE_CORRECTION_FREQ * seconds);
     for (const [id, offset] of this.visualOffsets.entries()) {
+      const decay = id === this.localPlayerId ? localDecay : remoteDecay;
       offset.x *= decay;
       offset.y *= decay;
       if (Math.hypot(offset.x, offset.y) < 0.05) {
