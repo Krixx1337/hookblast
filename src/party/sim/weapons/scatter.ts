@@ -12,7 +12,7 @@ export const scatter: Weapon = {
   reload: SCATTER.reload,
   shots: SCATTER.shots,
   fire(round, player) {
-    const { shots } = terrainOf(round);
+    const { bodies } = terrainOf(round);
     for (const rival of alive(round)) {
       if (rival === player) continue;
       const offset = sub(rival.position, player.position);
@@ -21,7 +21,7 @@ export const scatter: Weapon = {
       // The cone covers a body whose edge is inside it.
       const spread = SCATTER.halfAngle + Math.atan2(BODY_RADIUS, distance);
       const facing = distance < BODY_RADIUS || dot(normalizeOrZero(offset), player.aim) >= Math.cos(spread);
-      if (!strength || !facing || shots.castSegment(player.position, rival.position)) continue;
+      if (!strength || !facing || bodies.castSegment(player.position, rival.position)) continue;
       hit(round, rival, player.seat, 'scatter', normalizeOrZero({
         x: offset.x / (distance || 1) + player.aim.x, y: offset.y / (distance || 1) + player.aim.y,
       }), strength);

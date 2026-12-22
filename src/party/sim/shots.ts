@@ -16,7 +16,9 @@ const OPEN = new RectCollisionWorld([]);
 /** Move one shot by a tick. Returns true once it goes off, with the shot at that spot. */
 export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircleCollider[]): boolean {
   const { gravity, radius, life } = SHOTS[shot.kind];
-  const terrain = terrainOf(round).shots;
+  // Bodies pass through weights, so a shot fired from inside one has to get out.
+  const inside = round.pendulums.length && blockAt(round, shot.position, 'weight');
+  const terrain = terrainOf(round)[inside ? 'bodies' : 'shots'];
   const world = shot.kind === 'balloon' && shot.velocity.y < 0 ? OPEN : terrain;
   const body = { position: shot.position, velocity: shot.velocity, age: shot.age * DT, lifetime: life * DT - DT / 2 };
   const falling = shot.velocity.y > 0;

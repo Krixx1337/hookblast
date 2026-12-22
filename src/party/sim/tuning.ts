@@ -42,6 +42,8 @@ export const HIT_LIFT = 0.4;
 /** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
 export const HOOK_BREAK = 700;
 
+/** Extra speed of a throw per point of the victim's wobble. */
+export const FLING_GAIN = 0.4;
 export const HOLD_TICKS = 72;
 export const HOOK_IMMUNITY_TICKS = 45;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */

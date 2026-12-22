@@ -3,7 +3,7 @@ import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
+import { DT, FLING_GAIN, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
@@ -70,7 +70,11 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
     const victim = round.players[player.holding];
     const rope = sub(player.position, victim.position);
     const reach = length(rope);
-    if (player.hook.phase === 'idle') letGo(round, player);
+    if (player.hook.phase === 'idle') {
+      // Letting go on purpose is a throw, and a wobbly rival flies further.
+      victim.velocity = scale(victim.velocity, 1 + FLING_GAIN * Math.min(1.5, victim.wobble));
+      letGo(round, player);
+    }
     else if (round.tick - player.grabbedAt >= HOLD_TICKS || reach > TUNING.hookLength + 60) {
       dropHook(round, player);
       emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...victim.position } });

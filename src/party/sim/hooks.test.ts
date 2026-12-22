@@ -26,6 +26,16 @@ describe('hooking rivals', () => {
     expect(hooker).toMatchObject({ holding: undefined });
   });
 
+  it('throws a wobbly rival harder', () => {
+    const [fresh, wobbly] = [0, 1].map(wobble => {
+      const round = room([vec(300, 400), vec(600, 400)], [FLOOR]);
+      round.players[1].wobble = wobble;
+      run(round, 12, [hookRight]);
+      return only(run(round, 1), 'fling')[0].speed;
+    });
+    expect(wobbly).toBeCloseTo(fresh * 1.4, 0);
+  });
+
   it('ends by itself, then leaves the victim alone for a moment', () => {
     const round = room([vec(300, 606), vec(500, 606)]);
     const events = run(round, HOLD_TICKS + 8, [hookRight]);

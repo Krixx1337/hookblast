@@ -84,6 +84,15 @@ describe('weights', () => {
     expect(round.players[0].influences[0]).toMatchObject({ by: 1, how: 'blast' });
   });
 
+  it('let a shot out that was fired from inside them', () => {
+    const round = swinging();
+    const { x, y } = round.blocks[1];
+    round.players[0].position = vec(x + 32, y + 32);
+    round.players[0].hookedTo = 50;
+    run(round, 6, [{ ...shoot, aim: vec(0, -1) }]);
+    expect(round.shots).toHaveLength(1);
+  });
+
   it('carry a hooked player', () => {
     const round = swinging();
     round.players[0].position = vec(830, 600);
