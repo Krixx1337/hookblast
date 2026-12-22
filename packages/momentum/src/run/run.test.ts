@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_MODS } from '../heist-types';
+import { GRADE_RULES, gradeFor } from './grades';
+import { HEAT_RULES, heatMultiplier } from './heat';
+import { RELICS } from './relics';
+import { SKIP_LOOT, START_HEARTS } from './run';
+import { fakeRun, INPUT, PAR, type FakeRun } from './test-parts';
+
+/** Rerolls a rich run until `id` is offered, then takes it. */
+function take(game: FakeRun, id: string): void {
+  for (let tries = 0; tries < 60; tries += 1) {
+    if (game.run.draft?.offers.some((offer) => offer.id === id)) return game.run.choose(id);
+    expect(game.run.reroll()).toBe(true);
+  }
+  throw new Error(`${id} was never offered`);
+}
+
+const RICH = { loot: 1_000_000 };
+
+describe('a heist', () => {
+  it('is six vaults of growing depth and a boss, with a draft in between', () => {
+    const { run, worlds, vaults, finish } = fakeRun({ heat: 2 });
+    for (let index = 0; index < 6; index += 1) {
+      expect([run.levelIndex, run.phase, run.draft]).toEqual([index, 'level', undefined]);
+      finish();
+      expect(run.phase).toBe('draft');
+      expect(new Set(run.draft?.offers.map(({ id }) => id)).size).toBe(3);
+      run.choose(run.draft?.offers[0].id);
+    }
+    expect(vaults.map(({ depth }) => depth)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(vaults.every(({ heat }) => heat === 2)).toBe(true);
+    expect(run.world.level.kind).toBe('boss');
+    finish();
+    expect([run.phase, run.draft, run.relics.length, run.results.length]).toEqual(['won', undefined, 6, 7]);
+    expect(run.levelCount).toBe(7);
+    const seeds = [...vaults.map(({ seed }) => seed), ...worlds.map(({ options }) => options.seed)];
+    expect(new Set(seeds).size).toBe(seeds.length);
+  });
+
+  it('hands out the last events, then never steps a finished world again', () => {
+    const { run, worlds, finish } = fakeRun();
+    expect(finish({ kills: ['slam'] }).map(({ type }) => type)).toEqual(['kill', 'finished']);
+    expect(run.step(INPUT)).toEqual([]);
+    expect(worlds[0].steps).toBe(1);
+    expect(run.results).toHaveLength(1);
+  });
+
+  it('ends on death, keeping the loot but giving no bonus', () => {
+    const { run, finish } = fakeRun();
+    finish({ outcome: 'died', loot: 90, seconds: 10, hits: 0, chain: 30, health: 0 });
+    expect([run.phase, run.score, run.draft]).toEqual(['lost', 90, undefined]);
+    expect(run.results[0]).toMatchObject({ grade: 'C', bonus: 0 });
+    run.choose(undefined);
+    expect([run.phase, run.levelIndex]).toEqual(['lost', 0]);
+  });
+
+  it('carries hearts and found weapons on, and builds the mods again from scratch each level', () => {
+    const game = fakeRun({ heat: 1 });
+    game.finish({ ...RICH, health: 2, weapons: ['grenade', 'vortex'] });
+    take(game, 'spare-air');
+    expect(game.worlds[1].options).toMatchObject({ health: 2, maxHealth: START_HEARTS, weapons: ['grenade', 'vortex'] });
+    game.finish();
+    take(game, 'long-line');
+    expect(game.worlds[2].options.mods).toEqual({
+      ...DEFAULT_MODS, airJumps: 2, hookRange: 1.5, enemyReaction: 0.85,
+    });
+  });
+
+  it.each(['rush', 'training'] as const)('%s is one level without a draft', (mode) => {
+    const { run, finish } = fakeRun({ mode });
+    expect(run.world.level.kind).toBe(mode);
+    finish({ outcome: mode === 'rush' ? 'time-up' : 'escaped' });
+    expect([run.phase, run.levelCount, run.draft]).toEqual(['won', 1, undefined]);
+  });
+});
+
+describe('spending', () => {
+  it('rerolls cost more each time, over the whole run, and never lower the score', () => {
+    const { run, finish } = fakeRun();
+    finish({ loot: 190 });
+    const first = run.draft?.offers.map(({ id }) => id);
+    expect(run.draft?.rerollCost).toBe(30);
+    expect(run.reroll()).toBe(true);
+    expect(run.draft?.offers.some(({ id }) => first?.includes(id))).toBe(false);
+    expect(run.reroll()).toBe(true);
+    expect([run.wallet, run.draft?.rerollCost]).toEqual([100, 90]);
+    expect(run.reroll()).toBe(true);
+    expect(run.reroll()).toBe(false);
+    expect([run.wallet, run.score]).toEqual([10, 190]);
+    run.choose(undefined);
+    expect([run.wallet, run.score]).toEqual([10 + SKIP_LOOT, 190 + SKIP_LOOT]);
+    finish();
+    expect(run.draft?.rerollCost).toBe(120);
+  });
+
+  it('sells one heart per draft, and none at full health or on credit', () => {
+    const { run, finish } = fakeRun();
+    finish({ loot: 100 });
+    expect([run.draft?.healCost, run.heal()]).toEqual([undefined, false]);
+    run.choose(undefined);
+    finish({ health: 1 });
+    expect([run.draft?.healCost, run.health, run.heal()]).toEqual([100, 1, true]);
+    expect([run.wallet, run.health, run.draft?.healCost, run.heal()]).toEqual([60, 2, undefined, false]);
+    run.choose(undefined);
+    expect(run.world.state.health).toBe(2);
+    finish({ health: 1 });
+    expect([run.draft?.healCost, run.heal(), run.health]).toEqual([120, true, 2]);
+  });
+
+  it('a bought heart stays bought after a reroll', () => {
+    const { run, finish } = fakeRun();
+    finish({ ...RICH, health: 1 });
+    run.heal();
+    run.reroll();
+    expect([run.health, run.draft?.healCost]).toEqual([2, undefined]);
+  });
+
+  it('ignores a relic that is not on offer', () => {
+    const { run, finish } = fakeRun();
+    finish();
+    const missing = RELICS.find(({ id }) => !run.draft?.offers.some((offer) => offer.id === id));
+    run.choose(missing?.id);
+    expect([run.phase, run.relics]).toEqual(['draft', []]);
+  });
+
+  it('heart relics fill what they add and never leave less than one', () => {
+    const game = fakeRun();
+    game.finish({ ...RICH, health: 1 });
+    take(game, 'thick-skin');
+    expect(game.worlds[1].options).toMatchObject({ health: 2, maxHealth: 4 });
+    game.finish({ health: 4 });
+    take(game, 'glass-cannon');
+    expect(game.worlds[2].options).toMatchObject({ health: 3, maxHealth: 3 });
+  });
+});
+
+describe('scoring', () => {
+  const level = { kind: 'vault', outcome: 'escaped', parSeconds: PAR } as const;
+  it.each([
+    [{ seconds: PAR, hits: 0, bestChain: 8 }, 'S'],
+    [{ seconds: PAR, hits: 1, bestChain: 8 }, 'A'],
+    [{ seconds: PAR, hits: 3, bestChain: 0 }, 'A'],
+    [{ seconds: PAR + 1, hits: 0, bestChain: 8 }, 'B'],
+    [{ seconds: PAR + 1, hits: 1, bestChain: 8 }, 'B'],
+    [{ seconds: PAR + 1, hits: 1, bestChain: 7 }, 'C'],
+  ] as const)('%o is grade %s', (played, grade) => {
+    expect(gradeFor({ ...level, ...played })).toBe(grade);
+    expect(GRADE_RULES[grade]).toBeTruthy();
+  });
+
+  it('rush counts surviving instead of time', () => {
+    const rush = { kind: 'rush', seconds: 500, parSeconds: 180, hits: 1, bestChain: 0 } as const;
+    expect([gradeFor({ ...rush, outcome: 'time-up' }), gradeFor({ ...rush, outcome: 'died' })]).toEqual(['A', 'C']);
+  });
+
+  it('pays the bonus into the wallet and multiplies only the score by heat', () => {
+    const { run, finish } = fakeRun({ heat: 2 });
+    finish({ loot: 100, seconds: PAR - 10, hits: 0, chain: 10 });
+    // 50 + 2 x 10 for time, 75 untouched, 5 x 10 for the chain.
+    expect(run.results[0].bonus).toBe(195);
+    expect([run.wallet, run.score]).toEqual([295, 443]);
+  });
+
+  it('loot relics pay on the bonus too', () => {
+    const game = fakeRun();
+    game.finish(RICH);
+    take(game, 'blood-money');
+    game.finish({ loot: 100, hits: 0 });
+    expect(game.run.results[1]).toMatchObject({ loot: 100, bonus: 150 });
+  });
+
+  it('heat gets harder and pays better at every step', () => {
+    expect(HEAT_RULES.map(({ heat }) => heat)).toEqual([1, 2, 3, 4, 5]);
+    for (const { heat } of HEAT_RULES) expect(heatMultiplier(heat)).toBeGreaterThan(heatMultiplier(heat - 1));
+    const costs = [2, 3].map((heat) => {
+      const { run, finish } = fakeRun({ heat });
+      finish({ health: 1 });
+      return run.draft?.healCost;
+    });
+    expect(costs).toEqual([80, 160]);
+    expect(fakeRun({ heat: 5 }).worlds[0].options.mods).toEqual({
+      ...DEFAULT_MODS, enemyReaction: 0.85, hunters: 1.5, enemyHealth: 1.35, collapseSpeed: 1.25,
+    });
+  });
+});
