@@ -89,7 +89,8 @@ export function isMine(round: Round, seat: Seat, drop: Drop): boolean {
   const mate = round.players[seat ^ 1];
   const gap = drop.x - mate.position.x;
   if (mate.driver.kind === 'human') {
-    const there = Math.abs(gap) < 28;
+    // One that comes right down to them is theirs, even if they sleep through it.
+    const there = Math.abs(gap) < 120;
     const going = mate.velocity.x * gap > 0 && Math.abs(mate.velocity.x) > 60;
     // Wait and see while there is still time to step in.
     return !(there || reaches(round, mate, drop) && (going || drop.ticks > need(round, self, drop.x) + 14));

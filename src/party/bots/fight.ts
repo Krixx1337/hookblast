@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, strandedBy } from '../sim/terrain';
-import { BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -230,7 +230,7 @@ export function harass(round: Round, mind: Mind): Input {
   const beside = sight.position.x + (mind.dodgeWay || 1) * 170;
   const left = beside - self.position.x;
   const from = { x: self.position.x, y: self.position.y - 24 };
-  const spot = expect(round, sight, sights.length + distance(from, sight.position) / 800 / DT, mind.lead);
+  const spot = expect(round, sight, sights.length + distance(from, sight.position) / BALLOON.speed / DT, mind.lead);
   const wanted = aimAt(from, spot, 'balloon');
   if (!wanted || wanted.y > -0.25) return { ...idle, move: Math.sign(left) };
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;

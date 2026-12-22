@@ -53,6 +53,12 @@ export function floorAt(round: Round, { x, y }: Vec2, reach = 8): Floor | undefi
   return floorsOf(round).find(floor => x > floor.left - 13 && x < floor.right + 13 && floor.y - y - 14 > -4 && floor.y - y - 14 < reach);
 }
 
+/** Whether standing here soon means riding out of the picture. */
+export function adrift({ velocity }: Floor, x: number): boolean {
+  const soon = x + (velocity?.x ?? 0) * 1.4;
+  return velocity !== undefined && (soon < 70 || soon > WIDTH - 70);
+}
+
 /** The closest x with both feet on this floor. */
 export const inside = ({ left, right }: Floor, x: number, margin = 30): number =>
   right - left < margin * 2 ? (left + right) / 2 : clamp(x, left + margin, right - margin);

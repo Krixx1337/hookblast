@@ -7,7 +7,7 @@ import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { crossing, rescue } from './plans';
 import { chooseSpot } from './spots';
-import { floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
+import { adrift, floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
 import { threatTo } from './threats';
 
 /** Last One Dry, for one tick. */
@@ -20,7 +20,10 @@ export function stayDry(round: Round, mind: Mind): Input {
   if (self.holding !== undefined && (self.grounded || floorUnder(round, self.position))) return drag(round, mind);
 
   if (!mind.run && !self.grounded && round.tick >= mind.planAt && falling(round, mind)) rescue(round, mind);
-  if (!mind.run && self.grounded && round.tick >= mind.planAt && round.water! - self.position.y < 65) rescue(round, mind);
+  if (!mind.run && self.grounded && round.tick >= mind.planAt) {
+    const here = floorAt(round, self.position);
+    if (round.water! - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
+  }
   if (mind.run) {
     const input = follow(round, mind, self);
     if (input) return input;

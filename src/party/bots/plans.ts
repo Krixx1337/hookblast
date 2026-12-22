@@ -4,7 +4,7 @@ import { BLAST_RADIUS, BODY_RADIUS, DT, TUNING } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { begin, rehearse, type Move, type Outcome } from './moves';
-import { floorAt, floorsOf, gripOn, inside, nameOf, type Floor } from './survey';
+import { adrift, floorAt, floorsOf, gripOn, inside, nameOf, type Floor } from './survey';
 
 interface Grip {
   block: Block;
@@ -38,7 +38,8 @@ function ways(round: Round, mind: Mind): Move[] {
   const { position: { x, y } } = self;
   const floors = floorsOf(round)
     .map(floor => ({
-      floor, cost: Math.abs(inside(floor, x) - x) + Math.max(0, y - floor.y) * 1.3 + (floor.right - floor.left < 60 ? 60 : 0),
+      floor, cost: Math.abs(inside(floor, x) - x) + Math.max(0, y - floor.y) * 1.3 + (floor.right - floor.left < 60 ? 60 : 0)
+        + (adrift(floor, inside(floor, x)) ? 500 : 0),
     }))
     .sort((a, b) => a.cost - b.cost).slice(0, 3).map(({ floor }) => floor);
   const canJump = self.grounded || self.airJumpsUsed < TUNING.allowedAirJumps;
@@ -73,8 +74,8 @@ function worth(round: Round, { end, position, ticks }: Outcome): number {
   if (end === 'hanging') return 250 + dry * 0.5;
   const floor = floorAt(round, position);
   const room = floor ? Math.min(position.x - floor.left, floor.right - position.x, 80) : 0;
-  // A floor about to go under is no rescue.
-  return 600 + room + dry * 0.5 - ticks - Math.max(0, 90 - dry) * 6;
+  // A floor about to go under, or out of the picture, is no rescue.
+  return 600 + room + dry * 0.5 - ticks - Math.max(0, 90 - dry) * 6 - (floor && adrift(floor, position.x) ? 400 : 0);
 }
 
 /** Worth at least this much is a landing. */
