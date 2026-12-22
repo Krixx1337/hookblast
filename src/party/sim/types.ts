@@ -135,8 +135,8 @@ export type RoundEvent =
   /** A held player was let go or slipped out. `speed` is how fast they left. */
   | { type: 'fling'; seat: Seat; victim: Seat; speed: number }
   | { type: 'blast'; position: Vec2; radius: number; weapon: WeaponId | 'balloon'; owner: Seat }
-  /** `by` equals `seat` when blasting yourself. `power` is the speed added. */
-  | { type: 'hit'; seat: Seat; by: Seat; power: number; wobble: number; weapon: WeaponId | 'balloon' }
+  /** `by` equals `seat` when blasting yourself. `power` is the speed added. `body` is a thrown player. */
+  | { type: 'hit'; seat: Seat; by: Seat; power: number; wobble: number; weapon: WeaponId | 'balloon' | 'body' }
   /** `by` is whoever's shot broke them; nobody for a geyser. */
   | { type: 'break'; blocks: readonly number[]; position: Vec2; by?: Seat }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
