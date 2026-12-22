@@ -115,7 +115,7 @@ export type RoomEvent =
   | { type: 'throw'; position: Vec2; bodyId: number; direction: Vec2 }
   | { type: 'explosion'; position: Vec2; radius: number }
   | { type: 'impact'; position: Vec2; bodyId: number; speed: number; damage: number }
-  | { type: 'kill'; position: Vec2; bodyId: number; kind: BodyKind; source: KillSource; speed: number; chain: number }
+  | { type: 'kill'; position: Vec2; bodyId: number; kind: BodyKind; source: KillSource; speed: number; chain: number; /** Weapon that caused it, directly or by moving the body. Unset for plain slams and throws. */ weapon?: WeaponId }
   | { type: 'player-hit'; position: Vec2; bodyId: number }
   | { type: 'fell'; position: Vec2 }
   | { type: 'chain-lost'; position: Vec2; chain: number }
