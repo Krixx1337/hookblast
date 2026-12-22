@@ -362,6 +362,13 @@ describe('bruiser', () => {
     expect(count(events, 'windup')).toBe(0);
   });
 
+  it.each([1, 2, 3, 4, 5, 6])('leaves a player who starts late alone near the spawn (seed %i)', (seed) => {
+    const world = new World(undefined, seed);
+    run(world, 3600);
+    const events = run(world, 1800, (tick) => ({ fire: tick === 0 }));
+    expect(count(events, 'player-hit')).toBe(0);
+  });
+
   it('does not walk off a ledge on its own', () => {
     const world = new World(flatRoom({
       solids: [{ x: 0, y: FLOOR, width: 400, height: 64 }, { x: 5000, y: FLOOR, width: 400, height: 64 }],

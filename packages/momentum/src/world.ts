@@ -596,7 +596,7 @@ export class World implements RoomWorld {
     } else {
       body.velocity.y = applyGravity(body.velocity.y, BODIES.gravity, BODIES.maxFallSpeed);
       if (body.kind === 'bruiser') {
-        if (steerBruiser(body, this.player, this.isProtected, this.collision)) {
+        if (steerBruiser(body, this.player, this.isProtected, this.room.playerSpawn.x, this.collision)) {
           this.events.push({ type: 'windup', position: { ...body.position }, bodyId: body.id });
         }
       } else if (body.grounded && !hooked && body.owned <= 0) body.velocity.x *= BODIES.groundKeep;

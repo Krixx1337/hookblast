@@ -81,6 +81,7 @@ export function steerBruiser(
   body: SimBody,
   player: PlayerState,
   playerProtected: boolean,
+  playerSpawnX: number,
   collision: RectCollisionWorld,
 ): boolean {
   if (body.cooldownTicks > 0) body.cooldownTicks -= 1;
@@ -124,7 +125,10 @@ export function steerBruiser(
     { x: ahead, y: body.position.y },
     { x: ahead, y: body.position.y + body.radius + 8 },
   );
+  const fromSpawn = body.position.x - playerSpawnX;
   if (blocked || !floorAhead) body.facing = -body.facing;
+  // Patrols drift out of the start area, so a new player's first seconds are calm.
+  else if (Math.abs(fromSpawn) < BRUISER.spawnClearance) body.facing = fromSpawn < 0 ? -1 : 1;
   toward(body.facing * BRUISER.walkSpeed, BRUISER.walkAcceleration);
   return false;
 }

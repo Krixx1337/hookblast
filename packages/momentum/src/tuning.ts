@@ -149,6 +149,8 @@ export const TUNING = {
     knockX: 700,
     knockY: 440,
     hitProtectionTicks: 150,
+    /** Patrolling bruisers walk away from the player spawn inside this distance. */
+    spawnClearance: 1200,
   },
   chain: {
     groundTicks: 24,
