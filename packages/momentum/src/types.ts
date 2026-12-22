@@ -47,6 +47,12 @@ export interface Hook {
   bodyId?: number;
 }
 
+/** Where a hook would land: a terrain point, or a body's centre with its id. */
+export interface HookTarget {
+  position: Vec2;
+  bodyId?: number;
+}
+
 export interface PlayerState {
   position: Vec2;
   velocity: Vec2;
@@ -114,6 +120,11 @@ export interface RoomWorld {
   readonly bodies: readonly Readonly<Body>[];
   readonly shells: readonly Readonly<Shell>[];
   readonly stats: Readonly<RoomStats>;
+  /**
+   * What a hook launched right now would hit, or undefined for a miss. Changes nothing.
+   * Bodies are treated as standing still.
+   */
+  previewHook(aim: Vec2, aimAssist: boolean): HookTarget | undefined;
   /** Advances exactly one fixed 1/60s tick and returns that tick's events. */
   step(input: PlayerInput): RoomEvent[];
 }

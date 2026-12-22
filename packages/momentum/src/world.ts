@@ -5,7 +5,7 @@ import { Random } from './random';
 import { MOMENTUM_ROOM } from './room';
 import { DT, TUNING } from './tuning';
 import type {
-  BodyKind, KillSource, PlayerInput, PlayerState, RoomDefinition, RoomEvent, RoomStats, RoomWorld, Shell, Vec2,
+  BodyKind, HookTarget, KillSource, PlayerInput, PlayerState, RoomDefinition, RoomEvent, RoomStats, RoomWorld, Shell, Vec2,
 } from './types';
 import { add, clampLength, direction, distance, dot, length, lerp, scale, sub, sweepCircles } from './vector';
 
@@ -107,6 +107,13 @@ export class World implements RoomWorld {
     this.stepBodyRespawns();
     this.finishPlayer();
     return this.events;
+  }
+
+  previewHook(aim: Vec2, aimAssist: boolean): HookTarget | undefined {
+    const { position, aim: current, alive } = this.player;
+    if (!alive) return undefined;
+    const heading = this.hookHeading(direction(aim, current), aimAssist);
+    return this.castHook(position, add(position, scale(heading, HOOK.range)));
   }
 
   // Player
@@ -289,7 +296,7 @@ export class World implements RoomWorld {
     }
     if (hook.phase === 'idle') {
       if (this.previousHook) return;
-      this.hookDirection = input.aimAssist ? this.assistAim(player.aim) : { ...player.aim };
+      this.hookDirection = this.hookHeading(player.aim, input.aimAssist);
       this.setHook('flying', player.position);
       this.emitAt('hook-launch');
     }
@@ -303,6 +310,10 @@ export class World implements RoomWorld {
     } else if (hook.phase === 'attached') this.pullHook();
   }
 
+  private hookHeading(aim: Vec2, aimAssist: boolean): Vec2 {
+    return aimAssist ? this.assistAim(aim) : { ...aim };
+  }
+
   private flyHook(): void {
     const { player } = this;
     const { hook } = player;
@@ -312,22 +323,10 @@ export class World implements RoomWorld {
     const spent = reach >= HOOK.range;
     if (spent) target = add(player.position, scale(sub(target, player.position), HOOK.range / reach));
 
-    const terrain = this.collision.castSegment(from, target);
-    let nearest = terrain?.fraction ?? Infinity;
-    let caught: SimBody | undefined;
-    for (const body of this.bodies) {
-      const at = sweepCircles(from, target, body.position, body.position, body.radius + HOOK.bodyPadding);
-      if (at !== undefined && at < nearest) {
-        nearest = at;
-        caught = body;
-      }
-    }
-    if (caught) {
-      this.setHook('attached', caught.position, caught.id);
-      this.events.push({ type: 'hook-attach', position: { ...caught.position }, bodyId: caught.id });
-    } else if (terrain) {
-      this.setHook('attached', terrain.point);
-      this.events.push({ type: 'hook-attach', position: { ...terrain.point } });
+    const hit = this.castHook(from, target);
+    if (hit) {
+      this.setHook('attached', hit.position, hit.bodyId);
+      this.events.push({ type: 'hook-attach', ...hit, position: { ...hit.position } });
     } else if (spent) {
       this.setHook('retracting', target);
       this.events.push({ type: 'hook-miss', position: { ...target } });
@@ -337,6 +336,21 @@ export class World implements RoomWorld {
       return;
     }
     if (this.hookRefillTicks <= 0 && this.gainCharge()) this.hookRefillTicks = BLAST.hookRefillTicks;
+  }
+
+  /** First body or terrain a hook tip touches between two points. */
+  private castHook(from: Vec2, target: Vec2): HookTarget | undefined {
+    const terrain = this.collision.castSegment(from, target);
+    let nearest = terrain?.fraction ?? Infinity;
+    let hit: HookTarget | undefined = terrain && { position: terrain.point };
+    for (const body of this.bodies) {
+      if (body.held) continue;
+      const at = sweepCircles(from, target, body.position, body.position, body.radius + HOOK.bodyPadding);
+      if (at === undefined || at >= nearest) continue;
+      nearest = at;
+      hit = { position: { ...body.position }, bodyId: body.id };
+    }
+    return hit;
   }
 
   private pullHook(): void {
@@ -382,6 +396,7 @@ export class World implements RoomWorld {
     let best: Vec2 | undefined;
     let bestCos: number = HOOK.assistMinCos;
     for (const body of this.bodies) {
+      if (body.held) continue;
       const offset = sub(body.position, position);
       const reach = length(offset);
       if (reach < 1e-6 || reach > HOOK.range) continue;
