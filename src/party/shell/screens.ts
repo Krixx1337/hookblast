@@ -1,4 +1,5 @@
 import { buttonName, type PadStyle } from '../../momentum/shell/bindings';
+import type { Mood } from '../render/feelings';
 import type { Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
@@ -7,7 +8,7 @@ import { tint } from './hud';
 import type { Device } from './input';
 import { OLDER_GAMES } from './links';
 import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode } from './match';
-import { ICONS, IMPACT, LOGO, WAVES } from './art';
+import { ICONS, IMPACT, LOGO, WAVES, wobbly } from './art';
 import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
 import { cap, keyLabel, withCaps } from './prompts';
@@ -95,7 +96,7 @@ export function bubblesFor(value: number): string {
 }
 
 /** `waiting` is the binding that takes the next press, like `key jump`. */
-export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, waiting?: string): string {
+export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, cast: readonly Contender[], waiting?: string): string {
   const slider = (level: Level) => `<div class="setting" data-nav data-do="level" data-range="${level}" data-value="${level}"><span>${LEVEL_NAMES[level]}</span><span class="bubbles">${bubblesFor(settings[level])}</span></div>`;
   const toggle = (key: 'muted' | 'flashes', name: string) =>
     button('toggle', `<span>${name}</span><span class="switch ${settings[key] ? 'on' : ''}"></span>`, 'setting', key);
@@ -106,18 +107,25 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, wa
     return `<div class="bind-row"><span>${ACTION_NAMES[action]}</span>${bind(`key ${action}`, keyLabel(settings.keys[action][0]))}
       ${padAction ? bind(`pad ${padAction}`, buttonName(settings.buttons[padAction][0], style)) : '<span class="fixed"><kbd>Left stick</kbd></span>'}</div>`;
   }).join('');
-  return `<div class="settings">${heading('Settings')}<div class="columns">
-    <section>${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
+  const loafer = (id: number, mood: Mood, place: string) => `<span class="loafer ${place}" style="${tint(cast[id].look)}">${portrait(cast[id].look, mood)}</span>`;
+  return `<div class="settings">${WAVES}${heading(wobbly('Settings'))}<div class="columns">
+    <section class="lilo pink">${loafer(0, settings.muted ? 'sulk' : 'joy', 'on-top')}${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
       ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}</section>
-    <section><div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
+    <section class="lilo yellow">${loafer(1, waiting ? 'panic' : 'smug', 'on-top right')}<div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
       <div class="bind-row"><span>Aim</span><span class="fixed"><kbd>Mouse</kbd></span><span class="fixed"><kbd>Right stick</kbd></span></div></section></div>
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;
 }
 
 export function pause(mode: MatchMode, points: readonly number[], cast: readonly Contender[], lost?: string): string {
-  const standing = mode === 'playground' || lost ? '' : `<div class="standing">${cast.map(({ look }, id) =>
-    `<span style="${tint(look)}">${portrait(look)}<b>${points[id]}</b></span>`).join('')}</div>`;
-  return `<div class="panel">${heading(lost ? 'Controller’s gone!' : 'Paused', lost)}${standing}
+  const scored = mode !== 'playground';
+  const most = Math.max(...points);
+  // Everyone floats about while they wait, whoever is ahead looking pleased about it.
+  const floaters = cast.map(({ look }, id) => {
+    const mood = scored && most > 0 && points[id] === most ? 'smug' : id === 0 ? 'phew' : 'ready';
+    return `<div class="swimmer" style="${tint(look)};--n:${id}">${scored ? `<b class="tally">${points[id]}</b>` : ''}${portrait(look, mood)}${RING}<small>${look.name}</small></div>`;
+  }).join('');
+  return `<div class="break">${WAVES}<div class="pool">${floaters}</div>
+    ${heading(wobbly(lost ? 'Controller’s gone!' : 'Paused'), lost)}
     ${button('resume', lost ? 'Carry on' : 'Back in!', 'big')}
     <div class="row">${mode === 'playground' ? button('again', 'Start over', 'pill green') : ''}${button('open', 'Settings', 'pill blue', 'settings')}${button('quit', 'Leave', 'pill pink')}</div>
     ${legend('<k jump> Jump', '<k fire> Fire', '<k hook> Hook')}</div>`;

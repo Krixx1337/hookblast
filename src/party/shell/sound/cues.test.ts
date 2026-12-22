@@ -22,6 +22,12 @@ describe('cues', () => {
     expect(hard.rate).toBeLessThan(soft.rate);
   });
 
+  it('makes a bowled-over gummy sound like nothing else', () => {
+    const [body] = cues({ type: 'hit', seat: 0, by: 1, power: 500, wobble: 0.4, weapon: 'body' });
+    expect(body.sound).toBe('strike');
+    expect([200, 500, 1000].map((power) => cues(hit(0, 1, power))[0].sound)).not.toContain('strike');
+  });
+
   it('pans by place', () => {
     const splash = (x: number) => cues({ type: 'splash', seat: 1, how: 'slip', position: { x, y: 650 } })[0].pan;
     expect(splash(60)).toBeLessThan(-0.4);

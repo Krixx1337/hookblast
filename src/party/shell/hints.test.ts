@@ -49,3 +49,11 @@ it('talks about the ball in volley, and about ducks when out', () => {
   round.players[1].out = { tick: 1, place: 4 };
   expect(run(40)).toBe('duck');
 });
+
+it('swaps a tip about playing for the one about ducks as soon as everyone is out', () => {
+  const { round, run, learned } = game();
+  expect(run(40)).toBe('jump');
+  round.players[1].out = { tick: 40, place: 4 };
+  expect(run(2)).toBe('duck');
+  expect(learned).toEqual([]);
+});

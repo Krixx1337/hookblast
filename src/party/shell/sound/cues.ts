@@ -88,6 +88,10 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       const force = share(event.power, 120, 1100);
       const near = closeness(event.seat, event.by);
       if (event.weapon === 'balloon') return [cue('bonk', 0.3 * near, place(event.seat), { rate: 1.3 })];
+      if (event.weapon === 'body') return [
+        cue('strike', (0.45 + 0.35 * force) * near, place(event.seat), { rate: 1.1 - 0.2 * force, priority: 3, gap: 0.12 }),
+        say('yelp', event.seat, 0.4, { delay: 0.06, gap: 0.35 }),
+      ];
       return [
         cue(force > 0.5 ? 'slap' : 'bonk', (0.25 + 0.5 * force) * near, place(event.seat), { rate: 1.25 - 0.45 * force, priority: 2 + force }),
         ...(force > 0.5 ? [cue('player-hit', 0.24 * near, place(event.seat), { rate: 0.9 })] : []),

@@ -391,7 +391,7 @@ export class App {
       case 'modes': return screens.modes(this.mode, profile.difficulty, this.humans);
       case 'gummy': return screens.gummyPicker(this.humans[0].gummy);
       case 'couch': return screens.couch(this.couch.humans, connectedPads().length);
-      case 'settings': return screens.settingsScreen(settings, this.padStyle, this.waiting);
+      case 'settings': return screens.settingsScreen(settings, this.padStyle, castOf(this.humans), this.waiting);
       case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost?.text);
       case 'podium': return this.podium;
       default: return '';
@@ -696,6 +696,7 @@ export class App {
 }
 
 export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement): Promise<App> {
-  await Promise.all(['500', '700'].map((weight) => document.fonts.load(`${weight} 20px Fredoka`)));
+  // Without its font the game looks plainer, but it still plays.
+  await Promise.all(['500', '700'].map((weight) => document.fonts.load(`${weight} 20px Fredoka`).catch(() => [])));
   return new App(root, await createPartyRenderer(canvas), canvas);
 }

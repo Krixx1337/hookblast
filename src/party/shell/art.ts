@@ -4,6 +4,9 @@ import type { MatchMode } from './match';
 
 const letters = (word: string): string => [...word].map((letter, index) => `<i style="--n:${index}">${letter}</i>`).join('');
 
+/** Lettering that bobs like the logo does. Words stay whole. */
+export const wobbly = (text: string): string => `<span class="wobbly" aria-label="${text}">${text.split(' ').map((word) => `<span>${letters(word)}</span>`).join(' ')}</span>`;
+
 export const LOGO = `<h1 class="logo" aria-label="Hookblast Party">
   <span class="hook">${letters('Hook')}</span><span class="blast">${letters('blast')}</span><em>Party</em></h1>`;
 

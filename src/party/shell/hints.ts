@@ -86,7 +86,9 @@ export class Hints {
       if (hint.done && !this.learned.includes(hint.id) && round.events.some((event) => hint.done!(event, people))) this.learn(hint.id);
     }
     if (this.current) {
-      if (this.learned.includes(this.current.id) || round.over) this.hide(round);
+      // Someone who just became a duck has no use for tips about staying dry.
+      if (this.current.id !== 'duck' && people.length > 0 && people.every((seat) => round.players[seat].out)) this.current = undefined;
+      else if (this.learned.includes(this.current.id) || round.over) this.hide(round);
       else if (round.tick - this.since > SHOWN_TICKS) this.learn(this.current.id);
       return;
     }

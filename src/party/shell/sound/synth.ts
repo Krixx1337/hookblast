@@ -141,6 +141,19 @@ const RECIPES = {
     const skin = filter();
     return (t) => drive(1.3 * slide(t, 330, 70, 24) * fall(t, 13) + 1.8 * skin(noise(), 1900, 0.8).band * fall(t, 30), 2);
   }),
+  // A rubbery thump, then pins going everywhere.
+  strike: noisy(0.75, ({ noise, filter }) => {
+    const wood = filter();
+    return (t) => {
+      let pins = 0;
+      for (let index = 0; index < 9; index += 1) {
+        const local = t - 0.06 - 0.36 * ((index * 0.618) % 1);
+        pins += tone(local, 820 + ((index * 331) % 900)) * fall(local, 34) * (1 - index * 0.06);
+      }
+      return drive(1.5 * slide(t, 300, 60, 16) * fall(t, 11) + 0.9 * pins + 0.7 * wood(noise(), 1500, 0.5).band * fall(t - 0.05, 9) * rise(t, 0.05), 1.6)
+        * rise(0.75 - t, 0.1);
+    };
+  }),
   // Voices. Each gummy plays them at its own pitch.
   yelp: voice(0.2, (s) => 520 + 330 * Math.sin(Math.PI * Math.min(1, s * 1.3)), 'ee', 'ah'),
   wail: voice(0.85, (s) => 900 - 520 * s + 30 * Math.sin(s * 44), 'ah', 'oo'),

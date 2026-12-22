@@ -1,3 +1,4 @@
+import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
@@ -7,6 +8,11 @@ import { withCaps } from './prompts';
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color)};--shade:${hex(shade)}`;
+
+/** How close, in interface pixels, something has to come to a panel. */
+const NEAR = 22;
+/** Below this there are no panels. */
+const LOWEST = 160;
 
 /** Writes only real changes, as this runs every frame. */
 function setText(element: HTMLElement, text: string): void {
@@ -23,6 +29,7 @@ export class Hud {
   private readonly hint: HTMLElement;
   private readonly skip: HTMLElement;
   private shownCount = '';
+  private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
   private seats: readonly Contestant[] = [];
 
@@ -46,11 +53,12 @@ export class Hud {
       const team = event === 'volley' ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
-        <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><span class="toy"></span></div>`;
+        <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
     this.middle.innerHTML = event === 'volley' ? '<b>0</b><span class="clock"></span><b>0</b>' : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${event}`;
+    this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
     this.count.className = 'count';
   }
@@ -78,6 +86,7 @@ export class Hud {
   /** Once per frame. `skip` is 0–1 while someone holds the button, or undefined when it isn't offered. */
   update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
     this.updateCount(round);
+    this.stepAside(round);
     if (round.setup.event === 'volley') {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(round.score[0]));
@@ -100,6 +109,24 @@ export class Hud {
     }
     this.skip.classList.toggle('on', skip !== undefined);
     this.skip.style.setProperty('--held', String(skip ?? 0));
+  }
+
+  /** Panels turn see-through while something is going on behind them. */
+  private stepAside({ players, crates, blocks, ball }: Round): void {
+    const { offsetWidth, offsetHeight } = this.root;
+    const frame = frameFor(offsetWidth, offsetHeight);
+    const things = [
+      ...players.filter(({ out }) => !out).map(({ position }) => position), ...crates.map(({ position }) => position), ...(ball ? [ball.position] : []),
+      // A weight, and its rope where it comes down past the score.
+      ...blocks.flatMap(({ pivot, x, y, width, height }) => (pivot ? [pivot, { x: x + width / 2, y: y + height / 2 }] : [])),
+    ].map(({ x, y }) => ({ x: (x - frame.left) * frame.scale, y: (y - frame.top) * frame.scale })).filter(({ y }) => y < LOWEST && y > -NEAR);
+    for (const panel of this.panels) {
+      const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = panel;
+      // The middle ones hang from their own centre.
+      const start = panel.parentElement === this.root && panel !== this.skip ? left - width / 2 : left;
+      panel.classList.toggle('see-through', things.some(({ x, y }) =>
+        x > start - NEAR && x < start + width + NEAR && y > top - NEAR && y < top + height + NEAR));
+    }
   }
 
   private badgeOf(id: Contestant): HTMLElement {

@@ -209,55 +209,76 @@ kbd svg { height: 1.2em }
 
 /* ---- Settings and pause ---- */
 
-.settings .heading { margin-top: 38px; font-size: 48px }
-.columns { display: flex; gap: 28px; margin: 24px 0 26px }
-.columns section { padding: 18px; border-radius: 34px; background: #0b3480cc; border: 5px solid var(--ink); display: flex; flex-direction: column; gap: 8px }
-.setting { width: 500px; height: 60px; padding: 0 20px; border-radius: 20px; display: flex; align-items: center; justify-content: space-between; font-size: 22px; font-weight: 700; cursor: pointer }
-.setting.is-focused, .bind.is-focused { background: #ffffff2e; outline: 4px solid white }
+.wobbly span { display: inline-block } .wobbly i { display: inline-block; animation: wobble 2.6s ease-in-out calc(var(--n) * .11s) infinite }
+.settings .heading { margin-top: 20px; font-size: 66px; rotate: -2deg; z-index: 1 }
+.columns { display: flex; gap: 54px; margin: 34px 0 24px; z-index: 1 }
+/* An air mattress: fat striped tubes around a bit of water. */
+.lilo {
+  --tube: var(--pink); position: relative; padding: 12px 14px; border: 20px solid #0000; border-radius: 52px; display: flex; flex-direction: column; gap: 4px;
+  background: linear-gradient(#1c6fd0, #0f4fa8) padding-box, linear-gradient(#fff9, #fff0 9%, #0000 88%, #0004) border-box, repeating-linear-gradient(100deg, var(--tube) 0 58px, white 58px 96px) border-box;
+  box-shadow: 0 0 0 5px var(--ink), 0 14px 0 var(--ink), inset 0 0 0 5px var(--ink), inset 0 14px 0 #0002;
+}
+.lilo.yellow { --tube: #ffb81f }
+.enter .lilo { animation: rise .5s var(--bounce) backwards } .enter .lilo.yellow { animation-delay: .08s }
+.loafer { position: absolute; z-index: 1; width: 104px; top: -92px; left: 34px; rotate: -7deg; animation: bob 2.8s ease-in-out infinite }
+.loafer.right { left: auto; right: 38px; rotate: 8deg; animation-delay: -1.3s }
+.setting { width: 484px; height: 60px; padding: 0 18px; border-radius: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 #0006; cursor: pointer; transition: transform .16s var(--bounce) }
+.setting.is-focused, .bind.is-focused { background: #ffffff38; outline: 5px solid white; transform: scale(1.03) }
 .bubbles { display: flex }
-.bubbles i { width: 26px; height: 40px; display: grid; place-items: center }
-.bubbles i::before { content: ''; width: 20px; height: 20px; border: 3px solid var(--ink); border-radius: 50%; background: #1d56ab }
-.bubbles .on::before { background: radial-gradient(circle at 35% 30%, white 14%, var(--yellow) 18%); transform: scale(1.15) }
-.switch { width: 74px; height: 38px; padding: 4px; border: 4px solid var(--ink); border-radius: 30px; background: #1d56ab }
-.switch::before { content: ''; display: block; width: 24px; height: 22px; border-radius: 50%; background: white }
-.switch.on { background: var(--green) } .switch.on::before { transform: translateX(34px) }
-.bind-row { display: grid; grid-template-columns: 150px 170px 170px; align-items: center; height: 52px; font-weight: 700; text-align: center }
-.bind-row > :first-child { text-align: left; padding-left: 10px }
-.bind-row.head { height: 34px; font-size: 17px; color: #a9d4ff }
-.bind { height: 48px; border-radius: 16px; font-weight: 700 }
+.bubbles i { width: 27px; height: 44px; display: grid; place-items: center }
+.bubbles i::before { content: ''; width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; background: #0c3f8c; transition: transform .2s var(--bounce) }
+.bubbles .on::before { background: radial-gradient(circle at 35% 30%, white 14%, var(--yellow) 18%); transform: scale(1.18) }
+.switch { width: 84px; height: 44px; padding: 4px; border: 4px solid var(--ink); border-radius: 30px; background: #0c3f8c; box-shadow: inset 0 5px 0 #0003 }
+.switch::before { content: ''; display: block; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, white 30%, #cfe4ff); box-shadow: 0 0 0 3px var(--ink); transition: transform .2s var(--bounce) }
+.switch.on { background: var(--green) } .switch.on::before { transform: translateX(40px) }
+.bind-row { display: grid; grid-template-columns: 146px 156px 156px; align-items: center; height: 54px; font-size: 22px; font-weight: 700; text-align: center; text-shadow: 0 2px 0 #0006 }
+.bind-row > :first-child { text-align: left; padding-left: 12px }
+.bind-row.head { height: 36px; font-size: 18px; color: #bfe2ff }
+.bind { height: 48px; border-radius: 18px; font-weight: 700; transition: transform .16s var(--bounce) }
 .bind.waiting { background: var(--pink); animation: breathe .7s infinite }
-.fixed { opacity: .65 }
+.fixed { opacity: .7 }
+.settings .row { z-index: 2 } .settings .big { font-size: 38px; padding: 9px 54px 14px }
 
-.panel { justify-content: center; gap: 26px }
-.panel .legend { margin-top: 10px }
-.standing { display: flex; gap: 34px }
-.standing span { text-align: center; font-size: 34px } .standing .gummy { width: 92px }
+/* The frozen fight stays in sight behind a break. */
+#screen[data-screen=pause] > .break { background: radial-gradient(circle at 50% 40%, #3fb9ffb0, #1668ccb8 60%, #1259b9e0) }
+.break .heading { margin-top: 62px; font-size: 118px; rotate: -3deg; -webkit-text-stroke-width: .13em; text-shadow: 0 .06em 0 var(--ink), 0 .1em 0 #0004; text-align: center }
+.break .subheading { font-size: 26px; font-weight: 700 }
+.break:has(.subheading) .heading { font-size: 84px }
+.break .big { margin: 38px 0 26px; font-size: 58px; padding: 10px 92px 18px; animation: breathe 1.5s ease-in-out infinite }
+.break .legend { margin-top: 22px }
+.break .pool { gap: 86px; bottom: 34px }
+.break .swimmer { position: relative; width: 150px; text-align: center }
+.break .swimmer small { position: relative; z-index: 2; display: block; margin-top: 0; font-size: 20px; font-weight: 700; text-shadow: 0 2px 0 #0a4b8f }
+.tally { position: absolute; z-index: 1; right: -14px; top: -6px; min-width: 54px; font-size: 38px; line-height: 50px; border-radius: 30px; background: var(--gummy); border: 5px solid var(--ink); box-shadow: inset 0 5px 0 #fff7; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; rotate: 8deg }
 
 /* ---- Over the arena ---- */
 
-.badges { position: absolute; inset: 8px 12px auto; display: flex; gap: 8px }
+.badges { position: absolute; top: 8px; left: 50%; translate: -50%; width: calc(100% - 24px); max-width: 1560px; display: flex; gap: 8px }
 .badge {
-  position: relative; display: flex; align-items: center; gap: 4px; width: 172px; height: 50px; padding: 0 10px 0 4px; border-radius: 26px;
-  background: #1a2f6ac0; border: 3px solid var(--gummy); transition: opacity .3s;
+  position: relative; display: flex; align-items: center; gap: 5px; width: 230px; height: 62px; padding: 0 12px 0 4px; border-radius: 32px;
+  background: #16295fd9; border: 4px solid var(--gummy); transition: opacity .2s;
 }
 .badge:nth-child(2) { margin-right: auto }
-.badge .face { width: 50px; margin-top: -10px } .badge .info { line-height: 1.1 }
-.badge b { font-size: 16px; display: block }
-.pips { display: flex; gap: 3px; margin-top: 3px }
-.pips i { width: 15px; height: 15px; border-radius: 50%; border: 2.5px solid var(--ink); background: #ffffff38 }
+.badge .face { width: 64px; margin-top: -10px } .badge .info { flex: 1; line-height: 1 }
+.badge b { font-size: 22px; display: block }
+.badge .score { font-size: 46px; line-height: 1; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; color: color-mix(in srgb, var(--gummy) 55%, white) }
+.pips { display: flex; gap: 2px; margin-top: 5px }
+.pips i { width: 17px; height: 17px; border-radius: 50%; border: 3px solid var(--ink); background: #ffffff38 }
 .pips .on { background: radial-gradient(circle at 35% 30%, white 12%, var(--gummy) 20%) }
+.badge.match-point { background: #7a4a00e6; border-color: var(--yellow) } .badge.match-point .score { color: var(--yellow) }
 .badge.match-point .pips i:last-child { background: var(--yellow); animation: throb .5s infinite }
+.badge.see-through, .middle.see-through, .hint.on.see-through, .skip.on.see-through { opacity: .28 }
 @keyframes throb { 50% { scale: 1.35 } }
 .badge.out { opacity: .72; border-color: #8fa3c9 } .badge.out .face { filter: saturate(.35) }
-.taker { position: absolute; right: 4px; bottom: -14px; width: 36px } .badge.out .taker { animation: pop .3s var(--bounce) }
+.taker { position: absolute; right: -4px; bottom: -20px; width: 44px } .badge.out .taker { animation: pop .3s var(--bounce) }
 .badge.cheer { animation: cheer .55s var(--bounce) }
 @keyframes cheer { 40% { transform: scale(1.22) rotate(-4deg) } }
 .badge.team-0 { box-shadow: 0 0 0 3px #2f7bff } .badge.team-1 { box-shadow: 0 0 0 3px #ff4557 }
-.toy { position: absolute; left: 34px; top: 45px; display: flex; align-items: center; gap: 3px; border-radius: 14px; background: #1a2f6ad0 }
+.toy { position: absolute; left: 44px; top: 55px; display: flex; align-items: center; gap: 3px; border-radius: 14px; background: #1a2f6ad0 }
 .toy:not(:empty) { padding: 2px 9px 2px 4px; animation: pop .3s var(--bounce) }
 .toy svg { width: 42px } .toy i { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow) }
 
-.middle { position: absolute; top: 6px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 16px }
+.middle { transition: opacity .2s; position: absolute; top: 6px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 16px }
 .middle b { font-size: 50px; line-height: 1; min-width: 40px; text-align: center }
 .middle b:first-child { color: #63a4ff } .middle b:last-child { color: #ff7684 }
 .clock { min-width: 74px; padding: 4px 14px; text-align: center; border-radius: 20px; background: #1a2f6ac0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
@@ -271,9 +292,10 @@ kbd svg { height: 1.2em }
 @keyframes count { from { transform: scale(2); opacity: 0 } 35%, 75% { transform: none; opacity: 1 } to { transform: scale(.7); opacity: 0 } }
 @keyframes go { from { transform: scale(.4) } 30% { transform: scale(1.15) rotate(-4deg); opacity: 1 } 60% { opacity: .9 } to { transform: scale(1.8); opacity: 0 } }
 
+/* Up here they never cover a duck or the waterline. */
 .hint, .skip {
-  position: absolute; bottom: 12px; padding: 7px 24px; border-radius: 26px; background: #1a2f6ae0; border: 3px solid white; font-size: 21px; font-weight: 700;
-  opacity: 0; transform: translateY(50px); transition: .25s var(--bounce);
+  position: absolute; top: 88px; padding: 7px 24px; border-radius: 26px; background: #1a2f6ae0; border: 3px solid white; font-size: 21px; font-weight: 700;
+  opacity: 0; transform: translateY(-50px); transition: .25s var(--bounce);
 }
 .hint { left: 50%; translate: -50%; white-space: nowrap } .hint kbd { margin: 0 3px }
 .skip { right: 14px; overflow: hidden } .skip span { margin-left: 9px }
@@ -352,5 +374,5 @@ kbd svg { height: 1.2em }
 
 @media (prefers-reduced-motion: reduce) {
   #ui > .wipe, .droplet { display: none }
-  .logo i, .play, .swimmer, .swinger, .victim, .victim .gummy, .impact, .float, .confetti i, .waves i, #screen > div::before { animation: none }
+  .logo i, .wobbly i, .loafer, .break .big, .play, .swimmer, .swinger, .victim, .victim .gummy, .impact, .float, .confetti i, .waves i, #screen > div::before { animation: none }
 }
