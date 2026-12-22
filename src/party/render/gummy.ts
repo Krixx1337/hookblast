@@ -1,4 +1,4 @@
-import type { Vec2 } from '@hookblast/physics';
+import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { Player, Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
@@ -77,6 +77,7 @@ export class Gummy {
   flying = false;
   /** Has a weapon in hand, not a water balloon. */
   armed = true;
+  private armLength = 1;
   private stretch = 0;
   private stretchAngle = 0;
   private spin = 0;
@@ -106,6 +107,8 @@ export class Gummy {
     });
     torso.addChild(this.arms[0], ...this.dangles.map(d => d.front), new Graphics(art.context));
     if (team !== undefined) torso.addChild(headband(TEAMS[team]));
+    // Features are bigger than in the menus, as the whole body is only a tile across here.
+    this.face.view.scale.set(1.42, 1.28);
     torso.addChild(this.face.view);
     body.addChild(halo, ...this.feet.map(f => f.front), torso);
 
@@ -193,9 +196,9 @@ export class Gummy {
     this.limbs(player, mood, facing, at, speed);
     this.hands(player, facing, dt, afloat);
 
-    // White edge for humans. Everyone's turns hot when the next hit will send them flying.
+    // A light edge lifts everyone off the backdrop, strongest for humans. It turns hot when the next hit will send them flying.
     const danger = wobble >= 0.95 && !afloat;
-    this.halo.visible = danger || !!this.look.tag;
+    this.halo.alpha = danger || this.look.tag ? 1 : 0.6;
     const pulse = 0.5 + 0.5 * Math.sin(time * 13);
     this.halo.tint = danger ? (pulse > 0.5 ? 0xff2d3d : 0xffe23d) : WHITE;
 
@@ -225,6 +228,9 @@ export class Gummy {
     const flail = mood === 'panic' || mood === 'terrified';
     const run = player.grounded ? clamp01(Math.abs(player.velocity.x) / 260) : 0;
     const phase = time * 24;
+    const { hook } = player;
+    const reach = hook.phase === 'attached' && !player.grounded && !player.out && player.holding === undefined
+      ? normalizeOrZero({ x: (hook.position.x - at.x) * facing, y: hook.position.y - at.y }) : undefined;
     feet.forEach(({ back, front }, i) => {
       const side = i ? 1 : -1;
       const step = Math.sin(phase + i * Math.PI);
@@ -235,8 +241,12 @@ export class Gummy {
         y += player.velocity.y < 0 ? 2.5 : -1;
       }
       if (flail) {
-        x += Math.cos(time * 34 + i * 2.4) * 5;
-        y += Math.sin(time * 34 + i * 2.4) * 5;
+        x += side * 4 + Math.cos(time * 34 + i * 2.4) * 8;
+        y += 2 + Math.sin(time * 34 + i * 2.4) * 8;
+      } else if (reach) {
+        // Legs stream out behind whoever is being pulled along.
+        x -= reach.x * 9 + Math.sin(time * 19 + i * 2) * 2;
+        y -= Math.min(0, reach.y) * 7;
       }
       front.position.set(x, y);
       back.position.set(x, y);
@@ -245,13 +255,20 @@ export class Gummy {
     this.torso.y = this.haloTorso.y = -LEGS - Math.abs(Math.sin(phase)) * 2.5 * run;
 
     const [free] = arms;
-    if (flail) free.rotation = 2.4 + Math.sin(time * 38) * 0.9;
-    else if (player.hook.phase !== 'idle' && !player.out) {
+    let long = 1;
+    if (flail) {
+      free.rotation = 2.4 + Math.sin(time * 38) * 1.2;
+      long = 2 + Math.sin(time * 31) * 0.4;
+    } else if (player.hook.phase !== 'idle' && !player.out) {
       // The arm hangs down at rest, so subtract a quarter turn to point it at the hook.
       const dx = (player.hook.position.x - at.x) * facing;
       free.rotation = Math.atan2(player.hook.position.y - at.y, dx) - Math.PI / 2;
+      long = 2.3;
     } else if (mood === 'joy') free.rotation = 2.6 + Math.sin(time * 14) * 0.4;
     else free.rotation = 0.55 + Math.sin(phase) * 0.7 * run;
+    // Stretchy, like everything about them.
+    this.armLength += (long - this.armLength) * 0.35;
+    free.scale.set(1.15, this.armLength);
   }
 
   private hands(player: Player, facing: number, dt: number, afloat: boolean): void {

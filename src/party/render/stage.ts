@@ -1,4 +1,4 @@
-import type { Vec2 } from '@hookblast/physics';
+import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { arenaLook } from './arenas';
@@ -19,7 +19,7 @@ import type { Speck } from './textures';
 import { Water } from './water';
 import { teardown } from './teardown';
 
-interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; feelings: Feelings; at: Vec2; hook: Vec2 }
+interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
 
 function layer(views: Container[]): Container {
   const group = new Container();
@@ -61,7 +61,7 @@ export class Stage {
     const volley = round.setup.event === 'volley';
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, volley ? (seat < 2 ? 0 : 1) : undefined),
-      rope: new Rope(look), marker: new Marker(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 },
+      rope: new Rope(look), marker: new Marker(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {
       looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look, frame,
@@ -96,7 +96,7 @@ export class Stage {
     const world = dt * warp.scale;
     this.time += world;
 
-    this.backdrop();
+    this.backdrop(round);
     this.water.update(round.water, world, this.rising);
     this.blocks.update(round, history, alpha, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
@@ -106,6 +106,7 @@ export class Stage {
       history.at('p' + player.seat, player.position, alpha, at);
       if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
     }
+    this.spread(round, world);
     for (const player of round.players) this.act(player, round, alpha, dt, world);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);
@@ -134,12 +135,35 @@ export class Stage {
     teardown(this.view);
   }
 
-  private backdrop(): void {
+  private backdrop(round: Round): void {
     const { left, top, right, bottom } = this.frame;
     // Shakes and pushes move the picture a little, never past this.
     this.shade.position.set(left - 30, top - 30);
     this.shade.setSize(right - left + 60, bottom - top + 60);
-    this.scenery.update?.(this.time, { left: left / ZOOM, top: top / ZOOM, right: right / ZOOM });
+    const dry = round.players.filter(({ out }) => !out);
+    const { x, y } = dry.length ? scale(dry.reduce((sum, { position }) => add(sum, position), { x: 0, y: 0 }), 1 / dry.length) : { x: WIDTH / 2, y: HEIGHT / 2 };
+    this.scenery.update?.(this.time, { left: left / ZOOM, top: top / ZOOM, right: right / ZOOM }, { x: x / ZOOM, y: y / ZOOM });
+  }
+
+  /** Gummies on top of each other are drawn a little apart, so both faces show. */
+  private spread(round: Round, dt: number): void {
+    const { actors } = this;
+    for (const { seat, out, position } of round.players) {
+      let want = 0;
+      for (const other of round.players) {
+        if (other.seat === seat || !!other.out !== !!out) continue;
+        const [dx, dy] = [position.x - other.position.x, Math.abs(position.y - other.position.y)];
+        // Ducks and team mates pass through each other, everyone else already keeps some distance.
+        const room = out ? 64 : 42;
+        if (Math.abs(dx) > room || dy > 34) continue;
+        const side = Math.abs(dx) > 1 ? Math.sign(dx) : seat < other.seat ? -1 : 1;
+        want += side * (room - Math.abs(dx)) / 2 * (1 - dy / 34);
+      }
+      const actor = actors[seat];
+      const most = out ? 32 : 12;
+      actor.aside += (Math.max(-most, Math.min(most, want)) - actor.aside) * (1 - Math.exp(-12 * dt));
+      actor.at.x += actor.aside;
+    }
   }
 
   private act(player: Player, round: Round, alpha: number, dt: number, world: number): void {

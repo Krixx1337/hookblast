@@ -18,6 +18,6 @@ export interface ArenaLook {
 
 export interface Scenery {
   view: Container;
-  /** `edges` is what the window shows, in the backdrop's own pixels. */
-  update?(time: number, edges: { left: number; top: number; right: number }): void;
+  /** `edges` is what the window shows and `action` the middle of the fight, both in the backdrop's own pixels. */
+  update?(time: number, edges: { left: number; top: number; right: number }, action: { x: number; y: number }): void;
 }

@@ -5,6 +5,7 @@ import { BODY } from './frame';
 import { INK, mix, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
+const REACH = 24;
 const edge = { color: INK, width: 2.6, join: 'round' } as const;
 
 function openHand(color: number): GraphicsContext {
@@ -39,13 +40,17 @@ export class Rope {
     this.hand.addChild(this.wrap, this.palm, this.grip);
   }
 
-  update(player: Player, from: Vec2, to: Vec2, time: number): void {
+  update(player: Player, body: Vec2, to: Vec2, time: number): void {
     const { phase } = player.hook;
     const shown = phase !== 'idle' && !player.out;
     this.line.visible = this.hand.visible = shown;
     if (!shown) return;
     const holding = player.holding !== undefined;
     const taut = phase === 'attached';
+    const away = Math.hypot(to.x - body.x, to.y - body.y) || 1;
+    // It leaves from the end of an outstretched arm.
+    const arm = Math.min(REACH, away / 2) / away;
+    const from = { x: body.x + (to.x - body.x) * arm, y: body.y + (to.y - body.y) * arm };
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     const length = Math.hypot(dx, dy) || 1;
     const [nx, ny] = [-dy / length, dx / length];
