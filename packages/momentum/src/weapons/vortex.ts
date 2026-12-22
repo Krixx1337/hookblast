@@ -3,12 +3,13 @@ import type { WeaponDefinition } from './types';
 
 export const VORTEX = {
   orbSpeed: 900,
-  fuse: 0.28,
+  /** Opens about 225 px ahead, inside its own radius, so it always reaches the shooter. */
+  fuse: 0.25,
   radius: 320,
   seconds: 0.45,
   playerPull: 7500,
   playerSpeed: 900,
-  playerLift: 350,
+  playerLift: 480,
   bodyPull: 7000,
   bodySpeed: 1200,
   popFullRadius: 120,
