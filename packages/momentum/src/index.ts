@@ -1,4 +1,5 @@
 export * from './heist-types';
+export * from './levels';
 export { MOMENTUM_ROOM } from './room';
 export { DT, TUNING } from './tuning';
 export type * from './types';
