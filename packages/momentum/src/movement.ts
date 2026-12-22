@@ -4,36 +4,31 @@ import { add, clampLength, dot, length, scale, sub } from './vector';
 
 const PLAYER = TUNING.player;
 const HOOK = TUNING.hook;
+const PULL = TUNING.pull;
 
 function approach(current: number, target: number, amount: number): number {
   return current < target ? Math.min(target, current + amount) : Math.max(target, current - amount);
 }
 
-/** Horizontal speed after one tick on the ground. */
-export function groundControl(vx: number, moveX: number, hooked: boolean): number {
-  // Friction would otherwise cancel most of a hook's pull along the floor.
-  if (hooked && moveX === 0) return vx;
-  const speed = Math.abs(vx);
-  const sameWay = moveX * vx > 0;
-  const braking = moveX !== 0 && !sameWay;
-  if (speed > PLAYER.runSpeed && !braking) {
-    const kept = PLAYER.runSpeed + (speed - PLAYER.runSpeed) * PLAYER.groundOverspeedKeep;
-    return vx > 0 ? kept : -kept;
+function steer(vx: number, moveX: number, limit: number, acceleration: number, frictionKeep: number): number {
+  if (moveX === 0) {
+    const slowed = vx * frictionKeep;
+    return Math.abs(slowed) < 0.001 ? 0 : slowed;
   }
-  if (moveX !== 0) return approach(vx, moveX * PLAYER.runSpeed, PLAYER.runAcceleration * DT);
-  const slowed = vx * PLAYER.groundFrictionKeep;
-  return Math.abs(slowed) < 1 ? 0 : slowed;
+  const target = moveX * limit;
+  // Holding the direction of travel never costs speed.
+  if (vx * moveX > 0 && Math.abs(vx) >= Math.abs(target)) return vx;
+  return approach(vx, target, acceleration * DT);
 }
 
-/** Horizontal speed after one tick in the air. `coasting` skips friction while a hook carries the player. */
-export function airControl(vx: number, moveX: number, coasting: boolean): number {
-  if (moveX === 0) {
-    if (coasting) return vx;
-    return vx * (Math.abs(vx) > PLAYER.airSpeed ? PLAYER.airFastKeep : PLAYER.airSlowKeep);
-  }
-  const target = moveX * PLAYER.airSpeed;
-  if (vx * moveX > 0 && Math.abs(vx) >= Math.abs(target)) return vx;
-  return approach(vx, target, PLAYER.airAcceleration * DT);
+/** Horizontal speed after one tick on the ground. Teeworlds rules. */
+export function groundControl(vx: number, moveX: number): number {
+  return steer(vx, moveX, PLAYER.runSpeed, PLAYER.runAcceleration, PLAYER.groundFrictionKeep);
+}
+
+/** Horizontal speed after one tick in the air. Teeworlds rules. */
+export function airControl(vx: number, moveX: number): number {
+  return steer(vx, moveX, PLAYER.airSpeed, PLAYER.airAcceleration, PLAYER.airFrictionKeep);
 }
 
 export function applyGravity(vy: number, gravity: number, maximum: number): number {
@@ -41,36 +36,35 @@ export function applyGravity(vy: number, gravity: number, maximum: number): numb
 }
 
 /**
- * One tick of being pulled at a point, by the hook or a vortex. Builds speed to `pullSpeed`; above that it only turns the player.
+ * One tick of being pulled at a point, by a hooked body or a vortex. Builds speed to `pullSpeed`; above that it only turns the player.
  */
 export function pullPlayer(velocity: Vec2, toAnchor: Vec2, pull: number, pullSpeed: number): Vec2 {
   const reach = length(toAnchor);
-  if (reach <= HOOK.hangDistance) {
-    return length(velocity) < HOOK.brakeSpeed ? scale(velocity, HOOK.hangKeep) : velocity;
+  if (reach <= PULL.centreDistance) {
+    return length(velocity) < PULL.brakeSpeed ? scale(velocity, PULL.centreKeep) : velocity;
   }
-  const softness = Math.min(1, (reach - HOOK.hangDistance) / HOOK.hangSoftness);
+  const softness = Math.min(1, (reach - PULL.centreDistance) / PULL.softness);
   const before = length(velocity);
   const pulled = add(velocity, scale(toAnchor, pull * softness * DT / reach));
   const after = length(pulled);
   let allowed = after;
   if (after > before) allowed = Math.min(after, Math.max(pullSpeed, before));
-  else if (before > HOOK.brakeSpeed) allowed = Math.max(after, before * HOOK.fastKeep);
+  else if (before > PULL.brakeSpeed) allowed = Math.max(after, before * PULL.fastKeep);
   let result = after > 1e-6 ? scale(pulled, allowed / after) : pulled;
-  if (softness < 1 && before < HOOK.brakeSpeed) result = scale(result, HOOK.hangKeep);
+  if (softness < 1 && before < PULL.brakeSpeed) result = scale(result, PULL.centreKeep);
   return result;
 }
 
-/** At the end of the line, outward speed becomes sideways speed. When slow it is simply lost. */
-export function redirectOutward(velocity: Vec2, outward: Vec2, moveX: number): Vec2 {
-  const outwardSpeed = dot(velocity, outward);
-  if (outwardSpeed <= 0) return velocity;
-  const side = { x: -outward.y, y: outward.x };
-  const sideSpeed = dot(velocity, side);
-  const speed = length(velocity);
-  if (speed <= HOOK.brakeSpeed) return scale(side, sideSpeed);
-  let sign = sideSpeed >= 0 ? 1 : -1;
-  if (Math.abs(sideSpeed) < 1) sign = (moveX !== 0 ? side.x * moveX : side.y) >= 0 ? 1 : -1;
-  return scale(side, sign * speed);
+/** One tick of the terrain hook. Teeworlds rules: see updateHook in packages/physics. */
+export function dragPlayer(velocity: Vec2, toAnchor: Vec2, moveX: number): Vec2 {
+  const reach = length(toAnchor);
+  if (reach <= HOOK.minDistance) return velocity;
+  const drag = scale(toAnchor, HOOK.pull * DT / reach);
+  if (drag.y > 0) drag.y *= HOOK.downwardPull;
+  drag.x *= moveX * drag.x > 0 ? HOOK.sidewaysPullHeld : HOOK.sidewaysPull;
+  const dragged = add(velocity, drag);
+  const speed = length(dragged);
+  return speed < HOOK.dragSpeed || speed < length(velocity) ? dragged : velocity;
 }
 
 /**
@@ -109,7 +103,7 @@ export function reelLight(body: Vec2, player: Vec2, toPlayer: Vec2, share: numbe
 
 export function reelHeavy(body: Vec2, toPlayer: Vec2, share: number): Vec2 {
   const reach = length(toPlayer);
-  if (reach <= HOOK.hangDistance) return body;
+  if (reach <= PULL.centreDistance) return body;
   const pulled = add(body, scale(toPlayer, HOOK.pull * share * DT / reach));
   return clampLength(pulled, Math.max(HOOK.heavyReelSpeed, length(body)));
 }

@@ -1,6 +1,9 @@
 import { RectCollisionWorld, stepBallistic, type BallisticBody } from '@hookblast/physics';
 import { createBody, enterPhase, pickSpawn, steerBruiser, steerDrone, type SimBody } from './bodies';
-import { airControl, applyGravity, groundControl, gatherBody, limitLift, pullPlayer, redirectOutward, reelHeavy, reelLight } from './movement';
+import { looseAirControl } from './loose-air';
+import {
+  airControl, applyGravity, dragPlayer, gatherBody, groundControl, limitLift, pullPlayer, reelHeavy, reelLight,
+} from './movement';
 import { Random } from './random';
 import { MOMENTUM_ROOM } from './room';
 import { DT, TUNING } from './tuning';
@@ -49,7 +52,6 @@ export class World implements RoomWorld {
   private previousPosition: Vec2;
   private previousJump = false;
   private previousFire = false;
-  private previousHook = false;
   private moveX = 0;
   private airJumps: number = PLAYER.airJumps;
   private coyoteTicks = 0;
@@ -65,6 +67,8 @@ export class World implements RoomWorld {
   private awaitingInput = true;
   private protectionTicks = 0;
   private hangTicks = 0;
+  /** Velocity averaged over several ticks, to see through the jitter of hanging. */
+  private drift: Vec2 = { x: 0, y: 0 };
   /** Extra hook range left over from attaching to a body's near edge. Eases to 0. */
   private hookSlack = 0;
   private hookSlackStep = 0;
@@ -112,7 +116,6 @@ export class World implements RoomWorld {
     else this.stepRespawn();
     this.previousJump = input.jump;
     this.previousFire = input.fire;
-    this.previousHook = input.hook;
 
     for (const body of this.bodies) this.stepBody(body);
     this.stepShells();
@@ -136,7 +139,8 @@ export class World implements RoomWorld {
     const { position, aim: current, alive } = this.player;
     if (!alive) return undefined;
     const heading = this.hookHeading(direction(aim, current), aimAssist);
-    return this.castHook(position, add(position, scale(heading, HOOK.range)), false);
+    const tip = add(position, scale(heading, HOOK.launchOffset));
+    return this.castHook(tip, position, add(position, scale(heading, HOOK.range)), false);
   }
 
   // Player
@@ -152,7 +156,7 @@ export class World implements RoomWorld {
       this.protectionTicks = PLAYER.spawnProtectionTicks;
     }
 
-    player.grounded = this.onGround();
+    player.grounded = this.collision.isGrounded(player.position, PLAYER_BOX, PLAYER.groundControlProbe);
     if (player.grounded) {
       this.coyoteTicks = PLAYER.coyoteTicks;
       this.airJumps = PLAYER.airJumps;
@@ -161,10 +165,12 @@ export class World implements RoomWorld {
     const walking = player.grounded;
     this.stepJump(input.jump && !this.previousJump);
 
-    const hooked = player.hook.phase === 'attached' || this.inVortex;
-    player.velocity.x = walking
-      ? groundControl(player.velocity.x, this.moveX, hooked)
-      : airControl(player.velocity.x, this.moveX, hooked && length(player.velocity) > HOOK.brakeSpeed);
+    // Friction would cancel most of a body's or vortex's pull, so it waits while nothing is held.
+    const carried = this.inVortex || (player.hook.phase === 'attached' && player.hook.bodyId !== undefined);
+    if (this.moveX !== 0 || !carried) {
+      const control = walking ? groundControl : input.looseAir ? looseAirControl : airControl;
+      player.velocity.x = control(player.velocity.x, this.moveX);
+    }
 
     this.stepHook(input);
     this.stepWeapons(input.fire);
@@ -173,6 +179,8 @@ export class World implements RoomWorld {
     const moved = this.collision.moveBox(player.position, player.velocity, PLAYER_BOX, DT);
     player.position = moved.position;
     player.velocity = moved.velocity;
+    // Clipping a ledge counts as touching down, as in Teeworlds.
+    if (moved.grounded) this.airJumps = PLAYER.airJumps;
     this.enforceHookRange();
   }
 
@@ -214,19 +222,19 @@ export class World implements RoomWorld {
       return;
     }
     const speed = length(player.velocity);
-    const wasGrounded = player.grounded;
-    const airTime = player.airTime;
+    this.drift = lerp(player.velocity, this.drift, CHAIN.driftKeep);
     player.grounded = this.onGround();
     if (player.grounded) {
-      if (!wasGrounded && airTime > 0.05) this.emitAt('land');
+      if (player.airTime > 0.05) this.emitAt('land');
       player.airTime = 0;
       this.hangTicks = 0;
       this.groundTicks += 1;
       if (this.groundTicks >= CHAIN.groundTicks) this.breakChain();
     } else {
       this.groundTicks = 0;
-      if (speed >= HOOK.hangSpeed) this.hangTicks = 0;
-      if (speed < HOOK.hangSpeed && player.hook.phase === 'attached') {
+      const still = length(this.drift) < CHAIN.hangSpeed;
+      if (!still) this.hangTicks = 0;
+      if (still && player.hook.phase === 'attached') {
         // Letting go for a moment doesn't reset the count; only real speed or the ground does.
         this.hangTicks += 1;
         if (this.hangTicks >= CHAIN.hangTicks) this.breakChain();
@@ -257,6 +265,7 @@ export class World implements RoomWorld {
     this.fireBuffer = 0;
     this.groundTicks = 0;
     this.hangTicks = 0;
+    this.drift = { x: 0, y: 0 };
     this.protectionTicks = 0;
     this.awaitingInput = true;
     this.emitAt('respawn');
@@ -287,18 +296,17 @@ export class World implements RoomWorld {
       return;
     }
     if (hook.phase === 'idle') {
-      if (this.previousHook) return;
       this.hookDirection = this.hookHeading(player.aim, input.aimAssist);
-      this.setHook('flying', player.position);
+      this.setHook('flying', add(player.position, scale(this.hookDirection, HOOK.launchOffset)));
       this.emitAt('hook-launch');
-    }
-    if (hook.phase === 'flying') this.flyHook();
+      this.flyHook(player.position);
+    } else if (hook.phase === 'flying') this.flyHook(hook.position);
     else if (hook.phase === 'retracting') {
+      // Stays retracted until the button is released.
       const back = sub(player.position, hook.position);
       const reach = length(back);
-      const travel = HOOK.flySpeed * DT;
-      if (reach <= travel) this.setHook('idle', player.position);
-      else hook.position = add(hook.position, scale(back, travel / reach));
+      const travel = HOOK.flySpeed * DT / 2;
+      hook.position = reach <= travel ? { ...player.position } : add(hook.position, scale(back, travel / reach));
     } else if (hook.phase === 'attached') this.pullHook();
   }
 
@@ -306,7 +314,8 @@ export class World implements RoomWorld {
     return aimAssist ? this.assistAim(aim) : { ...aim };
   }
 
-  private flyHook(): void {
+  /** Bodies are swept from `bodiesFrom`: on launch that is the player, so close ones are caught too. */
+  private flyHook(bodiesFrom: Vec2): void {
     const { player } = this;
     const { hook } = player;
     const from = hook.position;
@@ -315,7 +324,7 @@ export class World implements RoomWorld {
     const spent = reach >= HOOK.range;
     if (spent) target = add(player.position, scale(sub(target, player.position), HOOK.range / reach));
 
-    const hit = this.castHook(from, target, true);
+    const hit = this.castHook(from, bodiesFrom, target, true);
     if (hit) {
       this.setHook('attached', hit.position, hit.bodyId);
       const excess = distance(player.position, hit.position) - HOOK.range;
@@ -329,20 +338,22 @@ export class World implements RoomWorld {
   }
 
   /** First body or terrain a hook tip touches between two points. */
-  private castHook(from: Vec2, target: Vec2, bodiesMove: boolean): HookTarget | undefined {
-    const terrain = this.collision.castSegment(from, target);
-    let nearest = terrain?.fraction ?? Infinity;
-    let hit: HookTarget | undefined = terrain && { position: terrain.point };
+  private castHook(tip: Vec2, bodiesFrom: Vec2, target: Vec2, bodiesMove: boolean): HookTarget | undefined {
+    // On launch the tip starts ahead of the player, but a body behind a thin wall stays out of reach.
+    let nearest = this.collision.castSegment(bodiesFrom, target)?.fraction ?? Infinity;
+    let hit: HookTarget | undefined;
     for (const body of this.bodies) {
       if (body.held || body.dead) continue;
       // Bodies move later this tick, so a real tip sweeps against where each is about to go.
       const next = bodiesMove ? this.nudge(body.position, scale(body.velocity, DT), body.radius) : body.position;
-      const at = sweepCircles(from, target, body.position, next, body.radius + HOOK.bodyPadding);
+      const at = sweepCircles(bodiesFrom, target, body.position, next, body.radius + HOOK.bodyPadding);
       if (at === undefined || at >= nearest) continue;
       nearest = at;
       hit = { position: { ...body.position }, bodyId: body.id };
     }
-    return hit;
+    if (hit) return hit;
+    const terrain = this.collision.castSegment(tip, target);
+    return terrain && { position: terrain.point };
   }
 
   private pullHook(): void {
@@ -351,13 +362,13 @@ export class World implements RoomWorld {
     this.hookSlack = Math.max(0, this.hookSlack - this.hookSlackStep);
     const body = this.hookedBody();
     if (!body) {
-      player.velocity = pullPlayer(player.velocity, sub(hook.position, player.position), HOOK.pull, HOOK.pullSpeed);
+      player.velocity = dragPlayer(player.velocity, sub(hook.position, player.position), this.moveX);
       return;
     }
     const share = body.mass / (1 + body.mass);
     const toBody = sub(body.position, player.position);
     const toPlayer = scale(toBody, -1);
-    player.velocity = pullPlayer(player.velocity, toBody, HOOK.pull * share, HOOK.pullSpeed);
+    player.velocity = pullPlayer(player.velocity, toBody, HOOK.pull * share, HOOK.bodyPullSpeed);
     if (body.mass < HOOK.lightMass) {
       body.velocity = reelLight(body.velocity, player.velocity, toPlayer, 1 - share);
       body.owned = SLAM.ownedSeconds;
@@ -404,7 +415,8 @@ export class World implements RoomWorld {
     let right = aim;
     for (let index = 0; index <= HOOK.assistSteps; index += 1) {
       for (const ray of [left, right]) {
-        if (this.collision.castSegment(position, add(position, scale(ray, HOOK.range - 1)))) return ray;
+        const tip = add(position, scale(ray, HOOK.launchOffset));
+        if (this.collision.castSegment(tip, add(position, scale(ray, HOOK.range - 1)))) return ray;
       }
       const { degreeCos: cos, degreeSin: sin } = HOOK;
       left = { x: left.x * cos - left.y * sin, y: left.x * sin + left.y * cos };
@@ -413,36 +425,28 @@ export class World implements RoomWorld {
     return aim;
   }
 
-  /** Keeps player and anchor within range. Lets go only if solids make that impossible. */
+  /** Keeps a hooked body within range of the player. Lets go only if solids make that impossible. */
   private enforceHookRange(): void {
     const { player } = this;
-    if (player.hook.phase !== 'attached') return;
-    const body = this.hookedBody();
-    const anchor = body ? body.position : player.hook.position;
-    player.hook.position = { ...anchor };
-    const offset = sub(player.position, anchor);
+    const body = player.hook.phase === 'attached' ? this.hookedBody() : undefined;
+    if (!body) return;
+    player.hook.position = { ...body.position };
+    const offset = sub(player.position, body.position);
     const reach = length(offset);
     const range = HOOK.range + this.hookSlack;
     if (reach <= range) return;
     const outward = scale(offset, 1 / reach);
     const excess = reach - range + 0.01;
-    const share = body ? body.mass / (1 + body.mass) : 1;
+    const share = body.mass / (1 + body.mass);
     player.position = this.nudge(player.position, scale(outward, -excess * share), PLAYER.halfSize);
-    if (body) {
-      body.position = this.nudge(body.position, scale(outward, excess * (1 - share)), body.radius);
-      const parting = dot(sub(player.velocity, body.velocity), outward);
-      if (parting > 0) {
-        player.velocity = sub(player.velocity, scale(outward, parting * share));
-        body.velocity = add(body.velocity, scale(outward, parting * (1 - share)));
-      }
-      player.hook.position = { ...body.position };
-    } else {
-      player.velocity = redirectOutward(player.velocity, outward, this.moveX);
-      // Blocked by a solid: last tick's spot was within range of this fixed anchor.
-      if (distance(player.position, anchor) > HOOK.range
-        && distance(this.previousPosition, anchor) <= HOOK.range) player.position = { ...this.previousPosition };
+    body.position = this.nudge(body.position, scale(outward, excess * (1 - share)), body.radius);
+    const parting = dot(sub(player.velocity, body.velocity), outward);
+    if (parting > 0) {
+      player.velocity = sub(player.velocity, scale(outward, parting * share));
+      body.velocity = add(body.velocity, scale(outward, parting * (1 - share)));
     }
-    if (distance(player.position, player.hook.position) > range) this.breakHook();
+    player.hook.position = { ...body.position };
+    if (distance(player.position, body.position) > range) this.breakHook();
   }
 
   private catchReeledBody(): void {

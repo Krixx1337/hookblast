@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Random } from './random';
 import { gap, insideSolid } from './test-support';
 import type { PlayerInput } from './types';
+import { WEAPON_ORDER } from './weapons';
 import { World } from './world';
 
 function randomInputs(seed: number): () => PlayerInput {
@@ -17,6 +18,8 @@ function randomInputs(seed: number): () => PlayerInput {
         fire: random.next() < 0.35,
         hook: random.next() < 0.65,
         aimAssist: random.next() < 0.5,
+        looseAir: random.next() < 0.5,
+        ...(random.next() < 0.5 && { selectWeapon: WEAPON_ORDER[Math.floor(random.next() * WEAPON_ORDER.length)] }),
       };
     }
     return input;
@@ -39,24 +42,26 @@ describe('soak', () => {
     for (let tick = 0; tick < 36000 && problems.length < 5; tick += 1) {
       const events = world.step(next());
       for (const event of events) seen[event.type] = (seen[event.type] ?? 0) + 1;
-      const { player, bodies, shells } = world;
-      if (!allFinite([player, bodies, shells, events])) problems.push(`${tick}: not finite`);
+      const { player, bodies, shells, vortices } = world;
+      if (!allFinite([player, bodies, shells, vortices, events])) problems.push(`${tick}: not finite`);
       if (player.alive && insideSolid(world.room, player.position, 14)) problems.push(`${tick}: player in solid`);
       for (const body of bodies) {
         if (insideSolid(world.room, body.position, body.radius)) problems.push(`${tick}: ${body.kind} in solid`);
         if (body.position.x < 64 || body.position.x > 3520 || body.position.y < 64) problems.push(`${tick}: ${body.kind} outside`);
       }
       if (player.position.x < 64 || player.position.x > 3520 || player.position.y < 64) problems.push(`${tick}: player outside`);
-      attached = player.hook.phase === 'attached' ? attached + 1 : 0;
+      attached = player.hook.phase === 'attached' && player.hook.bodyId !== undefined ? attached + 1 : 0;
       // A body may be hooked by its near edge at full range; the excess must be gone in 12 ticks.
-      const slack = attached <= 13 && player.hook.bodyId !== undefined ? 40 : 0;
-      if (attached > 0 && gap(player.position, player.hook.position) > 520.001 + slack) {
+      const slack = attached <= 13 ? 40 : 0;
+      if (attached > 0 && gap(player.position, player.hook.position) > 380.001 + slack) {
         problems.push(`${tick}: hook past its range`);
       }
-      if (bodies.length > 16 || shells.length > 12) problems.push(`${tick}: too many entities`);
+      if (bodies.length > 16 || shells.length > 12 || vortices.length > 4) problems.push(`${tick}: too many entities`);
     }
     expect(problems).toEqual([]);
-    for (const type of ['kill', 'catch', 'throw', 'windup', 'fell', 'explosion', 'body-spawn', 'chain-lost']) {
+    for (const type of [
+      'kill', 'catch', 'throw', 'windup', 'fell', 'explosion', 'trace', 'vortex-pop', 'weapon-switch', 'body-spawn', 'chain-lost',
+    ]) {
       expect(seen[type] ?? 0, type).toBeGreaterThan(0);
     }
   });

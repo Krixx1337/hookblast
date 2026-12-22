@@ -147,7 +147,7 @@ describe('catch and throw', () => {
     const aim = { x: Math.cos(angle), y: -Math.sin(angle) };
     const attach = (aimAssist: boolean, wall: boolean): number | undefined => {
       const world = still({
-        droneSpawns: [{ x: 480, y: 1000 }],
+        droneSpawns: [{ x: 350, y: 1000 }],
         ...(wall ? { solids: [{ x: 200, y: 990, width: 20, height: 60 }] } : {}),
       });
       return find(run(world, 10, () => ({ hook: true, aimAssist, aim })), 'hook-attach')?.bodyId;
@@ -158,7 +158,7 @@ describe('catch and throw', () => {
   });
 
   it('takes up the slack smoothly when it hooks a body at full range', () => {
-    const world = still({ bruiserSpawns: [{ x: 555, y: 1000 }] });
+    const world = still({ bruiserSpawns: [{ x: 416, y: 1000 }] });
     let attached = 0;
     let previous = world.player.position.x;
     for (let tick = 0; tick < 40; tick += 1) {
@@ -169,12 +169,12 @@ describe('catch and throw', () => {
         attached += 1;
         // Never further in one tick than its own speed plus a sliver of slack.
         expect(position.x - previous).toBeLessThan(speed(world.player) / 60 + 4);
-        if (attached === 1) expect(reach).toBeGreaterThan(530);
-        if (attached > 13) expect(reach).toBeLessThanOrEqual(520.001);
+        if (attached === 1) expect(reach).toBeGreaterThan(390);
+        if (attached > 13) expect(reach).toBeLessThanOrEqual(380.001);
       }
       previous = position.x;
     }
-    expect(attached).toBeGreaterThan(25);
+    expect(attached).toBeGreaterThan(18);
   });
 
   it('never leaves a held or thrown body in a wall', () => {
@@ -406,20 +406,16 @@ describe('falling and the chain', () => {
     launch(world, { x: 0, y: 0 }, { x: 0, y: 900 });
     const events: RoomEvent[] = [];
     let hanging = 0;
-    let airTime = 0;
     for (let tick = 0; tick < 200 && count(events, 'chain-lost') === 0; tick += 1) {
       const before = world.player.airTime;
       events.push(...world.step({ ...IDLE, hook: true, aim: UP }));
-      if (world.player.hook.phase === 'attached' && speed(world.player) < 200) {
-        hanging += 1;
-        expect(world.player.airTime).toBe(before);
-      }
-      airTime = world.player.airTime;
+      if (world.player.hook.phase === 'attached') hanging += 1;
+      // Settled by then. A Teeworlds hang never stops jittering, and that must not count as moving.
+      if (hanging > 40) expect(world.player.airTime).toBe(before);
     }
     expect(count(events, 'chain-lost')).toBe(1);
     expect(hanging).toBeGreaterThanOrEqual(90);
-    expect(hanging).toBeLessThan(110);
-    expect(airTime).toBeGreaterThan(0);
+    expect(hanging).toBeLessThan(130);
   });
 
   it('a held body goes with a falling player and is replaced', () => {

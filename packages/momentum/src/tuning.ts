@@ -15,9 +15,7 @@ export const TUNING = {
     runSpeed: 500,
     runAcceleration: 5000,
     /** 0.5 per 1/50 s. */
-    groundFrictionKeep: 0.561231,
-    /** How much of the speed above runSpeed survives each tick on the ground. */
-    groundOverspeedKeep: 0.975,
+    groundFrictionKeep: 0.5612310241546865,
     jumpSpeed: 660,
     airJumpBoost: 250,
     airJumpMinSpeed: 600,
@@ -26,35 +24,35 @@ export const TUNING = {
     airJumps: 1,
     coyoteTicks: 6,
     jumpBufferTicks: 6,
-    airSpeed: 300,
+    airSpeed: 250,
     airAcceleration: 3750,
-    /** 0.995 per 1/50 s, above airSpeed. */
-    airFastKeep: 0.9958316,
-    /** 0.95 per 1/50 s, below airSpeed. */
-    airSlowKeep: 0.9581563,
+    /** 0.95 per 1/50 s. */
+    airFrictionKeep: 0.9581562520238902,
     moveDeadzone: 0.15,
     groundProbe: 2,
+    /** Reach for ground control and jumping at the start of a tick. */
+    groundControlProbe: 5,
     respawnTicks: 24,
     /** Counts from the player's first input after spawning. */
     spawnProtectionTicks: 90,
   },
   hook: {
-    range: 520,
+    // Terrain: Teeworlds values, matching TEE_PHYSICS_TUNING in packages/physics.
+    range: 380,
+    /** The tip starts this far out, so it ignores a solid you are pressed against. */
+    launchOffset: 42,
     flySpeed: 4000,
-    bodyPadding: 14,
     pull: 7500,
-    /** Pulling can build speed up to this; above it the hook only turns you. */
-    pullSpeed: 900,
-    /** Above this the hook may only cost `fastKeep` per tick; below it, it brakes normally. */
-    brakeSpeed: 600,
-    /** 0.5 per second. */
-    fastKeep: 0.988514,
-    hangDistance: 46,
-    /** Pull fades in over this distance past hangDistance so hanging doesn't jitter. */
-    hangSoftness: 30,
-    hangKeep: 0.88,
-    /** Hooked and slower than this counts as hanging: air time pauses and the chain runs out. */
-    hangSpeed: 200,
+    /** A pull that would raise speed past this is ignored. */
+    dragSpeed: 750,
+    /** No pull closer than this. */
+    minDistance: 46,
+    downwardPull: 0.3,
+    sidewaysPullHeld: 0.95,
+    sidewaysPull: 0.75,
+    // Bodies.
+    bodyPadding: 14,
+    bodyPullSpeed: 900,
     /** How fast the slack from hooking a body's near edge at full range is taken in. */
     slackTicks: 12,
     lightMass: 1.5,
@@ -71,6 +69,17 @@ export const TUNING = {
     assistMinCos: 0.984807753,
     degreeCos: 0.9998476951563913,
     degreeSin: 0.01745240643728351,
+  },
+  /** Being pulled at a moving point: a hooked body or a vortex. */
+  pull: {
+    /** Above this the pull may only cost `fastKeep` per tick; below it, it brakes normally. */
+    brakeSpeed: 600,
+    /** 0.5 per second. */
+    fastKeep: 0.988514,
+    centreDistance: 46,
+    /** Pull fades in over this distance past centreDistance so resting there doesn't jitter. */
+    softness: 30,
+    centreKeep: 0.88,
   },
   weapon: {
     /** A tap this long before a weapon is ready still fires it. */
@@ -139,5 +148,9 @@ export const TUNING = {
   chain: {
     groundTicks: 24,
     hangTicks: 90,
+    /** Hooked and drifting slower than this counts as hanging: air time pauses. */
+    hangSpeed: 200,
+    /** Hanging jitters, so it is judged on velocity averaged over about 1 / (1 - this) ticks. */
+    driftKeep: 0.92,
   },
 } as const;

@@ -14,16 +14,15 @@ function peak(input: InputAt): number {
 }
 
 describe('running and jumping', () => {
-  it('runs at 500 and lets extra ground speed fade gently with a direction held', () => {
+  it('runs at 500 and never loses extra speed while holding the direction of travel', () => {
     const world = settled(flatRoom());
     run(world, 30, () => ({ moveX: 1 }));
     expect(world.player.velocity.x).toBeCloseTo(500);
     launch(world, { x: 1200, y: 0 });
-    run(world, 15, () => ({ moveX: 1 }));
-    expect(world.player.velocity.x).toBeGreaterThan(900);
-    run(world, 300, () => ({ moveX: 1 }));
-    expect(world.player.velocity.x).toBeLessThan(510);
-    expect(world.player.velocity.x).toBeGreaterThanOrEqual(500);
+    run(world, 60, () => ({ moveX: 1 }));
+    expect(world.player.velocity.x).toBe(1200);
+    run(world, 30);
+    expect(world.player.velocity.x).toBe(0);
   });
 
   it('has one ground jump and one air jump', () => {
@@ -131,19 +130,19 @@ describe('air control', () => {
     return world;
   };
 
-  it('accelerates to 300 and no further', () => {
+  it('accelerates to 250 and no further', () => {
     const world = airborne(0);
     run(world, 30, () => ({ moveX: 1 }));
-    expect(world.player.velocity.x).toBeCloseTo(300);
+    expect(world.player.velocity.x).toBeCloseTo(250);
   });
 
   it('never removes speed in the held direction', () => {
     const world = airborne(1400);
     run(world, 60, () => ({ moveX: 1 }));
     expect(world.player.velocity.x).toBe(1400);
-    const partial = airborne(250);
+    const partial = airborne(200);
     run(partial, 30, () => ({ moveX: 0.3 }));
-    expect(partial.player.velocity.x).toBe(250);
+    expect(partial.player.velocity.x).toBe(200);
   });
 
   it('brakes when holding the other way', () => {
@@ -152,13 +151,21 @@ describe('air control', () => {
     expect(world.player.velocity.x).toBeLessThan(200);
   });
 
-  it('almost keeps fast speed and settles slow speed with nothing held', () => {
+  it('loses speed to friction at any speed with nothing held', () => {
+    for (const pace of [250, 1000, 2000]) {
+      const world = airborne(pace);
+      run(world, 30);
+      expect(world.player.velocity.x / pace).toBeCloseTo(0.95 ** 25, 5);
+    }
+  });
+
+  it('the looseAir switch brings back the slippery variant', () => {
     const fast = airborne(1000);
-    run(fast, 60);
+    run(fast, 60, () => ({ looseAir: true }));
     expect(fast.player.velocity.x).toBeGreaterThan(770);
-    const slow = airborne(250);
-    run(slow, 60);
-    expect(slow.player.velocity.x).toBeLessThan(25);
+    const slow = airborne(0);
+    run(slow, 60, () => ({ looseAir: true, moveX: 1 }));
+    expect(slow.player.velocity.x).toBeCloseTo(300);
   });
 
   it('caps falling at 1800 and total speed at 2400', () => {
@@ -179,75 +186,23 @@ describe('terrain hook', () => {
     const events = run(world, 60, () => ({ hook: true, aim: UP }));
     expect(count(events, 'hook-launch')).toBe(1);
     expect(count(events, 'hook-miss')).toBe(1);
-    expect(world.player.hook.phase).toBe('idle');
+    expect(world.player.hook.phase).toBe('retracting');
+    expect(count(run(world, 4, (tick) => ({ hook: tick > 0, aim: UP })), 'hook-launch')).toBe(1);
   });
 
-  it('builds speed to 900, never past it', () => {
-    const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1200 }, blocks: [ceiling] }));
-    let top = 0;
-    run(world, 60, (_, current) => {
-      top = Math.max(top, speed(current.player));
-      return { hook: true, aim: { x: 1, y: -2 } };
+  it.each([[375, 1], [385, 0]])('a ceiling %i px away is hooked %i times', (away, expected) => {
+    const world = new World(flatRoom({ playerSpawn: { x: 0, y: 800 + away }, blocks: [ceiling] }));
+    launch(world, { x: 0, y: 0 });
+    // Held up against gravity, so only the hook's own reach matters.
+    const events = run(world, 10, (_, current) => {
+      launch(current, { x: 0, y: -1250 / 60 }, { x: 0, y: 800 + away });
+      return { hook: true, aim: UP };
     });
-    expect(top).toBeGreaterThan(850);
-    // Gravity may add a little between pulls.
-    expect(top).toBeLessThan(925);
-  });
-
-  it('turns a 1500 px/s player without killing their speed', () => {
-    const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1200 }, blocks: [ceiling] }));
-    launch(world, { x: 1500, y: 0 });
-    let turned = -1;
-    let turnedSpeed = 0;
-    run(world, 45, (tick, current) => {
-      const { velocity } = current.player;
-      if (turned < 0 && Math.abs(velocity.y) > Math.abs(velocity.x)) {
-        turned = tick;
-        turnedSpeed = speed(current.player);
-      }
-      return { hook: true, aim: { x: 1, y: -2 } };
-    });
-    expect(turned).toBeGreaterThan(0);
-    expect(turned).toBeLessThan(35);
-    expect(turnedSpeed).toBeGreaterThan(1200);
-  });
-
-  it('costs at most about half the speed per second even when pulling straight back', () => {
-    const wall = { x: -100, y: -2000, width: 100, height: 4000 };
-    const world = new World(flatRoom({ playerSpawn: { x: 60, y: 0 }, blocks: [wall] }));
-    run(world, 4, () => ({ hook: true, aim: { x: -1, y: 0 } }));
-    expect(world.player.hook.phase).toBe('attached');
-    launch(world, { x: 1500, y: 0 }, { x: 60, y: world.player.position.y });
-    run(world, 30, () => ({ hook: true, aim: { x: -1, y: 0 } }));
-    expect(speed(world.player)).toBeGreaterThan(1500 * 0.68);
-  });
-
-  it('lets a slow player hang still', () => {
-    const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1100 }, blocks: [ceiling] }));
-    run(world, 240, () => ({ hook: true, aim: { x: 0.3, y: -1 } }));
-    expect(world.player.hook.phase).toBe('attached');
-    expect(speed(world.player)).toBeLessThan(20);
-    expect(gap(world.player.position, world.player.hook.position)).toBeLessThan(80);
-  });
-
-  it('never drifts out of range at any speed', () => {
-    for (const velocity of [{ x: 2400, y: 0 }, { x: 0, y: 2400 }, { x: 1700, y: 1690 }]) {
-      const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1200 }, blocks: [ceiling] }));
-      let farthest = 0;
-      run(world, 8, () => ({ hook: true, aim: UP }));
-      launch(world, velocity);
-      run(world, 300, (_, current) => {
-        const { hook, position } = current.player;
-        expect(hook.phase).toBe('attached');
-        farthest = Math.max(farthest, gap(position, hook.position));
-        return { hook: true, aim: UP };
-      });
-      expect(farthest).toBeLessThanOrEqual(520.001);
-    }
+    expect(count(events, 'hook-attach')).toBe(expected);
   });
 
   it('aim assist bends up to 10 degrees to terrain, and only for controllers', () => {
-    const post = { x: 380, y: 900, width: 64, height: 64 };
+    const post = { x: 280, y: 900, width: 64, height: 64 };
     const hits = (degrees: number, aimAssist: boolean): number => {
       const angle = degrees * Math.PI / 180;
       const world = new World(flatRoom({ playerSpawn: { x: 0, y: 932 }, blocks: [post] }));

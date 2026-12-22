@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RectCollisionWorld } from '@hookblast/physics';
 import { MOMENTUM_ROOM } from './room';
-import { gap, insideSolid, run } from './test-support';
+import { gap, insideSolid, run, UP } from './test-support';
 import { TUNING } from './tuning';
 import { World } from './world';
 
@@ -48,20 +48,49 @@ describe('momentum room', () => {
   });
 
   it('always has something to hook above the player', () => {
-    const world = new RectCollisionWorld(room.solids);
+    // A preview goes through the same code as a launch, so this is what a player can really hook.
     const bare: string[] = [];
-    for (let x = 96; x < 3520; x += 64) {
-      for (let y = 96; y < 1792; y += 64) {
+    const world = new World({ ...room, droneSpawns: [], bruiserSpawns: [], crateSpawns: [] });
+    for (let x = 80; x < 3520; x += 32) {
+      for (let y = 80; y < 1792; y += 32) {
         if (insideSolid(room, { x, y }, 14)) continue;
+        world.player.position = { x, y };
         let reachable = false;
-        for (let degrees = 10; degrees <= 170 && !reachable; degrees += 5) {
+        for (let degrees = 15; degrees <= 165 && !reachable; degrees += 5) {
           const angle = degrees * Math.PI / 180;
-          reachable = world.castSegment({ x, y }, { x: x + Math.cos(angle) * 520, y: y - Math.sin(angle) * 520 }) !== undefined;
+          reachable = world.previewHook({ x: Math.cos(angle), y: -Math.sin(angle) }, false) !== undefined;
         }
         if (!reachable) bare.push(`${x},${y}`);
       }
     }
     expect(bare).toEqual([]);
+  });
+
+  it.each([1, -1])('can be crossed over the pit on the hook alone (direction %i)', (heading) => {
+    const world = new World({ ...room, droneSpawns: [], bruiserSpawns: [], crateSpawns: [] });
+    world.player.position = { x: 1792 - heading * 640, y: 1300 };
+    world.player.velocity = { x: heading * 300, y: -300 };
+    let aim = UP;
+    let hook = false;
+    let landed = false;
+    let ticks = 0;
+    while ((world.player.position.x - 1792) * heading < 560 && ticks < 300) {
+      const { hook: { phase, position: anchor }, position, velocity } = world.player;
+      if (hook && (phase === 'retracting' || (phase === 'attached' && (position.x - anchor.x) * heading > 0))) hook = false;
+      else if (!hook && velocity.y > -150) {
+        const next = [50, 40, 60, 30, 70, 80]
+          .map((degrees) => degrees * Math.PI / 180)
+          .map((angle) => ({ x: heading * Math.cos(angle), y: -Math.sin(angle) }))
+          .find((ray) => world.previewHook(ray, false));
+        hook = next !== undefined;
+        aim = next ?? aim;
+      }
+      run(world, 1, () => ({ moveX: heading, hook, aim }));
+      landed ||= world.player.grounded;
+      ticks += 1;
+    }
+    expect(ticks).toBeLessThan(150);
+    expect(landed).toBe(false);
   });
 
   it('has a pit you can fall into and come back from', () => {
