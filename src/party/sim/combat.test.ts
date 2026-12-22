@@ -104,6 +104,19 @@ describe('knockouts', () => {
     expect(creditFor(round, victim)).toBeUndefined();
   });
 
+  it('says the floor did it when a blast broke it, unless the push alone would have', () => {
+    const round = room([vec(200, 606), vec(300, 606), vec(400, 606)]);
+    const [victim] = round.players;
+    const push = (by: number, strength: number, how: 'blast' | 'floor') => ({ by, strength, how, tick: round.tick });
+    victim.influences = [push(1, 900, 'blast'), push(1, 620, 'floor')];
+    expect(creditFor(round, victim)).toEqual({ by: 1, how: 'floor' });
+    victim.influences = [push(1, 1600, 'blast'), push(1, 620, 'floor')];
+    expect(creditFor(round, victim)).toEqual({ by: 1, how: 'blast' });
+    // Somebody else's hole changes nothing.
+    victim.influences = [push(1, 900, 'blast'), push(2, 620, 'floor')];
+    expect(creditFor(round, victim)).toEqual({ by: 1, how: 'blast' });
+  });
+
   it('forgets pushes once the victim has stood for half a second', () => {
     const round = room([vec(200, 606), vec(300, 606)]);
     run(round, 6, [right]);

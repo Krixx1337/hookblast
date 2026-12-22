@@ -9,6 +9,8 @@ import {
 } from './tuning';
 import type { Seat, Shot, WeaponId } from './types';
 
+/** A push this strong throws somebody off a floor, hole or no hole. */
+const LAUNCH = 1500;
 /** How long a push can earn a knockout. */
 const CREDIT_TICKS = 240;
 
@@ -31,7 +33,12 @@ export function creditFor(round: State, victim: Body): { by: Seat; how: Influenc
   const weight = ({ strength, tick }: Influence) => strength * (1 - (round.tick - tick) / (CREDIT_TICKS * 1.5));
   // On a dead heat the later one wins; two on the same tick stay in the order they landed.
   const [best] = [...victim.influences].sort((a, b) => weight(b) - weight(a) || b.tick - a.tick);
-  return best && { by: best.by, how: best.how };
+  if (!best) return undefined;
+  const theirs = victim.influences.filter(({ by }) => by === best.by);
+  const strongest = Math.max(...theirs.filter(({ how }) => how === 'blast').map(({ strength }) => strength));
+  // The blast that breaks your floor also pushes you. Unless it threw you off anyway, the hole got you.
+  const dropped = best.how === 'blast' && strongest < LAUNCH && theirs.some(({ how }) => how === 'floor');
+  return { by: best.by, how: dropped ? 'floor' : best.how };
 }
 
 /** The speed and wobble one full-strength hit adds. */
