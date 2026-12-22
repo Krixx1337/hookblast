@@ -216,7 +216,7 @@ export class Bodies extends Container {
   private retire(id: number, { view }: Entry): void {
     this.active.delete(id);
     if (view instanceof WardenView) {
-      view.destroy();
+      view.destroy({ children: true });
       return;
     }
     view.visible = false;

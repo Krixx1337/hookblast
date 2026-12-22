@@ -18,7 +18,7 @@ function weaponSvg(id: WeaponId): string {
 }
 
 function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function formatHintText(raw: string, settings: Readonly<Settings>, device: 'keyboard' | 'gamepad', padStyle: PadStyle): string {
@@ -139,6 +139,11 @@ export class Hud {
 
   show(visible: boolean): void {
     this.root.hidden = !visible;
+  }
+
+  invalidateBindings(): void {
+    this.lastWeaponsKey = '';
+    this.lastHintText = '';
   }
 
   resetLevel(): void {

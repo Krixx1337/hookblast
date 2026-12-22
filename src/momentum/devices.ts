@@ -139,7 +139,10 @@ export function bindKeyboardMouse(options: DeviceOptions): MouseCapture & { resu
   document.addEventListener('pointerlockchange', () => {
     // Capture hides the real cursor, and leaving it doesn't say where the cursor is.
     keyboard.clearCursor();
-    if (captured()) return;
+    if (captured()) {
+      if (!playing()) capture.release();
+      return;
+    }
     const expected = releasing;
     releasing = false;
     // Browsers keep the Escape press that ends capture to themselves.

@@ -70,6 +70,7 @@ export class App {
   private screenHandle?: ScreenHandle;
   private lastFrameTime?: number;
   private escapeMusicStarted = false;
+  private captureToken = 0;
 
   static async start(host: HTMLElement): Promise<App> {
     const renderer = await GameRenderer.create(host);
@@ -152,28 +153,35 @@ export class App {
       this.applyStyle();
       this.rerenderCurrentScreen();
     },
-    updateSetting: (key, value) => {
+    updateSetting: (key, value, rerender = true) => {
       this.settings = { ...this.settings, [key]: value };
       this.saveSettings();
       this.applySettings();
-      this.rerenderCurrentScreen(`[data-range="${String(key)}"], [data-toggle="${String(key)}"], [data-cycle="${String(key)}"]`);
+      if (rerender) {
+        this.rerenderCurrentScreen(`[data-range="${String(key)}"], [data-toggle="${String(key)}"], [data-cycle="${String(key)}"]`);
+      }
     },
     rebindKey: (action, buttonEl) => {
+      const token = ++this.captureToken;
       const target = buttonEl.querySelector('.hb-bind-keys');
       if (target) target.innerHTML = '<span class="hb-listening">PRESS KEY OR CLICK…</span>';
       void this.nav.captureKey().then((code) => {
+        if (token !== this.captureToken) return;
         if (code) {
           this.settings = { ...this.settings, keys: rebind(this.settings.keys, action, code) };
           this.saveSettings();
+          this.applySettings();
           this.audio.playUi('buy');
         }
         this.rerenderCurrentScreen(`[data-bind-key="${action}"]`);
       });
     },
     rebindPad: (action, buttonEl) => {
+      const token = ++this.captureToken;
       const target = buttonEl.querySelector('.hb-bind-keys');
       if (target) target.innerHTML = '<span class="hb-listening">PRESS PAD BUTTON…</span>';
       void this.nav.capturePad(readPads()).then((button) => {
+        if (token !== this.captureToken) return;
         if (button !== undefined) {
           this.settings = { ...this.settings, pad: rebind(this.settings.pad, action, button) };
           this.saveSettings();
@@ -280,6 +288,7 @@ export class App {
 
   private showScreen(screen: ScreenId, focusSelector?: string, skipDraftCountUp = false): void {
     const prevScreen = this.screen;
+    this.captureToken += 1;
     this.screen = screen;
     this.screenHandle = undefined;
     this.uiRoot.innerHTML = '';
@@ -350,7 +359,16 @@ export class App {
 
   private rerenderCurrentScreen(focusSelector?: string): void {
     if (this.screen === 'playing') return;
+    const prevScrolls = [...this.uiRoot.querySelectorAll<HTMLElement>('.hb-scroll')].map((el) => el.scrollTop);
     this.showScreen(this.screen, focusSelector);
+    if (prevScrolls.length > 0) {
+      this.uiRoot.querySelectorAll<HTMLElement>('.hb-scroll').forEach((el, i) => {
+        if (i < prevScrolls.length) el.scrollTop = prevScrolls[i];
+      });
+    }
+    if (focusSelector) {
+      this.uiRoot.querySelector<HTMLElement>(focusSelector)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
   }
 
   private screenContext(): ScreenContext {
@@ -377,6 +395,7 @@ export class App {
     this.renderer.setQuality({ shake: s.shake, flashes: s.flashes, reducedMotion });
     this.host.classList.toggle('is-reduced-motion', reducedMotion);
     this.hud.setScale(s.hudScale);
+    this.hud.invalidateBindings();
     this.hub.padConfig.bindings = s.pad;
     this.hub.padConfig.aimDeadzone = s.aimDeadzone;
     this.hub.padConfig.aimAssist = s.aimAssist;

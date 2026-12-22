@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type DestroyOptions } from 'pixi.js';
 import type { Body } from '@hookblast/momentum';
 import { CREAM, INK, RED, WHITE } from '../palette';
 import type { BodyFrame } from './bodies';
@@ -82,6 +82,15 @@ export class WardenView extends Container {
       this.backArm, ...this.legs, this.torso, this.heart, this.cracks, this.head, this.face, ...this.pauldrons, this.frontArm, this.flashView,
     );
     this.addChild(this.figure);
+  }
+
+  override destroy(options?: DestroyOptions): void {
+    const opts: DestroyOptions = options === undefined
+      ? { children: true }
+      : typeof options === 'boolean'
+        ? options
+        : { children: true, ...options };
+    super.destroy(opts);
   }
 
   hit(amount: number): void { this.flash = Math.max(this.flash, amount); }

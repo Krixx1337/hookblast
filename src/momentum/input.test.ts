@@ -127,11 +127,14 @@ describe('InputHub', () => {
     expect(hub.nextTick('grenade')).toMatchObject({ jump: true, aimAssist: false });
   });
 
-  it('says whether the controller that vanished was in use', () => {
+  it('says whether the controller that vanished was in use and falls back to keyboard', () => {
     const hub = new InputHub();
     hub.updatePads([pad(undefined, { 0: 1 })], 0);
+    expect(hub.active.kind).toBe('gamepad');
     expect(hub.removePad(1)).toBe(false);
+    expect(hub.active.kind).toBe('gamepad');
     expect(hub.removePad(0)).toBe(true);
+    expect(hub.active).toBe(hub.keyboard);
   });
 
   it('lets the latest direction key win', () => {

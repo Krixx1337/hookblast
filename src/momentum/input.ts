@@ -404,7 +404,9 @@ export class InputHub {
     const source = this.pads.get(index);
     source?.releaseAll();
     this.pads.delete(index);
-    return source !== undefined && source === this.active;
+    const wasActive = source !== undefined && source === this.active;
+    if (wasActive) this.active = this.keyboard;
+    return wasActive;
   }
 
   private sourceOf(index: number): GamepadSource {

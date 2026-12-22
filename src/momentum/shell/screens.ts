@@ -32,7 +32,7 @@ export interface ScreenActions {
   restartRun(): void;
   quitToTitle(): void;
   updateLoadout(picks: Partial<Profile['loadout']>): void;
-  updateSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
+  updateSetting<K extends keyof Settings>(key: K, value: Settings[K], rerender?: boolean): void;
   rebindKey(action: KeyAction, buttonEl: HTMLElement): void;
   rebindPad(action: PadAction, buttonEl: HTMLElement): void;
   resetControls(tab: ControlsTab): void;
@@ -238,14 +238,14 @@ export function renderSetup(ctx: ScreenContext, actions: ScreenActions): HTMLEle
     btn.addEventListener('click', () => actions.openSetup(btn.dataset.tab as GameMode));
   });
   el.querySelectorAll<HTMLElement>('[data-heat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      actions.playUi('click');
+    btn.addEventListener('click', (e) => {
+      if (e.isTrusted) actions.playUi('click');
       actions.updateLoadout({ heat: Number(btn.dataset.heat) });
     });
   });
   el.querySelectorAll<HTMLElement>('[data-weapon]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      actions.playUi('click');
+    btn.addEventListener('click', (e) => {
+      if (e.isTrusted) actions.playUi('click');
       actions.updateLoadout({ weapon: btn.dataset.weapon as WeaponId });
     });
   });
@@ -268,7 +268,7 @@ export function renderCollection(ctx: ScreenContext, actions: ScreenActions): HT
         const count = Math.min(u.goal, Math.floor(u.count(ctx.profile)));
         const pct = Math.round(u.progress(ctx.profile) * 100);
         return `
-          <div class="hb-card ${done ? 'is-done' : ''}">
+          <div class="hb-card ${done ? 'is-done' : ''}" data-nav tabindex="0">
             <div class="hb-card-head">
               <strong>${esc(u.name)}</strong>
               <span class="hb-badge">${done ? 'UNLOCKED' : `${count}/${u.goal}`}</span>
@@ -286,7 +286,7 @@ export function renderCollection(ctx: ScreenContext, actions: ScreenActions): HT
         const isSeen = seen.has(r.id);
         const isUnlocked = own.relics.includes(r.id);
         return `
-          <div class="hb-card is-${r.rarity} ${isSeen ? '' : 'is-unseen'}">
+          <div class="hb-card is-${r.rarity} ${isSeen ? '' : 'is-unseen'}" data-nav tabindex="0">
             <div class="hb-card-head">
               <strong>${isSeen ? esc(r.name) : '???'}</strong>
               <span class="hb-badge">${r.cursed ? 'CURSED · ' : ''}${r.rarity.toUpperCase()}</span>
@@ -305,7 +305,7 @@ export function renderCollection(ctx: ScreenContext, actions: ScreenActions): HT
             const unlocked = own.colors.some((o) => o.id === c.id);
             const selected = ctx.profile.loadout.color === c.id;
             const req = UNLOCKS.find((u) => u.reward.color === c.id);
-            return `<button class="hb-swatch-btn ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-nav data-color="${c.id}" ${!unlocked ? 'disabled' : ''} title="${unlocked ? c.name : `Unlock: ${req?.how ?? 'Locked'}`}">
+            return `<button class="hb-swatch-btn ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-nav data-color="${c.id}" ${!unlocked ? 'disabled' : ''} title="${esc(unlocked ? c.name : `Unlock: ${req?.how ?? 'Locked'}`)}">
               <span class="hb-swatch" style="background:${hexColor(c.color)}"></span>
               <span>${unlocked ? esc(c.name) : `🔒 ${esc(c.name)}`}</span>
             </button>`;
@@ -322,7 +322,7 @@ export function renderCollection(ctx: ScreenContext, actions: ScreenActions): HT
             const grad = t.colors.length > 0
               ? `linear-gradient(90deg, ${t.colors.map(hexColor).join(', ')})`
               : hexColor(PLAYER_COLORS.find((c) => c.id === ctx.profile.loadout.color)?.color ?? 0x35e0ff);
-            return `<button class="hb-swatch-btn ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-nav data-trail="${t.id}" ${!unlocked ? 'disabled' : ''} title="${unlocked ? t.name : `Unlock: ${req?.how ?? 'Locked'}`}">
+            return `<button class="hb-swatch-btn ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-nav data-trail="${t.id}" ${!unlocked ? 'disabled' : ''} title="${esc(unlocked ? t.name : `Unlock: ${req?.how ?? 'Locked'}`)}">
               <span class="hb-swatch hb-swatch-wide" style="background:${grad}"></span>
               <span>${unlocked ? esc(t.name) : `🔒 ${esc(t.name)}`}</span>
             </button>`;
@@ -353,14 +353,14 @@ export function renderCollection(ctx: ScreenContext, actions: ScreenActions): HT
     btn.addEventListener('click', () => actions.setCollectionTab(btn.dataset.tab as CollectionTab));
   });
   el.querySelectorAll<HTMLElement>('[data-color]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      actions.playUi('click');
+    btn.addEventListener('click', (e) => {
+      if (e.isTrusted) actions.playUi('click');
       actions.updateLoadout({ color: btn.dataset.color! });
     });
   });
   el.querySelectorAll<HTMLElement>('[data-trail]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      actions.playUi('click');
+    btn.addEventListener('click', (e) => {
+      if (e.isTrusted) actions.playUi('click');
       actions.updateLoadout({ trail: btn.dataset.trail! });
     });
   });
@@ -389,6 +389,15 @@ export function renderSettings(ctx: ScreenContext, actions: ScreenActions): HTML
   };
 
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const formatters: Record<RangeSetting, (v: number) => string> = {
+    master: pct,
+    music: pct,
+    effects: pct,
+    shake: pct,
+    hudScale: pct,
+    mouseSensitivity: (v) => `${v.toFixed(1)}×`,
+    aimDeadzone: pct,
+  };
 
   el.innerHTML = `
     <div class="hb-paper">
@@ -426,16 +435,23 @@ export function renderSettings(ctx: ScreenContext, actions: ScreenActions): HTML
 
   el.querySelectorAll<HTMLElement>('[data-range]').forEach((row) => {
     const key = row.dataset.range as RangeSetting;
-    const [, , step] = RANGES[key];
+    const [min, max, step] = RANGES[key];
     const input = row.querySelector<HTMLInputElement>('input')!;
+    const fill = row.querySelector<HTMLElement>('.hb-slider-bar > div');
+    const valEl = row.querySelector<HTMLElement>(`[data-val="${key}"]`);
+    let current = ctx.settings[key];
     const apply = (raw: number) => {
       const next = clampSetting(key, raw);
-      actions.updateSetting(key, next);
+      current = next;
+      input.value = String(next);
+      if (fill) fill.style.width = `${Math.round(((next - min) / (max - min)) * 100)}%`;
+      if (valEl) valEl.textContent = formatters[key](next);
+      actions.updateSetting(key, next, false);
     };
     input.addEventListener('input', () => apply(Number(input.value)));
     row.addEventListener('nav-step', (e) => {
       const dir = (e as CustomEvent<number>).detail;
-      apply(ctx.settings[key] + dir * step);
+      apply(current + dir * step);
     });
   });
 
