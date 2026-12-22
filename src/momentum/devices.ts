@@ -43,6 +43,9 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
     if (event.code === 'KeyR') {
       hub.useKeyboard(seconds());
       hub.requestRestart();
+    } else if (event.code === 'KeyT') {
+      hub.useKeyboard(seconds());
+      hub.requestAirToggle();
     } else if (slot >= 0 || event.code === 'KeyQ') {
       hub.useKeyboard(seconds());
       if (slot >= 0) hub.pickSlot(slot);

@@ -20,7 +20,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
 .room-speed-track { position: relative; height: 8px; margin-top: 6px; background: rgb(255 255 255 / 0.18); }
 .room-speed-bar { height: 100%; background: #fff; transform-origin: left; }
 .room-speed-bar.is-slamming { background: #2ff3ff; }
-.room-speed-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #2ff3ff; }
+.room-speed-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #2ff3ff; }.room-air { display: inline-block; margin-top: 8px; padding: 1px 6px; margin-left: -6px; border-radius: 4px; font-size: 12px; }
+.room-air.is-changed { animation: room-changed 1.4s ease-out; }
+@keyframes room-changed { 0%, 50% { background: #fff; color: #140a2e; } 100% { background: transparent; color: #fff; } }
+
 .room-weapons { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 .room-weapon {
   position: relative; width: 84px; height: 62px; overflow: hidden; border-radius: 8px; background: #140a2e;

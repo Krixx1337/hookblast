@@ -64,6 +64,9 @@ export class PlaytestRecorder {
     this.records = load(storage);
   }
 
+  /** False once the player has been idle for a while. */
+  get playing(): boolean { return this.idle < IDLE_SECONDS; }
+
   get bestChain(): number {
     return Math.max(this.records.keyboard.bestChain, this.records.gamepad.bestChain);
   }
@@ -71,7 +74,7 @@ export class PlaytestRecorder {
   tick(world: RoomWorld, events: readonly RoomEvent[], device: DeviceKind, busy: boolean, dt: number): void {
     const record = this.records[device];
     this.idle = busy ? 0 : this.idle + dt;
-    if (this.idle < IDLE_SECONDS) record.seconds += dt;
+    if (this.playing) record.seconds += dt;
     record.longestAirTime = Math.max(record.longestAirTime, world.player.airTime);
     this.sinceFired += dt;
     for (const event of events) {

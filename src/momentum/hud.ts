@@ -1,15 +1,16 @@
 import { TUNING, WEAPONS, type RoomWorld } from '@hookblast/momentum';
+import { AIR_MODES, type AirModeId, type AirStats } from './airMode';
 import type { DeviceKind } from './input';
 import type { DeviceStats, PlaytestStats } from './playtest';
 import { weaponLook } from './weapons';
 
 const CONTROLS: Record<DeviceKind, readonly (readonly [key: string, action: string])[]> = {
   keyboard: [
-    ['A D', 'move'], ['Space', 'jump'], ['Left click', 'fire, hold to keep firing'], ['Right click', 'hook, let go to throw'], [`1-${WEAPONS.length} / wheel`, 'weapon'], ['Q', 'last weapon'], ['R', 'restart'],
+    ['A D', 'move'], ['Space', 'jump'], ['Left click', 'fire, hold to keep firing'], ['Right click', 'hook, let go to throw'], [`1-${WEAPONS.length} / wheel`, 'weapon'], ['Q', 'last weapon'], ['T', 'air mode'], ['R', 'restart'],
   ],
   gamepad: [
     ['Left stick', 'move'], ['Right stick', 'aim'], ['LB / A', 'jump'], ['RT', 'fire, hold to keep firing'],
-    ['LT', 'hook, let go to throw'], ['RB / D-pad', 'weapon'], ['Y', 'last weapon'], ['Start', 'restart'],
+    ['LT', 'hook, let go to throw'], ['RB / D-pad', 'weapon'], ['Y', 'last weapon'], ['View', 'air mode'], ['Start', 'restart'],
   ],
 };
 
@@ -43,6 +44,7 @@ export class RoomHud {
   private readonly best: HTMLElement;
   private readonly speed: HTMLElement;
   private readonly speedBar: HTMLElement;
+  private readonly air: HTMLElement;
   private readonly weaponBar: HTMLElement;
   private readonly weapons: { slot: HTMLElement; fill: HTMLElement }[];
   private readonly controls: HTMLElement;
@@ -66,6 +68,7 @@ export class RoomHud {
     this.speedBar = element(track, 'room-speed-bar');
     // The mark is where touching a drone starts to kill it.
     element(track, 'room-speed-mark').style.left = `${(TUNING.slam.playerSpeed / TUNING.player.maxSpeed) * 100}%`;
+    this.air = element(speedBox, 'room-air');
     this.weaponBar = element(root, 'room-weapons');
     this.weapons = WEAPONS.map(({ id, name }, index) => {
       const slot = element(this.weaponBar, 'room-weapon');
@@ -82,6 +85,12 @@ export class RoomHud {
     this.panel.hidden = true;
   }
 
+  setAir(label: string): void {
+    // The first label is just the starting state.
+    if (this.air.textContent) replay(this.air, 'is-changed');
+    setText(this.air, label);
+  }
+
   /** Every weapon is ready at once. */
   flashWeapons(): void { replay(this.weaponBar, 'is-reloaded'); }
 
@@ -90,7 +99,7 @@ export class RoomHud {
     this.panelAge = Infinity;
   }
 
-  update(world: RoomWorld, bestChain: number, device: DeviceKind, unsupportedPad: boolean, stats: () => PlaytestStats, dt: number): void {
+  update(world: RoomWorld, bestChain: number, device: DeviceKind, unsupportedPad: boolean, stats: () => PlaytestStats & { air: AirStats }, dt: number): void {
     const { player } = world;
     const { chain } = world.stats;
     if (chain !== this.lastChain) {
@@ -137,7 +146,7 @@ export class RoomHud {
 const row = (label: string, keyboard: string | number, gamepad: string | number): string =>
   label.padEnd(20) + String(keyboard).padStart(9) + String(gamepad).padStart(12);
 
-function describe({ keyboard, gamepad }: PlaytestStats): string {
+function describe({ keyboard, gamepad, air }: PlaytestStats & { air: AirStats }): string {
   const line = (label: string, pick: (stats: DeviceStats) => string | number) => row(label, pick(keyboard), pick(gamepad));
   return [
     row('', 'keyboard', 'controller'),
@@ -152,6 +161,9 @@ function describe({ keyboard, gamepad }: PlaytestStats): string {
     line('longest air (s)', (stats) => stats.longestAirTime.toFixed(1)),
     line('restarts', (stats) => stats.restarts),
     line('swaps per minute', (stats) => stats.swapsPerMinute.toFixed(1)),
+    '',
+    ...(Object.keys(AIR_MODES) as AirModeId[]).map((mode) =>
+      row(`min. air ${AIR_MODES[mode]}`, air[mode].keyboard.toFixed(1), air[mode].gamepad.toFixed(1))),
     '',
     'shots / kills after',
     ...WEAPONS.map(({ id, name }) => line(name.toLowerCase(), ({ weapons }) => `${weapons[id].shots} / ${weapons[id].kills}`)),

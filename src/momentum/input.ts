@@ -186,6 +186,7 @@ const WAKE_STICK_CHANGE = 0.2;
 /** A held stick or button this long without any change is a stuck one, not a player. */
 const STUCK_SECONDS = 5;
 const START_BUTTON = 9;
+const AIR_MODE_BUTTON = 8;
 const NEXT_WEAPON_BUTTON = 5;
 const LAST_WEAPON_BUTTON = 3;
 /** D-pad up, right, down, left: clockwise from slot 1. */
@@ -195,6 +196,7 @@ const SLOT_BUTTONS = [12, 15, 13, 14];
 export interface PadActions {
   activate(): void;
   restart(): void;
+  toggleAir(): void;
   nextWeapon(): void;
   swapBack(): void;
   pickSlot(slot: number): void;
@@ -232,6 +234,7 @@ export class GamepadSource extends InputSource {
     this.updateButton(pad, 6, this.hook, wake);
     this.updateButton(pad, 7, this.fire, wake);
     this.onPress(pad, START_BUTTON, wake, () => actions.restart());
+    this.onPress(pad, AIR_MODE_BUTTON, wake, () => actions.toggleAir());
     this.onPress(pad, NEXT_WEAPON_BUTTON, wake, () => actions.nextWeapon());
     this.onPress(pad, LAST_WEAPON_BUTTON, wake, () => actions.swapBack());
     SLOT_BUTTONS.forEach((button, slot) => this.onPress(pad, button, wake, () => actions.pickSlot(slot)));
@@ -304,6 +307,7 @@ export class InputHub {
   /** A pad with an unknown button layout is plugged in. */
   unsupportedPad = false;
   private restartRequested = false;
+  private airToggle = false;
   private readonly weapons = new WeaponSelector();
   /** The trigger the weapon choices were counted against. */
   private weaponTrigger: ButtonQueue = this.keyboard.fire;
@@ -349,6 +353,15 @@ export class InputHub {
     return true;
   }
 
+  /** Two presses in one frame cancel out. */
+  requestAirToggle(): void { this.airToggle = !this.airToggle; }
+
+  takeAirToggle(): boolean {
+    const requested = this.airToggle;
+    this.airToggle = false;
+    return requested;
+  }
+
   updatePads(pads: Iterable<(PadState & { readonly index: number; readonly connected: boolean }) | null>, now: number): void {
     this.unsupportedPad = false;
     for (const pad of pads) {
@@ -378,6 +391,7 @@ export class InputHub {
     target.update(pad, now, {
       activate: () => this.activate(target),
       restart: () => this.requestRestart(),
+      toggleAir: () => this.requestAirToggle(),
       nextWeapon: () => this.cycleWeapon(1),
       swapBack: () => this.swapBack(),
       pickSlot: (slot) => this.pickSlot(slot),
