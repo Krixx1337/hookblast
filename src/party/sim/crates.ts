@@ -1,0 +1,55 @@
+import { distance } from '@hookblast/physics';
+import { alive, emit, random, type State } from './state';
+import { supportOf, terrainOf } from './terrain';
+import { CRATE, DT, SIDE_MARGIN } from './tuning';
+import type { Crate } from './types';
+import { equip } from './weapons';
+
+const KINDS: Crate['weapon'][] = ['scatter', 'vortex'];
+
+export function stepCrates(round: State, spots: readonly number[]): void {
+  if (spots.length && round.tick >= round.nextCrate) {
+    round.nextCrate = round.tick + 400 + Math.floor(random(round) * 200);
+    if (round.crates.length < 2) drop(round, spots);
+  }
+  round.crates = round.crates.filter(crate => {
+    fall(round, crate);
+    const taker = alive(round)
+      .filter(player => distance(player.position, crate.position) < CRATE.reach)
+      .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
+    if (taker) {
+      equip(taker, crate.weapon);
+      emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon });
+      return false;
+    }
+    const { x, y } = crate.position;
+    if (y <= (round.water ?? Infinity) && x > -SIDE_MARGIN && x < 1280 + SIDE_MARGIN) return true;
+    emit(round, { type: 'crate', id: crate.id, action: 'lost', position: { ...crate.position } });
+    return false;
+  });
+}
+
+function drop(round: State, spots: readonly number[]): void {
+  // Mostly the other one than last time.
+  const weapon = random(round) < 0.75 && round.lastCrate
+    ? KINDS.find(kind => kind !== round.lastCrate)! : KINDS[Math.floor(random(round) * KINDS.length)];
+  round.lastCrate = weapon;
+  const crate: Crate = {
+    id: round.nextId++, weapon, falling: true,
+    position: { x: spots[Math.floor(random(round) * spots.length)], y: -CRATE.radius },
+  };
+  round.crates.push(crate);
+  emit(round, { type: 'crate', id: crate.id, action: 'drop', position: { ...crate.position } });
+}
+
+function fall(round: State, crate: Crate): void {
+  const half = { x: CRATE.radius, y: CRATE.radius };
+  const world = terrainOf(round).bodies;
+  // supportOf measures from a player's centre to their feet.
+  const feet = { x: crate.position.x, y: crate.position.y + CRATE.radius - 14 };
+  const carrier = supportOf(round, feet)?.velocity;
+  const moved = world.moveBox(crate.position, { x: carrier?.x ?? 0, y: CRATE.fallSpeed }, half, DT);
+  crate.position = moved.position;
+  if (crate.falling && moved.grounded) emit(round, { type: 'crate', id: crate.id, action: 'land', position: { ...crate.position } });
+  crate.falling = !moved.grounded;
+}

@@ -1,0 +1,80 @@
+import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
+import type { Driver, Player, Round, RoundEvent, Seat, Shot, WeaponId } from './types';
+
+/** Something a rival did that could end up knocking this player out. */
+export interface Influence {
+  by: Seat;
+  how: 'blast' | 'hook' | 'floor';
+  strength: number;
+  tick: number;
+}
+
+/** A player with the bookkeeping only the simulation needs. */
+export interface Body extends Player {
+  coyote: number;
+  jumpBuffer: number;
+  /** Ticks of weak air control left after being hit or flung. */
+  tumble: number;
+  /** The block this player's hook is stuck in. */
+  hookedTo?: number;
+  grabbedAt: number;
+  immuneUntil: number;
+  influences: Influence[];
+  /** Ticks spent standing on something. */
+  footing: number;
+  /** Falling towards the water because of someone else. */
+  danger: boolean;
+}
+
+/** A weight on a rope. Hits add spin; it settles back to its natural swing. */
+export interface Pendulum {
+  block: number;
+  length: number;
+  angle: number;
+  spin: number;
+  swing: number;
+  pushedBy?: { by: Seat; tick: number };
+}
+
+/** A Round as the simulation sees it. Plain data, so a clone plays on exactly like the original. */
+export interface State extends Round {
+  players: Body[];
+  random: number;
+  nextId: number;
+  nextCrate: number;
+  /** Where crates may fall, as x. */
+  crateSpots: number[];
+  lastCrate?: WeaponId;
+  pendulums: Pendulum[];
+  /** When each geyser entered its phase, and when it leaves. */
+  jets: { from: number; until: number }[];
+  /** Tick a broken block grows back, in the playground. */
+  regrow: { block: number; at: number }[];
+  rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; server: 0 | 1 };
+}
+
+export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
+  return {
+    ...createCharacterState(position), seat, driver, aim: vec(position.x < 640 ? 1 : -1, 0),
+    wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
+    coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, influences: [], footing: 0, danger: false,
+  };
+}
+
+export function emit(round: State, event: RoundEvent): void {
+  round.events.push(event);
+}
+
+export const alive = (round: State): Body[] => round.players.filter(player => !player.out);
+
+/** The next number in [0, 1) from the round's own generator (mulberry32). */
+export function random(round: { random: number }): number {
+  round.random = (round.random + 0x6d2b79f5) | 0;
+  let t = Math.imul(round.random ^ (round.random >>> 15), 1 | round.random);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export function addShot(round: State, kind: Shot['kind'], owner: Seat, position: Vec2, velocity: Vec2): void {
+  round.shots.push({ id: round.nextId++, kind, owner, position: { ...position }, velocity, age: 0 });
+}

@@ -1,0 +1,96 @@
+import { add, distance, length, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { influence } from './combat';
+import { stagger, type Sweep } from './motion';
+import { alive, emit, type Body, type State } from './state';
+import { terrainOf } from './terrain';
+import { DT, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
+
+/** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
+export function letGo(round: State, player: Body): void {
+  if (player.holding === undefined) return;
+  const victim = round.players[player.holding];
+  player.holding = undefined;
+  victim.heldBy = undefined;
+  victim.immuneUntil = round.tick + HOOK_IMMUNITY_TICKS;
+  const speed = length(victim.velocity);
+  stagger(victim, speed);
+  influence(round, victim, player.seat, 'hook', 250 + speed * 0.6);
+  emit(round, { type: 'fling', seat: player.seat, victim: victim.seat, speed });
+}
+
+/** End a hook from outside. The button must be pressed again to use it. */
+export function dropHook(round: State, player: Body): void {
+  letGo(round, player);
+  player.hookedTo = undefined;
+  if (player.hook.phase !== 'idle') player.hook.phase = 'retracting';
+}
+
+/** Undo every grab a player is part of, before they leave the arena. */
+export function detach(round: State, player: Body): void {
+  dropHook(round, player);
+  if (player.heldBy !== undefined) dropHook(round, round.players[player.heldBy]);
+}
+
+function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {
+  let best: Body | undefined;
+  let first = Infinity;
+  for (const rival of rivals) {
+    if (rival === player || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+    const still = { start: rival.position, end: rival.position };
+    const contact = movingCircleContact({ start: from, end: to }, still, HOOK_GRAB_RADIUS);
+    if (contact !== undefined && contact < first) [best, first] = [rival, contact];
+  }
+  if (!best || terrainOf(round).hooks.castSegment(from, add(from, scale(sub(to, from), first)))) return undefined;
+  return { player, victim: best, reach: distance(player.position, best.position) };
+}
+
+/** Teeworlds player hooks: the first rival the hook head passes is pulled in, and pulls back a little. */
+export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
+  // Two hooks on one rival in the same tick: the closer hooker gets them.
+  const rivals = round.setup.event === 'volley' ? [] : alive(round);
+  const grabs = sweeps.flatMap(sweep => grab(round, sweep, rivals) ?? []).sort((a, b) => a.reach - b.reach);
+  for (const { player, victim } of grabs) {
+    if (victim.heldBy !== undefined) continue;
+    player.holding = victim.seat;
+    player.hookedTo = undefined;
+    player.grabbedAt = round.tick;
+    player.hook.phase = 'attached';
+    victim.heldBy = player.seat;
+    emit(round, { type: 'grab', seat: player.seat, victim: victim.seat });
+  }
+  for (const { player } of sweeps) {
+    const { phase, position } = player.hook;
+    if (player.holding !== undefined || phase === 'flying') continue;
+    emit(round, { type: 'hook', seat: player.seat, action: phase === 'attached' ? 'attach' : 'miss', position: { ...position } });
+  }
+
+  const pulls: { body: Body; x: number; y: number }[] = [];
+  for (const player of round.players) {
+    if (player.holding === undefined) continue;
+    const victim = round.players[player.holding];
+    const rope = sub(player.position, victim.position);
+    const reach = length(rope);
+    if (player.hook.phase === 'idle') letGo(round, player);
+    else if (round.tick - player.grabbedAt >= HOLD_TICKS || reach > TUNING.hookLength + 60) {
+      dropHook(round, player);
+      emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...victim.position } });
+    } else {
+      player.hook.position = { ...victim.position };
+      if (reach <= TUNING.characterCollisionSize * 1.5) continue;
+      const direction = normalizeOrZero(rope);
+      const force = TUNING.hookDragAcceleration * Math.min(1, reach / 380) * DT;
+      pulls.push({ body: victim, ...scale(direction, force * 1.5) }, { body: player, ...scale(direction, force * -0.25) });
+    }
+  }
+  for (const { body, x, y } of pulls) {
+    body.velocity.x = pull(body.velocity.x, x);
+    body.velocity.y = pull(body.velocity.y, y);
+  }
+}
+
+/** The rope speeds a body up to drag speed, and never slows one that is already faster. */
+function pull(speed: number, change: number): number {
+  const limit = TUNING.hookDragSpeed;
+  if (change < 0) return speed < -limit ? speed : Math.max(-limit, speed + change);
+  return speed > limit ? speed : Math.min(limit, speed + change);
+}

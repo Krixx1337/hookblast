@@ -1,0 +1,199 @@
+import { vec } from '@hookblast/physics';
+import { describe, expect, it } from 'vitest';
+import { anchor, block, deck } from './arenas/arena';
+import { creditFor, hitPower } from './combat';
+import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
+import { aimAt, createRound, step } from '.';
+import { GRENADE } from './tuning';
+import type { State } from './state';
+
+const right = { ...shoot, aim: vec(1, -0.05) };
+
+describe('wobble', () => {
+  it('throws harder with each hit', () => {
+    const round = room([vec(200, 606), vec(300, 606)]);
+    const [, victim] = round.players;
+    const powers: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      victim.position = vec(300, 606);
+      victim.velocity = vec();
+      const hits = only(run(round, GRENADE.reload, [right]), 'hit').filter(hit => hit.seat === 1);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]).toMatchObject({ by: 0, weapon: 'grenade' });
+      expect(hits[0].wobble).toBe(victim.wobble);
+      powers.push(hits[0].power);
+    }
+    expect(powers[0]).toBeCloseTo(hitPower('grenade', 0));
+    for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(1000 * victim.wobble / 4);
+  });
+
+  it('moves a rival who steers against the hit, more so when wobbly', () => {
+    const [fresh, wobbly] = [0, 1].map(wobble => {
+      const round = room([vec(200, 606), vec(300, 606)]);
+      round.players[1].wobble = wobble;
+      run(round, 6, [right, idle]);
+      let furthest = 0;
+      for (let i = 0; i < 60; i++) {
+        run(round, 1, [idle, { ...idle, move: -1 }]);
+        furthest = Math.max(furthest, round.players[1].position.x - 300);
+      }
+      return furthest;
+    });
+    expect(fresh).toBeGreaterThan(90);
+    expect(wobbly).toBeGreaterThan(420);
+  });
+
+  it('lets the victim jump and hook right after a hit', () => {
+    const round = room([vec(200, 606), vec(300, 606)], [FLOOR, anchor(300, 350)]);
+    run(round, 6, [right]);
+    expect(round.players[1].tumble).toBeGreaterThan(0);
+    const events = run(round, 8, [idle, { ...idle, jump: true, hook: true, aim: vec(300 - round.players[1].position.x, 350 - round.players[1].position.y) }]);
+    expect(only(events, 'jump')).toHaveLength(1);
+    expect(round.players[1].hook.phase).toBe('attached');
+  });
+});
+
+/** Hits from a rival at the given distance until the victim, who recovers as best they can, is out. */
+function hitsToKnockOut(start: number, distance: number): number {
+  const round = room([vec(start - distance, 496), vec(start, 496), vec(200, 100)], [
+    block('solid', 136, 510, 1008), anchor(70, 330), anchor(370, 150), anchor(640, 120), anchor(910, 150), anchor(1210, 330),
+    block('solid', 150, 114, 100),
+  ]);
+  const [shooter, victim] = round.players;
+  let hits = 0;
+  while (!victim.out && hits < 30) {
+    shooter.position = vec(victim.position.x - distance, 496);
+    shooter.velocity = vec();
+    const { x, y } = victim.position;
+    const ready = victim.grounded && Math.abs(x - start) < 60;
+    if (ready) shooter.position = vec(x - distance, 496);
+    const lost = x < 136 || x > 1144;
+    const hold = [vec(70, 330), vec(370, 150), vec(640, 120), vec(910, 150), vec(1210, 330)]
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    const recover = {
+      ...idle, move: Math.sign(start - x), jump: lost && victim.velocity.y > 100 && !victim.previousJump,
+      hook: lost && victim.hook.phase !== 'retracting', aim: vec(hold.x - x, hold.y - y),
+    };
+    const events = run(round, 1, [{ ...right, fire: ready }, recover]);
+    hits += only(events, 'hit').filter(hit => hit.seat === 1).length;
+  }
+  return hits;
+}
+
+describe('knockouts', () => {
+  it.each([[640, 200], [800, 150], [900, 250]])('take 3 to 8 clean hits from x=%i at %i px', (start, distance) => {
+    const hits = hitsToKnockOut(start, distance);
+    expect(hits).toBeGreaterThanOrEqual(3);
+    expect(hits).toBeLessThanOrEqual(8);
+  });
+
+  it('credits the strongest recent push, then the later one', () => {
+    const round = room([vec(200, 606), vec(300, 606), vec(400, 606)]);
+    const [victim] = round.players;
+    const push = (by: number, strength: number, age: number) => ({ by, strength, tick: round.tick - age, how: 'blast' as const });
+    victim.influences = [push(1, 900, 30), push(2, 500, 5)];
+    expect(creditFor(round, victim)?.by).toBe(1);
+    victim.influences = [push(1, 900, 200), push(2, 600, 5)];
+    expect(creditFor(round, victim)?.by).toBe(2);
+    victim.influences = [push(1, 600, 5), push(2, 600, 5)];
+    expect(creditFor(round, victim)?.by).toBe(1);
+    victim.influences = [];
+    expect(creditFor(round, victim)).toBeUndefined();
+  });
+
+  it('forgets pushes once the victim has stood for half a second', () => {
+    const round = room([vec(200, 606), vec(300, 606)]);
+    run(round, 6, [right]);
+    expect(round.players[1].influences).toHaveLength(1);
+    run(round, 160);
+    expect(round.players[1].influences).toHaveLength(0);
+    round.players[1].position.y = 700;
+    expect(only(run(round, 1), 'splash')).toMatchObject([{ seat: 1, by: undefined, how: 'slip' }]);
+  });
+
+  it('credits whoever broke the floor under somebody', () => {
+    const round = room([vec(300, 496), vec(900, 496)], deck(136, 510, 1008));
+    // From below and to the side: too far to push, close enough to break.
+    round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(900, 640), velocity: vec(0, -1000), age: 0 });
+    const events = run(round, 90);
+    expect(only(events, 'break')).toHaveLength(1);
+    const [splash] = only(events, 'splash');
+    expect(splash).toMatchObject({ seat: 1, by: 0 });
+    expect(round).toMatchObject({ over: true, winners: [0] });
+  });
+
+  it('ties only those who fall on the same tick', () => {
+    const round = room([vec(300, 300), vec(500, 300), vec(700, 200), vec(900, 100)], []);
+    round.players.forEach(player => { player.velocity.y = 0; });
+    const events = run(round, 80);
+    expect(only(events, 'splash').map(({ seat }) => seat)).toEqual([0, 1, 2]);
+    expect(round.players.map(player => player.out?.place)).toEqual([3, 3, 2, undefined]);
+    expect(round.winners).toEqual([3]);
+
+    const tie = room([vec(300, 300), vec(500, 300)], []);
+    run(tie, 80);
+    expect(tie.winners).toEqual([0, 1]);
+    expect(tie.players.map(player => player.out?.place)).toEqual([1, 1]);
+  });
+
+  it('announces a save after a hit nearly drowned somebody', () => {
+    const round = room([vec(600, 496), vec(940, 590)], [block('solid', 136, 510, 640), block('solid', 1000, 560, 200)]);
+    round.players[1].velocity = vec(200, 100);
+    round.players[1].influences = [{ by: 0, how: 'blast', strength: 700, tick: round.tick }];
+    const right = { ...idle, move: 1 };
+    const events = [...run(round, 2, [idle, right]), ...run(round, 1, [idle, { ...right, jump: true }]), ...run(round, 100, [idle, right])];
+    expect(only(events, 'save')).toEqual([{ type: 'save', seat: 1 }]);
+  });
+});
+
+describe('floor', () => {
+  it('breaks brittle blocks under the shooter and starts whole again next round', () => {
+    const round = createRound(setup('dry', 'raft')) as State;
+    round.tick = round.startsAt;
+    const events = run(round, 2, [{ ...shoot, aim: vec(0, 1) }]);
+    const broken = round.blocks.filter(({ broken }) => broken).map(({ id }) => id);
+    expect(broken.length).toBeGreaterThan(0);
+    expect(only(events, 'break')[0].blocks).toEqual(broken);
+    expect(createRound(setup('dry', 'raft')).blocks.every(({ broken }) => !broken)).toBe(true);
+  });
+
+  it('grows back in the playground, but never around a player', () => {
+    const round = room([vec(630, 588)], [...deck(600, 602, 48), FLOOR], 'playground');
+    run(round, 2, [{ ...shoot, aim: vec(0, 1) }]);
+    expect(round.blocks[0].broken).toBe(true);
+    run(round, 400);
+    expect(round.blocks[0].broken).toBe(true);
+    run(round, 60, [{ ...idle, move: 1 }]);
+    expect(round.blocks[0].broken).toBe(false);
+  });
+});
+
+describe('ducks', () => {
+  it('shove survivors without wobble or broken floor', () => {
+    const round = room([vec(300, 496), vec(500, 496), vec(700, 700)], deck(136, 510, 1008));
+    run(round, 60);
+    const duck = round.players[2];
+    expect(duck.out?.place).toBe(3);
+    const events = run(round, 60, [idle, idle, { ...shoot, aim: aimAt(duck.position, vec(500, 496), 'balloon')! }]);
+    const hits = only(events, 'hit');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every(({ weapon, wobble, by }) => weapon === 'balloon' && wobble === 0 && by === 2)).toBe(true);
+    expect(only(events, 'break')).toHaveLength(0);
+  });
+});
+
+it('plays the same round again from the same seed and inputs, also after a clone', () => {
+  const inputs = (tick: number) => [0, 1, 2, 3].map(seat => ({
+    move: Math.sin(tick / 30 + seat), aim: vec(Math.cos(tick / 17 + seat), Math.sin(tick / 23 + seat)),
+    jump: tick % 40 < 4, fire: tick % 50 === seat, hook: tick % 90 > 50,
+  }));
+  const first = createRound(setup('dry', 'raft', 7));
+  let second = createRound(setup('dry', 'raft', 7));
+  for (let tick = 0; tick < 900; tick++) {
+    step(first, inputs(tick));
+    step(second, inputs(tick));
+    if (tick === 400) second = structuredClone(second);
+  }
+  expect(second).toEqual(first);
+  expect(createRound(setup('dry', 'raft', 8)).players.map(p => p.position)).not.toEqual(createRound(setup('dry', 'raft', 7)).players.map(p => p.position));
+});

@@ -1,0 +1,53 @@
+import { TEE_PHYSICS_TUNING, type PhysicsTuning } from '@hookblast/physics';
+
+/** Numbers that bots, renderer and sound may also need. This file imports nothing from the game. */
+
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+
+export const TUNING: Readonly<PhysicsTuning> = {
+  ...TEE_PHYSICS_TUNING, hookLength: 540, maxFallSpeed: 1800, maxVelocity: 2400,
+};
+export const BODY_RADIUS = TUNING.bodyHalfSize.x;
+
+/** The 3-2-1 before a round. */
+export const COUNTDOWN_TICKS = 120;
+
+export const GRENADE = { speed: 1050, gravity: 800, radius: 6, life: 120, reload: 48 };
+export const BLAST_RADIUS = 130;
+/** Full strength up to this distance from the centre. */
+export const BLAST_CORE = 36;
+/** How long a blast stays on screen. */
+export const BLAST_TICKS = 16;
+/** Blasting yourself always adds the same speed, so rocket jumps can be learned. */
+export const SELF_BLAST = 640;
+/** A brittle block breaks when a blast lands this close to it. */
+export const BREAK_REACH = 14;
+
+export const SCATTER = { reload: 40, shots: 2, range: 250, halfAngle: 0.42, recoil: 760 };
+export const VORTEX = {
+  reload: 48, shots: 1, speed: 760, gravity: 260, radius: 6, life: 50,
+  reach: 230, openTicks: 80, pull: 4200,
+};
+export const BALLOON = { speed: 980, gravity: 900, radius: 10, life: 240, reload: 80, blast: 95, push: 330 };
+
+/** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
+export const HITS = {
+  grenade: { base: 520, gain: 1000, wobble: 0.22 },
+  scatter: { base: 700, gain: 1000, wobble: 0.24 },
+  vortex: { base: 560, gain: 1000, wobble: 0.2 },
+};
+/** Sideways hits also lift, so ground friction does not eat them. */
+export const HIT_LIFT = 0.4;
+/** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
+export const HOOK_BREAK = 700;
+
+export const HOLD_TICKS = 72;
+export const HOOK_IMMUNITY_TICKS = 45;
+/** How close the hook head must pass. Teeworlds: body plus two pixels. */
+export const HOOK_GRAB_RADIUS = 30;
+
+export const CRATE = { fallSpeed: 95, radius: 20, reach: 36 };
+
+/** Players past this margin at the sides are out. */
+export const SIDE_MARGIN = 30;
