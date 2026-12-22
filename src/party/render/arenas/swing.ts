@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { ArenaLook } from './look';
-import { bulbs, distant, drift, hills, pool, sky } from './scenery';
+import { bulbs, distant, drift, hills, PAST, pool, sky, strings } from './scenery';
 
 /** The night carnival. Dark, so everything you can touch glows. */
 export const swing: ArenaLook = {
@@ -15,7 +15,7 @@ export const swing: ArenaLook = {
   scenery() {
     const stars = [0, 1].map(set => {
       const g = new Graphics();
-      for (let i = 0; i < 46; i++) g.circle((i * 211 + set * 97 + i * i * 7) % 1280, (i * 83 + set * 41) % 400, 1.2 + (i % 4) * 0.6);
+      for (let i = 0; i < 200; i++) g.circle((i * 211 + set * 97 + i * i * 7) % (1280 + PAST * 2) - PAST, (i * 83 + set * 41) % 800 - 400, 1.2 + (i % 4) * 0.6);
       return g.fill(0xdfe6ff);
     });
     const moon = new Graphics().circle(1070, 130, 98).fill({ color: 0xfff3cf, alpha: 0.1 }).circle(1070, 130, 76).fill({ color: 0xfff3cf, alpha: 0.14 })
@@ -34,7 +34,7 @@ export const swing: ArenaLook = {
         .poly([x, y - h - 46, x + 40, y - h - 34, x, y - h - 20]).fill(0xff7f8e);
     };
     const lights = bulbs(
-      [[-20, 120, 330, 60, 36], [330, 60, 660, 46, 34], [660, 46, 980, 60, 34], [980, 60, 1300, 130, 36]],
+      [...strings(120), [-20, 120, 330, 60, 36], [330, 60, 660, 46, 34], [660, 46, 980, 60, 34], [980, 60, 1300, 120, 36]],
       0x4c4a92, [0xffdf80, 0xff9db0, 0x8fe9ff, 0xc9a8ff],
     );
     const view = distant([

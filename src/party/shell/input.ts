@@ -3,7 +3,8 @@ import { bindKeyboardMouse, readPads } from '../../momentum/devices';
 import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
 import { DEFAULT_SETTINGS as HEIST_SETTINGS } from '../../momentum/shell/settings';
 import type { Vec2 } from '@hookblast/physics';
-import { HEIGHT, WIDTH, type Input } from '../sim/types';
+import { frameFor } from '../render/frame';
+import type { Input } from '../sim/types';
 import { heistButtons, heistKeys, type Settings } from './settings';
 
 /** What a player plays with. `any` is for one human alone, who may switch between everything. */
@@ -84,8 +85,9 @@ export class PlayerInputs {
     const hub = this.hubs[human];
     if (hub === this.main) {
       const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
-      this.screen.x = left + (player.x * width) / WIDTH;
-      this.screen.y = top + (player.y * height) / HEIGHT;
+      const frame = frameFor(width, height);
+      this.screen.x = left + (player.x - frame.left) * frame.scale;
+      this.screen.y = top + (player.y - frame.top) * frame.scale;
       hub.keyboard.followCursor(this.screen);
     }
     const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');

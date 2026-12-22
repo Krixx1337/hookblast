@@ -5,12 +5,12 @@
   <title>Hookblast Party: render gallery</title>
   <style>
     html, body { margin: 0; height: 100%; background: #151033; overflow: hidden; }
-    canvas { display: block; width: min(100vw, 177.78vh); height: auto; aspect-ratio: 16 / 9; }
+    canvas { display: block; width: 100vw !important; height: 100vh !important; }
     form { position: fixed; right: 6px; bottom: 6px; font: 12px system-ui; opacity: 0.85; }
   </style>
 </head>
 <body>
-  <canvas width="1280" height="720"></canvas>
+  <canvas></canvas>
   <form><select id="scene"></select> <button type="button" id="pause">Pause</button></form>
   <script type="module" src="/src/party/render/gallery.ts"></script>
 </body>

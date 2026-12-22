@@ -1,28 +1,30 @@
-import { BlurFilter, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { BlurFilter, Container, Graphics, Rectangle, Texture } from 'pixi.js';
+import { BEYOND, ZOOM } from '../frame';
 import { gradient, INK, mix, WHITE } from '../style';
 
-/** Scenery is painted past the edges, so camera shake never shows a gap. */
-const EDGE = 30;
-const FULL = 1280 + EDGE * 2;
+/** Backdrops are drawn on a 1280 × 720 card and blown up to the size of the arena, and go on past its edges. */
+export const PAST = Math.ceil(BEYOND / ZOOM);
+const FULL = 1280 + PAST * 2;
 
 export function sky(...colors: number[]): Graphics {
-  return new Graphics().rect(-EDGE, -EDGE, FULL, 780).fill(gradient(...colors));
+  return new Graphics().rect(-PAST, -PAST, FULL, PAST + 1).fill(colors[0])
+    .rect(-PAST, 0, FULL, 720).fill(gradient(...colors))
+    .rect(-PAST, 719, FULL, PAST + 1).fill(colors[colors.length - 1]);
 }
 
 /** Everything behind the arena goes slightly out of focus, so the crisp things are the ones that matter. */
 export function distant(views: readonly Container[], blur = 2.6): Container {
   const view = new Container();
   view.addChild(...views);
-  view.filters = [new BlurFilter({ strength: blur, quality: 2, resolution: 0.6 })];
-  view.filterArea = new Rectangle(-EDGE, -EDGE, FULL, 780);
-  const shade = view.addChild(new Sprite(vignette()));
-  shade.position.set(-EDGE, -EDGE);
-  shade.setSize(FULL, 780);
+  view.scale.set(ZOOM);
+  view.filters = [new BlurFilter({ strength: blur * ZOOM, quality: 2, resolution: 0.6 / ZOOM })];
+  view.filterArea = new Rectangle(-PAST, -PAST, FULL, 720 + PAST * 2);
   return view;
 }
 
 let corners: Texture | undefined;
-function vignette(): Texture {
+/** Darker corners, stretched over whatever the window shows. */
+export function vignette(): Texture {
   if (corners) return corners;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -63,8 +65,9 @@ export function arch(x: number, y: number, r: number, thick: number, colors: rea
 /** Soft shafts of light from one corner. */
 export function rays(x: number, y: number, color: number): Graphics {
   const g = new Graphics();
+  const far = 1500 + PAST * 1.5;
   for (const [from, to] of [[1.75, 1.87], [2.0, 2.2], [2.34, 2.42], [2.6, 2.84]]) {
-    g.poly([x, y, x + Math.cos(from) * 1500, y + Math.sin(from) * 1500, x + Math.cos(to) * 1500, y + Math.sin(to) * 1500]);
+    g.poly([x, y, x + Math.cos(from) * far, y + Math.sin(from) * far, x + Math.cos(to) * far, y + Math.sin(to) * far]);
   }
   return g.fill({ color, alpha: 0.13 });
 }
@@ -73,16 +76,17 @@ export function rays(x: number, y: number, color: number): Graphics {
 export function drift(clouds: readonly (readonly [x: number, y: number, scale: number, speed: number])[], color = WHITE, alpha = 1) {
   const view = new Container();
   const parts = clouds.map(([x, y, scale, speed]) => {
-    const g = view.addChild(new Graphics());
+    const g = new Graphics();
     cloud(g, 0, 0, scale, color, alpha);
-    g.y = y;
-    return { g, x, half: 130 * scale + EDGE, speed };
+    const group = view.addChild(new Container());
+    group.y = y;
+    // The same cloud again to either side fills wide windows and hides the jump back.
+    const span = 1280 + 260 * scale + 60;
+    for (const side of [-1, 0, 1]) group.addChild(side ? new Graphics(g.context) : g).x = side * span;
+    return { group, x, span, speed };
   });
   const update = (time: number) => {
-    for (const { g, x, half, speed } of parts) {
-      const span = 1280 + half * 2;
-      g.x = ((x + half + time * speed) % span + span) % span - half;
-    }
+    for (const { group, x, span, speed } of parts) group.x = 640 + ((x - 640 + span / 2 + time * speed) % span + span) % span - span / 2;
   };
   update(0);
   return { view, update };
@@ -119,10 +123,11 @@ export function palm(x: number, y: number, scale: number, trunk: number, leaf: n
 
 /** A calm pool in the distance. */
 export function pool(y: number, sparkle: number, ...colors: number[]): Graphics {
-  const g = new Graphics().rect(-EDGE, y, FULL, 760 - y).fill(gradient(...colors));
-  for (let i = 0; i < 60; i++) {
-    const depth = (i / 60) ** 1.5;
-    const x = (i * 809 + i * i * 19) % 1280;
+  const g = new Graphics().rect(-PAST, y, FULL, 760 - y).fill(gradient(...colors))
+    .rect(-PAST, 759, FULL, PAST).fill(colors[colors.length - 1]);
+  for (let i = 0; i < 160; i++) {
+    const depth = (i / 160) ** 1.5;
+    const x = (i * 809 + i * i * 19) % FULL - PAST;
     g.ellipse(x, y + 3 + depth * (715 - y), 10 + depth * 34, 1 + depth * 2);
   }
   return g.fill({ color: sparkle, alpha: 0.4 });
@@ -132,8 +137,10 @@ export function pool(y: number, sparkle: number, ...colors: number[]): Graphics 
 export function slide(points: readonly [number, number, number, number, number, number, number, number], width: number, dark: number, main: number, light: number): Graphics {
   const [x, y, a, b, c, d, ex, ey] = points;
   const g = new Graphics();
+  // It starts level, from somewhere far outside the picture.
+  const start = x < 640 ? x - PAST : x + PAST;
   for (const [w, color, lift] of [[width + 8, mix(dark, INK, 0.3), 0], [width, dark, 0], [width * 0.76, main, -width * 0.06], [width * 0.14, light, -width * 0.26]] as const) {
-    g.moveTo(x, y + lift).bezierCurveTo(a, b + lift, c, d + lift, ex, ey + lift).stroke({ width: w, color, cap: 'round' });
+    g.moveTo(start, y + lift).lineTo(x, y + lift).bezierCurveTo(a, b + lift, c, d + lift, ex, ey + lift).stroke({ width: w, color, cap: 'round' });
   }
   return g;
 }
@@ -143,12 +150,14 @@ export function ringFloat(x: number, y: number, r: number, color: number, stripe
 }
 
 export function hills(y: number, height: number, step: number, seed: number, color: number): Graphics {
-  const g = new Graphics().moveTo(-EDGE, 760).lineTo(-EDGE, y);
-  for (let x = -EDGE, i = 0; x < 1280 + EDGE; x += step, i++) {
+  const first = -30 - Math.ceil(PAST / step) * step;
+  const last = 1310 + PAST;
+  const g = new Graphics().moveTo(first, 760).lineTo(first, y);
+  for (let x = first, i = (first + 30) / step; x < last; x += step, i++) {
     const peak = height * (0.55 + 0.45 * Math.sin(seed + i * 2.3));
     g.quadraticCurveTo(x + step / 2, y - peak * 2, x + step, y);
   }
-  return g.lineTo(1280 + EDGE * 3, 760).closePath().fill(gradient(mix(color, WHITE, 0.25), color, mix(color, INK, 0.12)));
+  return g.lineTo(last + step, 760).closePath().fill(gradient(mix(color, WHITE, 0.25), color, mix(color, INK, 0.12)));
 }
 
 /** Festoon lights. Half of them twinkle against the other half. */
@@ -176,4 +185,9 @@ export function bulbs(wires: readonly (readonly [x1: number, y1: number, x2: num
       sets[1].alpha = 0.65 - 0.35 * Math.sin(time * 2.4);
     },
   };
+}
+
+/** More festoon outside the picture, from the poles at its edges at this height. */
+export function strings(y: number): [number, number, number, number, number][] {
+  return [0, 1, 2].flatMap(i => [[-20 - (i + 1) * 440, y, -20 - i * 440, y, 42], [1300 + i * 440, y, 1300 + (i + 1) * 440, y, 42]] as [number, number, number, number, number][]);
 }

@@ -1,11 +1,12 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
-import { WIDTH, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
+import { HEIGHT, WIDTH, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
 import type { ArenaLook } from './arenas/look';
 import type { BallView } from './ball';
+import { ZOOM, type Frame } from './frame';
 import { Blasts } from './blasts';
 import type { Blocks } from './blocks';
-import { Callouts } from './callouts';
+import { Callouts, type Callout } from './callouts';
 import { Camera } from './camera';
 import type { Gummy } from './gummy';
 import { Particles } from './particles';
@@ -28,6 +29,7 @@ export interface Cast {
   ball: BallView;
   water: Water;
   arena: ArenaLook;
+  frame: Frame;
 }
 
 /** Turns what happened in a step into everything loud: sparks, blasts, shakes, freezes and words. */
@@ -36,7 +38,7 @@ export class Effects {
   /** Drawn behind the players, so a trail never hides who is flying. */
   readonly trails: Particles;
   readonly blasts = new Blasts();
-  readonly callouts = new Callouts();
+  readonly callouts;
   readonly camera = new Camera();
   readonly warp = new TimeWarp();
   /** Whose colour each player's trail wears: whoever sent them flying. */
@@ -46,6 +48,7 @@ export class Effects {
   constructor(
     textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean },
   ) {
+    this.callouts = new Callouts(cast.frame);
     this.sparks = new Particles(textures);
     this.trails = new Particles(textures);
     this.sender = cast.looks.map(l => l.color);
@@ -87,7 +90,7 @@ export class Effects {
         if (event.speed > 500) this.pop(where(event.victim), looks[event.seat].color, 7, 300);
         break;
       case 'blast': return this.blast(event.position, event.radius, event.weapon, looks[event.owner].color, round);
-      case 'hit': return this.hit(event, where(event.seat));
+      case 'hit': return this.hit(event, where(event.seat), round);
       case 'break': return this.break(event.blocks, event.position, round);
       case 'bounce':
         cast.blocks.bounce(event.block, event.strength);
@@ -115,18 +118,18 @@ export class Effects {
       }
       case 'pickup':
         this.pop(where(event.seat), 0xffe23d, 10, 300);
-        this.say(weaponNames[event.weapon], this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 28 : 20, 0.9);
+        this.say(round, 0, weaponNames[event.weapon], this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 28 : 22, 0.9);
         break;
       case 'splash': return this.splash(event, round);
       case 'save':
-        this.say(this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32, 1);
+        this.say(round, looks[event.seat].tag ? 1 : 0, this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32, 1);
         break;
       case 'tide':
         if (event.phase !== 'warning') break;
-        this.say(this.callouts.pick('rising'), { x: WIDTH / 2, y: (round.water ?? 690) - 70 }, 0x8fe9ff, 46, 1.9);
+        this.say(round, 1, this.callouts.pick('rising'), { x: WIDTH / 2, y: (round.water ?? HEIGHT) - 70 * ZOOM }, 0x8fe9ff, 46, 1.9);
         camera.shake(0.35);
         break;
-      case 'touch': return this.touch(event);
+      case 'touch': return this.touch(event, round);
       case 'ball-bounce':
         cast.ball.hit(event.power);
         this.dust(event.position, 4, 120);
@@ -148,7 +151,7 @@ export class Effects {
       case 'over': {
         if (round.setup.event === 'playground') break;
         const last = round.events.find(e => e.type === 'splash' || e.type === 'point');
-        camera.look(last?.position ?? { x: WIDTH / 2, y: 360 });
+        camera.look(last?.position ?? { x: WIDTH / 2, y: HEIGHT / 2 });
         this.warp.finish();
         break;
       }
@@ -199,7 +202,7 @@ export class Effects {
     this.blasts.advance(world);
     this.callouts.advance(dt);
     this.warp.advance(dt);
-    this.camera.advance(dt, this.warp.drama, this.options.shake);
+    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame);
   }
 
   private get glare(): number {
@@ -212,11 +215,12 @@ export class Effects {
 
   private above(seat: Seat, round: Round): Vec2 {
     const { x, y } = round.players[seat].position;
-    return { x, y: y - 104 };
+    return { x, y: y - 34 - 44 * ZOOM };
   }
 
-  private say(word: string, at: Vec2, color: number, size: number, life: number): void {
-    this.callouts.show(word, at, mix(color, WHITE, 0.25), size, life);
+  private say(round: Round, rank: Callout['rank'], word: string, at: Vec2, color: number, size: number, life: number, line?: string): void {
+    const around = round.players.map(({ position }) => position);
+    this.callouts.show({ word, line, at, color: mix(color, WHITE, 0.25), size, life, rank }, around);
   }
 
   private dust({ x, y }: Vec2, count: number, speed: number): void {
@@ -308,7 +312,7 @@ export class Effects {
     }
   }
 
-  private hit({ seat, by, power, weapon }: Of<'hit'>, { x, y }: Vec2): void {
+  private hit({ seat, by, power, weapon }: Of<'hit'>, { x, y }: Vec2, round: Round): void {
     const { looks, gummies } = this.cast;
     gummies[seat].hit(power);
     if (by === seat || weapon === 'balloon') return;
@@ -329,8 +333,9 @@ export class Effects {
     }
     if (power < 380) return;
     this.pop({ x, y }, looks[by].color, 5, 330);
-    if (power > 650 && (mine || Math.random() < 0.35)) {
-      this.say(this.callouts.pick('hit'), { x, y: y - 74 }, looks[by].color, mine ? 40 : 26, 0.65);
+    const words = weapon === 'body' ? 'body' : 'hit';
+    if (words === 'body' || power > 650 && (mine || Math.random() < 0.35)) {
+      this.say(round, 0, this.callouts.pick(words), { x, y: y - 74 }, looks[by].color, mine ? 40 : 28, 0.7);
     }
   }
 
@@ -355,7 +360,7 @@ export class Effects {
   }
 
   private plunge(x: number, round: Round, power: number): void {
-    const y = round.water ?? 720;
+    const y = round.water ?? HEIGHT;
     this.cast.water.splash(x, power);
     this.spray({ x, y }, 30 * power, 760 * power + 180, 60);
     // A tall column up the middle, inside the wider fan.
@@ -369,21 +374,20 @@ export class Effects {
 
   private splash({ seat, by, how, position }: Of<'splash'>, round: Round): void {
     const { looks } = this.cast;
-    const x = Math.max(24, Math.min(WIDTH - 24, position.x));
+    const { left, right } = this.cast.frame;
+    const x = Math.max(left + 24, Math.min(right - 24, position.x));
     const credited = by !== undefined && by !== seat;
     const loser = looks[seat];
     const winner = credited ? looks[by] : loser;
     this.plunge(x, round, 1.15);
     this.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
-    const y = (round.water ?? 690) - 190;
-    this.say(this.callouts.pick(how), { x, y }, winner.color, 62, 1.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
     const line = credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
-    this.callouts.show(line, { x, y: y + 50 }, WHITE, 24, 1.7);
+    this.say(round, 2, this.callouts.pick(how), { x, y: (round.water ?? HEIGHT) - 170 * ZOOM }, winner.color, 60, 1.7, line);
   }
 
-  private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>): void {
+  private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {
     this.cast.ball.hit(power);
     this.cast.gummies[seat].recoil(4);
     const color = TEAMS[seat < 2 ? 0 : 1];
@@ -393,6 +397,6 @@ export class Effects {
     this.pop({ x, y }, color, 9, 420);
     this.camera.shake(0.45);
     this.warp.hit(power, 0.7);
-    this.say(this.callouts.pick('smash'), { x, y: y - 50 }, color, 36, 0.8);
+    this.say(round, 1, this.callouts.pick('smash'), { x, y: y - 50 * ZOOM }, color, 36, 0.8);
   }
 }

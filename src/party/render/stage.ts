@@ -1,11 +1,13 @@
 import type { Vec2 } from '@hookblast/physics';
-import { Container, type Texture } from 'pixi.js';
+import { Container, Sprite, type Texture } from 'pixi.js';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { arenaLook } from './arenas';
+import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
+import { ZOOM, type Frame } from './frame';
 import { Gummy } from './gummy';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
@@ -30,6 +32,7 @@ export class Stage {
   readonly view = new Container();
   readonly effects: Effects;
   private readonly look;
+  private readonly shade = new Sprite(vignette());
   private readonly scenery;
   private readonly blocks;
   private readonly water;
@@ -44,7 +47,11 @@ export class Stage {
   private sinceMote = 0;
   private rising = false;
 
-  constructor(round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>, options: { shake: number; flashes: boolean }) {
+  constructor(
+    round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
+    options: { shake: number; flashes: boolean },
+    private readonly frame: Frame,
+  ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
     this.look = arenaLook(round.setup.arena);
     this.scenery = this.look.scenery();
@@ -57,13 +64,13 @@ export class Stage {
       rope: new Rope(look), marker: new Marker(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 },
     }));
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look, frame,
     }, options);
 
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -89,7 +96,7 @@ export class Stage {
     const world = dt * warp.scale;
     this.time += world;
 
-    this.scenery.update?.(this.time);
+    this.backdrop();
     this.water.update(round.water, world, this.rising);
     this.blocks.update(round, history, alpha, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
@@ -127,6 +134,14 @@ export class Stage {
     teardown(this.view);
   }
 
+  private backdrop(): void {
+    const { left, top, right, bottom } = this.frame;
+    // Shakes and pushes move the picture a little, never past this.
+    this.shade.position.set(left - 30, top - 30);
+    this.shade.setSize(right - left + 60, bottom - top + 60);
+    this.scenery.update?.(this.time, { left: left / ZOOM, top: top / ZOOM, right: right / ZOOM });
+  }
+
   private act(player: Player, round: Round, alpha: number, dt: number, world: number): void {
     const { gummy, rope, marker, feelings, at, hook } = this.actors[player.seat];
     if (player.holding !== undefined) {
@@ -139,7 +154,7 @@ export class Stage {
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     rope.update(player, at, hook, this.time);
-    marker.update(player, round, at, dt);
+    marker.update(player, round, at, dt, this.frame);
   }
 
   private ambience(round: Round, world: number): void {
@@ -156,8 +171,8 @@ export class Stage {
     if (look.motes && this.sinceMote > 0.3) {
       this.sinceMote = 0;
       effects.sparks.add({
-        look: 'dot', x: Math.random() * WIDTH, y: 200 + Math.random() * 440, vx: Math.random() * 30 - 15, vy: -look.motes.rise,
-        life: 3.5, size: 3, end: 7, color: look.motes.color, alpha: 0.7,
+        look: 'dot', x: Math.random() * WIDTH, y: HEIGHT * (0.28 + Math.random() * 0.6), vx: Math.random() * 30 - 15, vy: -look.motes.rise * ZOOM,
+        life: 3.5, size: 3 * ZOOM, end: 7 * ZOOM, color: look.motes.color, alpha: 0.7,
       });
     }
   }

@@ -1,18 +1,21 @@
 import { Container, Mesh, MeshGeometry, Texture } from 'pixi.js';
 import { HEIGHT, WIDTH } from '../sim/types';
+import { BEYOND } from './frame';
 import type { WaterLook } from './arenas/look';
 import { COLUMN, Surface } from './surface';
 import { teardown } from './teardown';
 
-const LEFT = -20;
-const COLUMNS = (WIDTH + 40) / COLUMN + 1;
-const BOTTOM = HEIGHT + 30;
+const LEFT = -BEYOND;
+const COLUMNS = (WIDTH + BEYOND * 2) / COLUMN + 1;
+const BOTTOM = HEIGHT + BEYOND;
+/** The colour is fully deep at the bottom of the arena, and stays that way below it. */
+const DEEP = (BOTTOM - HEIGHT * 0.93) / (HEIGHT * 0.07 + 30);
 
 function strip() {
   const uvs = new Float32Array(COLUMNS * 4);
   const indices = new Uint32Array((COLUMNS - 1) * 6);
   for (let i = 0; i < COLUMNS; i++) {
-    uvs[i * 4 + 3] = 1;
+    uvs[i * 4 + 3] = DEEP;
     if (i < COLUMNS - 1) indices.set([0, 1, 2, 2, 1, 3].map(n => n + i * 2), i * 6);
   }
   return new MeshGeometry({ positions: new Float32Array(COLUMNS * 4), uvs, indices });
@@ -58,9 +61,9 @@ export class Water {
 
   splash(x: number, power: number): void {
     // Down in the middle, up either side: the crown of a real splash.
-    this.surface.disturb(x, -420 * power, 26);
-    this.surface.disturb(x - 46, 260 * power, 18);
-    this.surface.disturb(x + 46, 260 * power, 18);
+    this.disturb(x, -420 * power, 26);
+    this.disturb(x - 46, 260 * power, 18);
+    this.disturb(x + 46, 260 * power, 18);
   }
 
   heightAt(x: number): number {
@@ -71,7 +74,7 @@ export class Water {
     this.behind.visible = this.front.visible = level !== undefined;
     if (level === undefined) return;
     this.time += dt;
-    if (agitated && Math.random() < dt * 14) this.surface.disturb(Math.random() * WIDTH, 110, 22);
+    if (agitated && Math.random() < dt * 14) this.disturb(Math.random() * WIDTH, 110, 22);
     this.surface.advance(dt);
     const layers = [
       [this.far, -7, 0, 2.2], [this.near, 0, 0, 0], [this.foam, -2, 5, 0], [this.shine, 13, 3.5, 0.5],
@@ -94,6 +97,10 @@ export class Water {
     teardown(this.behind);
     teardown(this.front);
     this.texture.destroy(true);
+  }
+
+  private disturb(x: number, speed: number, width: number): void {
+    this.surface.disturb(x - LEFT, speed, width);
   }
 
   private swell(x: number, phase: number): number {

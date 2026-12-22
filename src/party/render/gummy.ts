@@ -4,6 +4,7 @@ import type { Player, Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import type { Feelings } from './feelings';
+import { BODY } from './frame';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
 import { weaponArt } from './weapons';
@@ -44,6 +45,8 @@ const star = new GraphicsContext().star(0, 0, 5, 6.5, 3).fill(0xffe23d).stroke({
 
 export class Gummy {
   readonly view = new Container();
+  /** Everything, blown up from the feet, so they stay on the floor. */
+  private readonly figure = this.view.addChild(new Container());
   /** The rubber duck, behind the water's edge. */
   readonly raft = new Container();
   private readonly spinner = new Container();
@@ -113,7 +116,9 @@ export class Gummy {
       .moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: look.color, width: 4.5, cap: 'round' });
     this.balloon.tint = look.color;
     this.raft.addChild(this.duckBack);
-    this.view.addChild(this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, ...this.stars);
+    this.figure.scale.set(BODY);
+    this.figure.pivot.y = this.figure.y = FEET;
+    this.figure.addChild(this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, ...this.stars);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -266,7 +271,7 @@ export class Gummy {
     const reach = above ? 16 : 0;
     if (above !== this.gunBehind) {
       this.gunBehind = above;
-      this.view.setChildIndex(gun, this.view.getChildIndex(this.spinner));
+      this.figure.setChildIndex(gun, this.figure.getChildIndex(this.spinner));
     }
     const panicking = player.heldBy !== undefined;
     gun.visible = !afloat;

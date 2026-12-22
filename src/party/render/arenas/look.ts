@@ -18,5 +18,6 @@ export interface ArenaLook {
 
 export interface Scenery {
   view: Container;
-  update?(time: number): void;
+  /** `edges` is what the window shows, in the backdrop's own pixels. */
+  update?(time: number, edges: { left: number; top: number; right: number }): void;
 }

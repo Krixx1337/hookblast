@@ -12,7 +12,7 @@ import { matchHeadline, roundHeadline } from './headlines';
 import { Hints } from './hints';
 import { Hud } from './hud';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
-import { spritz, Tide, type Surroundings } from './juice';
+import { spritz, Tide } from './juice';
 import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
 import { Excitement } from './mood';
 import { PadPresses } from './padPresses';
@@ -90,8 +90,7 @@ export class App {
   private forced?: Partial<Fixture>;
 
   constructor(
-    private readonly root: HTMLElement, private readonly renderer: PartyRenderer, private readonly canvas: HTMLCanvasElement,
-    private readonly surroundings: Surroundings,
+    private readonly root: HTMLElement, private readonly renderer: PartyRenderer, canvas: HTMLCanvasElement,
   ) {
     this.tide = new Tide(root);
     this.hud = new Hud(this.layer('hud'));
@@ -126,7 +125,6 @@ export class App {
     if (!paused) this.advance(seconds);
     this.listenAgain(seconds);
     this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds);
-    this.surroundings.update();
     if (this.game) this.audio.setMood(this.excitement.mood(this.round, paused));
     this.audio.update();
     fillPrompts(this.root, this.playing ? this.inputs.prompts(0) : this.device, this.settings);
@@ -450,7 +448,7 @@ export class App {
   private act(action: string, value: string, target: HTMLElement): void {
     if (this.tide.rolling) return;
     this.audio.ui('click', 0.32);
-    if (action !== 'level') spritz(this.root, target.closest('[data-do]')!, this.canvas.clientWidth / 1280);
+    if (action !== 'level') spritz(this.root, target.closest('[data-do]')!);
     switch (action) {
       case 'play': this.sweep(() => this.startMatch('quick')); break;
       case 'open': {
@@ -697,7 +695,7 @@ export class App {
   }
 }
 
-export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement, surroundings: Surroundings): Promise<App> {
+export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement): Promise<App> {
   await Promise.all(['500', '700'].map((weight) => document.fonts.load(`${weight} 20px Fredoka`)));
-  return new App(root, await createPartyRenderer(canvas), canvas, surroundings);
+  return new App(root, await createPartyRenderer(canvas), canvas);
 }

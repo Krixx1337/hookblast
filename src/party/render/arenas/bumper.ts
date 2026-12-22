@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ArenaLook } from './look';
-import { bulbs, distant, drift, palm, pool, rays, sky, sun } from './scenery';
+import { bulbs, distant, drift, palm, PAST, pool, rays, sky, strings, sun } from './scenery';
 
 /** The arcade pier at sunset. */
 export const bumper: ArenaLook = {
@@ -26,9 +26,9 @@ export const bumper: ArenaLook = {
       .moveTo(-20, 2).quadraticCurveTo(0, -20, 20, 2).closePath().fill(0xfff0d8));
     wheel.position.set(1010, 380);
     const legs = new Graphics().moveTo(1010, 380).lineTo(920, 600).moveTo(1010, 380).lineTo(1100, 600).stroke({ color: 0xb54d82, width: 12 });
-    const pier = new Graphics().rect(760, 566, 560, 16).fill(0xb9608a);
-    for (let x = 780; x < 1300; x += 64) pier.rect(x, 580, 12, 70).fill(0xa04f80);
-    const lights = bulbs([[-20, 60, 420, 40, 40], [420, 40, 860, 40, 46], [860, 40, 1300, 70, 40]], 0xa84a78, [0xfff3b0, 0xffd0d8, 0xc9fff2]);
+    const pier = new Graphics().rect(760, 566, 560 + PAST, 16).fill(0xb9608a);
+    for (let x = 780; x < 1300 + PAST; x += 64) pier.rect(x, 580, 12, 70).fill(0xa04f80);
+    const lights = bulbs([...strings(60), [-20, 60, 420, 40, 40], [420, 40, 860, 40, 46], [860, 40, 1300, 60, 40]], 0xa84a78, [0xfff3b0, 0xffd0d8, 0xc9fff2]);
     const view = distant([
       sky(0xe8568f, 0xff8a7a, 0xffc07a, 0xffe6a8), sun(330, 490, 104, 0xfff3b8, 0xffe9a0), rays(330, 490, 0xfff0b0), clouds.view, legs, wheel,
       pool(566, 0xfff3dc, 0xffb48a, 0xe07fae, 0x9a6fd0), pier,

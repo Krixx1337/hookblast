@@ -1,8 +1,9 @@
 import { createCharacterState } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
-import type { Player, Round } from '../sim/types';
-import { calloutPose, createPicker, words } from './callouts';
+import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
+import { calloutPose, createPicker, findSpot, words } from './callouts';
 import { Feelings } from './feelings';
+import { frameFor } from './frame';
 import { History } from './history';
 import { edgeArrow } from './markers';
 import { fade } from './particles';
@@ -58,6 +59,38 @@ describe('time', () => {
       last = warp.scale;
     }
     expect(last).toBe(1);
+  });
+});
+
+describe('the window', () => {
+  it.each([[1280, 720], [1280, 800], [1024, 768], [2520, 1080], [2000, 1024], [600, 900]])('shows the whole arena in the middle of %i by %i', (width, height) => {
+    const { left, top, right, bottom, scale } = frameFor(width, height);
+    expect(left).toBeLessThanOrEqual(0);
+    expect(top).toBeLessThanOrEqual(0);
+    expect(left + right).toBeCloseTo(WIDTH);
+    expect(top + bottom).toBeCloseTo(HEIGHT);
+    // No bars: what it shows is exactly as big as the window.
+    expect((right - left) * scale).toBeCloseTo(width);
+    expect((bottom - top) * scale).toBeCloseTo(height);
+  });
+});
+
+describe('callouts', () => {
+  const edges = { left: 0, top: 80, right: 1280, bottom: 720 };
+  const want = { x: 500, y: 300, w: 200, h: 50 };
+
+  it('stay put when nobody is in the way, and step aside when somebody is', () => {
+    expect(findSpot(want, [{ x: 0, y: 600, w: 90, h: 90 }], edges)).toEqual({ x: 500, y: 300, clear: true });
+    const player = { x: 560, y: 290, w: 90, h: 80 };
+    const spot = findSpot(want, [player], edges);
+    expect(spot.clear).toBe(true);
+    expect(spot.x + want.w <= player.x || spot.x >= player.x + player.w || spot.y + want.h <= player.y || spot.y >= player.y + player.h).toBe(true);
+  });
+
+  it('stay below the score and inside the window, and own up when there is no room', () => {
+    const corner = findSpot({ ...want, x: 1250, y: 0 }, [], edges);
+    expect(corner).toEqual({ x: 1080, y: 80, clear: true });
+    expect(findSpot(want, [{ x: 0, y: 0, w: 1280, h: 720 }], edges).clear).toBe(false);
   });
 });
 
@@ -183,9 +216,13 @@ describe('small motions', () => {
     expect(Math.max(...water.heights.map(Math.abs))).toBeLessThan(0.5);
   });
 
-  it('points at players outside the arena only', () => {
-    expect(edgeArrow({ x: 640, y: 5 })).toBeUndefined();
-    const up = edgeArrow({ x: 640, y: -200 })!;
+  it('points at players outside the window only', () => {
+    const same = frameFor(WIDTH, HEIGHT);
+    expect(edgeArrow({ x: 640, y: 5 }, same)).toBeUndefined();
+    const up = edgeArrow({ x: 640, y: -200 }, same)!;
+    // A wide window shows more of the sea to the sides.
+    expect(edgeArrow({ x: -100, y: 300 }, same)).toBeDefined();
+    expect(edgeArrow({ x: -100, y: 300 }, frameFor(WIDTH * 2, HEIGHT))).toBeUndefined();
     expect(up.x).toBe(640);
     expect(up.y).toBeGreaterThan(0);
     expect(up.angle).toBeCloseTo(-Math.PI / 2);

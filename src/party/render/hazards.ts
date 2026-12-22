@@ -135,6 +135,7 @@ class Parcel {
     this.open += ((crate.falling ? 1 : 0) - this.open) * (1 - Math.exp(-14 * dt));
     this.chute.visible = this.open > 0.05;
     this.chute.scale.set(this.open);
+    this.view.scale.set(1.15);
     this.shine.rotation = time * 0.9;
     this.shine.scale.set(1 + Math.sin(time * 6) * 0.08);
     this.view.rotation = crate.falling ? Math.sin(time * 2.4) * 0.1 : 0;

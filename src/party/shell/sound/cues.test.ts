@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Round, RoundEvent } from '../../sim/types';
+import { WIDTH, type Round, type RoundEvent } from '../../sim/types';
 import { cuesFor, makeRoom } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
@@ -25,8 +25,8 @@ describe('cues', () => {
   it('pans by place', () => {
     const splash = (x: number) => cues({ type: 'splash', seat: 1, how: 'slip', position: { x, y: 650 } })[0].pan;
     expect(splash(60)).toBeLessThan(-0.4);
-    expect(splash(640)).toBeCloseTo(0);
-    expect(splash(1220)).toBeGreaterThan(0.4);
+    expect(splash(WIDTH / 2)).toBeCloseTo(0);
+    expect(splash(WIDTH * 0.95)).toBeGreaterThan(0.4);
   });
 
   it('ranks a splash above blasts, and blasts above jumps', () => {

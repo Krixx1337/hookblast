@@ -1,8 +1,8 @@
 import type { Vec2 } from '@hookblast/physics';
 import { HEIGHT, WIDTH } from '../sim/types';
-import { clamp01 } from './style';
+import { ZOOM, type Frame } from './frame';
 
-const MAX_SHIFT = 11;
+const MAX_SHIFT = 11 * ZOOM;
 
 /** The view is fixed. This only adds a short kick, and a slight push-in on the last knockout. */
 export class Camera {
@@ -22,16 +22,17 @@ export class Camera {
     this.subject.y = at.y;
   }
 
-  advance(dt: number, drama: number, strength: number): void {
+  advance(dt: number, drama: number, strength: number, { left, top, right, bottom }: Frame): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 2.6 * dt);
     this.zoom += (1 + 0.16 * drama - this.zoom) * (1 - Math.exp(-9 * dt));
     const shift = MAX_SHIFT * this.trauma * this.trauma * strength;
     this.offset.x = shift * Math.sin(this.time * 71);
     this.offset.y = shift * Math.sin(this.time * 83 + 1);
-    // Zoomed in, keep the edge of the arena at the edge of the screen.
-    const room = clamp01(1 - 1 / this.zoom) / 2;
-    this.focus.x = Math.max(WIDTH * (0.5 - room), Math.min(WIDTH * (0.5 + room), this.subject.x));
-    this.focus.y = Math.max(HEIGHT * (0.5 - room), Math.min(HEIGHT * (0.5 + room), this.subject.y));
+    // Zoomed in, never show more than the window did before.
+    const room = Math.max(0, 1 - 1 / this.zoom) / 2;
+    const [roomX, roomY] = [(right - left) * room, (bottom - top) * room];
+    this.focus.x = Math.max(WIDTH / 2 - roomX, Math.min(WIDTH / 2 + roomX, this.subject.x));
+    this.focus.y = Math.max(HEIGHT / 2 - roomY, Math.min(HEIGHT / 2 + roomY, this.subject.y));
   }
 }

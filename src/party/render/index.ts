@@ -1,13 +1,17 @@
 import '@fontsource/fredoka/latin-700.css';
-import { Application, Text, type Container } from 'pixi.js';
-import { HEIGHT, WIDTH, type Round } from '../sim/types';
+import { Application, Container, Text } from 'pixi.js';
+import type { Round } from '../sim/types';
 import { FONT } from './callouts';
+import { frameFor } from './frame';
 import { Stage } from './stage';
 import type { SeatLook } from './style';
 import { createTextures } from './textures';
 
 export { CHARACTERS, SEAT_LOOKS } from './style';
 export type { CharacterId, SeatLook } from './style';
+
+/** A picture bigger than this costs more than it shows. */
+const MOST_PIXELS = 6e6;
 
 export interface PartyRenderer {
   /** Resets all effects for a new round. */
@@ -31,7 +35,7 @@ function repaintWords(view: Container): void {
 export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<PartyRenderer> {
   const app = new Application();
   await Promise.all([
-    app.init({ canvas, width: WIDTH, height: HEIGHT, antialias: true, autoStart: false, preference: 'webgl' }),
+    app.init({ canvas, antialias: true, autoStart: false, preference: 'webgl' }),
     // Words are drawn to a canvas once and kept, so the font has to be in before the first one.
     document.fonts.load(`700 40px ${FONT}`).catch(() => []),
   ]);
@@ -39,11 +43,20 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
   const options = { shake: 1, flashes: true };
   let stage: Stage | undefined;
 
-  // The arena stays 1280 × 720 units; only the number of pixels behind it follows the page.
+  // The screen is measured in world pixels, so it grows past the arena when the window has another shape.
+  const world = app.stage.addChild(new Container());
+  const frame = frameFor(canvas.clientWidth, canvas.clientHeight);
+  let fitted = '';
   const fit = () => {
-    const wanted = Math.max(1, Math.min(2, canvas.clientWidth * devicePixelRatio / WIDTH || 1));
-    if (Math.abs(wanted - app.renderer.resolution) < 0.01) return;
-    app.renderer.resize(WIDTH, HEIGHT, wanted);
+    const { clientWidth, clientHeight } = canvas;
+    if (!clientWidth || !clientHeight) return;
+    const sharp = Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / (clientWidth * clientHeight)));
+    const wanted = [clientWidth, clientHeight, sharp].join();
+    if (wanted === fitted) return;
+    fitted = wanted;
+    Object.assign(frame, frameFor(clientWidth, clientHeight));
+    world.position.set(-frame.left, -frame.top);
+    app.renderer.resize(frame.right - frame.left, frame.bottom - frame.top, frame.scale * sharp);
     // Resizing wipes the canvas, and a paused game would stay black.
     app.render();
   };
@@ -57,8 +70,8 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     options,
     start(round, looks) {
       stage?.destroy();
-      stage = new Stage(round, looks, textures, options);
-      app.stage.addChild(stage.view);
+      stage = new Stage(round, looks, textures, options, frame);
+      world.addChild(stage.view);
     },
     observe(round) {
       stage?.observe(round);

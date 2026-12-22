@@ -1,6 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { Player } from '../sim/types';
+import { BODY } from './frame';
 import { INK, mix, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
@@ -33,8 +34,8 @@ export class Rope {
     this.palm = new Graphics(this.contexts[0]);
     this.grip = new Graphics(this.contexts[1]);
     this.wrap = new Graphics().circle(0, 0, 34).stroke({ color: INK, width: 11 }).circle(0, 0, 34).stroke({ color: look.color, width: 6.5 });
-    this.palm.scale.set(1.3);
-    this.grip.scale.set(1.3);
+    this.palm.scale.set(1.1);
+    this.grip.scale.set(1.05);
     this.hand.addChild(this.wrap, this.palm, this.grip);
   }
 
@@ -49,7 +50,7 @@ export class Rope {
     const length = Math.hypot(dx, dy) || 1;
     const [nx, ny] = [-dy / length, dx / length];
     const g = this.line.clear();
-    const strands = [[INK, 10.5], [this.look.color, 6.2], [mix(this.look.color, WHITE, 0.6), 1.8]] as const;
+    const strands = [[INK, 10], [this.look.color, 6], [mix(this.look.color, WHITE, 0.6), 1.8]] as const;
     const parts = taut ? 1 : Math.max(2, Math.ceil(length / 26));
     for (const [color, width] of strands) {
       g.moveTo(from.x, from.y);
@@ -65,7 +66,7 @@ export class Rope {
     this.grip.visible = taut && !holding;
     this.wrap.visible = holding;
     this.palm.rotation = this.grip.rotation = Math.atan2(dy, dx);
-    if (holding) this.wrap.scale.set(1 + Math.sin(time * 40) * 0.05, 1 - Math.sin(time * 40) * 0.05);
+    if (holding) this.wrap.scale.set(BODY * (1 + Math.sin(time * 40) * 0.05), BODY * (1 - Math.sin(time * 40) * 0.05));
   }
 
   destroy(): void {

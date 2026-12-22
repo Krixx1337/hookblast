@@ -1,21 +1,22 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, Text } from 'pixi.js';
-import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
+import type { Player, Round } from '../sim/types';
 import { FONT } from './callouts';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
+import { BODY, ZOOM, type Frame } from './frame';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
 /** Ticks a bot's name stays up once play starts. */
 const NAMES_FOR = 100;
-const INSET = 34;
+const INSET = 34 * ZOOM;
 
-/** Where to point for something outside the arena, or nothing when it is in view. */
-export function edgeArrow(at: Vec2): { x: number; y: number; angle: number; distance: number } | undefined {
-  if (at.x > -14 && at.x < WIDTH + 14 && at.y > -14 && at.y < HEIGHT + 14) return undefined;
-  const x = Math.max(INSET, Math.min(WIDTH - INSET, at.x));
-  const y = Math.max(INSET, Math.min(HEIGHT - INSET, at.y));
+/** Where to point for something outside the window, or nothing when it is in view. */
+export function edgeArrow(at: Vec2, { left, top, right, bottom }: Frame): { x: number; y: number; angle: number; distance: number } | undefined {
+  if (at.x > left - 14 && at.x < right + 14 && at.y > top - 14 && at.y < bottom + 14) return undefined;
+  const x = Math.max(left + INSET, Math.min(right - INSET, at.x));
+  const y = Math.max(top + INSET, Math.min(bottom - INSET, at.y));
   return { x, y, angle: Math.atan2(at.y - y, at.x - x), distance: Math.hypot(at.x - x, at.y - y) };
 }
 
@@ -31,7 +32,7 @@ export class Marker {
 
   constructor(private readonly look: SeatLook) {
     const { color, shade, tag, name, character } = look;
-    this.lift = character === 'bunny' ? 112 : 88;
+    this.lift = (character === 'bunny' ? 98 : 74) * BODY + 14 * ZOOM;
     const text = new Text({ text: tag ?? name, style: { fontFamily: FONT, fontWeight: '700', fontSize: 40, fill: WHITE } });
     text.anchor.set(0.5);
     text.scale.set(tag ? 0.46 : 0.38);
@@ -65,27 +66,29 @@ export class Marker {
     this.view.addChild(this.ping, this.tag, this.bubble);
   }
 
-  update(player: Player, round: Round, at: Vec2, dt: number): void {
+  update(player: Player, round: Round, at: Vec2, dt: number, frame: Frame): void {
     this.time += dt;
     const { tag, ping, bubble, look, time } = this;
-    const away = player.out ? undefined : edgeArrow(at);
+    const away = player.out ? undefined : edgeArrow(at, frame);
     bubble.visible = !!away;
     if (away) {
       bubble.position.set(away.x, away.y);
-      bubble.scale.set((1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
+      bubble.scale.set(ZOOM * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
       this.arrow.rotation = away.angle;
     }
     const fading = look.tag ? 1 : clamp01((round.startsAt + NAMES_FOR - round.tick) / 20);
     tag.visible = !away && fading > 0;
     tag.alpha = fading;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
-    const lift = player.out ? 118 : this.lift;
-    tag.position.set(Math.max(34, Math.min(WIDTH - 34, at.x)), Math.max(20, at.y - lift + Math.sin(time * 4) * 2));
+    const lift = player.out ? 104 * BODY + 14 * ZOOM : this.lift;
+    const { left, top, right } = frame;
+    tag.scale.set(ZOOM * 0.86);
+    tag.position.set(Math.max(left + INSET, Math.min(right - INSET, at.x)), Math.max(top + 20 * ZOOM, at.y - lift + Math.sin(time * 4) * 2));
     ping.visible = round.tick < round.startsAt && !!look.tag;
     if (ping.visible) {
       const t = (time * 1.4) % 1;
       ping.position.set(at.x, at.y - 4);
-      ping.scale.set(2.3 - t * 1.5);
+      ping.scale.set((2.3 - t * 1.5) * BODY);
       ping.alpha = Math.min(1, t * 2);
     }
   }

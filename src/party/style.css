@@ -15,21 +15,18 @@
 [hidden] { display: none !important }
 html, body { height: 100%; overflow: hidden }
 body {
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 50% 30%, #2aa3ee, #0f4fa8 75%);
+  background: #1a86dc;
   color: white;
   font: 500 20px Fredoka, sans-serif;
   user-select: none;
 }
-#glow { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); filter: blur(34px) saturate(1.15) brightness(.86) }
-#game { position: relative; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden }
+#game { position: relative; width: 100vw; height: 100dvh; overflow: hidden }
 #arena {
   display: block; width: 100% !important; height: 100% !important;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='%232a1c4a' stroke-width='6'/%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='white' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='15' cy='15' r='2.5' fill='white' stroke='%232a1c4a'/%3E%3C/svg%3E") 15 15, crosshair;
 }
 .on-pad, .on-pad #arena { cursor: none }
-#ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; pointer-events: none }
+#ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0; pointer-events: none }
 #ui > div { position: absolute; inset: 0; isolation: isolate }
 #screen { pointer-events: auto }
 #screen.deaf { pointer-events: none }
@@ -98,8 +95,8 @@ kbd svg { height: 1.2em }
 /* Sun rays over open water. Menus are a place in the park, not a panel over it. */
 #screen:not([data-screen=title]) > div { background: radial-gradient(circle at 50% 42%, #5bd0ff, #1f93ee 55%, #1571d6); overflow: hidden }
 #screen:not([data-screen=title]) > div::before {
-  content: ''; position: absolute; left: 50%; top: 42%; width: 1700px; height: 1700px; margin: -850px; z-index: -1; animation: spin 60s linear infinite;
-  background: repeating-conic-gradient(#ffffff24 0 10deg, #fff0 10deg 20deg); mask: radial-gradient(#000 20%, #0000 70%);
+  content: ''; position: absolute; left: 50%; top: 42%; width: 3600px; height: 3600px; margin: -1800px; z-index: -1; animation: spin 60s linear infinite;
+  background: repeating-conic-gradient(#ffffff24 0 10deg, #fff0 10deg 20deg); mask: radial-gradient(#000 10%, #0000 65%);
 }
 #screen:not([data-screen=title]) > div::after {
   content: ''; position: absolute; inset: auto 0 0; height: 120px; z-index: -1;
@@ -287,15 +284,15 @@ kbd svg { height: 1.2em }
 
 .intro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: #0d3a8a4d; overflow: hidden }
 .banner {
-  position: relative; width: 1400px; padding: 24px 0 28px; text-align: center; rotate: -4deg; border-block: 8px solid var(--ink);
+  position: relative; width: 4200px; padding: 24px 0 28px; text-align: center; rotate: -4deg; border-block: 8px solid var(--ink);
   /* Welded vinyl. */
   background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
 .intro.dry { --fill: var(--pink) } .intro.volley { --fill: #17b8a6 } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
-@keyframes slam { from { transform: translateX(-1300px) skewX(-14deg) } }
-.hero-left, .hero-right { position: absolute; top: -34px; width: 270px } .hero-left { left: 84px; rotate: -8deg } .hero-right { right: 84px; rotate: 10deg }
+@keyframes slam { from { transform: translateX(-2600px) skewX(-14deg) } }
+.hero-left, .hero-right { position: absolute; top: -34px; width: 270px } .hero-left { left: 1484px; rotate: -8deg } .hero-right { right: 1484px; rotate: 10deg }
 .hero-left .gummy, .hero-right .gummy { animation: hop .5s ease-in-out infinite } .hero-right .gummy { animation-delay: -.25s }
 .faces { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 14px; font-size: 32px; font-weight: 700 }
 .mini { width: 92px } .mini small { font-size: 19px; text-shadow: 0 2px 0 #0006 }
@@ -338,19 +335,19 @@ kbd svg { height: 1.2em }
 .awards .gummy { width: 66px; margin-left: 8px } .awards b { display: block; font-size: 23px; line-height: 1.1 } .awards small { font-size: 17px }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
 .confetti i { position: absolute; top: -30px; left: calc(var(--x) * 1%); width: 13px; height: 20px; border-radius: 4px; background: hsl(var(--h) 95% 62%); animation: rain 3.2s var(--d) linear infinite }
-@keyframes rain { to { transform: translate(60px, 790px) rotate(900deg) } }
+@keyframes rain { to { transform: translate(60px, 1500px) rotate(900deg) } }
 
 /* ---- Splashes ---- */
 
-#ui > .wipe { inset: 100% 0 auto; height: 1000px; z-index: 9 }
+#ui > .wipe { inset: 100% 0 auto; height: calc(100% + 280px); z-index: 9 }
 .wipe i {
   position: absolute; inset: 0 -160px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='90'%3E%3Cpath d='M-80 50Q-40 90 0 50T80 50 160 50 240 50 320 50 400 50V100H-80Z' fill='%236fd3ff'/%3E%3C/svg%3E") 0 0 / 320px 90px repeat-x, linear-gradient(#0000 88px, #6fd3ff 88px);
 }
 .wipe i + i { top: 60px; filter: brightness(.82) saturate(1.5) } .wipe i + i + i { top: 130px; filter: brightness(.62) saturate(2) }
 .wipe.in { animation: flood .32s cubic-bezier(.4, 0, .6, 1) forwards } .wipe.out { animation: drain .5s cubic-bezier(.4, 0, .7, 1) forwards }
-@keyframes flood { to { transform: translateY(-900px) } }
-@keyframes drain { from { transform: translateY(-900px) } to { transform: translateY(100px) } }
+@keyframes flood { to { transform: translateY(calc(-100% + 100px)) } }
+@keyframes drain { from { transform: translateY(calc(-100% + 100px)) } to { transform: translateY(100px) } }
 .droplet { position: absolute; left: -12px; top: -12px; z-index: 8; width: 24px; height: 24px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 35% 30%, white 18%, #6fd3ff 24%) }
 
 @media (prefers-reduced-motion: reduce) {

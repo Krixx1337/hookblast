@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Text } from 'pixi.js';
-import { WIDTH } from '../sim/types';
+import { ZOOM, type Frame } from './frame';
 import { INK, WHITE } from './style';
 
 export const FONT = 'Fredoka';
@@ -13,6 +13,7 @@ export const words = {
   tide: ['GLUB GLUB!', 'SOGGY!', 'BATH TIME!', 'TIDE TAX!'],
   save: ['SAVE!', 'PHEW!', 'NOT TODAY!', 'STILL DRY!'],
   smash: ['SMASH!', 'BOOM!', 'SPIKED!'],
+  body: ['STRIKE!', 'BOWLED OVER!', 'DOMINO!', 'BODY SLAM!', 'INCOMING!'],
   hit: ['BONK!', 'POW!', 'WHAM!', 'BOING!'],
   rising: ['WATER RISING!'],
 };
@@ -38,11 +39,50 @@ export function calloutPose(t: number): Pose {
   return { scale: 1 + 2.7 * back ** 3 + 1.7 * back ** 2, rise: 10 * t + 26 * leave * leave, alpha: 1 - leave };
 }
 
-interface Live { text: Text; x: number; y: number; age: number; life: number; size: number; tilt: number }
+export interface Callout {
+  word: string;
+  /** A smaller line under the word. */
+  line?: string;
+  at: Vec2;
+  color: number;
+  size: number;
+  life: number;
+  /** 0 may be dropped when the place is busy, 2 always shows and clears lesser ones out of its way. */
+  rank: 0 | 1 | 2;
+}
 
-const LIMIT = 7;
-/** The line under a headline: always straight, and free to sit close to it. */
-const SMALL = 25.5;
+export interface Box { x: number; y: number; w: number; h: number }
+
+const overlap = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/** Steps away from where a word wants to be, nearest first: up is best, sideways next. */
+const SPOTS = [[0, 0], [0, -1], [-0.7, -0.5], [0.7, -0.5], [0, -2], [-1.1, 0], [1.1, 0], [-0.9, -1.6], [0.9, -1.6], [0, 2.4], [0, -3.2]] as const;
+
+/**
+ * The nearest place for a word of this size that covers nobody and no other word. `clear` says whether
+ * it found one; otherwise it is the least bad place.
+ */
+export function findSpot(want: Box, busy: readonly Box[], edges: { left: number; top: number; right: number; bottom: number }): { x: number; y: number; clear: boolean } {
+  let best = { x: want.x, y: want.y, covered: Infinity };
+  for (const [stepX, stepY] of SPOTS) {
+    const x = Math.max(edges.left, Math.min(edges.right - want.w, want.x + stepX * want.w));
+    const y = Math.max(edges.top, Math.min(edges.bottom - want.h, want.y + stepY * want.h));
+    const covered = busy.reduce((sum, box) => sum + overlap({ ...want, x, y }, box), 0);
+    if (covered < best.covered) best = { x, y, covered };
+    if (covered === 0) break;
+  }
+  return { x: best.x, y: best.y, clear: best.covered < want.w * want.h * 0.04 };
+}
+
+interface Live { word: Text; line?: Text; box: Box; x: number; y: number; age: number; life: number; size: number; tilt: number; rank: number }
+
+const LIMIT = 4;
+const LINE = 24 * ZOOM;
+/** Words start below the score. */
+const SCORES = 84 * ZOOM;
+/** A gummy with its ears and name tag, around its position. */
+const GUMMY = { x: -32, y: -56, w: 64, h: 72 };
 
 export class Callouts {
   readonly view = new Container();
@@ -51,21 +91,38 @@ export class Callouts {
   /** Text is slow to rasterise, so each phrase keeps its picture for reuse. */
   private readonly spare = new Map<string, Text[]>();
 
-  show(message: string, at: Vec2, color: number, size: number, life: number): void {
-    if (this.live.length >= LIMIT) this.retire(this.live.shift()!);
-    const text = this.spare.get(message)?.pop() ?? this.make(message);
-    text.tint = color;
-    text.visible = true;
-    this.view.addChild(text);
-    const half = text.width / text.scale.x * size / 128;
-    let y = Math.max(74, at.y);
-    // Stack instead of overlapping when several happen in one place.
-    for (const other of this.live) {
-      if (other.size > SMALL && Math.abs(other.x - at.x) < 190 && Math.abs(other.y - y) < 40) y = Math.max(74, other.y - 44);
+  constructor(private readonly frame: Frame) {}
+
+  /** `around` is everyone it must not cover. */
+  show({ word: message, line: small, at, color, size, life, rank }: Callout, around: readonly Vec2[]): void {
+    const tall = size * ZOOM;
+    const word = this.take(message);
+    const line = small === undefined ? undefined : this.take(small);
+    const width = (text: Text, high: number) => text.width / text.scale.x * high / 64;
+    const w = Math.max(width(word, tall), line ? width(line, LINE) : 0) + 8;
+    const h = tall * 1.25 + (line ? LINE * 1.3 : 0);
+    const people = around.map(({ x, y }) => ({ ...GUMMY, x: x + GUMMY.x, y: y + GUMMY.y }));
+    const others = this.live.filter(other => other.rank >= rank).map(({ box }) => box);
+    const { left, top, right, bottom } = this.frame;
+    const spot = findSpot({ x: at.x - w / 2, y: at.y - h / 2, w, h }, [...people, ...others], { left: left + 12, top: top + SCORES, right: right - 12, bottom });
+    if (rank === 0 && (!spot.clear || this.live.length >= LIMIT)) {
+      for (const text of [word, line]) if (text) this.store(text);
+      return;
     }
-    const x = Math.max(half + 16, Math.min(WIDTH - half - 16, at.x));
-    this.live.push({ text, x, y, age: 0, life, size, tilt: size > SMALL ? Math.random() * 0.16 - 0.08 : 0 });
-    this.place(this.live[this.live.length - 1]);
+    const box = { x: spot.x, y: spot.y, w, h };
+    this.live = this.live.filter(other => {
+      const stays = other.rank >= rank || overlap(other.box, box) === 0;
+      if (!stays) this.retire(other);
+      return stays;
+    });
+    word.tint = color;
+    if (line) line.tint = WHITE;
+    for (const text of [word, line]) if (text) this.view.addChild(text).visible = true;
+    const callout: Live = {
+      word, line, box, x: box.x + w / 2, y: box.y + tall * 0.62, age: 0, life, size: tall, rank, tilt: line ? 0 : Math.random() * 0.16 - 0.08,
+    };
+    this.live.push(callout);
+    this.place(callout);
   }
 
   advance(dt: number): void {
@@ -80,15 +137,28 @@ export class Callouts {
     });
   }
 
-  private place({ text, x, y, age, life, size, tilt }: Live): void {
+  private place({ word, line, x, y, age, life, size, tilt }: Live): void {
     const pose = calloutPose(age / life);
-    text.position.set(x, y - pose.rise);
-    text.scale.set(Math.max(0.01, pose.scale * size / 64));
-    text.rotation = tilt;
-    text.alpha = pose.alpha;
+    word.position.set(x, y - pose.rise);
+    word.scale.set(Math.max(0.01, pose.scale * size / 64));
+    word.rotation = tilt;
+    word.alpha = pose.alpha;
+    if (!line) return;
+    line.position.set(x, y - pose.rise + size * 0.6 + LINE * 0.6);
+    line.scale.set(Math.max(0.01, pose.scale * LINE / 64));
+    line.alpha = pose.alpha;
   }
 
-  private retire({ text }: Live): void {
+  private retire({ word, line }: Live): void {
+    this.store(word);
+    if (line) this.store(line);
+  }
+
+  private take(message: string): Text {
+    return this.spare.get(message)?.pop() ?? this.make(message);
+  }
+
+  private store(text: Text): void {
     text.visible = false;
     const list = this.spare.get(text.text);
     if (list) list.push(text);

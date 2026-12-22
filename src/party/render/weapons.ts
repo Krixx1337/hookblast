@@ -1,5 +1,6 @@
 import { GraphicsContext } from 'pixi.js';
 import type { WeaponId } from '../sim/types';
+import { BODY } from './frame';
 import { INK, WHITE } from './style';
 
 const edge = { color: INK, width: 2.4, join: 'round' } as const;
@@ -26,4 +27,4 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .circle(30, -2.5, 2.6).fill(WHITE),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 47, scatter: 50, vortex: 50 };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY };

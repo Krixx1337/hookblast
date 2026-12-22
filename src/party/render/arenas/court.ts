@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { mix, TEAMS, WHITE } from '../style';
 import type { ArenaLook } from './look';
-import { distant, drift, rays, sky, sun } from './scenery';
+import { distant, drift, PAST, rays, sky, sun } from './scenery';
 
 const fans = [0xff7fae, 0xb2e36a, 0xb795f2, 0xffd75e, 0xff9f6e, 0x7fd6f2];
 
@@ -23,7 +23,7 @@ export const court: ArenaLook = {
       const seats = new Container();
       const crowds = [0, 1, 2].map(() => seats.addChild(new Graphics()));
       let mixed = row * 977 + 13;
-      for (let i = 0, x = -14 + (row % 2) * 23; x < 1300; i++, x += 46) {
+      for (let i = 0, x = -14 - 46 * 26 + (row % 2) * 23; x < 1300 + 46 * 26; i++, x += 46) {
         const g = crowds[(i * 5 + row) % 3];
         mixed = (mixed * 73 + 41) % 1009;
         const color = mix(fans[mixed % fans.length], 0x9fd4f5, 0.2);
@@ -34,20 +34,21 @@ export const court: ArenaLook = {
         g.circle(x - 6, y - 11, 2).circle(x + 6, y - 11, 2).fill(0x4b4f8c);
         g.ellipse(x, y - 4, 3.5, 2.6).fill(0x4b4f8c);
       }
-      const front = new Graphics().rect(-30, y + 2, 1340, 50).fill(mix(0x74bfe8, 0x3f8fd0, row / 3))
-        .rect(-30, y + 2, 1340, 6).fill({ color: WHITE, alpha: 0.75 });
-      stand.rect(-30, y - 48, 1340, 52).fill(mix(0x9fd6f2, 0x64aee0, row / 3));
+      const front = new Graphics().rect(-PAST, y + 2, 1280 + PAST * 2, 50).fill(mix(0x74bfe8, 0x3f8fd0, row / 3))
+        .rect(-PAST, y + 2, 1280 + PAST * 2, 6).fill({ color: WHITE, alpha: 0.75 });
+      stand.rect(-PAST, y - 48, 1280 + PAST * 2, 52).fill(mix(0x9fd6f2, 0x64aee0, row / 3));
       stands.push(stand, seats, front);
       return crowds;
     });
     const flags = new Graphics();
-    for (let x = -10, i = 0; x < 1290; x += 64, i++) {
+    for (let x = -10 - 64 * 20, i = 0; x < 1290 + 64 * 20; x += 64, i++) {
       const color = mix(TEAMS[x + 32 < 640 ? 0 : 1], WHITE, i % 2 ? 0.8 : 0.15);
       flags.poly([x + 4, 306, x + 60, 306, x + 32, 344]).fill(color);
     }
-    flags.rect(-30, 302, 1340, 5).fill(0xf4fbff);
+    flags.rect(-PAST, 302, 1280 + PAST * 2, 5).fill(0xf4fbff);
     const view = distant([
       sky(0x0a8fee, 0x3cbcfa, 0xa8ecff, 0xd6f8ff), sun(1100, 96, 46, 0xfffbd0, 0xfffce0), rays(1100, 96, WHITE), clouds.view, ...stands, flags,
+      new Graphics().rect(-PAST, 572, 1280 + PAST * 2, PAST).fill(0xf3cf8e).rect(-PAST, 572, 1280 + PAST * 2, 8).fill({ color: WHITE, alpha: 0.5 }),
     ], 2);
     return {
       view,
