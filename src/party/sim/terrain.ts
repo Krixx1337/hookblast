@@ -112,7 +112,7 @@ export function loosenHooks(round: State, blocks: readonly number[]): void {
 
 /** Move every block by its velocity, taking along whoever stands on it or hooks it. */
 export function moveBlocks(round: State): void {
-  const moving = round.blocks.filter(block => block.velocity && !block.broken);
+  const moving = round.blocks.filter(block => block.velocity);
   if (moving.length) {
     const riders = round.players.flatMap(player => {
       if (player.out || player.velocity.y < -1) return [];

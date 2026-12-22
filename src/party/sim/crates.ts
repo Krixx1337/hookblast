@@ -9,7 +9,7 @@ const KINDS: Crate['weapon'][] = ['scatter', 'vortex'];
 
 export function stepCrates(round: State, spots: readonly number[]): void {
   if (spots.length && round.tick >= round.nextCrate) {
-    round.nextCrate = round.tick + 400 + Math.floor(random(round) * 200);
+    round.nextCrate = round.tick + 330 + Math.floor(random(round) * 150);
     if (round.crates.length < 2) drop(round, spots);
   }
   round.crates = round.crates.filter(crate => {

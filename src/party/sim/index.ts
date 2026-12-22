@@ -23,15 +23,16 @@ export { hitPower } from './combat';
 
 export const ARENAS: readonly { id: ArenaId; name: string; event: EventId }[] = arenas.map(({ id, name, event }) => ({ id, name, event }));
 
-const eventOf = (round: Round) => EVENTS[round.setup.event]!;
+const eventOf = (round: Round) => EVENTS[round.setup.event];
 
 export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const round: State = {
     setup, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], vortexes: [], crates: [], geysers: [],
     water: arena.water, score: [0, 0], events: [], over: false, winners: [],
-    random: setup.seed | 0, nextId: 1, nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
-    rally: { touches: 0, stillAt: vec(), stillTicks: 0, server: 0 },
+    // Spread neighbouring seeds apart, or they pick the same variants.
+    random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
+    rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
   };
   const layout = arena.build(() => random(round));
   for (const place of layout.blocks) round.blocks.push({ ...place, id: round.nextId++, broken: false });
@@ -52,7 +53,7 @@ export function createRound(setup: RoundSetup): Round {
   }
   round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, spawns[seat]));
   round.startsAt = eventOf(round).countdown;
-  round.nextCrate = round.startsAt + 240 + Math.floor(random(round) * 120);
+  round.nextCrate = round.startsAt + 150 + Math.floor(random(round) * 90);
   eventOf(round).start?.(round);
   return round;
 }
@@ -76,6 +77,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
     if (round.tick <= round.startsAt) return { ...idle, aim: human ? inputs[player.seat]?.aim ?? idle.aim : idle.aim };
     return (human ? inputs[player.seat] : think(round, player.seat)) ?? idle;
   });
+  eventOf(round).prepare?.(round);
   useWeapons(round, decided);
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
   const sweeps = movePlayers(round, decided);

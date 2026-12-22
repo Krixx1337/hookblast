@@ -1,4 +1,5 @@
 import { applyImpulse, clamp, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { alive, emit, type Body, type Influence, type State } from './state';
@@ -74,6 +75,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
     else if (round.setup.event !== 'volley') hit(round, player, owner, weapon, direction, strength);
   }
+  smashBall(round, position, owner);
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);

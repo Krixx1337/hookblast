@@ -28,6 +28,12 @@ export const scatter: Weapon = {
     }
     // Recoil cancels a fall first, so aiming down always lifts.
     if (player.aim.y > 0.3) player.velocity.y = Math.min(player.velocity.y, 0);
-    applyImpulse(player, scale(player.aim, -SCATTER.recoil));
+    const recoil = scale(player.aim, -SCATTER.recoil);
+    if (player.grounded) {
+      // Hop, and make up for the one tick of floor friction still to come.
+      recoil.x *= 1.7;
+      recoil.y -= 200;
+    }
+    applyImpulse(player, recoil);
   },
 };

@@ -2,12 +2,15 @@ import type { State } from '../state';
 import type { EventId } from '../types';
 import { dry } from './dry';
 import { playground } from './playground';
+import { volley } from './volley';
 
 export interface GameEvent {
   countdown: number;
   start?(round: State): void;
+  /** Runs before anyone moves. */
+  prepare?(round: State): void;
   /** Judges the tick, after everything has moved. */
   judge(round: State): void;
 }
 
-export const EVENTS: Readonly<Partial<Record<EventId, GameEvent>>> = { dry, playground };
+export const EVENTS: Readonly<Record<EventId, GameEvent>> = { dry, volley, playground };

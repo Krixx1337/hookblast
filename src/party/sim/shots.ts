@@ -35,6 +35,8 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
     shot.position.y = round.water;
     return true;
   }
+  // Volley: nobody reaches over the net.
+  if (round.ball && (shot.position.x - 640) * (shot.owner < 2 ? 1 : -1) > 0) return true;
   return expired;
 }
 

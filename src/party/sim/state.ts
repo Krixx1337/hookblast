@@ -50,7 +50,8 @@ export interface State extends Round {
   jets: { from: number; until: number }[];
   /** Tick a broken block grows back, in the playground. */
   regrow: { block: number; at: number }[];
-  rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; server: 0 | 1 };
+  /** Volley: this rally, and where players stood before this tick. */
+  rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
 }
 
 export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {

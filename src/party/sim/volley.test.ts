@@ -1,0 +1,125 @@
+import { vec } from '@hookblast/physics';
+import { describe, expect, it } from 'vitest';
+import { createRound, step } from '.';
+import { idle, only, run, setup, shoot } from './fixtures';
+import type { State } from './state';
+import { VOLLEY } from './tuning';
+
+function rally(seed = 1): State {
+  const round = createRound(setup('volley', 'court', seed)) as State;
+  round.tick = round.startsAt;
+  round.ball!.servedAt = 0;
+  return round;
+}
+
+function drop(round: State, x: number) {
+  round.ball!.servedAt = 0;
+  round.ball!.position = vec(x, 595);
+  round.ball!.velocity = vec(0, 200);
+  step(round, []);
+  return round.events;
+}
+
+describe('Sky Volley', () => {
+  it.each([[443, true], [436, false]])('orders a running save at x=%i against the floor within one tick', (x, scores) => {
+    const round = rally();
+    run(round, 1);
+    round.ball!.position = vec(400, 595);
+    round.ball!.velocity = vec(0, 600);
+    round.players[0].position = vec(x, 606);
+    round.players[0].velocity.x = -500;
+    const events = run(round, 1, [{ ...idle, move: -1 }]);
+    expect(only(events, 'point')).toHaveLength(Number(scores));
+    expect(only(events, 'touch')).toHaveLength(Number(!scores));
+  });
+
+  it('serves to the side that lost the point, after a pause, and ends at three', () => {
+    const round = rally();
+    expect(only(drop(round, 100), 'point')).toMatchObject([{ team: 1 }]);
+    expect(round.ball!.velocity.x).toBeLessThan(0);
+    const held = { ...round.ball!.position };
+    run(round, VOLLEY.pause - 1);
+    expect(round.ball!.position).toEqual(held);
+    run(round, 2);
+    expect(round.ball!.position).not.toEqual(held);
+    drop(round, 1000);
+    expect(round.ball!.velocity.x).toBeGreaterThan(0);
+    drop(round, 1000);
+    drop(round, 1000);
+    expect(round).toMatchObject({ over: true, score: [3, 1], winners: [0, 1] });
+  });
+
+  it('plays the last rally out, and one more on a level score', () => {
+    const ahead = rally();
+    ahead.clock = 0;
+    drop(ahead, 100);
+    expect(ahead).toMatchObject({ over: true, winners: [2, 3] });
+
+    const behind = rally();
+    behind.score = [1, 0];
+    behind.clock = 0;
+    drop(behind, 100);
+    expect(behind.over).toBe(false);
+    drop(behind, 1000);
+    expect(behind).toMatchObject({ over: true, winners: [0, 1] });
+  });
+
+  it('is a draw when overtime runs out level', () => {
+    const round = rally();
+    round.clock = 0;
+    for (let tick = 0; tick < VOLLEY.overtime * 60; tick++) {
+      round.ball!.position = vec(640 + tick % 300, 200);
+      round.ball!.velocity = vec();
+      step(round, []);
+    }
+    expect(round).toMatchObject({ over: true, winners: [] });
+  });
+
+  it('serves again when the ball gets stuck on the net', () => {
+    const round = rally();
+    round.ball!.position = vec(640, 425.99);
+    round.ball!.velocity = vec();
+    round.rally.stillAt = { ...round.ball!.position };
+    run(round, 119);
+    expect(round.ball!.position.y).toBeGreaterThan(420);
+    expect(only(run(round, 1), 'serve')).toHaveLength(1);
+    expect(round.score).toEqual([0, 0]);
+  });
+
+  it('smashes the ball far faster than a bump, and credits the shooter', () => {
+    const round = rally();
+    round.players[0].position = vec(300, 606);
+    round.ball!.position = vec(380, 480);
+    round.ball!.velocity = vec(-200, 300);
+    const events = run(round, 8, [{ ...shoot, aim: vec(0.6, -1) }]);
+    const [touch] = only(events, 'touch');
+    expect(touch).toMatchObject({ seat: 0, smash: true });
+    expect(touch.power).toBeGreaterThan(1000);
+    expect(round.ball!.velocity.x).toBeGreaterThan(300);
+    for (let i = 0; i < 400 && !round.score[0]; i++) step(round, []);
+    expect(round.score).toEqual([1, 0]);
+  });
+
+  it('stops shots at the net and never pushes other players', () => {
+    const round = rally();
+    round.ball!.position = vec(1100, 200);
+    round.ball!.velocity = vec();
+    round.players[2].position = vec(670, 300);
+    round.players[0].position = vec(560, 300);
+    const before = structuredClone(round.players[2].velocity);
+    const events = run(round, 8, [shoot]);
+    expect(only(events, 'blast')[0].position.x).toBeLessThan(660);
+    expect(only(events, 'hit').filter(({ seat }) => seat !== 0)).toHaveLength(0);
+    expect(round.players[2].velocity.x).toBe(before.x);
+  });
+
+  it('keeps everybody on their half, in the air too', () => {
+    const round = rally();
+    round.players[0].position = vec(600, 300);
+    round.players[0].velocity = vec(900, -300);
+    for (let i = 0; i < 40; i++) {
+      run(round, 1, [{ ...idle, move: 1 }]);
+      expect(round.players[0].position.x).toBeLessThanOrEqual(616);
+    }
+  });
+});

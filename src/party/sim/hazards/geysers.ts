@@ -1,4 +1,5 @@
 import { alive, emit, random, type State } from '../state';
+import { breakBlocks } from '../terrain';
 import { DT } from '../tuning';
 import type { Geyser } from '../types';
 
@@ -27,6 +28,12 @@ export function stepGeysers(round: State): void {
       const wait = 130 + i * 40 + Math.floor(random(round) * 150);
       jet.until = round.tick + { idle: wait, warning: WARNING, erupting: ERUPTION }[geyser.phase];
       if (geyser.phase !== 'idle') emit(round, { type: 'geyser', id: geyser.id, phase: geyser.phase });
+    }
+    // Whatever brittle floor covers the jet goes with the first splash.
+    if (geyser.phase === 'erupting' && jet.from === round.tick) {
+      const covered = round.blocks.filter(({ kind, broken, x, y, width }) => kind === 'brittle' && !broken
+        && x < geyser.x + geyser.width / 2 && x + width > geyser.x - geyser.width / 2 && y < geyser.y && y > geyser.y - geyser.height);
+      breakBlocks(round, covered, { x: geyser.x, y: covered[0]?.y ?? geyser.y });
     }
     geyser.progress = (round.tick - jet.from) / (jet.until - jet.from);
     if (geyser.phase !== 'erupting') return;

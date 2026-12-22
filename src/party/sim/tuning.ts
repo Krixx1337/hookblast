@@ -47,7 +47,12 @@ export const HOOK_IMMUNITY_TICKS = 45;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */
 export const HOOK_GRAB_RADIUS = 30;
 
-export const CRATE = { fallSpeed: 95, radius: 20, reach: 36 };
+export const VOLLEY = {
+  seconds: 60, overtime: 15, points: 3, radius: 24, gravity: 800, fastest: 1500, smash: 1250, pause: 55,
+  serve: { x: 640, y: 215 },
+};
+
+export const CRATE = { fallSpeed: 130, radius: 20, reach: 36 };
 
 /** Players past this margin at the sides are out. */
 export const SIDE_MARGIN = 30;
