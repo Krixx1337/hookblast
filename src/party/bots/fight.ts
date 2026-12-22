@@ -21,7 +21,7 @@ export function chooseTarget(round: Round, mind: Mind): void {
     if (rival === self || rival.out) continue;
     const near = Math.max(0, 1 - distance(rival.position, self.position) / 800);
     const score = style.prey(round, self, rival) * 0.8 + near * 0.45 + mind.grudge[rival.seat] * 0.5 - mind.heat[rival.seat] * 0.55
-      - (rival.seat === target ? 0.35 : 0) + roll(mind) * 0.6;
+      - (rival.seat === target ? 0.35 : 0) - (rival.driver.kind === 'human' ? skill.mercy : 0) + roll(mind) * 0.6;
     if (score > best) [best, mind.target] = [score, rival.seat];
   }
 }

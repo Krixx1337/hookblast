@@ -8,7 +8,7 @@ export const zest: Personality = {
   caution: 0.5,
   crates: 0.4,
   grabs: 0.1,
-  floorShots: 0.85,
+  floorShots: 1,
   rest: 0.75,
   blasts: 0.4,
   prey: (round, _self, { position }) => (floorUnder(round, position)?.block.kind === 'brittle' ? 0.6 : 0.1),

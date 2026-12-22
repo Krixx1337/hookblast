@@ -138,12 +138,12 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
     return { move: guard(round, self, here, steer(self, goal ? inside(here, spot.x, 26) : self.position.x)), jump: hop && !self.previousJump };
   }
 
-  const next = wayTo(round, here, goal, mind.barred);
-  if (!next) {
-    mind.barred.add(nameOf(goal));
+  if (mind.barred.has(nameOf(goal))) {
     mind.spotUntil = 0;
     return { move: 0, jump: false };
   }
+  // Too far for any chain of hops: one big swing may still do it.
+  const next = wayTo(round, here, goal, mind.barred) ?? goal;
   const takeoff = takeoffFor(here, next, self.position.x);
   const far = Math.abs(takeoff - self.position.x);
   if (round.tick >= mind.planAt && far < 150 && !self.previousJump) {

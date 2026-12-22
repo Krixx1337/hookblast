@@ -72,7 +72,7 @@ it('gives every bot its own way of playing', () => {
       step(round, []);
       for (const event of round.events) {
         if (event.type === 'grab') stats[names[event.seat]].grabs++;
-        if (event.type === 'fire') stats[names[event.seat]].shots++;
+        if (event.type === 'fire' && event.weapon === 'grenade') stats[names[event.seat]].shots++;
         if (event.type === 'break' && event.by !== undefined) stats[names[event.by]].planks += event.blocks.length;
       }
       for (const bot of BOTS) {
