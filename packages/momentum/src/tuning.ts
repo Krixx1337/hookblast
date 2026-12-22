@@ -3,7 +3,8 @@ export const DT = 1 / TICK_RATE;
 
 /**
  * Units: px, seconds, y down. `Ticks` are 1/60 s. `Keep` values are per-tick multipliers,
- * written out because Math.pow can differ between browser engines.
+ * written out because Math.pow can differ between browser engines. Each weapon's own numbers sit
+ * at the top of its file in weapons/.
  */
 export const TUNING = {
   player: {
@@ -71,28 +72,11 @@ export const TUNING = {
     degreeCos: 0.9998476951563913,
     degreeSin: 0.01745240643728351,
   },
-  blast: {
-    charges: 2,
-    shotTicks: 11,
+  weapon: {
+    /** A tap this long before a weapon is ready still fires it. */
     fireBufferTicks: 6,
-    refillSeconds: 0.5,
-    /** Ground refill waits until the player has slowed to this. */
-    refillMaxSpeed: 600,
-    hookRefillTicks: 21,
-    /** Closer anchors give no charge, or tapping the floor would. */
-    hookRefillDistance: 150,
-    shellSpeed: 1000,
-    shellGravity: 1400,
-    fuse: 2,
-    radius: 135,
-    fullRadius: 48,
-    selfImpulse: 768,
-    /** A shell fired this soon after a ground jump hits its shooter at full force. */
-    jumpGraceTicks: 6,
-    /** ...as long as it lands within this long of being fired. */
-    jumpGraceFlightTicks: 10,
-    bodyImpulse: 900,
-    bodyDamage: 30,
+    /** One shot this soon after a ground jump may count as part of it. */
+    jumpBoostTicks: 6,
   },
   slam: {
     baseSpeed: 600,

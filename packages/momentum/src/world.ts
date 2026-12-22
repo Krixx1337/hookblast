@@ -1,22 +1,30 @@
 import { RectCollisionWorld, stepBallistic, type BallisticBody } from '@hookblast/physics';
 import { createBody, enterPhase, pickSpawn, steerBruiser, steerDrone, type SimBody } from './bodies';
-import { airControl, applyGravity, groundControl, hookPull, redirectOutward, reelHeavy, reelLight } from './movement';
+import { airControl, applyGravity, groundControl, gatherBody, limitLift, pullPlayer, redirectOutward, reelHeavy, reelLight } from './movement';
 import { Random } from './random';
 import { MOMENTUM_ROOM } from './room';
 import { DT, TUNING } from './tuning';
 import type {
   BodyKind, HookTarget, KillSource, PlayerInput, PlayerState, RoomDefinition, RoomEvent, RoomStats, RoomWorld, Shell, Vec2,
+  Vortex, WeaponId,
 } from './types';
 import { add, clampLength, direction, distance, dot, length, lerp, scale, sub, sweepCircles } from './vector';
+import { WEAPON_DEFINITIONS } from './weapons';
+import type { BlastSpec, TraceHit, VortexSpec, WeaponContext, WeaponDefinition } from './weapons/types';
 
-const { player: PLAYER, hook: HOOK, blast: BLAST, slam: SLAM, bodies: BODIES, bruiser: BRUISER, chain: CHAIN } = TUNING;
+const { player: PLAYER, hook: HOOK, weapon: WEAPON, slam: SLAM, bodies: BODIES, bruiser: BRUISER, chain: CHAIN } = TUNING;
 const PLAYER_BOX = { x: PLAYER.halfSize, y: PLAYER.halfSize };
 const UP: Vec2 = { x: 0, y: -1 };
 const KINDS: readonly BodyKind[] = ['drone', 'bruiser', 'crate'];
 
 interface SimShell extends Shell, BallisticBody {
-  /** Fired right after a ground jump: hits the shooter at full force. */
-  jumpGrace: boolean;
+  readonly gravity: number;
+  readonly boosted: boolean;
+}
+
+interface SimVortex extends Vortex {
+  readonly spec: VortexSpec;
+  ticks: number;
 }
 
 const slamDamage = (closing: number): number =>
@@ -29,6 +37,7 @@ export class World implements RoomWorld {
   tick = 0;
   bodies: SimBody[] = [];
   shells: SimShell[] = [];
+  vortices: SimVortex[] = [];
 
   private readonly collision: RectCollisionWorld;
   private readonly random: Random;
@@ -45,10 +54,11 @@ export class World implements RoomWorld {
   private airJumps: number = PLAYER.airJumps;
   private coyoteTicks = 0;
   private jumpBuffer = 0;
-  private ticksSinceJump = 1000;
-  private shotTicks = 0;
+  private jumpBoostTicks = 0;
+  private readonly reloadTicks = new Map<WeaponId, number>();
+  /** A vortex is pulling the player, so friction must not hold them back. */
+  private inVortex = false;
   private fireBuffer = 0;
-  private hookRefillTicks = 0;
   private groundTicks = 0;
   private respawnTicks = 0;
   /** Bruisers can't notice or hit the player until their first input, and briefly after it. */
@@ -60,7 +70,11 @@ export class World implements RoomWorld {
   private hookSlackStep = 0;
   private hookDirection: Vec2 = { x: 1, y: 0 };
 
-  constructor(room: RoomDefinition = MOMENTUM_ROOM, seed = 1) {
+  constructor(
+    room: RoomDefinition = MOMENTUM_ROOM,
+    seed = 1,
+    private readonly weapons: readonly WeaponDefinition[] = WEAPON_DEFINITIONS,
+  ) {
     this.room = room;
     this.collision = new RectCollisionWorld(room.solids);
     this.random = new Random(seed);
@@ -70,8 +84,8 @@ export class World implements RoomWorld {
       velocity: { x: 0, y: 0 },
       aim: { x: 1, y: 0 },
       grounded: false,
-      charges: BLAST.charges,
-      refillProgress: 0,
+      weapon: weapons[0].id,
+      reload: Object.fromEntries(weapons.map(({ id }) => [id, 1])) as Record<WeaponId, number>,
       hook: { phase: 'idle', position: { ...room.playerSpawn } },
       slamming: false,
       airTime: 0,
@@ -92,6 +106,8 @@ export class World implements RoomWorld {
     this.previousPosition = { ...this.player.position };
     for (const body of this.bodies) body.previous = { ...body.position };
 
+    this.stepVortices();
+    this.selectWeapon(input.selectWeapon);
     if (this.player.alive) this.stepPlayer(input);
     else this.stepRespawn();
     this.previousJump = input.jump;
@@ -145,14 +161,13 @@ export class World implements RoomWorld {
     const walking = player.grounded;
     this.stepJump(input.jump && !this.previousJump);
 
-    const hooked = player.hook.phase === 'attached';
+    const hooked = player.hook.phase === 'attached' || this.inVortex;
     player.velocity.x = walking
       ? groundControl(player.velocity.x, this.moveX, hooked)
       : airControl(player.velocity.x, this.moveX, hooked && length(player.velocity) > HOOK.brakeSpeed);
 
     this.stepHook(input);
-    this.stepFire(input.fire);
-    this.stepRefill();
+    this.stepWeapons(input.fire);
 
     player.velocity = clampLength(player.velocity, PLAYER.maxSpeed);
     const moved = this.collision.moveBox(player.position, player.velocity, PLAYER_BOX, DT);
@@ -168,7 +183,7 @@ export class World implements RoomWorld {
 
   private stepJump(pressed: boolean): void {
     const { player } = this;
-    this.ticksSinceJump += 1;
+    if (this.jumpBoostTicks > 0) this.jumpBoostTicks -= 1;
     if (pressed) this.jumpBuffer = PLAYER.jumpBufferTicks + 1;
     if (this.jumpBuffer > 0) {
       if (this.coyoteTicks > 0) {
@@ -177,7 +192,7 @@ export class World implements RoomWorld {
         player.grounded = false;
         this.coyoteTicks = 0;
         this.jumpBuffer = 0;
-        this.ticksSinceJump = 0;
+        this.jumpBoostTicks = WEAPON.jumpBoostTicks + 1;
         this.emitAt('jump');
       } else if (pressed && this.airJumps > 0) {
         const before = length(player.velocity);
@@ -190,56 +205,6 @@ export class World implements RoomWorld {
     }
     if (this.jumpBuffer > 0) this.jumpBuffer -= 1;
     if (!player.grounded && this.coyoteTicks > 0) this.coyoteTicks -= 1;
-  }
-
-  private stepFire(held: boolean): void {
-    const { player } = this;
-    const pressed = held && !this.previousFire;
-    if (this.shotTicks > 0) this.shotTicks -= 1;
-    if (pressed) this.fireBuffer = BLAST.fireBufferTicks;
-    const wanted = held || this.fireBuffer > 0;
-    if (this.fireBuffer > 0) this.fireBuffer -= 1;
-    if (!wanted || this.shotTicks > 0) return;
-    if (player.charges <= 0) {
-      if (pressed) this.emitAt('dry-fire');
-      return;
-    }
-    player.charges -= 1;
-    this.shotTicks = BLAST.shotTicks;
-    this.fireBuffer = 0;
-    const speed = BLAST.shellSpeed + Math.max(0, dot(player.velocity, player.aim));
-    this.shells.push({
-      id: this.takeId(),
-      position: { ...player.position },
-      velocity: scale(player.aim, speed),
-      age: 0,
-      lifetime: BLAST.fuse,
-      jumpGrace: this.ticksSinceJump <= BLAST.jumpGraceTicks,
-    });
-    this.emitAt('fire');
-  }
-
-  private stepRefill(): void {
-    const { player } = this;
-    if (this.hookRefillTicks > 0) this.hookRefillTicks -= 1;
-    if (player.charges >= BLAST.charges) {
-      player.refillProgress = 0;
-      return;
-    }
-    // Paused while skidding at blast speed, or firing backwards would be the fastest way to travel.
-    if (!player.grounded || Math.abs(player.velocity.x) > BLAST.refillMaxSpeed) return;
-    player.refillProgress += DT / BLAST.refillSeconds;
-    if (player.refillProgress >= 1 - 1e-9) {
-      player.refillProgress = 0;
-      this.gainCharge();
-    }
-  }
-
-  private gainCharge(): boolean {
-    if (this.player.charges >= BLAST.charges) return false;
-    this.player.charges += 1;
-    this.emitAt('charge-gained');
-    return true;
   }
 
   private finishPlayer(): void {
@@ -284,8 +249,7 @@ export class World implements RoomWorld {
     player.position = { ...this.room.playerSpawn };
     this.previousPosition = { ...player.position };
     player.velocity = { x: 0, y: 0 };
-    player.charges = BLAST.charges;
-    player.refillProgress = 0;
+    this.reloadAll();
     player.airTime = 0;
     this.airJumps = PLAYER.airJumps;
     this.coyoteTicks = 0;
@@ -361,15 +325,7 @@ export class World implements RoomWorld {
     } else if (spent) {
       this.setHook('retracting', target);
       this.events.push({ type: 'hook-miss', position: { ...target } });
-      return;
-    } else {
-      hook.position = target;
-      return;
-    }
-    if (distance(player.position, hook.position) < BLAST.hookRefillDistance) return;
-    // Terrain below the player gives nothing: skimming a floor with quick hooks would beat swinging.
-    if (hook.bodyId === undefined && hook.position.y >= player.position.y) return;
-    if (this.hookRefillTicks <= 0 && this.gainCharge()) this.hookRefillTicks = BLAST.hookRefillTicks;
+    } else hook.position = target;
   }
 
   /** First body or terrain a hook tip touches between two points. */
@@ -378,7 +334,7 @@ export class World implements RoomWorld {
     let nearest = terrain?.fraction ?? Infinity;
     let hit: HookTarget | undefined = terrain && { position: terrain.point };
     for (const body of this.bodies) {
-      if (body.held) continue;
+      if (body.held || body.dead) continue;
       // Bodies move later this tick, so a real tip sweeps against where each is about to go.
       const next = bodiesMove ? this.nudge(body.position, scale(body.velocity, DT), body.radius) : body.position;
       const at = sweepCircles(from, target, body.position, next, body.radius + HOOK.bodyPadding);
@@ -395,13 +351,13 @@ export class World implements RoomWorld {
     this.hookSlack = Math.max(0, this.hookSlack - this.hookSlackStep);
     const body = this.hookedBody();
     if (!body) {
-      player.velocity = hookPull(player.velocity, sub(hook.position, player.position), 1);
+      player.velocity = pullPlayer(player.velocity, sub(hook.position, player.position), HOOK.pull, HOOK.pullSpeed);
       return;
     }
     const share = body.mass / (1 + body.mass);
     const toBody = sub(body.position, player.position);
     const toPlayer = scale(toBody, -1);
-    player.velocity = hookPull(player.velocity, toBody, share);
+    player.velocity = pullPlayer(player.velocity, toBody, HOOK.pull * share, HOOK.pullSpeed);
     if (body.mass < HOOK.lightMass) {
       body.velocity = reelLight(body.velocity, player.velocity, toPlayer, 1 - share);
       body.owned = SLAM.ownedSeconds;
@@ -434,7 +390,7 @@ export class World implements RoomWorld {
     let best: Vec2 | undefined;
     let bestCos: number = HOOK.assistMinCos;
     for (const body of this.bodies) {
-      if (body.held) continue;
+      if (body.held || body.dead) continue;
       const offset = sub(body.position, position);
       const reach = length(offset);
       if (reach < 1e-6 || reach > HOOK.range) continue;
@@ -530,14 +486,114 @@ export class World implements RoomWorld {
     });
   }
 
-  // Blasts
+  // Weapons
+
+  private selectWeapon(id: WeaponId | undefined): void {
+    const { player } = this;
+    if (id === undefined || id === player.weapon || !this.definition(id)) return;
+    player.weapon = id;
+    this.fireBuffer = 0;
+    this.events.push({ type: 'weapon-switch', position: { ...player.position }, weapon: id });
+  }
+
+  private definition(id: WeaponId): WeaponDefinition | undefined {
+    return this.weapons.find((weapon) => weapon.id === id);
+  }
+
+  private stepWeapons(held: boolean): void {
+    const { player } = this;
+    for (const { id, reloadTicks } of this.weapons) this.setReload(id, (this.reloadTicks.get(id) ?? 0) - 1, reloadTicks);
+
+    if (held && !this.previousFire) this.fireBuffer = WEAPON.fireBufferTicks;
+    const wanted = held || this.fireBuffer > 0;
+    if (this.fireBuffer > 0) this.fireBuffer -= 1;
+    const weapon = this.definition(player.weapon);
+    if (!weapon || !wanted || player.reload[weapon.id] < 1) return;
+    this.fireBuffer = 0;
+    this.setReload(weapon.id, weapon.reloadTicks, weapon.reloadTicks);
+    this.events.push({
+      type: 'fire', position: { ...player.position }, weapon: weapon.id, direction: { ...player.aim },
+    });
+    weapon.fire(this.weaponContext(weapon.id));
+  }
+
+  private setReload(id: WeaponId, ticks: number, total: number): void {
+    const left = Math.max(0, ticks);
+    this.reloadTicks.set(id, left);
+    this.player.reload[id] = 1 - left / total;
+  }
+
+  private reloadAll(): void {
+    for (const { id, reloadTicks } of this.weapons) this.setReload(id, 0, reloadTicks);
+  }
+
+  /** What a weapon can see and do. Everything it launches or opens remembers which weapon it was. */
+  private weaponContext(weapon: WeaponId): WeaponContext {
+    const { player } = this;
+    return {
+      player,
+      random: (minimum, maximum) => this.random.between(minimum, maximum),
+      takeJumpBoost: () => {
+        const boosted = this.jumpBoostTicks > 0;
+        this.jumpBoostTicks = 0;
+        return boosted;
+      },
+      spawnShell: ({ velocity, gravity, fuse, boosted = false }) => {
+        this.shells.push({
+          id: this.takeId(), weapon, position: { ...player.position }, velocity, gravity, boosted, age: 0, lifetime: fuse,
+        });
+      },
+      trace: (heading, range) => this.trace(weapon, heading, range),
+      explode: (blast) => {
+        this.events.push({ type: 'explosion', position: { ...blast.position }, radius: blast.radius });
+        this.blast(blast, Infinity);
+      },
+      openVortex: (spec) => {
+        const position = { ...spec.position };
+        this.vortices.push({ id: this.takeId(), position, radius: spec.radius, progress: 0, spec, ticks: 0 });
+        this.events.push({ type: 'vortex-open', position: { ...position }, radius: spec.radius });
+      },
+      setPlayerVelocity: (velocity) => {
+        player.velocity = clampLength(velocity, PLAYER.maxSpeed);
+      },
+      pushBody: (body, impulse) => this.pushBody(body as SimBody, impulse),
+      damageBody: (body, amount, source) => {
+        this.damage(body as SimBody, amount, source, length(body.velocity));
+      },
+      emit: (event) => {
+        this.events.push(event);
+      },
+    };
+  }
+
+  private trace(weapon: WeaponId, heading: Vec2, range: number): TraceHit {
+    const from = { ...this.player.position };
+    const target = add(from, scale(heading, range));
+    const terrain = this.collision.castSegment(from, target);
+    let nearest = terrain?.fraction ?? 1;
+    let hit: SimBody | undefined;
+    for (const body of this.bodies) {
+      if (body.held || body.dead) continue;
+      const at = sweepCircles(from, target, body.position, body.position, body.radius);
+      if (at === undefined || at >= nearest) continue;
+      nearest = at;
+      hit = body;
+    }
+    const to = lerp(from, target, nearest);
+    this.events.push({ type: 'trace', position: from, to, weapon, ...(hit && { bodyId: hit.id }) });
+    return { position: { ...to }, distance: range * nearest, body: hit };
+  }
+
+  private pushBody(body: SimBody, impulse: Vec2): void {
+    body.velocity = clampLength(add(body.velocity, scale(impulse, 1 / body.mass)), BODIES.maxSpeed);
+    body.owned = SLAM.ownedSeconds;
+  }
 
   private stepShells(): void {
     this.shells = this.shells.filter((shell) => {
       const from = { ...shell.position };
-      const fall = BLAST.shellGravity * DT * DT / 2;
-      const target = add(from, add(scale(shell.velocity, DT), { x: 0, y: fall }));
-      const result = stepBallistic(shell, this.collision, { gravity: BLAST.shellGravity }, DT);
+      const target = add(from, add(scale(shell.velocity, DT), { x: 0, y: shell.gravity * DT * DT / 2 }));
+      const result = stepBallistic(shell, this.collision, { gravity: shell.gravity }, DT);
       let nearest = result.impact?.fraction ?? Infinity;
       let struck = false;
       for (const body of this.bodies) {
@@ -550,38 +606,64 @@ export class World implements RoomWorld {
         shell.position = lerp(from, target, at);
       }
       if (struck || result.hit || result.expired) {
-        this.explode(shell);
+        const { weapon, position, age, boosted } = shell;
+        this.definition(weapon)?.impact?.(this.weaponContext(weapon), { position: { ...position }, age, boosted });
         return false;
       }
       return shell.position.y < this.room.fallY;
     });
   }
 
-  private explode(shell: SimShell): void {
-    const centre = { ...shell.position };
-    this.events.push({ type: 'explosion', position: centre, radius: BLAST.radius });
-    const force = (reach: number): number => {
-      if (reach >= BLAST.radius) return 0;
-      return Math.min(1, (BLAST.radius - reach) / (BLAST.radius - BLAST.fullRadius));
-    };
+  /** Pushes and hurts everything in range. `lift` limits how fast it can send the player up. */
+  private blast(blast: BlastSpec, lift: number): void {
+    const { position, radius, fullRadius } = blast;
+    const force = (reach: number): number =>
+      reach >= radius ? 0 : Math.min(1, (radius - reach) / (radius - fullRadius));
     const { player } = this;
     if (player.alive) {
-      const offset = sub(player.position, centre);
+      const offset = sub(player.position, position);
       let strength = force(length(offset));
-      const inTime = shell.age < (BLAST.jumpGraceFlightTicks + 0.5) * DT;
-      if (shell.jumpGrace && inTime && strength > 0) strength = 1;
-      player.velocity = add(player.velocity, scale(direction(offset, UP), BLAST.selfImpulse * strength));
+      if (blast.playerBoosted && strength > 0) strength = 1;
+      const pushed = add(player.velocity, scale(direction(offset, UP), blast.playerImpulse * strength));
+      player.velocity = limitLift(player.velocity, pushed, lift, this.moveX);
     }
     for (const body of this.bodies) {
       if (body.held || body.dead) continue;
-      const offset = sub(body.position, centre);
+      const offset = sub(body.position, position);
       const strength = force(Math.max(0, length(offset) - body.radius));
       if (strength <= 0) continue;
-      const push = scale(direction(offset, UP), BLAST.bodyImpulse * strength / body.mass);
-      body.velocity = clampLength(add(body.velocity, push), BODIES.maxSpeed);
-      body.owned = SLAM.ownedSeconds;
-      this.damage(body, BLAST.bodyDamage * strength, 'blast', length(push));
+      this.pushBody(body, scale(direction(offset, UP), blast.bodyImpulse * strength));
+      this.damage(body, blast.bodyDamage * strength, 'blast', length(body.velocity));
     }
+  }
+
+  private stepVortices(): void {
+    this.inVortex = false;
+    this.vortices = this.vortices.filter((vortex) => {
+      const { position, spec } = vortex;
+      vortex.ticks += 1;
+      vortex.progress = Math.min(1, vortex.ticks * DT / spec.seconds);
+      if (vortex.progress > 1 - 1e-9) {
+        this.events.push({ type: 'vortex-pop', position: { ...position }, radius: spec.radius });
+        this.blast({ ...spec.pop, position }, spec.playerLift);
+        return false;
+      }
+      const { player } = this;
+      const toCentre = sub(position, player.position);
+      if (player.alive && length(toCentre) <= spec.radius) {
+        const pulled = pullPlayer(player.velocity, toCentre, spec.playerPull, spec.playerSpeed);
+        player.velocity = limitLift(player.velocity, pulled, spec.playerLift, this.moveX);
+        this.inVortex = true;
+      }
+      for (const body of this.bodies) {
+        if (body.held || body.dead) continue;
+        const inward = sub(position, body.position);
+        if (length(inward) > spec.radius + body.radius) continue;
+        body.velocity = gatherBody(body.velocity, inward, spec.bodyPull / Math.max(1, body.mass), spec.bodySpeed);
+        body.owned = SLAM.ownedSeconds;
+      }
+      return true;
+    });
   }
 
   // Bodies
@@ -652,7 +734,11 @@ export class World implements RoomWorld {
         this.events.push({ type: 'impact', position: contactBody, bodyId: body.id, speed: closing, damage });
         if (this.damage(body, damage, 'slam', speed)) {
           player.velocity = scale(player.velocity, SLAM.killKeep);
-          this.gainCharge();
+          // Crates are ammo, so smashing one is no reward.
+          if (body.kind !== 'crate') {
+            this.reloadAll();
+            this.emitAt('weapons-reloaded');
+          }
           continue;
         }
         this.placeAtContact(contactPlayer);
@@ -839,7 +925,7 @@ export class World implements RoomWorld {
     return this.collision.moveBox(position, scale(offset, 1 / DT), { x: halfSize, y: halfSize }, DT).position;
   }
 
-  private emitAt(type: 'fire' | 'dry-fire' | 'jump' | 'air-jump' | 'land' | 'respawn' | 'charge-gained' | 'hook-launch'): void {
+  private emitAt(type: 'jump' | 'air-jump' | 'land' | 'respawn' | 'weapons-reloaded' | 'hook-launch'): void {
     this.events.push({ type, position: { ...this.player.position } });
   }
 

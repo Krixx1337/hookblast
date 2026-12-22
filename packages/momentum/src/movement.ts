@@ -41,20 +41,19 @@ export function applyGravity(vy: number, gravity: number, maximum: number): numb
 }
 
 /**
- * One tick of hook pull. Builds speed to `pullSpeed`; above that it only turns the player.
- * `share` is the part of the pull the player receives.
+ * One tick of being pulled at a point, by the hook or a vortex. Builds speed to `pullSpeed`; above that it only turns the player.
  */
-export function hookPull(velocity: Vec2, toAnchor: Vec2, share: number): Vec2 {
+export function pullPlayer(velocity: Vec2, toAnchor: Vec2, pull: number, pullSpeed: number): Vec2 {
   const reach = length(toAnchor);
   if (reach <= HOOK.hangDistance) {
     return length(velocity) < HOOK.brakeSpeed ? scale(velocity, HOOK.hangKeep) : velocity;
   }
   const softness = Math.min(1, (reach - HOOK.hangDistance) / HOOK.hangSoftness);
   const before = length(velocity);
-  const pulled = add(velocity, scale(toAnchor, HOOK.pull * share * softness * DT / reach));
+  const pulled = add(velocity, scale(toAnchor, pull * softness * DT / reach));
   const after = length(pulled);
   let allowed = after;
-  if (after > before) allowed = Math.min(after, Math.max(HOOK.pullSpeed, before));
+  if (after > before) allowed = Math.min(after, Math.max(pullSpeed, before));
   else if (before > HOOK.brakeSpeed) allowed = Math.max(after, before * HOOK.fastKeep);
   let result = after > 1e-6 ? scale(pulled, allowed / after) : pulled;
   if (softness < 1 && before < HOOK.brakeSpeed) result = scale(result, HOOK.hangKeep);
@@ -72,6 +71,28 @@ export function redirectOutward(velocity: Vec2, outward: Vec2, moveX: number): V
   let sign = sideSpeed >= 0 ? 1 : -1;
   if (Math.abs(sideSpeed) < 1) sign = (moveX !== 0 ? side.x * moveX : side.y) >= 0 ? 1 : -1;
   return scale(side, sign * speed);
+}
+
+/**
+ * Limits a push to `lift` upwards unless the player was already rising faster. Speed they brought
+ * along isn't lost: it goes sideways instead.
+ */
+export function limitLift(before: Vec2, after: Vec2, lift: number, side: number): Vec2 {
+  const highest = Math.min(before.y, -lift);
+  if (after.y >= highest) return after;
+  const speed = Math.min(length(before), length(after));
+  const sideways = Math.sqrt(Math.max(after.x * after.x, speed * speed - highest * highest));
+  return { x: (after.x || side) < 0 ? -sideways : sideways, y: highest };
+}
+
+/** One tick of a vortex gathering a body: inwards, with its sideways motion damped so it converges. */
+export function gatherBody(velocity: Vec2, toCentre: Vec2, pull: number, most: number): Vec2 {
+  const reach = length(toCentre);
+  if (reach < 1e-6) return velocity;
+  const inward = scale(toCentre, 1 / reach);
+  const along = dot(velocity, inward);
+  const sideways = scale(sub(velocity, scale(inward, along)), HOOK.reelSidewaysKeep);
+  return add(sideways, scale(inward, Math.max(along, Math.min(most, along + pull * DT))));
 }
 
 /** Velocity of a reeled light body: straight at the player, whatever the player is doing. */

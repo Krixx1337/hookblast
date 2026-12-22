@@ -1,0 +1,50 @@
+import { forwardSpeed, scale } from '../vector';
+import type { WeaponDefinition } from './types';
+
+export const VORTEX = {
+  orbSpeed: 900,
+  fuse: 0.28,
+  radius: 320,
+  seconds: 0.45,
+  playerPull: 7500,
+  playerSpeed: 900,
+  playerLift: 350,
+  bodyPull: 7000,
+  bodySpeed: 1200,
+  popFullRadius: 120,
+  popImpulse: 500,
+  popDamage: 10,
+} as const;
+
+export const vortex: WeaponDefinition = {
+  id: 'vortex',
+  name: 'Vortex',
+  reloadTicks: 84,
+  fire(context) {
+    const { aim, velocity } = context.player;
+    context.spawnShell({
+      velocity: scale(aim, VORTEX.orbSpeed + forwardSpeed(velocity, aim)),
+      gravity: 0,
+      fuse: VORTEX.fuse,
+    });
+  },
+  impact(context, shell) {
+    context.openVortex({
+      position: shell.position,
+      radius: VORTEX.radius,
+      seconds: VORTEX.seconds,
+      playerPull: VORTEX.playerPull,
+      playerSpeed: VORTEX.playerSpeed,
+      playerLift: VORTEX.playerLift,
+      bodyPull: VORTEX.bodyPull,
+      bodySpeed: VORTEX.bodySpeed,
+      pop: {
+        radius: VORTEX.radius,
+        fullRadius: VORTEX.popFullRadius,
+        bodyImpulse: VORTEX.popImpulse,
+        bodyDamage: VORTEX.popDamage,
+        playerImpulse: VORTEX.popImpulse,
+      },
+    });
+  },
+};

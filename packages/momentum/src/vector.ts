@@ -10,6 +10,9 @@ export const length = (a: Vec2): number => Math.sqrt(a.x * a.x + a.y * a.y);
 export const distance = (a: Vec2, b: Vec2): number => length(sub(a, b));
 export const lerp = (a: Vec2, b: Vec2, amount: number): Vec2 => add(a, scale(sub(b, a), amount));
 
+/** Speed along a heading, or 0 when moving against it. */
+export const forwardSpeed = (velocity: Vec2, heading: Vec2): number => Math.max(0, dot(velocity, heading));
+
 export function direction(a: Vec2, fallback: Vec2): Vec2 {
   const size = length(a);
   return size > 1e-6 && Number.isFinite(size) ? scale(a, 1 / size) : { ...fallback };

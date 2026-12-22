@@ -34,15 +34,16 @@ describe('slam', () => {
     }
   });
 
-  it('a kill keeps 92% of the speed and gives a charge back', () => {
+  it('a kill keeps 92% of the speed and reloads every weapon', () => {
     const world = still({ droneSpawns: [{ x: 200, y: 1000 }] });
     run(world, 1, () => ({ fire: true, aim: UP }));
-    expect(world.player.charges).toBe(1);
+    expect(world.player.reload.grenade).toBeLessThan(1);
     launch(world, { x: 1500, y: 0 }, { x: 100, y: 1000 });
     let events: RoomEvent[] = [];
     while (count(events, 'kill') === 0 && world.tick < 20) events = world.step({ ...IDLE, moveX: 1 });
     expect(world.player.velocity.x).toBeCloseTo(1500 * 0.92, 0);
-    expect(world.player.charges).toBe(2);
+    expect(count(events, 'weapons-reloaded')).toBe(1);
+    expect(Object.values(world.player.reload)).toEqual([1, 1, 1, 1]);
   });
 
   it('a hit that does not kill bounces the player at 70% and follows the damage law', () => {

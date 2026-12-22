@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { count, flatRoom, IDLE, launch, RIGHT, run } from './test-support';
 import type { PlayerInput, Vec2 } from './types';
 import { TUNING } from './tuning';
+import { GRENADE } from './weapons/grenade';
 import { World } from './world';
 
 /** Drones fly straight while owned. Aims one at top speed so that it meets the shell or hook tip `meet` px in front of the player. */
@@ -27,7 +28,7 @@ describe('fast bodies never slip through', () => {
   const headings = [{ x: 0, y: 3300 }, { x: 0, y: -3300 }, { x: -3300, y: 0 }, { x: -2333, y: 2333 }, { x: 2333, y: 2333 }];
 
   it('a shell', () => {
-    expect(misses({ fire: true }, 'explosion', TUNING.blast.shellSpeed, TUNING.blast.shellGravity, headings)).toEqual([]);
+    expect(misses({ fire: true }, 'explosion', GRENADE.shellSpeed, GRENADE.shellGravity, headings)).toEqual([]);
   });
 
   it('the hook tip', () => {
