@@ -72,6 +72,39 @@ describe('weapon changes and the trigger', () => {
     expect(hub.nextTick(first).selectWeapon).toBe(third);
   });
 
+  const poll = (index: number, ...down: number[]) => ({
+    index, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, button) => ({ pressed: down.includes(button), value: down.includes(button) ? 1 : 0 })),
+  });
+
+  it.each([['RB', 5, second], ['Y', 3, second], ['D-pad', 13, third]])('fires the new weapon when %s and RT land in one poll', (_, button, weapon) => {
+    const hub = new InputHub();
+    hub.updatePads([poll(0, button, 7)], 0);
+    expect(hub.nextTick(first)).toMatchObject({ selectWeapon: weapon, fire: true });
+  });
+
+  it('counts a press once when one controller shows up as two pads', () => {
+    const hub = new InputHub();
+    hub.updatePads([poll(0, 5, 8), poll(1, 5, 8)], 0);
+    expect(hub.nextTick(first).selectWeapon).toBe(second);
+    expect(hub.takeAirToggle()).toBe(true);
+    hub.updatePads([poll(0), poll(1)], 0.1);
+    hub.updatePads([poll(0, 5), poll(1)], 0.2);
+    expect(hub.nextTick(second).selectWeapon).toBe(third);
+  });
+
+  it("doesn't leave a swap waiting for the trigger of another device", () => {
+    const hub = new InputHub();
+    const { fire } = hub.keyboard;
+    for (let i = 0; i < 6; i += 1) {
+      fire.press('mouse');
+      fire.release('mouse');
+    }
+    hub.pickSlot(1);
+    hub.updatePads([poll(0, 5)], 0);
+    expect(hub.nextTick(first).selectWeapon).toBe(third);
+  });
+
   it('works from the pad: RB next, Y last used, D-pad direct, LB still jumps', () => {
     const hub = new InputHub();
     const send = (...down: number[]) => hub.updatePads([{
@@ -91,25 +124,50 @@ describe('weapon changes and the trigger', () => {
 });
 
 describe('WheelStepper', () => {
-  it('steps once per notch, in either direction and any unit', () => {
+  /** Events `gap` ms apart, as Chrome on Windows reports them. Returns the steps of each. */
+  const scroll = (wheel: WheelStepper, amounts: readonly number[], gap: number, start = 0) => amounts.map((amount, index) =>
+    wheel.push({ delta: amount / 1.2, mode: 0, wheelDelta: -amount, time: start + index * gap }));
+  const total = (steps: readonly number[]) => steps.reduce((sum, step) => sum + step, 0);
+
+  it('counts every notch of a fast flick, in either direction', () => {
     const wheel = new WheelStepper();
-    expect([0, 80, 160].map((time) => wheel.push(100, 0, time))).toEqual([1, 1, 1]);
-    expect(wheel.push(-120, 0, 170)).toBe(-1);
-    expect(wheel.push(3, 1, 300)).toBe(1);
+    expect(scroll(wheel, [120, 120, 120, 120], 12)).toEqual([1, 1, 1, 1]);
+    expect(scroll(wheel, [-120, -120], 20, 50)).toEqual([-1, -1]);
   });
 
-  it('counts a free-spinning wheel as one step', () => {
+  it('counts both notches of a merged event', () => {
+    expect(scroll(new WheelStepper(), [240, -240], 16)).toEqual([2, -2]);
+  });
+
+  it('counts notches that scroll only a few pixels', () => {
     const wheel = new WheelStepper();
-    let steps = 0;
-    for (let time = 0; time < 2000; time += 12) steps += wheel.push(120, 0, time);
-    expect(steps).toBe(1);
+    expect([0, 30, 60].map((time) => wheel.push({ delta: 33.3, mode: 0, wheelDelta: -120, time }))).toEqual([1, 1, 1]);
+  });
+
+  it('adds up the parts of a high-resolution wheel, even turned slowly', () => {
+    expect(total(scroll(new WheelStepper(), Array<number>(24).fill(15), 6))).toBe(3);
+    expect(total(scroll(new WheelStepper(), Array<number>(8).fill(15), 200))).toBe(1);
+    expect(total(scroll(new WheelStepper(), Array<number>(7).fill(15), 6))).toBe(0);
+  });
+
+  it('works without wheelDelta, in pixels, lines and pages', () => {
+    const wheel = new WheelStepper();
+    expect([[100, 0], [3, 1], [1, 2]].map(([delta, mode], index) => wheel.push({ delta, mode, time: index * 200 }))).toEqual([1, 1, 1]);
+  });
+
+  it('stops a free-spinning wheel after one flick', () => {
+    const wheel = new WheelStepper();
+    expect(total(scroll(wheel, Array<number>(200).fill(120), 10))).toBe(6);
+    expect(total(scroll(wheel, Array<number>(800).fill(30), 6, 5000))).toBe(6);
+    expect(scroll(wheel, [120], 0, 20000)).toEqual([1]);
   });
 
   it('counts a trackpad swipe and its glide as one step, and a nudge as none', () => {
+    const glide = Array.from({ length: 80 }, (_, index) => Math.max(1, 47 - index));
     const wheel = new WheelStepper();
-    let steps = 0;
-    for (let i = 0; i < 80; i += 1) steps += wheel.push(Math.max(1, 40 - i), 0, i * 16);
-    expect(steps).toBe(1);
-    expect(wheel.push(8, 0, 5000)).toBe(0);
+    expect(total(scroll(wheel, glide, 16))).toBe(1);
+    expect(total(scroll(wheel, [8], 16, 5000))).toBe(0);
+    const mac = new WheelStepper();
+    expect(total(glide.map((delta, index) => mac.push({ delta, mode: 0, wheelDelta: -3 * delta, time: index * 16 })))).toBe(1);
   });
 });

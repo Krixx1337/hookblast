@@ -44,6 +44,12 @@ export class WeaponSelector {
     else this.cycle(1, trigger);
   }
 
+  /** Stops waiting: the newest choice counts from now on. */
+  settle(): void {
+    this.pending.length = 0;
+    this.inHand = this.wanted;
+  }
+
   /** What to send this tick. `actual` is what the world has in hand. */
   next(actual: WeaponId, trigger = Infinity): WeaponId | undefined {
     while (this.pending.length > 0 && this.pending[0].after <= trigger) this.inHand = this.pending.shift()!.weapon;
@@ -51,38 +57,76 @@ export class WeaponSelector {
   }
 }
 
-const LINE_PIXELS = 34;
-const PAGE_PIXELS = 100;
-/** One event this large is a whole notch of an ordinary wheel. */
-const NOTCH_PIXELS = 50;
-const NOTCH_GAP_MS = 40;
-/** Small events come from trackpads and smooth wheels. They pause less clearly. */
+/** Browsers report this much `wheelDelta` per notch, whatever the scroll settings. */
+const NOTCH = 120;
+/** High-resolution wheels split a notch into even parts. Trackpad amounts are uneven. */
+const NOTCH_PART = 15;
+/** `delta` units per notch in pixel, line and page mode, for browsers without `wheelDelta`. */
+const NOTCH_DELTA = [100, 3, 1];
+/** A finger can't turn a notched wheel further than this in one go; a free-spinning one can. */
+const MAX_RUN_NOTCHES = 6;
+const RUN_GAP_MS = 80;
+/** A part of a notch turned this long ago no longer counts. */
+const PART_GAP_MS = 500;
+
+/** Trackpads: this far is one step, and so is everything up to the next pause. */
+const SMOOTH_NOTCHES = 0.5;
 const SMOOTH_GAP_MS = 150;
 
-/**
- * Turns wheel events into single steps. Everything closer together than a
- * person can click notches counts as one push, so trackpad glide and a
- * free-spinning wheel move one weapon, not ten.
- */
+export interface WheelInput {
+  delta: number;
+  /** The event's `deltaMode`. */
+  mode: number;
+  /** The event's `wheelDeltaY`, which points the other way from `delta`. */
+  wheelDelta?: number;
+  /** In ms, from the event itself so that a slow frame can't split a push. */
+  time: number;
+}
+
+/** Turns wheel events into weapon steps: one per notch, or one per trackpad swipe. */
 export class WheelStepper {
   private lastTime = -Infinity;
-  private travelled = 0;
-  private stepped = false;
+  private direction = 0;
+  private smooth = false;
+  /** Of the notch being turned, in `wheelDelta` units. */
+  private part = 0;
+  private runNotches = 0;
+  private swiped = 0;
+  private swipeUsed = false;
 
-  /** `time` in ms, from the event itself so that a slow frame can't split a push. Returns -1, 0 or 1. */
-  push(delta: number, mode: number, time: number): number {
-    const pixels = delta * (mode === 1 ? LINE_PIXELS : mode === 2 ? PAGE_PIXELS : 1);
-    if (pixels === 0) return 0;
-    const gap = Math.abs(pixels) >= NOTCH_PIXELS ? NOTCH_GAP_MS : SMOOTH_GAP_MS;
-    const reversed = this.travelled !== 0 && Math.sign(pixels) !== Math.sign(this.travelled);
-    if (time - this.lastTime >= gap || reversed) {
-      this.travelled = 0;
-      this.stepped = false;
-    }
+  /** Signed steps. A slow browser can merge several notches into one event. */
+  push({ delta, mode, wheelDelta, time }: WheelInput): number {
+    const direction = Math.sign(delta);
+    if (direction === 0) return 0;
+    const notches = Math.abs(delta) / (NOTCH_DELTA[mode] ?? NOTCH_DELTA[0]);
+    const amount = wheelDelta ? Math.abs(wheelDelta) : notches * NOTCH;
+    const gap = time - this.lastTime;
     this.lastTime = time;
-    this.travelled += pixels;
-    if (this.stepped || Math.abs(this.travelled) < NOTCH_PIXELS) return 0;
-    this.stepped = true;
-    return Math.sign(pixels);
+    const reversed = direction !== this.direction;
+    this.direction = direction;
+    if (reversed || gap >= SMOOTH_GAP_MS) {
+      this.smooth = this.swipeUsed = false;
+      this.swiped = 0;
+    }
+    if (reversed || gap >= PART_GAP_MS) this.part = 0;
+    if (reversed || gap >= RUN_GAP_MS) this.runNotches = 0;
+
+    // Mac trackpads always report three times the pixels. One uneven event marks the whole swipe.
+    const trackpad = mode === 0 && wheelDelta !== undefined && Math.abs(wheelDelta) === Math.abs(delta) * 3;
+    if (trackpad || amount % NOTCH_PART !== 0) this.smooth = true;
+    if (this.smooth) {
+      this.swiped += notches;
+      if (this.swipeUsed || this.swiped < SMOOTH_NOTCHES) return 0;
+      this.swipeUsed = true;
+      return direction;
+    }
+
+    this.part += amount;
+    const turned = Math.floor(this.part / NOTCH);
+    this.part -= turned * NOTCH;
+    const steps = Math.min(turned, MAX_RUN_NOTCHES - this.runNotches);
+    this.runNotches += steps;
+    if (steps > 0) this.swipeUsed = true;
+    return steps > 0 ? direction * steps : 0;
   }
 }

@@ -189,17 +189,17 @@ const START_BUTTON = 9;
 const AIR_MODE_BUTTON = 8;
 const NEXT_WEAPON_BUTTON = 5;
 const LAST_WEAPON_BUTTON = 3;
-/** D-pad up, right, down, left: clockwise from slot 1. */
+/** D-pad, clockwise from slot 1. */
 const SLOT_BUTTONS = [12, 15, 13, 14];
+export const PAD_SLOT_LABELS = ['↑', '→', '↓', '←'];
+/** Act once per press. */
+const ACTION_BUTTONS = [NEXT_WEAPON_BUTTON, LAST_WEAPON_BUTTON, ...SLOT_BUTTONS, START_BUTTON, AIR_MODE_BUTTON];
 
 /** What a pad can ask for besides moving and aiming. */
 export interface PadActions {
   activate(): void;
-  restart(): void;
-  toggleAir(): void;
-  nextWeapon(): void;
-  swapBack(): void;
-  pickSlot(slot: number): void;
+  /** One of the buttons that act once per press. */
+  press(button: number): void;
 }
 
 export class GamepadSource extends InputSource {
@@ -229,15 +229,12 @@ export class GamepadSource extends InputSource {
       this.aim.x = axes[2];
       this.aim.y = axes[3];
     }
+    // Weapons before the trigger: a swap and a shot in one poll mean the new weapon.
+    for (const button of ACTION_BUTTONS) this.onPress(pad, button, wake, () => actions.press(button));
     this.updateButton(pad, 0, this.jump, wake);
     this.updateButton(pad, 4, this.jump, wake);
     this.updateButton(pad, 6, this.hook, wake);
     this.updateButton(pad, 7, this.fire, wake);
-    this.onPress(pad, START_BUTTON, wake, () => actions.restart());
-    this.onPress(pad, AIR_MODE_BUTTON, wake, () => actions.toggleAir());
-    this.onPress(pad, NEXT_WEAPON_BUTTON, wake, () => actions.nextWeapon());
-    this.onPress(pad, LAST_WEAPON_BUTTON, wake, () => actions.swapBack());
-    SLOT_BUTTONS.forEach((button, slot) => this.onPress(pad, button, wake, () => actions.pickSlot(slot)));
     if (this.engaged(now)) this.lastUsed = now;
   }
 
@@ -309,8 +306,6 @@ export class InputHub {
   private restartRequested = false;
   private airToggle = false;
   private readonly weapons = new WeaponSelector();
-  /** The trigger the weapon choices were counted against. */
-  private weaponTrigger: ButtonQueue = this.keyboard.fire;
 
   activate(source: InputSource): void {
     if (source === this.active) return;
@@ -318,13 +313,15 @@ export class InputHub {
     this.active = source;
     source.settle();
     source.adoptAim(aim);
+    // Choices were counted against the old trigger, so they can't wait for the new one.
+    this.weapons.settle();
   }
 
-  pickSlot(slot: number): void { this.weapons.pickSlot(slot, this.triggerCount()); }
+  pickSlot(slot: number): void { this.weapons.pickSlot(slot, this.active.fire.recorded); }
 
-  cycleWeapon(step: number): void { this.weapons.cycle(step, this.triggerCount()); }
+  cycleWeapon(step: number): void { this.weapons.cycle(step, this.active.fire.recorded); }
 
-  swapBack(): void { this.weapons.swapBack(this.triggerCount()); }
+  swapBack(): void { this.weapons.swapBack(this.active.fire.recorded); }
 
   requestRestart(): void { this.restartRequested = true; }
 
@@ -364,9 +361,11 @@ export class InputHub {
 
   updatePads(pads: Iterable<(PadState & { readonly index: number; readonly connected: boolean }) | null>, now: number): void {
     this.unsupportedPad = false;
+    // One controller can show up as two pads, and its press must not count twice.
+    const pressed = new Set<number>();
     for (const pad of pads) {
       if (!pad?.connected) continue;
-      if (pad.mapping === 'standard') this.updatePad(pad.index, pad, now);
+      if (pad.mapping === 'standard') this.updatePad(pad.index, pad, now, pressed);
       else this.unsupportedPad = true;
     }
   }
@@ -376,12 +375,7 @@ export class InputHub {
     this.pads.delete(index);
   }
 
-  private triggerCount(): number {
-    this.weaponTrigger = this.active.fire;
-    return this.active.fire.recorded;
-  }
-
-  private updatePad(index: number, pad: PadState, now: number): void {
+  private updatePad(index: number, pad: PadState, now: number, pressed: Set<number>): void {
     let source = this.pads.get(index);
     if (!source) {
       source = new GamepadSource();
@@ -390,22 +384,28 @@ export class InputHub {
     const target = source;
     target.update(pad, now, {
       activate: () => this.activate(target),
-      restart: () => this.requestRestart(),
-      toggleAir: () => this.requestAirToggle(),
-      nextWeapon: () => this.cycleWeapon(1),
-      swapBack: () => this.swapBack(),
-      pickSlot: (slot) => this.pickSlot(slot),
+      press: (button) => {
+        if (pressed.has(button)) return;
+        pressed.add(button);
+        this.padAction(button);
+      },
     });
     const { active } = this;
     if (active !== target && target.engaged(now) && !active.busy && now - active.lastUsed > WIN_BACK_SECONDS) this.activate(target);
   }
 
+  private padAction(button: number): void {
+    if (button === START_BUTTON) this.requestRestart();
+    else if (button === AIR_MODE_BUTTON) this.requestAirToggle();
+    else if (button === NEXT_WEAPON_BUTTON) this.cycleWeapon(1);
+    else if (button === LAST_WEAPON_BUTTON) this.swapBack();
+    else this.pickSlot(SLOT_BUTTONS.indexOf(button));
+  }
+
   /** `weapon` is what the world has in hand. */
   nextTick(weapon: WeaponId): PlayerInput {
     const { active } = this;
-    // After a device change the old trigger's count means nothing, so nothing waits for it.
-    const trigger = this.weaponTrigger === active.fire ? active.fire.delivered : Infinity;
-    const selectWeapon = this.weapons.next(weapon, trigger);
+    const selectWeapon = this.weapons.next(weapon, active.fire.delivered);
     return {
       moveX: active.moveX,
       aim: { x: active.aim.x, y: active.aim.y },

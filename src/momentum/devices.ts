@@ -71,8 +71,14 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
   const wheel = new WheelStepper();
   window.addEventListener('wheel', (event) => {
     event.preventDefault();
+    // Not in the DOM types, but every current browser has them.
+    const { wheelDeltaX, wheelDeltaY } = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
     // Shift turns the wheel sideways in some browsers.
-    const step = wheel.push(event.deltaY || event.deltaX, event.deltaMode, event.timeStamp);
+    const sideways = event.deltaY === 0;
+    const step = wheel.push({
+      delta: sideways ? event.deltaX : event.deltaY, mode: event.deltaMode,
+      wheelDelta: sideways ? wheelDeltaX : wheelDeltaY, time: event.timeStamp,
+    });
     if (step === 0) return;
     hub.useKeyboard(seconds());
     hub.cycleWeapon(step);
