@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 const input = [
   'index.html',
   'classic.html',
+  'party.html',
   ...(existsSync('gallery.html') ? ['gallery.html'] : []),
 ];
 

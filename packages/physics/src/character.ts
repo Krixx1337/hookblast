@@ -109,7 +109,7 @@ interface MotionSnapshot {
   end: { x: number; y: number };
 }
 
-function movingCircleContact(a: MotionSnapshot, b: MotionSnapshot, minimumDistance: number): number | undefined {
+export function movingCircleContact(a: MotionSnapshot, b: MotionSnapshot, minimumDistance: number): number | undefined {
   const relativeStart = sub(a.start, b.start);
   const relativeMove = sub(sub(a.end, a.start), sub(b.end, b.start));
   const c = lengthSquared(relativeStart) - minimumDistance * minimumDistance;
