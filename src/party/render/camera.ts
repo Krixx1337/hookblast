@@ -22,11 +22,6 @@ export class Camera {
     this.subject.y = at.y;
   }
 
-  reset(): void {
-    this.trauma = 0;
-    this.zoom = 1;
-  }
-
   advance(dt: number, drama: number, strength: number): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 2.6 * dt);

@@ -1,11 +1,13 @@
 import type { Player, Round, RoundEvent, Seat } from '../sim/types';
 
 export type Mood =
-  | 'ready' | 'shout' | 'scheming' | 'smug' | 'phew' | 'joy' | 'sulk'
+  | 'ready' | 'fierce' | 'whee' | 'shout' | 'scheming' | 'smug' | 'phew' | 'joy' | 'sulk'
   | 'ouch' | 'panic' | 'terrified' | 'woozy' | 'dizzy';
 
 /** Speed added by a hit that throws the body around rather than just pushing it. */
 const LAUNCH = 430;
+/** Ticks a gummy keeps its war face after shooting or being shot at. */
+const COOL_DOWN = 75;
 
 /** What one gummy is going through. Counts simulation ticks, so slow motion holds the face too. */
 export class Feelings {
@@ -15,6 +17,7 @@ export class Feelings {
   private smug = 0;
   private phew = 0;
   private shout = 0;
+  private actedAt = -999;
 
   constructor(private readonly seat: Seat) {}
 
@@ -37,7 +40,8 @@ export class Feelings {
     }
   }
 
-  advance(player: Player): void {
+  advance(player: Player, tick: number): void {
+    if (this.shout || this.ouch) this.actedAt = tick;
     this.launchedFor += 1;
     const speed = Math.hypot(player.velocity.x, player.velocity.y);
     if (this.launchedFor > 6 && (player.grounded || speed < 260 || player.hook.phase === 'attached')) this.launched = false;
@@ -60,6 +64,8 @@ export class Feelings {
     if (player.holding !== undefined) return 'scheming';
     if (player.wobble >= 0.8) return 'dizzy';
     if (player.wobble >= 0.5) return 'woozy';
+    if (player.hook.phase === 'attached' && !player.grounded) return 'whee';
+    if (round.tick - this.actedAt < COOL_DOWN) return 'fierce';
     return 'ready';
   }
 

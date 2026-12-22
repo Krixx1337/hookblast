@@ -1,67 +1,57 @@
 import type { Vec2 } from '@hookblast/physics';
-import { Container, FillGradient, Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { WIDTH, type Block, type Round } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import type { History } from './history';
 import { Spring } from './spring';
-import { HOOKABLE, INK, mix, TEAMS, WHITE } from './style';
+import { gradient, HOOKABLE, INK, mix, TEAMS, WHITE } from './style';
+import { teardown } from './teardown';
 
-const gradients = new Map<string, FillGradient>();
+/** Vinyl hangs this far below the surface you collide with, so a thin floor still looks fat with air. */
+const BELLY = 14;
 
-/** Top to bottom. Each gradient is a small texture, so equal ones are shared. */
-export function gradient(...colors: number[]): FillGradient {
-  const key = colors.join();
-  let fill = gradients.get(key);
-  if (!fill) {
-    fill = new FillGradient({ colorStops: colors.map((color, i) => ({ color, offset: i / (colors.length - 1) })) });
-    gradients.set(key, fill);
-  }
-  return fill;
+function gloss(g: Graphics, x: number, y: number, w: number, thick = 5) {
+  if (w < 10) return;
+  g.roundRect(x, y, w, thick, thick / 2).fill({ color: WHITE, alpha: 0.88 });
+  if (w > 22) g.circle(x + w + thick + 1, y + thick / 2, thick * 0.45).fill({ color: WHITE, alpha: 0.88 });
 }
 
-function gloss(g: Graphics, x: number, y: number, w: number) {
-  if (w < 16) return;
-  g.roundRect(x, y, w, 4, 2).fill({ color: WHITE, alpha: 0.72 });
-  if (w > 40) g.circle(x + w + 7, y + 2, 2).fill({ color: WHITE, alpha: 0.72 });
+/** One fat, shiny, air-filled cell. */
+function cell(g: Graphics, x: number, w: number, h: number, r: number, look: Vinyl) {
+  g.roundRect(x, 0, w, h, r).fill(gradient(look.light, look.main, look.main, look.dark));
+  g.roundRect(x + 4, h * 0.74, w - 8, h * 0.13, h * 0.065).fill({ color: look.light, alpha: 0.5 });
 }
 
 function solid(g: Graphics, w: number, h: number, look: Vinyl) {
-  const r = Math.min(h * 0.46, w * 0.46, 22);
-  g.roundRect(0, 0, w, h, r).fill(gradient(look.light, look.main, look.main, look.dark));
-  // Fat inflated tubes run across whichever way is longer.
-  const wide = w >= h;
-  const count = Math.max(1, Math.round((wide ? w : h) / 78));
+  const tall = h + BELLY;
+  const r = Math.min(tall * 0.46, w * 0.46, 26);
+  cell(g, 0, w, tall, r, look);
+  // Fat tubes run across whichever way is longer, pinched where they are welded.
+  const wide = w >= tall;
+  const count = Math.max(1, Math.round((wide ? w : tall) / 92));
   for (let i = 1; i < count; i++) {
+    const at = (wide ? w : tall) * i / count;
     if (wide) {
-      const x = w * i / count;
-      g.moveTo(x, 3).quadraticCurveTo(x + 5, h / 2, x, h - 3).stroke({ color: look.edge, alpha: 0.4, width: 3 });
-      g.moveTo(x + 6, 8).quadraticCurveTo(x + 10, h * 0.4, x + 7, h * 0.65).stroke({ color: WHITE, alpha: 0.28, width: 3, cap: 'round' });
-    } else {
-      const y = h * i / count;
-      g.moveTo(3, y).quadraticCurveTo(w / 2, y + 5, w - 3, y).stroke({ color: look.edge, alpha: 0.4, width: 3 });
-    }
+      g.moveTo(at, 1).quadraticCurveTo(at + 7, tall / 2, at, tall - 1).stroke({ color: look.edge, alpha: 0.6, width: 4 });
+      g.poly([at - 7, 0, at + 7, 0, at + 1, 7]).fill({ color: look.edge, alpha: 0.6 });
+    } else g.moveTo(1, at).quadraticCurveTo(w / 2, at + 7, w - 1, at).stroke({ color: look.edge, alpha: 0.6, width: 4 });
   }
-  g.roundRect(0, 0, w, h, r).stroke({ color: look.edge, width: 3.5, alignment: 1 });
-  gloss(g, r * 0.8 + 3, 5, w - r * 1.6 - 18);
+  if (wide) for (let i = 0; i < count; i++) gloss(g, w * i / count + (i ? 11 : r * 0.7), 6, w / count - 34, 6);
+  else g.roundRect(7, r, 6, tall * 0.5, 3).fill({ color: WHITE, alpha: 0.8 });
+  g.roundRect(0, 0, w, tall, r).stroke({ color: look.edge, width: 4, alignment: 1 });
 }
 
-/** Quilted and stitched: soft, patched together, obviously not going to last. */
+/** Striped like a life ring and stitched at the joins: every stripe is a piece that can pop. */
 function brittle(g: Graphics, w: number, h: number, look: Vinyl) {
-  const r = Math.min(9, w * 0.3, h * 0.3);
-  g.roundRect(0.5, 0.5, w - 1, h - 1, r).fill(gradient(look.light, look.main, look.dark));
-  const inset = 6;
-  const dash = { color: look.edge, width: 2, alpha: 0.75, cap: 'round' } as const;
-  for (let x = inset + 3; x < w - inset - 3; x += 9) {
-    g.moveTo(x, inset + 3).lineTo(Math.min(x + 4, w - inset - 2), inset + 3);
-    g.moveTo(x, h - inset).lineTo(Math.min(x + 4, w - inset - 2), h - inset);
+  const tall = h + BELLY;
+  const r = Math.min(12, w * 0.3);
+  cell(g, 0, w, tall, r, look);
+  gloss(g, 9, 6, w - 30, 6);
+  for (const x of [5.5, w - 5.5]) {
+    for (let y = 15; y < tall - 10; y += 8) g.moveTo(x, y).lineTo(x, y + 3.5);
   }
-  g.stroke(dash);
-  if (w > 20 && h > 20) {
-    const [cx, cy] = [w / 2, h / 2 + 1];
-    g.moveTo(cx - 5, cy - 4).lineTo(cx + 5, cy + 4).moveTo(cx + 5, cy - 4).lineTo(cx - 5, cy + 4).stroke({ ...dash, width: 2.6 });
-  }
-  g.roundRect(0.5, 0.5, w - 1, h - 1, r).stroke({ color: look.edge, width: 2.4, alignment: 1 });
-  g.roundRect(r, 3, w - r * 2, 2.6, 1.3).fill({ color: WHITE, alpha: 0.8 });
+  g.stroke({ color: look.edge, width: 2.4, alpha: 0.75, cap: 'round' });
+  g.roundRect(0.5, 0, w - 1, tall, r).stroke({ color: look.edge, width: 3.2, alignment: 1 });
 }
 
 /** Hot pink with white targets, on every bumper in the park and nothing else. */
@@ -80,17 +70,17 @@ function bumper(g: Graphics, w: number, h: number) {
 }
 
 function raft(g: Graphics, w: number, h: number, look: Vinyl) {
-  g.roundRect(0, 0, w, h, h * 0.45).fill(gradient(look.light, look.main, look.dark));
-  const count = Math.max(3, Math.round(w / 30));
-  for (let i = 1; i < count; i += 2) {
-    g.roundRect(w * i / count, 1.5, w / count, h - 3, 5).fill({ color: WHITE, alpha: 0.9 });
+  const tall = h + BELLY;
+  cell(g, 0, w, tall, 12, look);
+  const count = Math.max(3, Math.round(w / 26)) | 1;
+  for (let i = 1; i < count; i += 2) g.rect(w * i / count, 2, w / count, tall - 4).fill({ color: WHITE, alpha: 0.85 });
+  gloss(g, 20, 6, w - 52, 6);
+  g.roundRect(0, 0, w, tall, 12).stroke({ color: look.edge, width: 3.5, alignment: 1 });
+  // Fat bolsters at the ends make it the one piece that clearly floats and never pops.
+  for (const x of [-4, w - 14]) {
+    g.roundRect(x, -3, 18, tall + 6, 9).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3 });
+    g.roundRect(x + 4, 3, 4, tall * 0.4, 2).fill({ color: WHITE, alpha: 0.8 });
   }
-  // A pillow at each end says "lounger", so it reads as the thing that floats.
-  for (const x of [-5, w - 13]) {
-    g.roundRect(x, -1, 18, h + 2, 8).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3 });
-  }
-  g.roundRect(0, 0, w, h, h * 0.45).stroke({ color: look.edge, width: 3, alignment: 1 });
-  gloss(g, 22, 3.5, w - 60);
 }
 
 export function hookRing(g: Graphics, x: number, y: number, r: number) {
@@ -99,10 +89,10 @@ export function hookRing(g: Graphics, x: number, y: number, r: number) {
 }
 
 function anchor(g: Graphics, w: number, h: number) {
-  const r = Math.min(w, h) * 0.32;
-  g.roundRect(0, 0, w, h, r).fill(gradient(0xf2f7ff, 0xa9b8d4, 0x7082a8)).stroke({ color: INK, width: 3, alignment: 1 });
-  gloss(g, r, 3.5, w - r * 2 - 9);
-  hookRing(g, w / 2, h / 2, Math.max(6, Math.min(w, h) * 0.3));
+  const [x, y, r] = [w / 2, h / 2, Math.max(20, Math.min(w, h) * 0.6)];
+  g.circle(x, y, r).fill(gradient(0xffffff, 0xb4c3de, 0x6d7fa8)).stroke({ color: INK, width: 3.5 });
+  g.circle(x, y, r * 0.62).stroke({ color: INK, width: 11 }).circle(x, y, r * 0.62).stroke({ color: HOOKABLE, width: 6 });
+  g.beginPath().arc(x, y, r * 0.62, 3.5, 4.7).stroke({ color: WHITE, width: 2.4, cap: 'round' });
 }
 
 function weight(g: Graphics, w: number, h: number) {
@@ -150,8 +140,8 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean): void
 interface View { root: Container; art: Graphics; squash: Spring; key: string }
 
 export class Blocks {
-  readonly view = new Container();
-  private readonly ropes = this.view.addChild(new Graphics());
+  readonly view = new Container({ sortableChildren: true });
+  private readonly ropes = this.view.addChild(new Graphics({ zIndex: -1 }));
   private readonly views = new Map<number, View>();
   private readonly spot = { x: 0, y: 0 };
 
@@ -168,7 +158,7 @@ export class Blocks {
       let view = this.views.get(block.id);
       const key = block.kind + block.width + 'x' + block.height;
       if (!view || view.key !== key) {
-        view?.root.destroy({ children: true });
+        if (view) teardown(view.root);
         view = this.create(block, round, key);
         this.views.set(block.id, view);
       }
@@ -187,7 +177,8 @@ export class Blocks {
   }
 
   private create(block: Block, round: Round, key: string): View {
-    const root = this.view.addChild(new Container());
+    // Lower rows cover the bellies of the rows above.
+    const root = this.view.addChild(new Container({ zIndex: block.y }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
     const { x, y, width, height } = block;

@@ -142,7 +142,7 @@ export class Effects {
       case 'point':
         this.ballTrail = undefined;
         camera.shake(0.45);
-        this.blasts.add(event.position, 90, TEAMS[event.team], 0.4, this.glare);
+        this.blasts.add('blast', event.position, 90, TEAMS[event.team], 0.4, this.glare);
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         break;
       case 'over': {
@@ -163,19 +163,19 @@ export class Effects {
       for (const back of [0, 0.33, 0.67]) {
         this.trails.add({
           look: 'dot', x: x - p.velocity.x * back / 60, y: y - p.velocity.y * back / 60,
-          life: 0.4, size: 31, end: 9, color: this.sender[p.seat], alpha: 0.75,
+          life: 0.42, size: 46, end: 12, color: this.sender[p.seat], alpha: 0.75,
         });
       }
       if (round.tick % 2 === 0) {
         this.trails.add({
-          look: 'streak', x: x + spread(22), y: y + spread(22), vx: p.velocity.x * 0.25, vy: p.velocity.y * 0.25,
-          life: 0.24, size: 9, end: 3, long: 5, color: WHITE, follow: true,
+          look: 'streak', x: x + spread(30), y: y + spread(30), vx: p.velocity.x * 0.25, vy: p.velocity.y * 0.25,
+          life: 0.26, size: 13, end: 4, long: 5, color: WHITE, follow: true,
         });
       }
     }
     for (const { kind, owner, position: { x, y } } of round.shots) {
       const color = kind === 'balloon' ? 0x9fe6ff : this.cast.looks[owner].color;
-      this.trails.add({ look: 'dot', x, y, life: 0.2, size: 13, end: 2, color: mix(color, WHITE, 0.35), alpha: 0.8 });
+      this.trails.add({ look: 'dot', x, y, life: 0.24, size: 19, end: 3, color: mix(color, WHITE, 0.3), alpha: 0.85 });
     }
     if (round.ball && this.ballTrail !== undefined) {
       const { x, y } = round.ball.position;
@@ -212,7 +212,7 @@ export class Effects {
 
   private above(seat: Seat, round: Round): Vec2 {
     const { x, y } = round.players[seat].position;
-    return { x, y: y - 84 };
+    return { x, y: y - 104 };
   }
 
   private say(word: string, at: Vec2, color: number, size: number, life: number): void {
@@ -243,7 +243,7 @@ export class Effects {
     for (let i = 0; i < count; i++) {
       this.sparks.add({
         look: 'drop', x: at.x + spread(width / 2), y: at.y, vx: spread(speed * 0.5), vy: -speed * (0.35 + Math.random() * 0.75),
-        gravity: 1300, life: 0.7 + Math.random() * 0.4, size: 14 + Math.random() * 14, end: 5, color: FOAM, follow: true,
+        gravity: 1300, life: 0.7 + Math.random() * 0.4, size: 20 + Math.random() * 18, end: 8, color: FOAM, follow: true,
       });
     }
   }
@@ -254,7 +254,7 @@ export class Effects {
     gummy.recoil(weapon === 'scatter' ? 26 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
-    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.1, size: weapon === 'scatter' ? 78 : 44, end: 20, color: 0xfff3b0, angle });
+    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.1, size: weapon === 'scatter' ? 110 : 66, end: 20, color: 0xfff3b0, angle });
     for (let i = 0; i < 3; i++) {
       this.sparks.add({
         look: 'puff', x: at.x, y: at.y, vx: aim.x * 130 + spread(60), vy: aim.y * 130 + spread(60),
@@ -275,17 +275,31 @@ export class Effects {
 
   private blast(at: Vec2, radius: number, weapon: WeaponId | 'balloon', color: number, round: Round): void {
     if (weapon === 'balloon') {
-      this.blasts.add(at, radius, 0x8fdcff, 0.26, this.glare * 0.8);
+      this.blasts.add('blast', at, radius, 0x5cc4ff, 0.26, this.glare * 0.8);
       this.spray(at, 10, 330, 16);
       return;
     }
-    this.blasts.add(at, radius, mix(0xffb52e, color, 0.22), weapon === 'vortex' ? 0.42 : 0.32, this.glare);
-    this.camera.shake(weapon === 'vortex' ? 0.5 : 0.26);
+    const vortex = weapon === 'vortex';
+    this.blasts.add('blast', at, radius, vortex ? 0x9b5cff : 0xffb01f, vortex ? 0.46 : 0.36, this.glare);
+    this.camera.shake(vortex ? 0.55 : 0.36);
+    // Fireballs roll out, then hang as smoke in the shooter's colour.
+    const hot = vortex ? [0xd9b8ff, 0x9b5cff, 0x49f0e6] : [0xfff08a, 0xffa51f, 0xff5a26];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 + Math.random() * 0.5;
+      const speed = radius * (2.6 + Math.random() * 2.6);
+      const smoke = i % 3 === 0;
+      this.trails.add({
+        look: 'boom', x: at.x, y: at.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 6.5, gravity: smoke ? -160 : 0,
+        life: smoke ? 0.75 : 0.36 + Math.random() * 0.16, size: 50, end: smoke ? 14 : 6, color: smoke ? mix(color, WHITE, 0.45) : hot[i % 3],
+        angle: a, spin: spread(4),
+      });
+    }
     for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2 + Math.random() * 0.5;
+      const a = Math.random() * Math.PI * 2;
+      const speed = radius * (5 + Math.random() * 5);
       this.sparks.add({
-        look: 'puff', x: at.x, y: at.y, vx: Math.cos(a) * radius * 3.2, vy: Math.sin(a) * radius * 3.2, drag: 5.5,
-        life: 0.35 + Math.random() * 0.2, size: 24, end: 6, color: i % 2 ? WHITE : mix(color, WHITE, 0.35), alpha: 0.9,
+        look: 'streak', x: at.x, y: at.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 5,
+        life: 0.26, size: 16, end: 4, long: 2.6, color: i % 2 ? WHITE : hot[0], follow: true,
       });
     }
     if (round.water !== undefined && round.water - at.y < radius) {
@@ -302,20 +316,21 @@ export class Effects {
     this.sender[seat] = looks[by].color;
     this.warp.hit(power, mine ? 1 : 0.35);
     this.camera.shake(Math.min(0.75, power / 1700) * (mine ? 1 : 0.6));
-    const count = Math.min(11, 3 + power / 130);
+    this.blasts.add('impact', { x, y }, Math.min(125, 48 + power / 12), looks[by].color, 0.12 + Math.min(0.16, power / 6000), this.glare);
+    const count = Math.min(14, 5 + power / 110);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 180 + Math.random() * power * 0.4;
       // Bits of jelly fly off in the colour of whoever got hit.
       this.sparks.add({
         look: 'drop', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 120, gravity: 1100,
-        life: 0.45 + Math.random() * 0.25, size: 15, end: 5, color: looks[seat].color, follow: true,
+        life: 0.5 + Math.random() * 0.3, size: 25, end: 9, color: looks[seat].color, follow: true,
       });
     }
     if (power < 380) return;
     this.pop({ x, y }, looks[by].color, 5, 330);
     if (power > 650 && (mine || Math.random() < 0.35)) {
-      this.say(this.callouts.pick('hit'), { x, y: y - 58 }, looks[by].color, mine ? 30 : 22, 0.6);
+      this.say(this.callouts.pick('hit'), { x, y: y - 74 }, looks[by].color, mine ? 40 : 26, 0.65);
     }
   }
 
@@ -333,7 +348,7 @@ export class Effects {
         const speed = 160 + Math.random() * 380;
         this.sparks.add({
           look: 'shard', x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
-          gravity: 1500, life: 0.5 + Math.random() * 0.3, size: 24, end: 9, color: colors[i % 2].main, angle: Math.random() * 6, spin: spread(16),
+          gravity: 1500, life: 0.5 + Math.random() * 0.3, size: 34, end: 14, color: colors[i % 2].main, angle: Math.random() * 6, spin: spread(16),
         });
       }
     }
@@ -346,7 +361,7 @@ export class Effects {
     // A tall column up the middle, inside the wider fan.
     for (let i = 0; i < 9 * power; i++) {
       this.sparks.add({
-        look: 'drop', x: x + spread(10), y, vx: spread(50), vy: -500 - i * 75, gravity: 1300, life: 1, size: 30, end: 8, color: FOAM, follow: true,
+        look: 'drop', x: x + spread(10), y, vx: spread(50), vy: -500 - i * 75, gravity: 1300, life: 1, size: 42, end: 12, color: FOAM, follow: true,
       });
     }
     this.sparks.add({ look: 'ring', x, y, life: 0.5, size: 16, end: 66 * power, long: 3.2, color: WHITE });
@@ -361,11 +376,11 @@ export class Effects {
     this.plunge(x, round, 1.15);
     this.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
-    const y = (round.water ?? 690) - 160;
-    this.say(this.callouts.pick(how), { x, y }, winner.color, 54, 1.7);
+    const y = (round.water ?? 690) - 190;
+    this.say(this.callouts.pick(how), { x, y }, winner.color, 62, 1.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
     const line = credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
-    this.callouts.show(line, { x, y: y + 46 }, WHITE, 21, 1.7);
+    this.callouts.show(line, { x, y: y + 50 }, WHITE, 24, 1.7);
   }
 
   private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>): void {

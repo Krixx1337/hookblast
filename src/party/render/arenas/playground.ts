@@ -1,7 +1,7 @@
-import { Container, Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import { WHITE } from '../style';
 import type { ArenaLook } from './look';
-import { cloud, drift, hills, pool, sky, slide } from './scenery';
+import { cloud, distant, drift, hills, pool, sky, slide } from './scenery';
 
 /** The kids' splash zone, first thing in the morning. */
 export const playground: ArenaLook = {
@@ -14,25 +14,24 @@ export const playground: ArenaLook = {
   water: { top: 0x1fb4ee, deep: 0x0a62b8, foam: 0xffffff, far: 0xb9ecff },
   motes: { color: WHITE, rise: 22 },
   scenery() {
-    const view = new Container();
     const clouds = drift([[120, 150, 0.8, 5], [560, 210, 1, 4], [1050, 140, 0.9, 6]], WHITE, 0.85);
     const rainbow = new Graphics();
-    [0xffc0c0, 0xffdcb0, 0xfff5b8, 0xc8f2c4, 0xbfe4ff, 0xdccdfb].forEach((color, i) => {
+    [0xff8f98, 0xffbe78, 0xffec86, 0x9be8a0, 0x86cfff, 0xbfa2f5].forEach((color, i) => {
       rainbow.beginPath().arc(640, 620, 430 - i * 22, Math.PI, Math.PI * 2).stroke({ color, width: 23 });
     });
     const bases = new Graphics();
     cloud(bases, 210, 600, 1.1);
     cloud(bases, 1070, 600, 1.1);
     const brollies = new Graphics();
-    for (const [x, y, s, color] of [[96, 590, 1, 0xffb3bd], [1190, 586, 1.1, 0xffcf96], [960, 596, 0.7, 0xb9d4ff]] as const) {
+    for (const [x, y, s, color] of [[96, 590, 1, 0xff7f93], [1190, 586, 1.1, 0xffb14f], [960, 596, 0.7, 0x7fb0ff]] as const) {
       brollies.rect(x - 3 * s, y - 96 * s, 6 * s, 100 * s).fill(0xe8d9ee);
       brollies.moveTo(x - 74 * s, y - 88 * s).quadraticCurveTo(x, y - 178 * s, x + 74 * s, y - 88 * s).closePath().fill(color);
       brollies.moveTo(x - 26 * s, y - 88 * s).quadraticCurveTo(x, y - 178 * s, x + 26 * s, y - 88 * s).closePath().fill(0xfffaf4);
     }
-    view.addChild(
-      sky(0xa9dcff, 0xcdeaff, 0xffeef2, 0xfff4e6), rainbow, clouds.view, bases, hills(585, 40, 210, 2, 0xc8efc6),
-      slide([1330, 250, 1130, 270, 1190, 520, 1010, 590], 40, 0xf3c3d8, 0xfbd6e6, 0xfff2f8), pool(592, WHITE, 0xb4eef2, 0x84ddee, 0x62cbe8), brollies,
-    );
+    const view = distant([
+      sky(0x58b8ff, 0x9bdcff, 0xffdfe6, 0xffeecf), rainbow, clouds.view, bases, hills(585, 40, 210, 2, 0x8adf9a),
+      slide([1330, 250, 1130, 270, 1190, 520, 1010, 590], 52, 0xe2558f, 0xff86b4, 0xffd9e8), pool(592, WHITE, 0x8fe9ee, 0x43c8e8, 0x1fa2dc), brollies,
+    ]);
     return { view, update: clouds.update };
   },
 };

@@ -96,10 +96,10 @@ describe('feelings', () => {
     const p = player({ velocity: { x: 900, y: -300 } });
     feelings.react(hit(900));
     expect(feelings.mood(p, round())).toBe('ouch');
-    for (let i = 0; i < 12; i++) feelings.advance(p);
+    for (let i = 0; i < 12; i++) feelings.advance(p, 0);
     expect(feelings.mood(p, round())).toBe('panic');
     Object.assign(p, { grounded: true, velocity: { x: 0, y: 0 } });
-    feelings.advance(p);
+    feelings.advance(p, 0);
     expect(feelings.launched).toBe(false);
   });
 
@@ -115,6 +115,22 @@ describe('feelings', () => {
     expect(feelings.mood(player({ wobble: 0.55 }), round())).toBe('woozy');
     expect(feelings.mood(player({ wobble: 0.9 }), round())).toBe('dizzy');
     expect(feelings.mood(player({ wobble: 0.9, heldBy: 2 }), round())).toBe('terrified');
+  });
+
+  it('keeps a war face for a while after shooting, then relaxes', () => {
+    const feelings = new Feelings(0);
+    const p = player({ grounded: true });
+    feelings.react({ type: 'fire', seat: 0, weapon: 'grenade', position: p.position, aim: p.aim });
+    for (let tick = 1; tick <= 30; tick++) feelings.advance(p, tick);
+    expect(feelings.mood(p, round({ tick: 30 }))).toBe('fierce');
+    expect(feelings.mood(p, round({ tick: 200 }))).toBe('ready');
+  });
+
+  it('enjoys a swing only while off the ground', () => {
+    const feelings = new Feelings(0);
+    const hook = { ...player().hook, phase: 'attached' as const };
+    expect(feelings.mood(player({ hook, grounded: false }), round())).toBe('whee');
+    expect(feelings.mood(player({ hook, grounded: true }), round())).toBe('ready');
   });
 
   it('is smug about knocking someone else out, not about falling in', () => {

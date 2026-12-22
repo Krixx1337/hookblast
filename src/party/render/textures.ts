@@ -1,7 +1,7 @@
 import { Texture } from 'pixi.js';
 
 /** Particle art comes from 2D canvases, not the GPU, so it survives a lost WebGL context. */
-export type Speck = 'dot' | 'drop' | 'shard' | 'star' | 'puff' | 'ring' | 'streak' | 'confetti';
+export type Speck = 'dot' | 'drop' | 'shard' | 'star' | 'puff' | 'boom' | 'ring' | 'streak' | 'confetti';
 
 const SIZE = 64;
 const INK_SOFT = 'rgba(30,16,60,0.85)';
@@ -26,6 +26,9 @@ export function createTextures(): Record<Speck, Texture> {
       c.bezierCurveTo(34, -15, 34, 15, 13, 17);
       c.bezierCurveTo(0, 18, -8, 6, -30, 0);
       c.fill();
+      c.lineWidth = 3.5; c.strokeStyle = 'rgba(30,60,130,0.55)'; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.95)';
+      c.beginPath(); c.ellipse(12, -7, 7, 3.5, 0.2, 0, 7); c.fill();
     }),
     shard: paint(c => {
       c.beginPath();
@@ -48,6 +51,17 @@ export function createTextures(): Record<Speck, Texture> {
     }),
     puff: paint(c => {
       for (const [x, y, r] of [[-10, 4, 17], [9, 6, 17], [0, -9, 18]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    }),
+    // A cartoon fireball: lit on top, dark at the rim. The tint colours it.
+    boom: paint(c => {
+      const balls = [[-11, 5, 17], [11, 6, 16], [0, -10, 18]];
+      c.fillStyle = 'rgb(70,40,70)';
+      for (const [x, y, r] of balls) { c.beginPath(); c.arc(x, y, r + 3.5, 0, 7); c.fill(); }
+      for (const [x, y, r] of balls) {
+        const shade = c.createRadialGradient(x - 4, y - 7, 2, x, y, r);
+        shade.addColorStop(0, '#fff'); shade.addColorStop(0.55, '#fff'); shade.addColorStop(1, '#c9b3c0');
+        c.fillStyle = shade; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
     }),
     ring: paint(c => { c.lineWidth = 6; c.strokeStyle = '#fff'; c.beginPath(); c.arc(0, 0, 27, 0, 7); c.stroke(); }),
     streak: paint(c => {

@@ -4,6 +4,7 @@ import type { History } from './history';
 import type { Particles } from './particles';
 import { INK, WHITE } from './style';
 import { weaponArt } from './weapons';
+import { teardown } from './teardown';
 
 function jetTexture(): Texture {
   const canvas = document.createElement('canvas');
@@ -201,7 +202,7 @@ export class Roster<T extends { id: number }, V extends { view: Container }> {
     if (this.views.size === this.seen.size) return;
     for (const [id, view] of this.views) {
       if (this.seen.has(id)) continue;
-      view.view.destroy({ children: true });
+      teardown(view.view);
       this.views.delete(id);
     }
   }
@@ -244,8 +245,8 @@ export class Hazards {
   }
 
   destroy(): void {
-    this.behind.destroy({ children: true });
-    this.front.destroy({ children: true });
+    teardown(this.behind);
+    teardown(this.front);
     this.texture.destroy(true);
   }
 }

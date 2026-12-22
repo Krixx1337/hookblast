@@ -7,15 +7,18 @@ import type { Feelings } from './feelings';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
 import { weaponArt } from './weapons';
+import { teardown } from './teardown';
 
 const FEET = 14;
 /** Drawn larger than the collision box, growing up from the feet, so faces read across a couch. */
-const SIZE = 1.24;
+const SIZE = 1.5;
+const GUN = 1.3;
+const DUCK = 1.25;
 /** The body rides above the feet by this much. */
 const LEGS = 4.5;
-const GRIP = 4;
+const GRIP = 5;
 /** How far a duck sits above the waterline. */
-const AFLOAT = 13;
+const AFLOAT = 15;
 
 const duckArt = {
   back: new GraphicsContext()
@@ -78,6 +81,7 @@ export class Gummy {
   private lastVx = 0;
   private lastVy = 0;
   private wasReloading = false;
+  private gunBehind = false;
 
   constructor(readonly look: SeatLook, team: number | undefined) {
     this.art = createBody(look);
@@ -198,8 +202,8 @@ export class Gummy {
       s.visible = i < seeing;
       if (!s.visible) return;
       const a = time * 4.6 + i * Math.PI * 2 / seeing;
-      s.position.set(Math.cos(a) * 27, -44 + Math.sin(a) * 6);
-      s.scale.set(0.85 + 0.25 * Math.sin(a));
+      s.position.set(Math.cos(a) * 33, -56 + Math.sin(a) * 8);
+      s.scale.set(1.15 + 0.3 * Math.sin(a));
       s.alpha = Math.sin(a) < -0.3 ? 0.55 : 1;
     });
 
@@ -207,7 +211,7 @@ export class Gummy {
   }
 
   destroy(): void {
-    this.view.destroy({ children: true });
+    teardown(this.view);
     destroyBody(this.art);
   }
 
@@ -257,31 +261,43 @@ export class Gummy {
     const pop = this.pop.advance(dt);
     const kick = this.bump.advance(dt) * 7;
     const angle = Math.atan2(aim.y, aim.x);
+    // Aiming up, the gun goes behind the head and a little further out, so it never covers the face.
+    const above = aim.y < -0.4;
+    const reach = above ? 16 : 0;
+    if (above !== this.gunBehind) {
+      this.gunBehind = above;
+      this.view.setChildIndex(gun, this.view.getChildIndex(this.spinner));
+    }
     const panicking = player.heldBy !== undefined;
     gun.visible = !afloat;
-    gun.scale.set(1 + pop * 0.35, facing * (1 + pop * 0.35));
+    gun.scale.set(GUN * (1 + pop * 0.35), GUN * facing * (1 + pop * 0.35));
+    arms[1].scale.set(GUN);
     gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);
     // Held a little low so it doesn't hide the face; the barrel still lies along the aim.
-    gun.position.set(aim.x * kick, aim.y * kick + GRIP);
+    gun.position.set(aim.x * (kick + reach), aim.y * (kick + reach) + GRIP);
     const arm = arms[1];
     arm.visible = !afloat;
     arm.rotation = angle - Math.PI / 2;
     // The near hand grips under the barrel.
-    arm.position.set(aim.x * (4 + kick) - aim.y * facing * 5, aim.y * (4 + kick) + aim.x * facing * 5 + GRIP);
+    arm.position.set(aim.x * (6 + kick) - aim.y * facing * 6, aim.y * (6 + kick) + aim.x * facing * 6 + GRIP);
   }
 
   private float(afloat: boolean, facing: number, player: Player, time: number): void {
     const { raft, duckFront, duckHead, collar, balloon, view, spinner } = this;
     raft.visible = duckFront.visible = duckHead.visible = collar.visible = afloat;
     balloon.visible = afloat && player.cooldown <= 0;
-    spinner.position.y = afloat ? -16 - AFLOAT : 0;
+    spinner.position.y = afloat ? -19 - AFLOAT : 0;
     view.rotation = afloat ? Math.sin(time * 2.1) * 0.07 : 0;
     if (!afloat) return;
     raft.y = duckFront.y = -AFLOAT;
-    raft.scale.x = duckFront.scale.x = duckHead.scale.x = facing;
-    duckHead.position.set(facing * 31, -18 - AFLOAT + Math.sin(time * 4) * 1.2);
-    collar.position.set(facing * 28, -4 - AFLOAT);
-    balloon.position.set(-facing * 18 + player.aim.x * 4, -34 - AFLOAT + Math.sin(time * 5) * 1.5);
+    raft.scale.set(DUCK * facing, DUCK);
+    duckFront.scale.set(DUCK * facing, DUCK);
+    duckHead.scale.set(DUCK * facing, DUCK);
+    collar.scale.set(DUCK);
+    balloon.scale.set(DUCK);
+    duckHead.position.set(facing * 40, -22 - AFLOAT + Math.sin(time * 4) * 1.2);
+    collar.position.set(facing * 36, -5 - AFLOAT);
+    balloon.position.set(-facing * 26 + player.aim.x * 4, -44 - AFLOAT + Math.sin(time * 5) * 1.5);
   }
 }
 
@@ -290,8 +306,9 @@ function drunk(wobble: number): number {
 }
 
 function headband(color: number): Graphics {
-  return new Graphics()
-    .moveTo(-19, -14).quadraticCurveTo(0, -20, 19, -14).stroke({ color: INK, width: 9 })
-    .moveTo(-19, -14).quadraticCurveTo(0, -20, 19, -14).stroke({ color, width: 5 })
-    .poly([-19, -15, -30, -20, -29, -10]).fill(color).stroke({ color: INK, width: 2.2, join: 'round' });
+  const g = new Graphics();
+  for (const [tint, width] of [[INK, 8], [color, 4.6]]) {
+    g.moveTo(-17, -16.5).quadraticCurveTo(0, -23, 17, -16.5).stroke({ color: tint, width });
+  }
+  return g.poly([-17, -17, -29, -23, -27, -12]).fill(color).stroke({ color: INK, width: 2.2, join: 'round' });
 }

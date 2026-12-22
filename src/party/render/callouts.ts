@@ -42,7 +42,7 @@ interface Live { text: Text; x: number; y: number; age: number; life: number; si
 
 const LIMIT = 7;
 /** The line under a headline: always straight, and free to sit close to it. */
-const SMALL = 25;
+const SMALL = 25.5;
 
 export class Callouts {
   readonly view = new Container();
@@ -78,11 +78,6 @@ export class Callouts {
       this.place(c);
       return true;
     });
-  }
-
-  clear(): void {
-    this.live.forEach(c => this.retire(c));
-    this.live = [];
   }
 
   private place({ text, x, y, age, life, size, tilt }: Live): void {

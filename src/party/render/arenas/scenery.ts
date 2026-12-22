@@ -1,6 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
-import { gradient } from '../blocks';
-import { WHITE } from '../style';
+import { BlurFilter, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { gradient, INK, mix, WHITE } from '../style';
 
 /** Scenery is painted past the edges, so camera shake never shows a gap. */
 const EDGE = 30;
@@ -10,16 +9,68 @@ export function sky(...colors: number[]): Graphics {
   return new Graphics().rect(-EDGE, -EDGE, FULL, 780).fill(gradient(...colors));
 }
 
-export function cloud(g: Graphics, x: number, y: number, scale: number, color = WHITE, alpha = 0.8): void {
-  const s = (n: number) => n * scale;
-  g.moveTo(x - s(124), y).quadraticCurveTo(x - s(121), y - s(35), x - s(78), y - s(31))
-    .bezierCurveTo(x - s(69), y - s(100), x + s(19), y - s(94), x + s(32), y - s(40))
-    .quadraticCurveTo(x + s(76), y - s(59), x + s(88), y - s(21)).quadraticCurveTo(x + s(124), y - s(22), x + s(126), y)
-    .quadraticCurveTo(x + s(11), y + s(12), x - s(124), y).fill({ color, alpha });
+/** Everything behind the arena goes slightly out of focus, so the crisp things are the ones that matter. */
+export function distant(views: readonly Container[], blur = 2.6): Container {
+  const view = new Container();
+  view.addChild(...views);
+  view.filters = [new BlurFilter({ strength: blur, quality: 2, resolution: 0.6 })];
+  view.filterArea = new Rectangle(-EDGE, -EDGE, FULL, 780);
+  const shade = view.addChild(new Sprite(vignette()));
+  shade.position.set(-EDGE, -EDGE);
+  shade.setSize(FULL, 780);
+  return view;
+}
+
+let corners: Texture | undefined;
+function vignette(): Texture {
+  if (corners) return corners;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d')!;
+  const fill = c.createRadialGradient(64, 56, 46, 64, 60, 94);
+  fill.addColorStop(0, 'rgba(20,20,80,0)');
+  fill.addColorStop(1, 'rgba(20,20,80,0.22)');
+  c.fillStyle = fill;
+  c.fillRect(0, 0, 128, 128);
+  return corners = Texture.from(canvas);
+}
+
+/** A pile of round puffs with light on top and shade below. */
+export function cloud(g: Graphics, x: number, y: number, scale: number, color = WHITE, alpha = 1): void {
+  const puffs = [[-92, -16, 32], [-46, -40, 46], [14, -56, 58], [66, -34, 42], [104, -14, 28]] as const;
+  for (const [px, py, r] of puffs) g.circle(x + px * scale, y + (py + 9) * scale, r * scale);
+  g.roundRect(x - 122 * scale, y - 26 * scale, 252 * scale, 40 * scale, 20 * scale).fill({ color: mix(color, 0x7fb4f0, 0.26), alpha });
+  for (const [px, py, r] of puffs) g.circle(x + px * scale, y + (py - 3) * scale, r * scale * 0.93);
+  g.fill({ color, alpha });
+}
+
+/** An inflatable arch: welded cells, shiny on top. */
+export function arch(x: number, y: number, r: number, thick: number, colors: readonly number[]): Graphics {
+  const g = new Graphics();
+  const cells = 12;
+  g.arc(x, y, r, Math.PI, Math.PI * 2).stroke({ color: mix(colors[0], INK, 0.42), width: thick + 9 });
+  for (let i = 0; i < cells; i++) {
+    const from = Math.PI * (1 + i / cells);
+    const color = colors[i % colors.length];
+    const to = from + Math.PI / cells - 0.012;
+    g.beginPath().arc(x, y, r, from, to).stroke({ color: mix(color, INK, 0.16), width: thick });
+    g.beginPath().arc(x, y, r + thick * 0.06, from, to).stroke({ color, width: thick * 0.72 });
+    g.beginPath().arc(x, y, r + thick * 0.27, from + 0.04, to - 0.05).stroke({ color: mix(color, WHITE, 0.7), width: thick * 0.13, cap: 'round' });
+  }
+  return g;
+}
+
+/** Soft shafts of light from one corner. */
+export function rays(x: number, y: number, color: number): Graphics {
+  const g = new Graphics();
+  for (const [from, to] of [[1.75, 1.87], [2.0, 2.2], [2.34, 2.42], [2.6, 2.84]]) {
+    g.poly([x, y, x + Math.cos(from) * 1500, y + Math.sin(from) * 1500, x + Math.cos(to) * 1500, y + Math.sin(to) * 1500]);
+  }
+  return g.fill({ color, alpha: 0.13 });
 }
 
 /** Clouds that drift across and come back round. */
-export function drift(clouds: readonly (readonly [x: number, y: number, scale: number, speed: number])[], color = WHITE, alpha = 0.8) {
+export function drift(clouds: readonly (readonly [x: number, y: number, scale: number, speed: number])[], color = WHITE, alpha = 1) {
   const view = new Container();
   const parts = clouds.map(([x, y, scale, speed]) => {
     const g = view.addChild(new Graphics());
@@ -45,12 +96,21 @@ export function sun(x: number, y: number, r: number, color: number, glow: number
 
 export function palm(x: number, y: number, scale: number, trunk: number, leaf: number): Graphics {
   const g = new Graphics();
-  g.moveTo(-10, 0).quadraticCurveTo(22, -116, -8, -186).lineTo(2, -186).quadraticCurveTo(38, -105, 12, 0).fill(trunk);
-  for (const angle of [-2.95, -2.25, -1.32, -0.5, 0.18, 0.92, 2.45]) {
-    const [c, s] = [Math.cos(angle), Math.sin(angle)];
-    const at = (px: number, py: number): [number, number] => [-3 + px * c - py * s, -184 + px * s + py * c];
-    g.moveTo(...at(0, 0)).quadraticCurveTo(...at(40, -41), ...at(94, 14)).quadraticCurveTo(...at(66, 4), ...at(56, 6))
-      .lineTo(...at(46, -4)).lineTo(...at(49, 5)).quadraticCurveTo(...at(20, 1), ...at(0, 0)).fill(leaf);
+  g.moveTo(-13, 0).quadraticCurveTo(22, -116, -9, -186).lineTo(5, -186).quadraticCurveTo(44, -105, 16, 0).fill(gradient(mix(trunk, WHITE, 0.2), trunk, mix(trunk, INK, 0.2)));
+  for (let i = 1; i < 9; i++) {
+    const t = i / 9;
+    const bend = 62 * t * (1 - t);
+    g.moveTo(-12 + bend, -186 * t).quadraticCurveTo(2 + bend, -186 * t + 7, 15 + bend, -186 * t);
+  }
+  g.stroke({ color: mix(trunk, INK, 0.28), width: 3 });
+  const fronds = [-2.95, -2.25, -1.32, -0.5, 0.18, 0.92, 2.45];
+  for (const [color, drop, size] of [[mix(leaf, INK, 0.26), 9, 1.04], [leaf, 0, 1], [mix(leaf, WHITE, 0.32), -4, 0.62]] as const) {
+    for (const angle of fronds) {
+      const [c, s] = [Math.cos(angle) * size, Math.sin(angle) * size];
+      const at = (px: number, py: number): [number, number] => [-3 + px * c - py * s, -184 + drop + px * s + py * c];
+      g.moveTo(...at(0, 0)).quadraticCurveTo(...at(46, -46), ...at(108, 20)).quadraticCurveTo(...at(74, 8), ...at(62, 10))
+        .lineTo(...at(50, -4)).lineTo(...at(50, 9)).quadraticCurveTo(...at(20, 3), ...at(0, 0)).fill(color);
+    }
   }
   g.position.set(x, y);
   g.scale.set(scale);
@@ -72,16 +132,14 @@ export function pool(y: number, sparkle: number, ...colors: number[]): Graphics 
 export function slide(points: readonly [number, number, number, number, number, number, number, number], width: number, dark: number, main: number, light: number): Graphics {
   const [x, y, a, b, c, d, ex, ey] = points;
   const g = new Graphics();
-  for (const [w, color, lift] of [[width, dark, 0], [width * 0.82, main, 0], [width * 0.2, light, -width * 0.2]] as const) {
+  for (const [w, color, lift] of [[width + 8, mix(dark, INK, 0.3), 0], [width, dark, 0], [width * 0.76, main, -width * 0.06], [width * 0.14, light, -width * 0.26]] as const) {
     g.moveTo(x, y + lift).bezierCurveTo(a, b + lift, c, d + lift, ex, ey + lift).stroke({ width: w, color, cap: 'round' });
   }
   return g;
 }
 
 export function ringFloat(x: number, y: number, r: number, color: number, stripe: number): Graphics {
-  const g = new Graphics().arc(x, y, r, Math.PI, Math.PI * 2).stroke({ color, width: r * 0.44 });
-  for (const a of [3.55, 4.45, 5.35]) g.beginPath().arc(x, y, r, a, a + 0.36).stroke({ color: stripe, width: r * 0.44 });
-  return g;
+  return arch(x, y, r, r * 0.52, [color, color, stripe]);
 }
 
 export function hills(y: number, height: number, step: number, seed: number, color: number): Graphics {
@@ -90,7 +148,7 @@ export function hills(y: number, height: number, step: number, seed: number, col
     const peak = height * (0.55 + 0.45 * Math.sin(seed + i * 2.3));
     g.quadraticCurveTo(x + step / 2, y - peak * 2, x + step, y);
   }
-  return g.lineTo(1280 + EDGE * 3, 760).closePath().fill(color);
+  return g.lineTo(1280 + EDGE * 3, 760).closePath().fill(gradient(mix(color, WHITE, 0.25), color, mix(color, INK, 0.12)));
 }
 
 /** Festoon lights. Half of them twinkle against the other half. */

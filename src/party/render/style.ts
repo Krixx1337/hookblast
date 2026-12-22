@@ -1,3 +1,4 @@
+import { FillGradient } from 'pixi.js';
 import type { BotId } from '../sim/types';
 
 export const INK = 0x2a1c4a;
@@ -42,3 +43,16 @@ export function mix(a: number, b: number, t: number): number {
 }
 
 export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
+const gradients = new Map<string, FillGradient>();
+
+/** Top to bottom. Each gradient is a small texture, so equal ones are shared. */
+export function gradient(...colors: number[]): FillGradient {
+  const key = colors.join();
+  let fill = gradients.get(key);
+  if (!fill) {
+    fill = new FillGradient({ colorStops: colors.map((color, i) => ({ color, offset: i / (colors.length - 1) })) });
+    gradients.set(key, fill);
+  }
+  return fill;
+}

@@ -22,6 +22,8 @@ const art: Record<Shot['kind'], { tinted: GraphicsContext; plain: GraphicsContex
   },
 };
 
+const SIZE = 1.3;
+
 export class ShotView {
   readonly view = new Container();
 
@@ -33,10 +35,12 @@ export class ShotView {
 
   update(shot: Shot, time: number): void {
     const { kind, velocity: v } = shot;
+    // Shots start in the middle of the body, so they grow as they clear the muzzle.
+    this.view.scale.set(SIZE * Math.min(1, 0.3 + shot.age / 4));
     if (kind === 'balloon') {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
-      this.view.scale.set(1 + wave, 1 - wave);
+      this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * (kind === 'vortex' ? 16 : 11);
     }

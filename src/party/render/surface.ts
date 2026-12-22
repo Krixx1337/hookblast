@@ -13,11 +13,6 @@ export class Surface {
     this.speeds = new Float32Array(columns);
   }
 
-  reset(): void {
-    this.heights.fill(0);
-    this.speeds.fill(0);
-  }
-
   /** Push the water at `x`. Positive throws it up, negative dents it. */
   disturb(x: number, speed: number, width: number): void {
     for (let i = 0; i < this.speeds.length; i++) {

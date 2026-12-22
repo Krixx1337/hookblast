@@ -88,12 +88,6 @@ export class Particles {
     this.live.length = kept;
   }
 
-  clear(): void {
-    for (const p of this.live) p.sprite.visible = false;
-    this.spare.push(...this.live);
-    this.live = [];
-  }
-
   private place(p: Live): void {
     const size = (p.size + (p.end - p.size) * (p.age / p.life)) / 64;
     p.sprite.position.set(p.x, p.y);

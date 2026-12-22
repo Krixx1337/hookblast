@@ -15,6 +15,7 @@ import { ShotView } from './shots';
 import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { Water } from './water';
+import { teardown } from './teardown';
 
 interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; feelings: Feelings; at: Vec2; hook: Vec2 }
 
@@ -63,8 +64,9 @@ export class Stage {
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
       this.scenery.view, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
-      this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
-      this.shots.view, this.ball.view, this.water.front, this.effects.blasts.view, this.effects.sparks.view,
+      // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
+      this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), this.effects.callouts.view,
     );
     this.history.start(round);
@@ -77,7 +79,7 @@ export class Stage {
       if (event.type === 'tide') this.rising = true;
       this.effects.react(event, round);
     }
-    for (const player of round.players) this.actors[player.seat].feelings.advance(player);
+    for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
     this.effects.trail(round);
   }
 
@@ -114,7 +116,7 @@ export class Stage {
   }
 
   destroy(): void {
-    // These share drawings or textures that a plain teardown of the tree would leave behind.
+    // These hold drawings or textures that the tree itself doesn't own.
     for (const { gummy, marker, rope } of this.actors) {
       gummy.destroy();
       marker.destroy();
@@ -122,7 +124,7 @@ export class Stage {
     }
     this.water.destroy();
     this.hazards.destroy();
-    this.view.destroy({ children: true });
+    teardown(this.view);
   }
 
   private act(player: Player, round: Round, alpha: number, dt: number, world: number): void {

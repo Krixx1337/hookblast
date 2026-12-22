@@ -42,7 +42,10 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
   // The arena stays 1280 × 720 units; only the number of pixels behind it follows the page.
   const fit = () => {
     const wanted = Math.max(1, Math.min(2, canvas.clientWidth * devicePixelRatio / WIDTH || 1));
-    if (Math.abs(wanted - app.renderer.resolution) > 0.01) app.renderer.resize(WIDTH, HEIGHT, wanted);
+    if (Math.abs(wanted - app.renderer.resolution) < 0.01) return;
+    app.renderer.resize(WIDTH, HEIGHT, wanted);
+    // Resizing wipes the canvas, and a paused game would stay black.
+    app.render();
   };
   const watcher = new ResizeObserver(fit);
   watcher.observe(canvas);

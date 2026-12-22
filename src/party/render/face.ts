@@ -72,8 +72,10 @@ const mouths = {
   smile: new GraphicsContext().moveTo(-4, -1).quadraticCurveTo(0, 4, 4, -1).stroke({ ...line, width: 2.4 }),
   grin: open(5.5, 6, true),
   shout: open(5, 5, false),
-  scream: open(7, 7.5, false),
-  laugh: open(8, 8.5, true),
+  scream: open(8.5, 9, false),
+  laugh: open(9, 9.5, true),
+  snarl: new GraphicsContext().moveTo(-7.5, -2).lineTo(8.5, -3).bezierCurveTo(8.5, 8, -5, 9, -7.5, -2).fill(INK).stroke({ ...line, width: 2 })
+    .moveTo(-6, -1.4).lineTo(7, -2.2).lineTo(6.2, 0.6).lineTo(-5, 1.2).closePath().fill(WHITE).ellipse(1.5, 4.4, 3.6, 1.8).fill(TONGUE),
   smirk: new GraphicsContext().moveTo(-4, 1.5).quadraticCurveTo(3, 3.5, 7, -2.5).stroke({ ...line, width: 2.6 }),
   frown: new GraphicsContext().moveTo(-4.5, 2.5).quadraticCurveTo(0, -2.5, 4.5, 2.5).stroke({ ...line, width: 2.6 }),
   wavy: new GraphicsContext().moveTo(-7, 1).quadraticCurveTo(-4.5, -3, -2, 1).quadraticCurveTo(0.5, 5, 3, 1)
@@ -86,6 +88,8 @@ const mouths = {
 
 const expressions: Record<Mood, readonly [keyof typeof eyes, keyof typeof mouths]> = {
   ready: ['open', 'smile'],
+  fierce: ['angry', 'snarl'],
+  whee: ['squint', 'laugh'],
   shout: ['angry', 'grin'],
   scheming: ['angry', 'laugh'],
   smug: ['smug', 'smirk'],
@@ -106,6 +110,7 @@ export function createFace() {
   const eyeView = view.addChild(new Graphics(eyes.open));
   const mouthView = view.addChild(new Graphics(mouths.smile));
   mouthView.y = 1;
+  view.scale.set(1.14);
   return {
     view,
     show(mood: Mood, blinking: boolean) {

@@ -26,4 +26,4 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .circle(30, -2.5, 2.6).fill(WHITE),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 36, scatter: 38, vortex: 38 };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47, scatter: 50, vortex: 50 };

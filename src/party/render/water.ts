@@ -2,6 +2,7 @@ import { Container, Mesh, MeshGeometry, Texture } from 'pixi.js';
 import { HEIGHT, WIDTH } from '../sim/types';
 import type { WaterLook } from './arenas/look';
 import { COLUMN, Surface } from './surface';
+import { teardown } from './teardown';
 
 const LEFT = -20;
 const COLUMNS = (WIDTH + 40) / COLUMN + 1;
@@ -90,8 +91,8 @@ export class Water {
   }
 
   destroy(): void {
-    this.behind.destroy({ children: true });
-    this.front.destroy({ children: true });
+    teardown(this.behind);
+    teardown(this.front);
     this.texture.destroy(true);
   }
 
