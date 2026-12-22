@@ -11,7 +11,9 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 - Movement stays familiar to Teeworlds players. Hooks also grab rivals.
 - Several weapons, each of which also changes how you move.
 - Keyboard and mouse or controller, for every screen. No mobile.
-- Fixed camera on a 1280×720 arena. Gummy characters in the inflatable water park.
+- Fixed camera showing the whole arena, on big arenas: 1920×1080 world pixels with characters at their usual size. The owner found 1280×720 far too small and zoomed in.
+- The picture fills any window shape. Other shapes than 16:9 show more of the world, never bars or margins.
+- Gummy characters in the inflatable water park.
 - Runs on Cloudflare Workers Free as static files. No online play, accounts or progression.
 - Party becomes the home page. Heist moves to `/heist.html`, Classic stays at `/classic.html`. Their saves keep working.
 
