@@ -73,6 +73,7 @@ export class HeistRunner implements Run {
   private draftRerolls = 0;
   private draftShown: readonly RelicId[] = [];
   private healed = false;
+  private readonly thrownBodies = new Set<number>();
 
   constructor(readonly options: RunOptions, private readonly parts: RunParts) {
     this.heat = clampHeat(options.heat);
@@ -97,9 +98,22 @@ export class HeistRunner implements Run {
   step(input: PlayerInput): HeistEvent[] {
     if (this.phase !== 'level') return [];
     const events = this.world.step(input);
-    for (const event of events) if (event.type === 'kill') this.killsBySource[event.source] += 1;
+    for (const event of events) this.trackEvent(event);
     if (this.world.state.phase === 'finished') this.finishLevel();
     return events;
+  }
+
+  private trackEvent(event: HeistEvent): void {
+    if (event.type === 'throw') {
+      this.thrownBodies.add(event.bodyId);
+    } else if (event.type === 'catch' && event.bodyId !== undefined) {
+      this.thrownBodies.delete(event.bodyId);
+    } else if (event.type === 'kill') {
+      const wasThrown = this.thrownBodies.delete(event.bodyId);
+      if (event.kind === 'crate') return;
+      const source = event.source === 'terrain' && !event.weapon && wasThrown ? 'throw' : event.source;
+      this.killsBySource[source] += 1;
+    }
   }
 
   reroll(): boolean {
@@ -140,6 +154,7 @@ export class HeistRunner implements Run {
   }
 
   private createWorld(): HeistWorld {
+    this.thrownBodies.clear();
     const { seed } = this.options;
     return this.parts.createWorld(this.createLevel(mixSeed(seed, LEVEL_STREAM, this.levelIndex)), {
       seed: mixSeed(seed, WORLD_STREAM, this.levelIndex),
