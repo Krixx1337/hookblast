@@ -10,7 +10,9 @@ function approach(current: number, target: number, amount: number): number {
 }
 
 /** Horizontal speed after one tick on the ground. */
-export function groundControl(vx: number, moveX: number): number {
+export function groundControl(vx: number, moveX: number, hooked: boolean): number {
+  // Friction would otherwise cancel most of a hook's pull along the floor.
+  if (hooked && moveX === 0) return vx;
   const speed = Math.abs(vx);
   const sameWay = moveX * vx > 0;
   const braking = moveX !== 0 && !sameWay;

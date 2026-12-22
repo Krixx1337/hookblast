@@ -126,10 +126,10 @@ export class World implements RoomWorld {
     const walking = player.grounded;
     this.stepJump(input.jump && !this.previousJump);
 
-    const riding = player.hook.phase === 'attached' && length(player.velocity) > HOOK.brakeSpeed;
+    const hooked = player.hook.phase === 'attached';
     player.velocity.x = walking
-      ? groundControl(player.velocity.x, this.moveX)
-      : airControl(player.velocity.x, this.moveX, riding);
+      ? groundControl(player.velocity.x, this.moveX, hooked)
+      : airControl(player.velocity.x, this.moveX, hooked && length(player.velocity) > HOOK.brakeSpeed);
 
     this.stepHook(input);
     this.stepFire(input.fire);
@@ -205,7 +205,8 @@ export class World implements RoomWorld {
       player.refillProgress = 0;
       return;
     }
-    if (!player.grounded) return;
+    // Paused while skidding at blast speed, or firing backwards would be the fastest way to travel.
+    if (!player.grounded || Math.abs(player.velocity.x) > BLAST.refillMaxSpeed) return;
     player.refillProgress += DT / BLAST.refillSeconds;
     if (player.refillProgress >= 1 - 1e-9) {
       player.refillProgress = 0;
@@ -463,7 +464,10 @@ export class World implements RoomWorld {
     const body = this.hookedBody();
     if (!body) return;
     this.placeHeldBody();
-    body.velocity = clampLength(add(player.velocity, scale(player.aim, HOOK.throwSpeed)), BODIES.maxSpeed);
+    // Moving away from the aim never weakens a throw.
+    const against = Math.max(0, -dot(player.velocity, player.aim));
+    const thrown = add(player.velocity, scale(player.aim, HOOK.throwSpeed + against));
+    body.velocity = clampLength(thrown, BODIES.maxSpeed);
     body.owned = SLAM.ownedSeconds;
     body.ignorePlayerTicks = HOOK.throwIgnoreTicks;
     player.velocity = sub(player.velocity, scale(player.aim, HOOK.throwRecoil));
@@ -527,7 +531,7 @@ export class World implements RoomWorld {
         if (steerBruiser(body, this.player, this.collision)) {
           this.events.push({ type: 'windup', position: { ...body.position }, bodyId: body.id });
         }
-      } else if (body.grounded && !hooked) body.velocity.x *= BODIES.groundKeep;
+      } else if (body.grounded && !hooked && body.owned <= 0) body.velocity.x *= BODIES.groundKeep;
     }
     body.velocity = clampLength(body.velocity, BODIES.maxSpeed);
 

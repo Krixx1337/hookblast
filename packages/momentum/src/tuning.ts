@@ -69,6 +69,8 @@ export const TUNING = {
     shotTicks: 11,
     fireBufferTicks: 6,
     refillSeconds: 0.5,
+    /** Ground refill waits until the player has slowed to this. */
+    refillMaxSpeed: 600,
     hookRefillTicks: 21,
     shellSpeed: 1000,
     shellGravity: 1400,
@@ -130,8 +132,9 @@ export const TUNING = {
     chargeTicks: 80,
     stunTicks: 90,
     cooldownTicks: 60,
-    knockX: 900,
-    knockY: 520,
+    /** Together below slam.playerSpeed, so being hit never turns the player into a slam. */
+    knockX: 700,
+    knockY: 440,
     hitProtectionTicks: 45,
   },
   chain: {
