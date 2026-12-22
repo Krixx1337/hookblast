@@ -1,0 +1,135 @@
+import { InputHub, type ConnectedPad } from '../../momentum/input';
+import { bindKeyboardMouse, readPads } from '../../momentum/devices';
+import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
+import { DEFAULT_SETTINGS as HEIST_SETTINGS } from '../../momentum/shell/settings';
+import type { Vec2 } from '@hookblast/physics';
+import { HEIGHT, WIDTH, type Input } from '../sim/types';
+import { heistButtons, heistKeys, type Settings } from './settings';
+
+/** What a player plays with. `any` is for one human alone, who may switch between everything. */
+export type Device = 'any' | 'keyboard' | { pad: number };
+export type Prompts = 'keyboard' | PadStyle;
+
+interface InputOptions {
+  canvas: HTMLCanvasElement;
+  settings(): Readonly<Settings>;
+  playing(): boolean;
+  onPause(): void;
+  /** A controller someone is playing with is gone. */
+  onLost(human: number): void;
+}
+
+const seconds = (): number => performance.now() / 1000;
+
+/** Everyone's input. Each player gets a hub of their own, so one device can never move another's gummy. */
+export class PlayerInputs {
+  private readonly main = new InputHub();
+  private hubs: InputHub[] = [this.main];
+  private devices: readonly Device[] = ['any'];
+  private readonly mouse: { resume(): void };
+  private readonly screen: Vec2 = { x: 0, y: 0 };
+  private cursor?: Vec2;
+
+  constructor(private readonly options: InputOptions) {
+    const { settings, playing, onPause, canvas } = options;
+    window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
+      const human = this.devices.findIndex((device) =>
+        (typeof device === 'object' ? device.pad === index : device === 'any' && this.main.active.kind === 'gamepad'));
+      if (human >= 0 && playing()) options.onLost(human);
+    });
+    // Heist only follows the cursor while playing, and it often starts under the button just clicked.
+    window.addEventListener('mousemove', ({ clientX, clientY }) => { this.cursor = { x: clientX, y: clientY }; });
+    this.mouse = bindKeyboardMouse({
+      hub: this.main, canvas, playerScreen: this.screen, playing, onPause,
+      settings: () => ({ ...HEIST_SETTINGS, aimMode: 'free', keys: heistKeys(settings().keys) }),
+    });
+  }
+
+  /** Who plays with what, by human number. */
+  assign(devices: readonly Device[]): void {
+    this.devices = devices;
+    this.hubs = devices.map((device) => (typeof device === 'object' ? new InputHub() : this.main));
+    this.reset();
+  }
+
+  get assigned(): readonly Device[] { return this.devices; }
+
+  /** Swaps a lost controller for another one. */
+  replace(human: number, pad: number): void {
+    this.assign(this.devices.map((device, index) => (index === human ? { pad } : device)));
+  }
+
+  /** After a menu: nothing pressed before now counts, but running carries on. */
+  reset(): void {
+    this.hubs.forEach((hub, human) => {
+      hub.padConfig.bindings = heistButtons(this.options.settings().buttons);
+      hub.start(['grenade'], 'grenade', this.padsOf(human));
+    });
+    if (this.cursor) this.main.keyboard.setCursor(this.cursor.x, this.cursor.y);
+    this.mouse.resume();
+  }
+
+  /** Once per frame. Returns whether someone pressed pause. */
+  poll(): boolean {
+    let pause = false;
+    this.hubs.forEach((hub, human) => {
+      hub.updatePads(this.padsOf(human), seconds());
+      if (hub.takePause()) pause = true;
+    });
+    return pause;
+  }
+
+  /** Once per simulation step. */
+  read(human: number, player: Readonly<Vec2>): Input {
+    const hub = this.hubs[human];
+    if (hub === this.main) {
+      const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
+      this.screen.x = left + (player.x * width) / WIDTH;
+      this.screen.y = top + (player.y * height) / HEIGHT;
+      hub.keyboard.followCursor(this.screen);
+    }
+    const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');
+    const length = Math.hypot(aim.x, aim.y) || 1;
+    return { move: moveX, aim: { x: aim.x / length, y: aim.y / length }, jump, fire, hook };
+  }
+
+  holdingJump(): boolean { return this.hubs.some((hub) => hub.active.jump.held); }
+
+  prompts(human: number): Prompts {
+    const { active } = this.hubs[human];
+    if (active.kind === 'keyboard') return 'keyboard';
+    return padStyle(this.padsOf(human)[0]?.id ?? '');
+  }
+
+  rumble(human: number, strong: number, weak: number, milliseconds: number): void {
+    if (this.hubs[human]?.active.kind !== 'gamepad') return;
+    for (const pad of this.padsOf(human) as Gamepad[]) {
+      void pad.vibrationActuator?.playEffect?.('dual-rumble', {
+        duration: milliseconds, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak),
+      }).catch(() => { /* Not every controller can. */ });
+    }
+  }
+
+  private padsOf(human: number): ConnectedPad[] {
+    const device = this.devices[human];
+    if (device === 'keyboard') return [];
+    return connectedPads().filter(({ index }) => device === 'any' || device.pad === index);
+  }
+}
+
+export const connectedPads = (): Gamepad[] =>
+  readPads().filter((pad): pad is Gamepad => pad !== null && pad.connected && pad.mapping === 'standard');
+
+/** All controllers as one, so anyone can work the menus. */
+export function mergePads(pads: readonly ConnectedPad[], latest?: number): ConnectedPad[] {
+  if (pads.length === 0) return [];
+  const strongest = (values: readonly number[]) => values.reduce((best, value) => (Math.abs(value) > Math.abs(best) ? value : best), 0);
+  return [{
+    id: (pads.find(({ index }) => index === latest) ?? pads[0]).id, index: 0, connected: true, mapping: 'standard',
+    axes: [0, 1, 2, 3].map((axis) => strongest(pads.map(({ axes }) => axes[axis] ?? 0))),
+    buttons: Array.from({ length: 17 }, (_, button) => ({
+      pressed: pads.some(({ buttons }) => buttons[button]?.pressed),
+      value: Math.max(...pads.map(({ buttons }) => buttons[button]?.value ?? 0)),
+    })),
+  }];
+}

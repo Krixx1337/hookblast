@@ -1,0 +1,149 @@
+import { SEATS, type ArenaId, type EventId, type Round, type Seat } from '../sim/types';
+import { random, shuffled, type Random } from './random';
+
+/** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
+export type Contestant = number;
+export type MatchMode = 'quick' | EventId;
+
+export const POINTS_TO_WIN = 5;
+
+/** Where each event is played. A new arena only needs adding here. */
+export const EVENT_ARENAS: Readonly<Record<EventId, readonly ArenaId[]>> = {
+  dry: ['raft', 'bumper', 'river', 'geyser', 'swing'],
+  volley: ['court'],
+  playground: ['playground'],
+};
+
+export interface Fixture {
+  event: EventId;
+  arena: ArenaId;
+  seed: number;
+  /** Who sits where: contestant by seat. */
+  seats: readonly Contestant[];
+  /** The tied contestants playing for the match, in a decider. */
+  decider?: readonly Contestant[];
+}
+
+/** What a finished round means for the match. `lasted` is by seat; more is better. */
+export interface Outcome {
+  winners: readonly Seat[];
+  lasted: readonly number[];
+}
+
+export interface Match {
+  readonly mode: MatchMode;
+  readonly points: number[];
+  /** Everything played so far, the current round last. */
+  readonly fixtures: readonly Fixture[];
+  readonly champion?: Contestant;
+  next(): Fixture;
+  /** Returns who gained a point. */
+  finish(outcome: Outcome): Contestant[];
+}
+
+/** Every pair of partners, each shown by its left team. */
+const TEAMS: readonly (readonly [Contestant, Contestant])[] = [[0, 1], [0, 2], [0, 3]];
+
+export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): Match {
+  const next = random(seed);
+  const points = Array.from({ length: SEATS }, () => 0);
+  const fixtures: Fixture[] = [];
+  const events = eventOrder(mode, next);
+  const arenas = {
+    dry: arenaOrder('dry', next, opening), volley: arenaOrder('volley', next), playground: arenaOrder('playground', next),
+  };
+  const seating = { dry: drySeats(next), volley: volleySeats(next), playground: () => [0, 1, 2, 3] };
+  let champion: Contestant | undefined;
+
+  const leaders = (): Contestant[] => {
+    const best = Math.max(...points);
+    return best < POINTS_TO_WIN ? [] : points.flatMap((value, id) => (value === best ? [id] : []));
+  };
+
+  return {
+    mode, points, fixtures,
+    get champion() { return champion; },
+    next() {
+      const tied = mode === 'playground' ? [] : leaders();
+      const event = tied.length > 1 ? 'dry' : events();
+      const fixture: Fixture = {
+        event, arena: arenas[event](), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
+        ...(tied.length > 1 && { decider: tied }),
+      };
+      fixtures.push(fixture);
+      return fixture;
+    },
+    finish({ winners, lasted }) {
+      const fixture = fixtures[fixtures.length - 1];
+      if (!fixture || fixture.event === 'playground') return [];
+      let gained = winners.map((seat) => fixture.seats[seat]);
+      if (fixture.decider) {
+        // Someone else may win the round. The match goes to whichever tied player stayed dry longest.
+        const time = (id: Contestant) => lasted[fixture.seats.indexOf(id)];
+        const longest = Math.max(...fixture.decider.map(time));
+        gained = fixture.decider.filter((id) => time(id) === longest);
+      }
+      for (const id of gained) points[id] += 1;
+      const best = leaders();
+      if (best.length === 1) champion = best[0];
+      return gained;
+    },
+  };
+}
+
+export function outcomeOf(round: Round): Outcome {
+  return {
+    winners: round.winners,
+    lasted: round.players.map(({ out, seat }) => (round.winners.includes(seat) ? Infinity : out?.tick ?? round.tick)),
+  };
+}
+
+/** Two dry rounds for every volley, opening dry and never two volleys in a row. */
+function eventOrder(mode: MatchMode, next: Random): () => EventId {
+  if (mode !== 'quick') return () => mode;
+  let queue: EventId[] = [];
+  return () => {
+    if (queue.length === 0) queue = next() < 0.5 ? ['dry', 'volley', 'dry'] : ['dry', 'dry', 'volley'];
+    return queue.shift()!;
+  };
+}
+
+/** Every arena once before any comes back, and never the same one twice in a row. */
+function arenaOrder(event: EventId, next: Random, opening?: ArenaId): () => ArenaId {
+  const arenas = EVENT_ARENAS[event];
+  let queue: ArenaId[] = [];
+  let last: ArenaId | undefined;
+  return () => {
+    if (queue.length === 0) {
+      queue = shuffled(arenas, next);
+      const first = last === undefined && opening ? opening : undefined;
+      if (first) queue = [first, ...queue.filter((arena) => arena !== first)];
+      else if (queue.length > 1 && queue[0] === last) queue.push(queue.shift()!);
+    }
+    last = queue.shift()!;
+    return last;
+  };
+}
+
+/** Everyone gets every starting spot equally often. */
+function drySeats(next: Random): () => Contestant[] {
+  const order = shuffled([0, 1, 2, 3], next);
+  return () => {
+    const seats = [...order];
+    order.push(order.shift()!);
+    return seats;
+  };
+}
+
+/** A new partner every volley, on alternating sides. */
+function volleySeats(next: Random): () => Contestant[] {
+  let queue: (readonly [Contestant, Contestant])[] = [];
+  let flipped = next() < 0.5;
+  return () => {
+    if (queue.length === 0) queue = shuffled(TEAMS, next);
+    const team = queue.shift()!;
+    const rivals = [0, 1, 2, 3].filter((id) => !team.includes(id));
+    flipped = !flipped;
+    return flipped ? [...rivals, ...team] : [...team, ...rivals];
+  };
+}
