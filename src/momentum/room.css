@@ -34,7 +34,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
   background: rgb(20 10 46 / 0.9); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre;
 }
 .room-notice {
-  position: absolute; top: 130px; left: 50%; transform: translateX(-50%); padding: 10px 14px;
+  position: absolute; bottom: 110px; left: 50%; transform: translateX(-50%); padding: 10px 14px;
   border-radius: 8px; background: rgb(20 10 46 / 0.9);
 }
 .room-panel[hidden], .room-notice[hidden] { display: none; }
