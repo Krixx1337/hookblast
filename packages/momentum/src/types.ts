@@ -4,7 +4,7 @@ export type { Rect, Vec2 };
 
 /** Simulation contract for the momentum room. Units: px, seconds, y down. */
 /** Add a weapon by adding its id here and one definition file. Order is slot order. */
-export type WeaponId = 'grenade' | 'shotgun' | 'gatling' | 'vortex';
+export type WeaponId = 'grenade' | 'shotgun' | 'gatling' | 'vortex' | 'blink';
 
 export interface PlayerInput {
   /** -1..1 */
@@ -18,12 +18,11 @@ export interface PlayerInput {
   aimAssist: boolean;
   /** Weapon to switch to this tick, if any. Switching is instant. */
   selectWeapon?: WeaponId;
-  /** Playtest switch: looser air control instead of Teeworlds'. Temporary. */
-  looseAir?: boolean;
 }
 
-export type BodyKind = 'drone' | 'bruiser' | 'crate';
-export type BruiserPhase = 'idle' | 'windup' | 'charge' | 'stunned';
+export type BodyKind = 'drone' | 'bruiser' | 'crate' | 'popper' | 'turret' | 'hunter' | 'warden';
+/** Windup covers every telegraph: a charge, a turret's aim, a popper's fuse. */
+export type BodyPhase = 'idle' | 'windup' | 'charge' | 'stunned';
 
 export interface Body {
   readonly id: number;
@@ -37,12 +36,14 @@ export interface Body {
   held: boolean;
   /** Seconds left as the player's projectile (thrown or blasted). 0 means neutral or hostile. */
   owned: number;
-  /** Bruisers only; crates and drones stay 'idle'. */
-  phase: BruiserPhase;
+  /** Crates and drones stay 'idle'. */
+  phase: BodyPhase;
   /** 0..1 progress through the current phase, for telegraphs. */
   phaseProgress: number;
   /** Charge direction: -1 or 1. */
   facing: number;
+  /** Turrets: where they point. Unit vector. */
+  aim?: Vec2;
 }
 
 export type HookPhase = 'idle' | 'flying' | 'attached' | 'holding' | 'retracting';
@@ -101,7 +102,7 @@ export interface RoomStats {
   longestAirTime: number;
 }
 
-export type KillSource = 'slam' | 'throw' | 'terrain' | 'blast' | 'shot';
+export type KillSource = 'slam' | 'throw' | 'terrain' | 'blast' | 'shot' | 'lightning' | 'collapse';
 
 export type RoomEvent =
   | { type: 'jump' | 'air-jump' | 'land' | 'respawn' | 'weapons-reloaded'; position: Vec2 }
