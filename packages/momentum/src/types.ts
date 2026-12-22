@@ -3,6 +3,9 @@ import type { Rect, Vec2 } from '@hookblast/physics';
 export type { Rect, Vec2 };
 
 /** Simulation contract for the momentum room. Units: px, seconds, y down. */
+/** Add a weapon by adding its id here and one definition file. Order is slot order. */
+export type WeaponId = 'grenade' | 'shotgun' | 'gatling' | 'vortex';
+
 export interface PlayerInput {
   /** -1..1 */
   moveX: number;
@@ -13,6 +16,8 @@ export interface PlayerInput {
   hook: boolean;
   /** True for controller input: enables hook aim assist. */
   aimAssist: boolean;
+  /** Weapon to switch to this tick, if any. Switching is instant. */
+  selectWeapon?: WeaponId;
 }
 
 export type BodyKind = 'drone' | 'bruiser' | 'crate';
@@ -58,9 +63,9 @@ export interface PlayerState {
   velocity: Vec2;
   aim: Vec2;
   grounded: boolean;
-  charges: number;
-  /** 0..1 progress towards the next ground refill. */
-  refillProgress: number;
+  weapon: WeaponId;
+  /** 0..1 per weapon; 1 is ready. Every weapon reloads on its own, in hand or not. */
+  reload: Record<WeaponId, number>;
   hook: Hook;
   /** Fast enough that touching a drone kills it. Drives the glow. */
   slamming: boolean;
@@ -71,8 +76,18 @@ export interface PlayerState {
 
 export interface Shell {
   readonly id: number;
+  readonly weapon: WeaponId;
   position: Vec2;
   velocity: Vec2;
+}
+
+/** An open vortex, pulling everything in range until it pops. */
+export interface Vortex {
+  readonly id: number;
+  readonly position: Vec2;
+  readonly radius: number;
+  /** 0..1; pops at 1. */
+  progress: number;
 }
 
 export interface RoomStats {
@@ -84,10 +99,15 @@ export interface RoomStats {
   longestAirTime: number;
 }
 
-export type KillSource = 'slam' | 'throw' | 'terrain' | 'blast';
+export type KillSource = 'slam' | 'throw' | 'terrain' | 'blast' | 'shot';
 
 export type RoomEvent =
-  | { type: 'fire' | 'dry-fire' | 'jump' | 'air-jump' | 'land' | 'respawn' | 'charge-gained'; position: Vec2 }
+  | { type: 'jump' | 'air-jump' | 'land' | 'respawn' | 'weapons-reloaded'; position: Vec2 }
+  | { type: 'fire'; position: Vec2; weapon: WeaponId; direction: Vec2 }
+  | { type: 'weapon-switch'; position: Vec2; weapon: WeaponId }
+  /** One per pellet or bullet; `to` is where it stopped. */
+  | { type: 'trace'; position: Vec2; to: Vec2; weapon: WeaponId; bodyId?: number }
+  | { type: 'vortex-open' | 'vortex-pop'; position: Vec2; radius: number }
   | { type: 'hook-launch' | 'hook-miss' | 'hook-release'; position: Vec2 }
   | { type: 'hook-attach' | 'catch'; position: Vec2; bodyId?: number }
   | { type: 'throw'; position: Vec2; bodyId: number; direction: Vec2 }
@@ -119,6 +139,7 @@ export interface RoomWorld {
   readonly player: Readonly<PlayerState>;
   readonly bodies: readonly Readonly<Body>[];
   readonly shells: readonly Readonly<Shell>[];
+  readonly vortices: readonly Readonly<Vortex>[];
   readonly stats: Readonly<RoomStats>;
   /**
    * What a hook launched right now would hit, or undefined for a miss. Changes nothing.
