@@ -1,10 +1,17 @@
-import { Container, Graphics } from 'pixi.js';
-import { expect, it } from 'vitest';
+import { BrowserAdapter, Container, DOMAdapter, Graphics } from 'pixi.js';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ARENAS, createRound } from '../sim';
 import { HEIGHT, WIDTH } from '../sim/types';
 import { arenaLook } from './arenas';
 import { Blocks } from './blocks';
 import { History } from './history';
+
+// Gradients paint themselves on a canvas, which there is none of here.
+beforeAll(() => {
+  const context = { createLinearGradient: () => ({ addColorStop() {} }), fillRect() {}, translate() {}, rotate() {}, scale() {} };
+  DOMAdapter.set({ ...BrowserAdapter, createCanvas: () => ({ getContext: () => context }) as never });
+});
+afterAll(() => DOMAdapter.set(BrowserAdapter));
 
 const drawings = (view: Container): Graphics[] =>
   view.children.flatMap(child => (child instanceof Graphics ? [child] : drawings(child as Container)));
