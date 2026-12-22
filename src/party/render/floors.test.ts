@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import type { Block, BlockKind } from '../sim/types';
+import { WIDTH } from '../sim/types';
+import { edgeFade, pieces, refresh, rowsOf } from './floors';
+
+let ids = 0;
+const cell = (column: number, row = 0, kind: BlockKind = 'brittle'): Block =>
+  ({ id: ++ids, kind, x: 100 + column * 32, y: 400 + row * 32, width: 32, height: 32, broken: false });
+
+/** Drawn floats as column spans, after working out what is still whole. */
+const drawn = (row: ReturnType<typeof rowsOf>[number]) => {
+  const cells = row.map(c => ({ ...c, state: -1 }));
+  refresh(cells);
+  return { cells, spans: pieces(cells) };
+};
+
+describe('floors', () => {
+  it('joins neighbours into one float, and leaves gaps between separate ones', () => {
+    const rows = rowsOf([cell(0), cell(1), cell(2), cell(5), cell(6), cell(0, 1)]);
+    expect(rows.map(row => row.length).sort()).toEqual([1, 2, 3]);
+  });
+
+  it('tears in two where a cell breaks, and grows back together', () => {
+    const blocks = [0, 1, 2, 3, 4].map(i => cell(i));
+    const [row] = rowsOf(blocks);
+    expect(drawn(row).spans).toEqual([[0, 5]]);
+    const { cells } = drawn(row);
+    expect(refresh(cells)).toBe(false);
+    blocks[2].broken = true;
+    expect(refresh(cells)).toBe(true);
+    expect(pieces(cells)).toEqual([[0, 2], [3, 5]]);
+    blocks[2].broken = false;
+    expect(refresh(cells)).toBe(true);
+    expect(pieces(cells)).toEqual([[0, 5]]);
+  });
+
+  it('splits a drifting float while some of its cells have already come back round', () => {
+    const blocks = [0, 1, 2].map(i => cell(i));
+    const { cells } = drawn(rowsOf(blocks)[0]);
+    blocks[2].x -= 1800;
+    expect(refresh(cells)).toBe(true);
+    expect(pieces(cells)).toEqual([[0, 2], [2, 3]]);
+  });
+
+  it('redraws the row below when the floor above it goes', () => {
+    const [above, below] = [cell(0, 0), cell(0, 1)];
+    const row = rowsOf([above, below]).find(([{ block }]) => block === below)!;
+    const { cells } = drawn(row);
+    above.broken = true;
+    expect(refresh(cells)).toBe(true);
+  });
+
+  it('fades what drifts off before it jumps back, and nothing inside the arena', () => {
+    expect(edgeFade(WIDTH - 96, 96)).toBe(1);
+    expect(edgeFade(WIDTH + 79 - 96 + 96, 96)).toBeLessThan(0.1);
+  });
+});

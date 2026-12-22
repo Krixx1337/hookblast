@@ -1,7 +1,9 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { WIDTH, type Block, type Round } from '../sim/types';
+import { HEIGHT, WIDTH, type Block, type Round } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
+import { edgeFade, Floors } from './floors';
+import { BEYOND } from './frame';
 import type { History } from './history';
 import { Spring } from './spring';
 import { gradient, HOOKABLE, INK, mix, TEAMS, WHITE } from './style';
@@ -39,19 +41,6 @@ function solid(g: Graphics, w: number, h: number, look: Vinyl) {
   if (wide) for (let i = 0; i < count; i++) gloss(g, w * i / count + (i ? 11 : r * 0.7), 6, w / count - 34, 6);
   else g.roundRect(7, r, 6, tall * 0.5, 3).fill({ color: WHITE, alpha: 0.8 });
   g.roundRect(0, 0, w, tall, r).stroke({ color: look.edge, width: 4, alignment: 1 });
-}
-
-/** Striped like a life ring and stitched at the joins: every stripe is a piece that can pop. */
-function brittle(g: Graphics, w: number, h: number, look: Vinyl) {
-  const tall = h + BELLY;
-  const r = Math.min(12, w * 0.3);
-  cell(g, 0, w, tall, r, look);
-  gloss(g, 9, 6, w - 30, 6);
-  for (const x of [5.5, w - 5.5]) {
-    for (let y = 15; y < tall - 10; y += 8) g.moveTo(x, y).lineTo(x, y + 3.5);
-  }
-  g.stroke({ color: look.edge, width: 2.4, alpha: 0.75, cap: 'round' });
-  g.roundRect(0.5, 0, w - 1, tall, r).stroke({ color: look.edge, width: 3.2, alignment: 1 });
 }
 
 /** Hot pink with white targets, on every bumper in the park and nothing else. */
@@ -118,16 +107,13 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean): void
   const { width: w, height: h } = block;
   switch (block.kind) {
     case 'solid': {
-      solid(g, w, h, look.solid);
+      // Ground at the bottom of the arena goes on down, for tall windows.
+      solid(g, w, block.y + h >= HEIGHT ? h + BEYOND : h, look.solid);
       const middle = WIDTH / 2 - block.x;
       if (!court || middle <= 0 || middle >= w || w < WIDTH / 2) return;
       g.roundRect(0, 0, middle, 13, 6).fill(TEAMS[0]).roundRect(middle, 0, w - middle, 13, 6).fill(TEAMS[1]);
       g.rect(0, 2.5, w, 3).fill({ color: WHITE, alpha: 0.6 });
       return;
-    }
-    case 'brittle': {
-      const odd = Math.abs(Math.round(block.x / w) + Math.round(block.y / h)) % 2;
-      return brittle(g, w, h, look.brittle[odd as 0 | 1]);
     }
     case 'anchor': return anchor(g, w, h);
     case 'bumper': return bumper(g, w, h);
@@ -145,7 +131,12 @@ export class Blocks {
   private readonly views = new Map<number, View>();
   private readonly spot = { x: 0, y: 0 };
 
-  constructor(private readonly look: ArenaLook) {}
+  private readonly floors: Floors;
+
+  constructor(round: Round, private readonly look: ArenaLook) {
+    this.floors = new Floors(round.blocks, look.brittle);
+    this.view.addChild(this.floors.view);
+  }
 
   bounce(id: number, strength: number): void {
     this.views.get(id)?.squash.kick(6 + Math.min(8, strength / 120));
@@ -154,7 +145,9 @@ export class Blocks {
   update(round: Round, history: History, alpha: number, dt: number): void {
     const { ropes, spot } = this;
     ropes.clear();
+    this.floors.update(history, alpha, dt);
     for (const block of round.blocks) {
+      if (block.kind === 'brittle') continue;
       let view = this.views.get(block.id);
       const key = block.kind + block.width + 'x' + block.height;
       if (!view || view.key !== key) {
@@ -162,10 +155,9 @@ export class Blocks {
         view = this.create(block, round, key);
         this.views.set(block.id, view);
       }
-      view.root.visible = !block.broken;
-      if (block.broken) continue;
       history.at('b' + block.id, block, alpha, spot);
       view.root.position.set(spot.x + block.width / 2, spot.y + block.height / 2);
+      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width);
       if (block.kind === 'bumper') {
         const s = view.squash.advance(dt);
         const thin = Math.min(block.width, block.height);
@@ -177,13 +169,11 @@ export class Blocks {
   }
 
   private create(block: Block, round: Round, key: string): View {
-    // Lower rows cover the bellies of the rows above.
-    const root = this.view.addChild(new Container({ zIndex: block.y }));
+    // In front of the floats tied to it. Lower ones cover the bellies of those above.
+    const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    const { x, y, width, height } = block;
-    const seen = x + width > 0 && x < WIDTH && y + height > 0 && y < 720;
-    if (seen) paint(art, block, this.look, round.setup.event === 'volley');
+    paint(art, block, this.look, round.setup.event === 'volley');
     return { root, art, squash: new Spring(520, 13), key };
   }
 

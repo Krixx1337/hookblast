@@ -55,7 +55,7 @@ export class Stage {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
     this.look = arenaLook(round.setup.arena);
     this.scenery = this.look.scenery();
-    this.blocks = new Blocks(this.look);
+    this.blocks = new Blocks(round, this.look);
     this.water = new Water(this.look.water);
     this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
     const volley = round.setup.event === 'volley';
