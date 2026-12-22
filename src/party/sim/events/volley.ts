@@ -2,10 +2,12 @@ import {
   add, clamp, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, RectCollisionWorld, scale, sub, vec,
   type Vec2,
 } from '@hookblast/physics';
+import { COURT_FLOOR_ROW } from '../arenas/court';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, VOLLEY } from '../tuning';
+import { blockDistance, breakBlocks, refreshTerrain } from '../terrain';
+import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, TILE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
 import type { GameEvent } from '.';
 
@@ -16,6 +18,7 @@ const forward = (team: Team): number => team ? -1 : 1;
 export const volley: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
+    if (round.setup.twist === 'unstable') makeUnstable(round);
     round.clock = VOLLEY.seconds * TICK_RATE;
     serve(round, random(round) < 0.5 ? 0 : 1, round.startsAt + 10);
   },
@@ -69,7 +72,7 @@ function playBall(round: State): void {
   const r = ball.radius;
   const { rally } = round;
   // The centre against walls grown by the ball's radius. Like bodies, it passes anchors.
-  const court = new RectCollisionWorld(round.blocks.filter(({ kind }) => kind !== 'anchor').map(({ x, y, width, height }) => ({
+  const court = new RectCollisionWorld(round.blocks.filter(({ kind, broken }) => !broken && kind !== 'anchor').map(({ x, y, width, height }) => ({
     x: x - r, y: y - r, width: width + r * 2, height: height + r * 2,
   })));
   // Players and floor share one timeline: running in after the ball has landed saves nothing.
@@ -93,8 +96,8 @@ function playBall(round: State): void {
 
   if (receiver) bump(round, receiver, fraction);
   else if (wall) {
-    const floor = round.blocks[0];
-    if (!round.over && ball.position.y >= floor.y - r - 0.01) return land(round);
+    const floorY = round.setup.twist === 'unstable' ? COURT_FLOOR_ROW * TILE : round.blocks[0].y;
+    if (!round.over && wall.normal.y < -0.5 && ball.position.y >= floorY - r - 0.01) return land(round);
     const power = Math.abs(dot(wall.normal, ball.velocity));
     ball.position = add(ball.position, scale(wall.normal, 0.01));
     ball.velocity = sub(ball.velocity, scale(wall.normal, 1.8 * dot(wall.normal, ball.velocity)));
@@ -192,8 +195,27 @@ function land(round: State): void {
   const team: Team = loser ? 0 : 1;
   const { last } = round.rally;
   round.score[team] += 1;
+  if (round.setup.twist === 'unstable') {
+    const crater = round.blocks.filter((b) => !b.broken && b.kind === 'brittle' && blockDistance(b, position) < TILE * 2.5);
+    breakBlocks(round, crater, position);
+  }
   emit(round, { type: 'point', team, seat: last !== undefined && teamOf(last) === team ? last : undefined, position });
   const level = round.score[0] === round.score[1];
   if (round.score[team] === VOLLEY.points || !round.clock && !level) finish(round);
   else serve(round, loser, round.tick + VOLLEY.pause);
+}
+
+/** Replace the court's top floor layers with breakable brittle tiles above a solid safety floor. */
+function makeUnstable(round: State): void {
+  const floor = round.blocks[0];
+  floor.y = (COURT_FLOOR_ROW + 3) * TILE;
+  floor.height = TILE;
+  round.blocks.push({ id: round.nextId++, kind: 'solid', broken: false, x: 29 * TILE, y: COURT_FLOOR_ROW * TILE, width: 2 * TILE, height: 3 * TILE });
+  for (let row = COURT_FLOOR_ROW; row < COURT_FLOOR_ROW + 3; row += 1) {
+    for (let col = 0; col < 60; col += 1) {
+      if (col === 29 || col === 30) continue;
+      round.blocks.push({ id: round.nextId++, kind: 'brittle', broken: false, x: col * TILE, y: row * TILE, width: TILE, height: TILE });
+    }
+  }
+  refreshTerrain(round);
 }

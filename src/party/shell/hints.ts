@@ -16,7 +16,7 @@ interface Hint {
 }
 
 const by = (event: RoundEvent, people: readonly Seat[]): boolean => 'seat' in event && event.seat !== undefined && people.includes(event.seat);
-const dry = ({ round }: Moment): boolean => round.setup.event !== 'volley';
+const dry = ({ round }: Moment): boolean => round.setup.event !== 'volley' && round.setup.event !== 'fuse';
 /** Someone who is still in and past the first seconds. */
 const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
   round.tick > round.startsAt + seconds * 60 && people.some((seat) => !round.players[seat].out);

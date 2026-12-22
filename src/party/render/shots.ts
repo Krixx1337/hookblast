@@ -20,27 +20,61 @@ const art: Record<Shot['kind'], { tinted: GraphicsContext; plain: GraphicsContex
     plain: new GraphicsContext().ellipse(0, 1, 10.5, 11).stroke(edge).poly([-4, -14, 4, -14, 0, -8]).stroke({ ...edge, width: 2.2 })
       .ellipse(-4, -3, 2.5, 3.8).fill({ color: WHITE, alpha: 0.9 }),
   },
+  blade: {
+    tinted: new GraphicsContext()
+      .circle(0, 0, 17).fill({ color: WHITE, alpha: 0.28 })
+      .circle(0, 0, 17).stroke({ color: WHITE, width: 3.5 }),
+    plain: new GraphicsContext()
+      .moveTo(-12, -14)
+      .quadraticCurveTo(16, -10, 15, 0)
+      .quadraticCurveTo(16, 10, -12, 14)
+      .quadraticCurveTo(2, 6, 1, 0)
+      .quadraticCurveTo(2, -6, -12, -14)
+      .closePath()
+      .fill(0x2be7e2).stroke(edge)
+      .moveTo(-7, -10)
+      .quadraticCurveTo(11, -7, 10, 0)
+      .quadraticCurveTo(11, 7, -7, 10)
+      .quadraticCurveTo(3, 4, 3, 0)
+      .quadraticCurveTo(3, -4, -7, -10)
+      .closePath()
+      .fill({ color: WHITE, alpha: 0.5 })
+      .circle(7, 0, 4.5).fill(0xffcf33).stroke({ ...edge, width: 2.2 }),
+  },
 };
 
 const SIZE = 1.3;
 
 export class ShotView {
   readonly view = new Container();
+  private readonly tinted: Graphics;
+  private readonly color: number;
 
   constructor(shot: Shot, color: number) {
-    const tinted = new Graphics(art[shot.kind].tinted);
-    tinted.tint = color;
-    this.view.addChild(tinted, new Graphics(art[shot.kind].plain));
+    this.color = color;
+    this.tinted = new Graphics(art[shot.kind].tinted);
+    this.tinted.tint = color;
+    this.view.addChild(this.tinted, new Graphics(art[shot.kind].plain));
   }
 
   update(shot: Shot, time: number): void {
     const { kind, velocity: v } = shot;
     // Shots start in the middle of the body, so they grow as they clear the muzzle.
-    this.view.scale.set(SIZE * Math.min(1, 0.3 + shot.age / 4));
+    const grow = Math.min(1, 0.3 + shot.age / 4);
+    this.view.scale.set(SIZE * grow);
     if (kind === 'balloon') {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
       this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
+    } else if (kind === 'blade') {
+      const spin = shot.returning ? 26 : 18;
+      this.view.rotation = time * (v.x < 0 ? -1 : 1) * spin;
+      if (shot.returning) {
+        this.tinted.tint = 0xffe966;
+        this.view.scale.set(SIZE * grow * (1.18 + Math.sin(time * 36) * 0.08));
+      } else {
+        this.tinted.tint = this.color;
+      }
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * (kind === 'vortex' ? 16 : 11);
     }

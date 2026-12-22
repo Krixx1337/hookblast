@@ -48,7 +48,7 @@ function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]
 /** Teeworlds player hooks: the first rival the hook head passes is pulled in, and pulls back a little. */
 export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
   // Two hooks on one rival in the same tick: the closer hooker gets them.
-  const rivals = round.setup.event === 'volley' ? [] : alive(round);
+  const rivals = round.setup.event === 'volley' || round.setup.event === 'fuse' ? [] : alive(round);
   const grabs = sweeps.flatMap(sweep => grab(round, sweep, rivals) ?? []).sort((a, b) => a.reach - b.reach);
   for (const { player, victim } of grabs) {
     if (victim.heldBy !== undefined) continue;

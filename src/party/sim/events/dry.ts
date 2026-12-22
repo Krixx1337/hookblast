@@ -15,7 +15,38 @@ const TIDE = { speed: 12, acceleration: 2.6 };
 
 export const dry: GameEvent = {
   countdown: COUNTDOWN_TICKS,
+  start(round) {
+    const { twist, standings } = round.setup;
+    if (twist === 'hammers') {
+      round.crateSpots = [];
+      for (const player of round.players) {
+        player.weapon = 'hammer';
+        player.ammo = Infinity;
+      }
+    } else if (twist === 'crates') {
+      round.nextCrate = round.startsAt + 45;
+    } else if (twist === 'bounty') {
+      let best = 0;
+      let bestScore = standings?.[0] ?? 0;
+      for (let seat = 1; seat < round.players.length; seat += 1) {
+        const score = standings?.[seat] ?? 0;
+        if (score > bestScore) {
+          best = seat;
+          bestScore = score;
+        }
+      }
+      round.crown = best;
+    }
+  },
   judge(round) {
+    if (round.setup.twist === 'hammers') {
+      for (const player of alive(round)) {
+        player.weapon = 'hammer';
+        player.ammo = Infinity;
+      }
+    } else if (round.setup.twist === 'crates' && round.nextCrate > round.tick + 130) {
+      round.nextCrate = round.tick + 130;
+    }
     rise(round);
     forgetInfluences(round);
     const fallen = alive(round).filter(player => isOut(round, player));

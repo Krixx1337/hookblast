@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, strandedBy } from '../sim/terrain';
-import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BALLOON, BLADE, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -80,14 +80,14 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: off < (weapon === 'hammer' ? 0.55 : 0.3), hook: false };
   }
-  const speed = weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
+  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'blade' ? BLADE.speed : GRENADE.speed;
   const reach = distance(self.position, sight.position);
   let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
     spot = mind.atFloor ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
-  const wanted = melee ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
+  const wanted = melee || weapon === 'blade' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
@@ -133,6 +133,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
   if (self.weapon === 'hammer') return reach < HAMMER.range * 0.92;
+  if (self.weapon === 'blade') return reach < 520;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
     const caught = round.players.filter(player => player !== self && !player.out && distance(player.position, position) < VORTEX.reach * 0.8);
@@ -166,7 +167,7 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
 }
 
 function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
-  if (round.setup.event === 'volley' || round.tick < mind.grabAt) return false;
+  if (round.setup.event === 'volley' || round.setup.event === 'fuse' || round.tick < mind.grabAt) return false;
   const self = round.players[mind.seat];
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);

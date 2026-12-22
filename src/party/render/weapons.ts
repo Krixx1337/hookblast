@@ -31,6 +31,23 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
+  blade: new GraphicsContext()
+    .moveTo(14, -15)
+    .quadraticCurveTo(39, -11, 37, 0)
+    .quadraticCurveTo(39, 11, 14, 15)
+    .quadraticCurveTo(26, 6, 25, 0)
+    .quadraticCurveTo(26, -6, 14, -15)
+    .closePath()
+    .fill(0x2be7e2).stroke(edge)
+    .moveTo(18, -11)
+    .quadraticCurveTo(34, -8, 33, 0)
+    .quadraticCurveTo(34, 8, 18, 11)
+    .quadraticCurveTo(27, 5, 27, 0)
+    .quadraticCurveTo(27, -5, 18, -11)
+    .closePath()
+    .fill({ color: WHITE, alpha: 0.45 })
+    .circle(31, 0, 5.5).fill(0xffcf33).stroke({ ...edge, width: 2 })
+    .circle(30, -1.5, 1.8).fill(WHITE),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY, hammer: 52 * BODY };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY, hammer: 52 * BODY, blade: 48 * BODY };

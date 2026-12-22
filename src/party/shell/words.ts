@@ -1,5 +1,5 @@
 import type { CharacterId } from '../render/style';
-import type { ArenaId, BotId, Difficulty, EventId } from '../sim/types';
+import type { ArenaId, BotId, Difficulty, EventId, TwistId } from '../sim/types';
 import type { MatchMode } from './match';
 
 /** `<k jump>` in any text becomes the key or button the player has for it. */
@@ -7,6 +7,7 @@ import type { MatchMode } from './match';
 export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> = {
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
+  fuse: { name: 'Fuse Crew', goal: 'Keep the ticking bomb on their side!' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
 
@@ -14,8 +15,16 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
+  { mode: 'fuse', name: 'Fuse Crew', line: 'Two on two, one ticking bomb.' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
+
+export const TWISTS: Readonly<Record<TwistId, { name: string; line: string }>> = {
+  bounty: { name: 'Bounty', line: 'Splash the crown for a bonus point!' },
+  hammers: { name: 'Hammer Time', line: 'All hammers, infinite swings!' },
+  crates: { name: 'Crate Rain', line: 'Nonstop weapon drops!' },
+  unstable: { name: 'Crumbly Court', line: 'The floor breaks underfoot!' },
+};
 
 export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> = {
   raft: { name: 'The Raft', twist: 'All of it breaks' },

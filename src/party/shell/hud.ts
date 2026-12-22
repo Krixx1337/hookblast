@@ -45,19 +45,20 @@ export class Hud {
 
   startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
     this.seats = seats;
-    // In volley the badges stand on their owner's side of the net.
-    const order = event === 'volley' ? seats : [...seats].sort((a, b) => a - b);
+    // In team events the badges stand on their owner's side of the net.
+    const teamEvent = event === 'volley' || event === 'fuse';
+    const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = event === 'playground' ? '' : order.map((id) => {
       const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
       const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
-      const team = event === 'volley' ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
+      const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
         <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = event === 'volley' ? '<b>0</b><span class="clock"></span><b>0</b>' : '<span class="tide">Water rising</span>';
-    this.middle.className = `middle ${event}`;
+    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : '<span class="tide">Water rising</span>';
+    this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
     this.count.className = 'count';
@@ -87,7 +88,7 @@ export class Hud {
   update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
     this.updateCount(round);
     this.stepAside(round);
-    if (round.setup.event === 'volley') {
+    if (round.setup.event === 'volley' || round.setup.event === 'fuse') {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(round.score[0]));
       setText(right, String(round.score[1]));
@@ -97,7 +98,7 @@ export class Hud {
     }
     for (const badge of this.badges) {
       const player = round.players[this.seats.indexOf(Number(badge.dataset.id))];
-      const held = player.weapon === 'grenade' || player.out ? '' : `${player.weapon} ${player.ammo}`;
+      const held = player.weapon === 'grenade' || player.out ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;
       if ((badge.dataset.toy ?? '') === held) continue;
       badge.dataset.toy = held;
       badge.querySelector('.toy')!.innerHTML = held && `${weaponIcon(player.weapon)}${'<i></i>'.repeat(player.ammo)}`;

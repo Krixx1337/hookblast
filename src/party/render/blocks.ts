@@ -182,7 +182,7 @@ export class Blocks {
     const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    paint(art, block, this.look, round.setup.event === 'volley');
+    paint(art, block, this.look, round.setup.event === 'volley' || round.setup.event === 'fuse');
     return { root, art, squash: new Spring(520, 13), key };
   }
 

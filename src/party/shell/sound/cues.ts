@@ -53,6 +53,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.weapon === 'scatter') return [cue('cannon', 0.75 * near, event.position, { priority: 2 })];
       if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
       if (event.weapon === 'hammer') return [cue('whoosh', 0.62 * near, event.position, { priority: 2, rate: 1.25 })];
+      if (event.weapon === 'blade') return [cue('whoosh', 0.52 * near, event.position, { priority: 2, rate: 1.65 })];
       return round.players[event.seat].out
         ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]
         : [cue('pop', 0.42 * near, event.position)];

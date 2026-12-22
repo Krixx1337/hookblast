@@ -9,9 +9,10 @@ export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const SEATS = 4;
 
-export type EventId = 'dry' | 'volley' | 'playground';
+export type EventId = 'dry' | 'volley' | 'fuse' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'court' | 'playground';
-export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer';
+export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade';
+export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 /** An index into Round.players, 0–3. */
@@ -38,6 +39,8 @@ export interface RoundSetup {
   difficulty: Difficulty;
   /** Match points per seat, so bots know who is winning. */
   standings?: readonly number[];
+  /** Optional round twist modifier. */
+  twist?: TwistId;
 }
 
 export interface Player extends CharacterState {
@@ -78,11 +81,13 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'vortex' | 'balloon';
+  kind: 'grenade' | 'vortex' | 'balloon' | 'blade';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
   age: number;
+  /** For returning blades: true once curving back toward the owner. */
+  returning?: boolean;
 }
 
 /** An open vortex: pulls until `until`, then pops. */
@@ -123,6 +128,9 @@ export interface Ball {
   spin: number;
   /** Frozen until this tick, before a serve. */
   servedAt: number;
+  /** Fuse Crew: ticks remaining until explosion, and initial fuse length. */
+  fuse?: number;
+  fuseMax?: number;
 }
 
 /** Things that happened during the last step. The renderer, sound, rumble and HUD react to these. */
@@ -182,6 +190,8 @@ export interface Round {
   over: boolean;
   /** Seats that win the round. Several on a tie or a volley win; empty in a drawn volley. */
   winners: Seat[];
+  /** Bounty twist: seat wearing the golden crown (worth +1 bonus point if knocked out). */
+  crown?: Seat;
 }
 
 /**

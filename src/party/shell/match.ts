@@ -1,5 +1,5 @@
 import { ARENAS } from '../sim';
-import { SEATS, type ArenaId, type EventId, type Round, type Seat } from '../sim/types';
+import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { random, shuffled, type Random } from './random';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -16,12 +16,16 @@ export interface Fixture {
   seats: readonly Contestant[];
   /** The tied contestants playing for the match, in a decider. */
   decider?: readonly Contestant[];
+  /** Optional round twist modifier. */
+  twist?: TwistId;
 }
 
 /** What a finished round means for the match. `lasted` is by seat; more is better. */
 export interface Outcome {
   winners: readonly Seat[];
   lasted: readonly number[];
+  /** Seat that knocked out the crowned player in a Bounty round. */
+  bounty?: Seat;
 }
 
 export interface Match {
@@ -43,10 +47,18 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
   const points = Array.from({ length: SEATS }, () => 0);
   const fixtures: Fixture[] = [];
   const events = eventOrder(mode, next);
-  const arenas = {
-    dry: arenaOrder('dry', next, opening), volley: arenaOrder('volley', next), playground: arenaOrder('playground', next),
+  const arenas: Record<EventId, () => ArenaId> = {
+    dry: arenaOrder('dry', next, opening),
+    volley: arenaOrder('volley', next),
+    fuse: () => 'court',
+    playground: arenaOrder('playground', next),
   };
-  const seating = { dry: drySeats(next), volley: volleySeats(next), playground: () => [0, 1, 2, 3] };
+  const seating: Record<EventId, () => Contestant[]> = {
+    dry: drySeats(next),
+    volley: volleySeats(next),
+    fuse: volleySeats(next),
+    playground: () => [0, 1, 2, 3],
+  };
   let champion: Contestant | undefined;
 
   const leaders = (): Contestant[] => {
@@ -59,15 +71,18 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
     get champion() { return champion; },
     next() {
       const tied = mode === 'playground' ? [] : leaders();
-      const event = tied.length > 1 ? 'dry' : events();
+      const isDecider = tied.length > 1;
+      const event = isDecider ? 'dry' : events();
+      const twist = mode === 'quick' && !isDecider && fixtures.length >= 1 && next() < 0.4 ? pickTwist(event, next) : undefined;
       const fixture: Fixture = {
         event, arena: arenas[event](), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
-        ...(tied.length > 1 && { decider: tied }),
+        ...(isDecider && { decider: tied }),
+        ...(twist && { twist }),
       };
       fixtures.push(fixture);
       return fixture;
     },
-    finish({ winners, lasted }) {
+    finish({ winners, lasted, bounty }) {
       const fixture = fixtures[fixtures.length - 1];
       if (!fixture || fixture.event === 'playground') return [];
       let gained = winners.map((seat) => fixture.seats[seat]);
@@ -78,6 +93,13 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
         gained = fixture.decider.filter((id) => time(id) === longest);
       }
       for (const id of gained) points[id] += 1;
+      if (bounty !== undefined && !fixture.decider) {
+        const hunter = fixture.seats[bounty];
+        if (hunter !== undefined) {
+          points[hunter] += 1;
+          if (!gained.includes(hunter)) gained = [...gained, hunter];
+        }
+      }
       const best = leaders();
       if (best.length === 1) champion = best[0];
       return gained;
@@ -85,19 +107,28 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
   };
 }
 
-export function outcomeOf(round: Round): Outcome {
+export function outcomeOf(round: Round, bounty?: Seat): Outcome {
   return {
     winners: round.winners,
     lasted: round.players.map(({ out, seat }) => (round.winners.includes(seat) ? Infinity : out?.tick ?? round.tick)),
+    ...(bounty !== undefined && { bounty }),
   };
 }
 
-/** Two dry rounds for every volley, opening dry and never two volleys in a row. */
+const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates'];
+
+function pickTwist(event: EventId, next: Random): TwistId | undefined {
+  if (event === 'dry') return DRY_TWISTS[Math.floor(next() * DRY_TWISTS.length)];
+  if (event === 'volley') return 'unstable';
+  return undefined;
+}
+
+/** Two dry rounds for every pair of team events, opening dry and never two team events in a row. */
 function eventOrder(mode: MatchMode, next: Random): () => EventId {
   if (mode !== 'quick') return () => mode;
   let queue: EventId[] = [];
   return () => {
-    if (queue.length === 0) queue = next() < 0.5 ? ['dry', 'volley', 'dry'] : ['dry', 'dry', 'volley'];
+    if (queue.length === 0) queue = next() < 0.5 ? ['dry', 'volley', 'dry', 'fuse'] : ['dry', 'fuse', 'dry', 'volley'];
     return queue.shift()!;
   };
 }

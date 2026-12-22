@@ -4,7 +4,7 @@ import { MenuNav } from '../../momentum/shell/nav';
 import { SafeStore } from '../../momentum/shell/storage';
 import { createPartyRenderer, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
-import type { ArenaId, EventId, Input, Round } from '../sim/types';
+import type { ArenaId, EventId, Input, Round, Seat } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
@@ -78,6 +78,8 @@ export class App {
   private skipHeld = 0;
   private skipReady = false;
   private alpha = 0;
+  /** Seat that knocked out the crowned player in a Bounty round. */
+  private bountyBy?: Seat;
 
   private screen?: Screen;
   private readonly trail: Screen[] = [];
@@ -198,6 +200,13 @@ export class App {
     const { round } = this;
     const { cast, fixture, tally } = this.game!;
     step(round, this.readInputs());
+    if (round.crown !== undefined && this.bountyBy === undefined) {
+      for (const event of round.events) {
+        if (event.type === 'splash' && event.seat === round.crown && event.by !== undefined && event.by !== event.seat) {
+          this.bountyBy = event.by;
+        }
+      }
+    }
     this.renderer.observe(round);
     this.hud.watch(round, cast);
     tally.watch(round, fixture.seats);
@@ -291,9 +300,11 @@ export class App {
     const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummy(contender) : contender)) : seated;
     // Someone may have paused while the wave rolled in.
     if (this.screen !== 'pause') this.closeScreen();
+    this.bountyBy = undefined;
     this.begin(createRound({
       event, arena, seed, difficulty: this.profile.difficulty,
       drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
+      twist: fixture.twist,
     }), crew);
     game.tally.startRound();
     this.hints.startRound();
@@ -307,7 +318,7 @@ export class App {
     this.show('card', event === 'playground' ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;
     const close = fixture.decider || Math.max(...match.points) === 4;
-    this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
+    this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' || event === 'fuse' ? BEACH_SONG : SPLASH_SONG);
     this.audio.ui('stroke', 0.5);
   }
 
@@ -337,7 +348,7 @@ export class App {
   private finishRound(): void {
     const { match, fixture, cast, tally } = this.game!;
     const before = [...match.points];
-    const gained = match.finish(outcomeOf(this.round));
+    const gained = match.finish(outcomeOf(this.round, this.bountyBy));
     this.finished = { before, gained };
     this.phase = 'finale';
     this.timer = FINALE;

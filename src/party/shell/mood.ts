@@ -27,7 +27,7 @@ export class Excitement {
   mood(round: Round, muffled: boolean): Mood {
     const alive = round.players.filter(({ out }) => !out).length;
     const duel = round.setup.event === 'dry' && alive === 2 ? 0.3 : 0;
-    const lastRally = round.setup.event === 'volley' && (Math.max(...round.score) === 2 || (round.clock ?? Infinity) < 600);
+    const lastRally = (round.setup.event === 'volley' || round.setup.event === 'fuse') && (Math.max(...round.score) === 2 || (round.clock ?? Infinity) < 600);
     const tense = this.tide || lastRally;
     // Above 0.45 the engine adds Heist's siren, which nobody wants at a pool.
     return { heat: Math.min(1, 0.2 + 0.6 * this.energy + duel + (tense ? 0.4 : 0)), tension: tense ? 0.44 : 0, muffled };

@@ -29,11 +29,12 @@ export const BREAK_REACH = 48;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
+export const BLADE = { reload: 38, shots: 2, speed: 1280, returnSpeed: 1380, turnAt: 22, life: 115, radius: 14, catchRadius: 34 };
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
   reach: 290, openTicks: 80, pull: 4800,
 };
-export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 80, blast: 95, push: 330 };
+export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 64, blast: 115, push: 520 };
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
@@ -41,6 +42,7 @@ export const HITS = {
   scatter: { base: 780, gain: 1500, wobble: 0.36 },
   vortex: { base: 620, gain: 1450, wobble: 0.28 },
   hammer: { base: 1480, gain: 1400, wobble: 0.65 },
+  blade: { base: 540, gain: 1450, wobble: 0.28 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
@@ -65,6 +67,10 @@ export const HOOK_GRAB_RADIUS = 30;
 export const VOLLEY = {
   seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, fastest: 2000, cruise: 1300, sting: 1250, smash: 1750, pause: 55,
   serve: { x: 960, y: 330 },
+};
+
+export const FUSE = {
+  seconds: 60, overtime: 15, points: 3, minFuse: 420, maxFuse: 600, bounce: 0.82,
 };
 
 export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };

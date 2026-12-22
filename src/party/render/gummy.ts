@@ -42,6 +42,13 @@ const duckArt = {
     .ellipse(-3, -2, 2, 2.8).fill({ color: WHITE, alpha: 0.9 }),
 };
 const star = new GraphicsContext().star(0, 0, 5, 6.5, 3).fill(0xffe23d).stroke({ color: INK, width: 1.8, join: 'round' });
+const crownArt = new GraphicsContext()
+  .poly([-12, -20, -14, -34, -5, -26, 0, -37, 5, -26, 14, -34, 12, -20])
+  .fill(0xffd52e)
+  .stroke({ color: INK, width: 2.6, join: 'round' })
+  .circle(0, -25, 2.2).fill(0xff3b5c)
+  .circle(-7.5, -24, 1.7).fill(0x38b6ff)
+  .circle(7.5, -24, 1.7).fill(0x38b6ff);
 
 export class Gummy {
   readonly view = new Container();
@@ -62,6 +69,7 @@ export class Gummy {
   private readonly feet;
   private readonly arms;
   private readonly face = createFace();
+  private readonly crown = new Graphics(crownArt);
   private readonly gun = new Graphics(weaponArt.grenade);
   private readonly stars = [0, 1, 2, 3].map(() => new Graphics(star));
   private readonly duckBack = new Graphics(duckArt.back);
@@ -109,7 +117,8 @@ export class Gummy {
     if (team !== undefined) torso.addChild(headband(TEAMS[team]));
     // Features are bigger than in the menus, as the whole body is only a tile across here.
     this.face.view.scale.set(1.42, 1.28);
-    torso.addChild(this.face.view);
+    this.crown.visible = false;
+    torso.addChild(this.face.view, this.crown);
     body.addChild(halo, ...this.feet.map(f => f.front), torso);
 
     this.counter.addChild(body);
@@ -204,6 +213,7 @@ export class Gummy {
 
     this.face.show(mood, Math.sin(time * 1.7) > 0.985);
     this.face.view.position.set(2.5 + aim.x * facing * 1.5, -2.5 + aim.y * 2 + (mood === 'terrified' ? Math.sin(time * 70) * 0.7 : 0));
+    this.crown.visible = round.crown === player.seat && !afloat;
 
     const seeing = afloat ? 0 : wobble >= 0.95 ? 4 : wobble >= 0.7 ? 3 : wobble >= 0.45 ? 2 : 0;
     this.stars.forEach((s, i) => {

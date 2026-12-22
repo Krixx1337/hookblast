@@ -37,7 +37,7 @@ function check(round: State): void {
   for (const shot of round.shots) if (!Number.isFinite(shot.position.x + shot.position.y)) throw new Error('Lost a shot');
 }
 
-const LONGEST = { dry: 60 * 60, volley: 85 * 60, playground: 40 * 60 };
+const LONGEST = { dry: 60 * 60, volley: 85 * 60, fuse: 85 * 60, playground: 40 * 60 };
 
 it.each(ARENAS)('survives button mashing on $id, and ends', ({ id, event }) => {
   for (let seed = 0; seed < 40; seed++) {

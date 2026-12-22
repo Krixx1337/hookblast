@@ -8,7 +8,7 @@ import { CRATE, DT, SIDE_MARGIN } from './tuning';
 import { WIDTH, type Crate } from './types';
 import { equip } from './weapons';
 
-const KINDS: Crate['weapon'][] = ['scatter', 'vortex', 'hammer'];
+const KINDS: Crate['weapon'][] = ['scatter', 'vortex', 'hammer', 'blade'];
 
 export function stepCrates(round: State, spots: readonly number[]): void {
   if (spots.length && round.tick >= round.nextCrate) {

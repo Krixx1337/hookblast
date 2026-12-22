@@ -4,21 +4,52 @@ import { createMatch, POINTS_TO_WIN, type Fixture, type Match } from './match';
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
 
 /** Gives the round to these contestants. */
-function award(match: Match, fixture: Fixture, winners: readonly number[]): number[] {
+function award(match: Match, fixture: Fixture, winners: readonly number[], bounty?: number): number[] {
   const seats = winners.map((id) => fixture.seats.indexOf(id));
-  return match.finish({ winners: seats, lasted: fixture.seats.map((_, seat) => (seats.includes(seat) ? Infinity : 100 + seat)) });
+  const bountySeat = bounty === undefined ? undefined : fixture.seats.indexOf(bounty);
+  return match.finish({
+    winners: seats,
+    lasted: fixture.seats.map((_, seat) => (seats.includes(seat) ? Infinity : 100 + seat)),
+    ...(bountySeat !== undefined && { bounty: bountySeat }),
+  });
 }
 
 const play = (match: Match, rounds: number) => Array.from({ length: rounds }, () => match.next());
 
 describe('Quick Play', () => {
-  it('opens dry, mixes in one volley for every two dry rounds, and never two in a row', () => {
+  it('opens dry, mixes in volley and fuse, and never puts two team events back-to-back', () => {
+    const isTeam = (event: string) => event === 'volley' || event === 'fuse';
     for (const seed of seeds) {
-      const events = play(createMatch('quick', seed), 30).map(({ event }) => event);
+      const events = play(createMatch('quick', seed), 32).map(({ event }) => event);
       expect(events[0]).toBe('dry');
-      expect(events.filter((event) => event === 'volley')).toHaveLength(10);
-      expect(events.some((event, index) => event === 'volley' && events[index + 1] === 'volley')).toBe(false);
+      expect(events.filter((event) => event === 'dry')).toHaveLength(16);
+      expect(events.filter((event) => event === 'volley')).toHaveLength(8);
+      expect(events.filter((event) => event === 'fuse')).toHaveLength(8);
+      expect(events.some((event, index) => isTeam(event) && isTeam(events[index + 1]))).toBe(false);
     }
+  });
+
+  it('applies fitting round twists starting from round 2', () => {
+    let sawDryTwist = false;
+    let sawVolleyTwist = false;
+    for (const seed of seeds) {
+      const rounds = play(createMatch('quick', seed), 24);
+      expect(rounds[0].twist).toBeUndefined();
+      for (const { event, twist } of rounds) {
+        if (!twist) continue;
+        if (event === 'dry') {
+          expect(['bounty', 'hammers', 'crates']).toContain(twist);
+          sawDryTwist = true;
+        } else if (event === 'volley') {
+          expect(twist).toBe('unstable');
+          sawVolleyTwist = true;
+        } else {
+          expect(twist).toBeUndefined();
+        }
+      }
+    }
+    expect(sawDryTwist).toBe(true);
+    expect(sawVolleyTwist).toBe(true);
   });
 
   it('never repeats a dry arena before seeing the others', () => {
@@ -62,6 +93,20 @@ describe('seating', () => {
       expect(lefts).toEqual(lefts.map((_, index) => lefts[index % 2]));
       expect(lefts[0]).not.toBe(lefts[1]);
       for (const { seats } of rounds) expect([...seats].sort()).toEqual([0, 1, 2, 3]);
+    }
+  });
+  it('partners everyone with everyone in fuse crew on the court', () => {
+    for (const seed of seeds) {
+      const rounds = play(createMatch('fuse', seed), 6);
+      for (const { event, arena, twist } of rounds) {
+        expect(event).toBe('fuse');
+        expect(arena).toBe('court');
+        expect(twist).toBeUndefined();
+      }
+      const partners = rounds.slice(0, 3).map(({ seats }) => seats[seats.indexOf(0) ^ 1]);
+      expect([...partners].sort()).toEqual([1, 2, 3]);
+      const lefts = rounds.map(({ seats }) => seats.indexOf(0) < 2);
+      expect(lefts[0]).not.toBe(lefts[1]);
     }
   });
 });
@@ -108,6 +153,16 @@ describe('winning', () => {
     expect(match.finish({ winners: [fixture.seats.indexOf(0)], lasted })).toEqual([3]);
     expect(match.points).toEqual([0, 5, 0, 6]);
     expect(match.champion).toBe(3);
+  });
+
+  it('awards a +1 bounty bonus point to whoever splashed the crown', () => {
+    const match = createMatch('dry', 1);
+    const first = match.next();
+    expect(award(match, first, [1], 3)).toEqual([1, 3]);
+    expect(match.points).toEqual([0, 1, 0, 1]);
+    const second = match.next();
+    expect(award(match, second, [2], 2)).toEqual([2]);
+    expect(match.points).toEqual([0, 1, 2, 1]);
   });
 
   it('plays another decider when they fall together', () => {
