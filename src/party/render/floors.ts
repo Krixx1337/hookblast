@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { TILE } from '../sim/tuning';
 import { WIDTH, type Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
 import type { History } from './history';
@@ -15,6 +16,7 @@ const TUCK = 9;
 const BAND = 5;
 /** Moving floors come back round this far past the arena. */
 const WRAP = 80;
+const FADE = 48;
 
 /** One breakable cell, and what it touches while everything is whole. */
 interface Cell {
@@ -113,17 +115,17 @@ export class Floors {
   update(history: History, alpha: number, dt: number): void {
     this.rows.forEach((row, index) => {
       if (refresh(row.cells)) this.redraw(row, index);
-      for (const float of row.floats) this.place(float, history, alpha, dt);
+      for (const float of row.floats) this.place(float, row.cells.length, history, alpha, dt);
     });
   }
 
-  private place({ root, skin, rim, first, last, bounce }: Float, history: History, alpha: number, dt: number): void {
+  private place({ root, skin, rim, first, last, bounce }: Float, cells: number, history: History, alpha: number, dt: number): void {
     const { spot } = this;
     if (first.velocity) {
       history.at('b' + first.id, first, alpha, spot);
       root.position.set(spot.x, spot.y);
       rim.position.set(spot.x, spot.y);
-      root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x);
+      root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x, cells * first.width, first.velocity.x);
     }
     // The top stays put, as people stand on it. Only the belly swings.
     skin.scale.y = rim.scale.y = 1 + bounce.advance(dt) * 0.5;
@@ -151,11 +153,15 @@ export class Floors {
   }
 }
 
-/** Moving floors slip away just past the edge instead of blinking out, for windows that show it. */
-export function edgeFade(x: number, width: number): number {
-  const middle = x + width / 2;
-  const past = Math.max(-middle, middle - WIDTH);
-  return width / 2 < WRAP && past > 0 ? 1 - clamp01(past / (WRAP - width / 2)) : 1;
+/**
+ * Moving floors slip away as they leave instead of blinking out, for windows that show the sea past the edge.
+ * `row` is how wide the whole thing was: its front goes first, so by then all of it has to be gone.
+ */
+export function edgeFade(x: number, width: number, row: number, speed = 0): number {
+  if (!speed) return 1;
+  /** How much of it is still in the arena. */
+  const left = speed > 0 ? WIDTH - x : x + width;
+  return clamp01((left - (row - WRAP - TILE)) / FADE);
 }
 
 /** Calls back with the stretches of neighbouring cells that have a flag. */

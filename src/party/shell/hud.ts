@@ -117,8 +117,8 @@ export class Hud {
     const frame = frameFor(offsetWidth, offsetHeight);
     const things = [
       ...players.filter(({ out }) => !out).map(({ position }) => position), ...crates.map(({ position }) => position), ...(ball ? [ball.position] : []),
-      // A weight, and its rope where it comes down past the score.
-      ...blocks.flatMap(({ pivot, x, y, width, height }) => (pivot ? [pivot, { x: x + width / 2, y: y + height / 2 }] : [])),
+      // Weights, but not what they hang from: that never moves, so the score would never come back.
+      ...blocks.flatMap(({ pivot, x, y, width, height }) => (pivot ? [{ x: x + width / 2, y: y + height / 2 }] : [])),
     ].map(({ x, y }) => ({ x: (x - frame.left) * frame.scale, y: (y - frame.top) * frame.scale })).filter(({ y }) => y < LOWEST && y > -NEAR);
     for (const panel of this.panels) {
       const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = panel;

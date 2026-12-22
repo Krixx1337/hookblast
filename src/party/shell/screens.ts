@@ -122,7 +122,7 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
   // Everyone floats about while they wait, whoever is ahead looking pleased about it.
   const floaters = cast.map(({ look }, id) => {
     const mood = scored && most > 0 && points[id] === most ? 'smug' : id === 0 ? 'phew' : 'ready';
-    return `<div class="swimmer" style="${tint(look)};--n:${id}">${scored ? `<b class="tally">${points[id]}</b>` : ''}${portrait(look, mood)}${RING}<small>${look.name}</small></div>`;
+    return `<div class="swimmer" style="${tint(look)};--n:${id}">${scored ? `<b class="tally">${points[id]}</b>` : ''}${portrait(look, mood)}${RING}</div>`;
   }).join('');
   return `<div class="break">${WAVES}<div class="pool">${floaters}</div>
     ${heading(wobbly(lost ? 'Controller’s gone!' : 'Paused'), lost)}

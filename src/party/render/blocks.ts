@@ -166,7 +166,7 @@ export class Blocks {
       }
       history.at('b' + block.id, block, alpha, spot);
       view.root.position.set(spot.x + block.width / 2, spot.y + block.height / 2);
-      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width);
+      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width, block.width, block.velocity?.x);
       if (block.kind === 'bumper') {
         const s = view.squash.advance(dt);
         const thin = Math.min(block.width, block.height);

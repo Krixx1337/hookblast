@@ -1,8 +1,9 @@
-import { Container, Mesh, MeshGeometry, Texture } from 'pixi.js';
+import { Container, Graphics, Mesh, MeshGeometry, Texture } from 'pixi.js';
 import { HEIGHT, WIDTH } from '../sim/types';
 import { BEYOND } from './frame';
 import type { WaterLook } from './arenas/look';
 import { COLUMN, Surface } from './surface';
+import { INK, WHITE } from './style';
 import { teardown } from './teardown';
 
 const LEFT = -BEYOND;
@@ -35,6 +36,14 @@ function shades(look: WaterLook): Texture {
   return Texture.from(canvas);
 }
 
+/** Marks where the arena ends, for windows that show the open sea past it. */
+function buoy(): Graphics {
+  const g = new Graphics().roundRect(-5, -54, 10, 30, 5).fill(WHITE).stroke({ color: INK, width: 3 });
+  g.circle(0, -58, 8).fill(0xffd23f).stroke({ color: INK, width: 3 });
+  g.circle(0, -8, 24).fill(0xff4f6e).ellipse(0, -8, 9, 24).fill(WHITE);
+  return g.circle(0, -8, 24).stroke({ color: INK, width: 3.5 }).ellipse(-12, -18, 4, 6).fill({ color: WHITE, alpha: 0.8 });
+}
+
 /** Two layers of the same surface: the far edge behind the ducks and a see-through near one in front. */
 export class Water {
   readonly behind = new Container();
@@ -45,12 +54,18 @@ export class Water {
   private readonly near;
   private readonly foam;
   private readonly shine;
+  private readonly buoys = [0, WIDTH].map(x => {
+    const mark = this.behind.addChild(buoy());
+    mark.x = x;
+    return mark;
+  });
   private time = 0;
 
   constructor(look: WaterLook) {
     this.texture = shades(look);
     this.far = this.behind.addChild(new Mesh({ geometry: strip(), texture: this.texture }));
     this.far.tint = look.far;
+    this.behind.setChildIndex(this.far, 0);
     this.near = this.front.addChild(new Mesh({ geometry: strip(), texture: this.texture }));
     this.near.alpha = 0.86;
     this.shine = this.front.addChild(new Mesh({ geometry: strip(), texture: Texture.WHITE }));
@@ -76,6 +91,10 @@ export class Water {
     this.time += dt;
     if (agitated && Math.random() < dt * 14) this.disturb(Math.random() * WIDTH, 110, 22);
     this.surface.advance(dt);
+    for (const mark of this.buoys) {
+      mark.y = level - this.heightAt(mark.x);
+      mark.rotation = Math.sin(this.time * 1.6 + mark.x) * 0.14;
+    }
     const layers = [
       [this.far, -7, 0, 2.2], [this.near, 0, 0, 0], [this.foam, -2, 5, 0], [this.shine, 13, 3.5, 0.5],
     ] as const;

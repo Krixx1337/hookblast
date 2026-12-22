@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createRound, step } from '../sim';
 import type { Block, BlockKind } from '../sim/types';
-import { WIDTH } from '../sim/types';
 import { edgeFade, pieces, refresh, rowsOf } from './floors';
 
 let ids = 0;
@@ -50,8 +50,27 @@ describe('floors', () => {
     expect(refresh(cells)).toBe(true);
   });
 
-  it('fades what drifts off before it jumps back, and nothing inside the arena', () => {
-    expect(edgeFade(WIDTH - 96, 96)).toBe(1);
-    expect(edgeFade(WIDTH + 79 - 96 + 96, 96)).toBeLessThan(0.1);
+  it('has faded every float of the river before any of it jumps back round, and never what stands still', () => {
+    const round = createRound({ event: 'dry', arena: 'river', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
+    const rows = rowsOf(round.blocks).map(row => row.map(cell => ({ ...cell, state: -1 })));
+    const fade = (row: typeof rows[number], [from, to]: [number, number]) => {
+      const [first, last] = [row[from].block, row[to - 1].block];
+      return edgeFade(first.x, last.x + last.width - first.x, row.length * first.width, first.velocity?.x);
+    };
+    let jumps = 0;
+    for (let tick = 0; tick < 1500; tick++) {
+      const before = rows.map(row => {
+        refresh(row);
+        return pieces(row).map(piece => ({ cells: row.slice(...piece).map(({ block }) => ({ block, x: block.x })), alpha: fade(row, piece) }));
+      });
+      step(round, []);
+      for (const { cells, alpha } of before.flat()) {
+        if (!cells[0].block.velocity) expect(alpha).toBe(1);
+        if (!cells.some(({ block, x }) => Math.abs(block.x - x) > 500)) continue;
+        jumps++;
+        expect(alpha).toBeLessThan(0.1);
+      }
+    }
+    expect(jumps).toBeGreaterThan(5);
   });
 });
