@@ -1,4 +1,10 @@
-import type { RoomEvent, RoomWorld, Vec2 } from '@hookblast/momentum';
+import type { Bolt, HeistEvent, Pickup, RoomWorld, Vec2 } from '@hookblast/momentum';
+
+/** The moving things of a world. */
+export type MovingWorld = Pick<RoomWorld, 'player' | 'bodies' | 'shells'> & {
+  readonly bolts?: readonly Readonly<Bolt>[];
+  readonly pickups?: readonly Readonly<Pickup>[];
+};
 
 /** Further than anything can travel in one tick (speed cap is 40 px per tick). */
 const TELEPORT_DISTANCE = 120;
@@ -43,19 +49,23 @@ export class MotionTracker {
   readonly hook: Track;
   readonly bodies = new Map<number, Track>();
   readonly shells = new Map<number, Track>();
+  readonly bolts = new Map<number, Track>();
+  readonly pickups = new Map<number, Track>();
   private hookActive = false;
   private alive = true;
   private capture = 0;
 
-  constructor(world: RoomWorld) {
+  constructor(world: MovingWorld) {
     this.player = createTrack(world.player.position, 0);
     this.hook = createTrack(world.player.hook.position, 0);
     this.reset(world);
   }
 
-  reset(world: RoomWorld): void {
+  reset(world: MovingWorld): void {
     this.bodies.clear();
     this.shells.clear();
+    this.bolts.clear();
+    this.pickups.clear();
     snap(this.player, world.player.position);
     snap(this.hook, world.player.hook.position);
     this.hookActive = world.player.hook.phase !== 'idle';
@@ -63,15 +73,17 @@ export class MotionTracker {
     this.capture += 1;
     this.syncAll(this.bodies, world.bodies);
     this.syncAll(this.shells, world.shells);
+    this.syncAll(this.bolts, world.bolts ?? []);
+    this.syncAll(this.pickups, world.pickups ?? []);
   }
 
-  afterTick(world: RoomWorld, events: readonly RoomEvent[]): void {
+  afterTick(world: MovingWorld, events: readonly HeistEvent[]): void {
     this.capture += 1;
     const { player } = world;
     let teleported = player.alive !== this.alive;
     let launched = false;
     for (const event of events) {
-      if (event.type === 'respawn') teleported = true;
+      if (event.type === 'respawn' || event.type === 'blink') teleported = true;
       else if (event.type === 'hook-launch') launched = true;
       else if (event.type === 'body-spawn') this.bodies.delete(event.bodyId);
     }
@@ -102,6 +114,8 @@ export class MotionTracker {
       this.shells.set(id, track);
     }
     this.syncAll(this.shells, world.shells);
+    this.syncAll(this.bolts, world.bolts ?? []);
+    this.syncAll(this.pickups, world.pickups ?? []);
   }
 
   private syncAll(tracks: Map<number, Track>, items: readonly { readonly id: number; readonly position: Readonly<Vec2> }[]): void {

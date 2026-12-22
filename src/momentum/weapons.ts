@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import { WEAPONS } from '@hookblast/momentum';
 import type { Cue } from './audio';
-import { INK, WHITE, YELLOW } from './palette';
+import { CYAN, INK, WHITE, YELLOW } from './palette';
 
 /** Everything the client knows about one weapon. */
 export interface WeaponLook {
@@ -39,6 +39,17 @@ function drawOrb(g: Graphics, x: number, y: number, velocityX: number, velocityY
     g.moveTo(x + Math.cos(angle) * 17, y + Math.sin(angle) * 17).arc(x, y, 17, angle, angle + 1.7)
       .stroke({ width: 3, color: YELLOW, cap: 'round' });
   }
+}
+
+/** A thin spinning disc, tilted into its flight. */
+function drawDisc(g: Graphics, x: number, y: number, velocityX: number, velocityY: number, time: number): void {
+  g.moveTo(x - velocityX * 0.05, y - velocityY * 0.05).lineTo(x, y).stroke({ width: 9, color: CYAN, alpha: 0.45, cap: 'round' });
+  g.circle(x, y, 13).fill(INK).circle(x, y, 10).fill(CYAN).circle(x, y, 5).fill(INK);
+  for (let i = 0; i < 3; i += 1) {
+    const angle = time * 26 + i * Math.PI * 2 / 3;
+    g.moveTo(x + Math.cos(angle) * 11, y + Math.sin(angle) * 11).lineTo(x + Math.cos(angle + 0.5) * 20, y + Math.sin(angle + 0.5) * 20);
+  }
+  g.stroke({ width: 4, color: WHITE, cap: 'round' });
 }
 
 const GRENADE: WeaponLook = {
@@ -81,6 +92,15 @@ const LOOKS: Readonly<Partial<Record<string, WeaponLook>>> = {
     tracer: { width: 4, life: 0.08, streak: 0.4 },
     projectile: drawOrb,
     sounds: [{ sample: 'respawn', volume: 0.45, rate: 0.7, length: 0.35 }, { sample: 'airJump', volume: 0.35, rate: 0.55 }],
+  },
+  blink: {
+    shape: [[10, -3, 22, -3, 22, 3, 10, 3], [20, -9, 27, -12, 36, -9, 40, 0, 36, 9, 27, 12, 20, 9, 25, 4, 29, 0, 25, -4]],
+    flash: { length: 30, width: 18, life: 0.07 },
+    sparks: { count: 5, speed: 420, spread: 0.4 },
+    kick: 0.2,
+    tracer: { width: 4, life: 0.08, streak: 0.4 },
+    projectile: drawDisc,
+    sounds: [{ sample: 'airJump', volume: 0.45, rate: 1.7 }, { sample: 'launcher', volume: 0.25, rate: 1.6, length: 0.12 }],
   },
 };
 

@@ -11,3 +11,7 @@ export const RED = 0xff2d42;
 export const CYAN = 0x2ff3ff;
 /** No meaning: eyes, dust, the aim line. */
 export const WHITE = 0xffffff;
+/** Loot. Deliberately none of the four rule colours. */
+export const MINT = 0x3dffa2;
+/** Hearts and bouncers: good for you, and round. */
+export const PINK = 0xff6ad5;
