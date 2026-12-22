@@ -78,7 +78,7 @@ export function findSpot(want: Box, busy: readonly Box[], edges: { left: number;
 interface Live { word: Text; line?: Text; box: Box; x: number; y: number; age: number; life: number; size: number; tilt: number; rank: number }
 
 const LIMIT = 4;
-const LINE = 24 * ZOOM;
+const LINE = 16 * ZOOM;
 /** Words start below the score. */
 const SCORES = 84 * ZOOM;
 /** A gummy with its ears and name tag, around its position. */
@@ -95,7 +95,7 @@ export class Callouts {
 
   /** `around` is everyone it must not cover. */
   show({ word: message, line: small, at, color, size, life, rank }: Callout, around: readonly Vec2[]): void {
-    const tall = size * ZOOM;
+    const tall = size * ZOOM * 0.58;
     const word = this.take(message);
     const line = small === undefined ? undefined : this.take(small);
     const width = (text: Text, high: number) => text.width / text.scale.x * high / 64;

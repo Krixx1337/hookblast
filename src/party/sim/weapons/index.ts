@@ -2,6 +2,7 @@ import { length, normalizeOrZero } from '@hookblast/physics';
 import { emit, type Body, type State } from '../state';
 import type { Input, WeaponId } from '../types';
 import { grenade } from './grenade';
+import { hammer } from './hammer';
 import { scatter } from './scatter';
 import { vortex } from './vortex';
 
@@ -13,7 +14,7 @@ export interface Weapon {
   fire(round: State, player: Body): void;
 }
 
-export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, vortex };
+export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, vortex, hammer };
 
 export function useWeapons(round: State, inputs: readonly Input[]): void {
   for (const player of round.players) {

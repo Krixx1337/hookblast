@@ -1,18 +1,26 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#140a2e" />
-    <meta name="description" content="Hookblast — Smash in. Grab the core. Get out before it all comes down. High-speed grappling hook heist action." />
-    <meta property="og:title" content="Hookblast — The Heist" />
-    <meta property="og:description" content="Smash in. Grab the core. Get out before it all comes down." />
-    <meta property="og:type" content="website" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Hookblast</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/momentum/main.ts"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a86dc">
+  <meta name="description" content="Hookblast Party: four gummies, one hook each, and a pool nobody wants to end up in.">
+  <meta property="og:title" content="Hookblast Party">
+  <meta property="og:description" content="Four gummies, one hook each, and a pool nobody wants to end up in.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Hookblast Party</title>
+</head>
+<body>
+  <main id="game">
+    <canvas id="arena" aria-label="Hookblast water park arena"></canvas>
+    <div id="ui">
+      <div id="hud" hidden></div>
+      <div id="card" hidden></div>
+      <div id="screen" hidden></div>
+    </div>
+    <div id="loading">Filling the pool…</div>
+  </main>
+  <script type="module" src="/src/party/main.ts"></script>
+</body>
 </html>

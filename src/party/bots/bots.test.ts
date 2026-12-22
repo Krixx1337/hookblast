@@ -121,4 +121,9 @@ describe('a volley bot next to a person', () => {
     expect(isMine(pair({ x: x - 150, speed: -400 }), 1, { x, ticks: 25 })).toBe(true);
     expect(isMine(pair({ x: x - 300, speed: 400 }), 1, { x, ticks: 12 })).toBe(true);
   });
+  it('claims a ball on its own side right away when the human is far and not running for it', () => {
+    const round = pair({ x: WIDTH * 0.42, speed: 0 });
+    round.players[1].position.x = WIDTH * 0.16;
+    expect(isMine(round, 1, { x: WIDTH * 0.18, ticks: 60 })).toBe(true);
+  });
 });

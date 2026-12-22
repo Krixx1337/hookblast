@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, strandedBy } from '../sim/terrain';
-import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -72,25 +72,26 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     }
     return { aim: pointing(mind), fire: false, hook };
   }
-  const incoming = weapon === 'scatter' && !self.cooldown && skill.tricks > 0.3
-    ? round.shots.find(({ owner, position, age }) => owner !== mind.seat && age > skill.reaction && distance(position, self.position) < 170) : undefined;
+  const melee = weapon === 'scatter' || weapon === 'hammer';
+  const incoming = melee && !self.cooldown && skill.tricks > 0.3
+    ? round.shots.find(({ owner, position, age }) => owner !== mind.seat && age > skill.reaction && distance(position, self.position) < (weapon === 'hammer' ? HAMMER.range : 170)) : undefined;
   if (incoming) {
     // Return to sender.
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
-    return { aim: pointing(mind), fire: off < 0.3, hook: false };
+    return { aim: pointing(mind), fire: off < (weapon === 'hammer' ? 0.55 : 0.3), hook: false };
   }
   const speed = weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
   const reach = distance(self.position, sight.position);
-  let spot = expect(round, sight, late + (weapon === 'scatter' ? 2 : reach / speed / DT), mind.lead);
+  let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
     spot = mind.atFloor ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
-  const wanted = weapon === 'scatter' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
+  const wanted = melee ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
-  if (self.cooldown || round.tick < mind.fireAt || off > (weapon === 'scatter' ? 0.25 : 0.04)) return { ...nothing, aim };
+  if (self.cooldown || round.tick < mind.fireAt || off > (weapon === 'hammer' ? 0.55 : weapon === 'scatter' ? 0.25 : 0.04)) return { ...nothing, aim };
 
   if (!worthShooting(round, mind, spot, wanted)) {
     mind.fireAt = round.tick + 5;
@@ -131,6 +132,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const self = round.players[mind.seat];
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
+  if (self.weapon === 'hammer') return reach < HAMMER.range * 0.92;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
     const caught = round.players.filter(player => player !== self && !player.out && distance(player.position, position) < VORTEX.reach * 0.8);
@@ -200,7 +202,7 @@ export function drag(round: Round, mind: Mind): Input {
   const thrown = length(victim.velocity) > 330 && passing && (doomed || room > 420) || held > 62;
   // Swing the free gun around for the follow-up.
   turnTo(mind, sub(victim.position, self.position), mind.skill.turn);
-  const point = self.weapon === 'scatter' && !self.cooldown && distance(self.position, victim.position) < 130;
+  const point = (self.weapon === 'scatter' || self.weapon === 'hammer') && !self.cooldown && distance(self.position, victim.position) < 130;
   if (thrown || point) mind.fireAt = Math.min(mind.fireAt, round.tick + 6);
   return {
     move: room > 45 || !floor ? away : 0, jump: self.grounded && roll(mind) < 0.05 + 0.1 * mind.skill.tricks,

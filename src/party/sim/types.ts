@@ -11,7 +11,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'court' | 'playground';
-export type WeaponId = 'grenade' | 'scatter' | 'vortex';
+export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 /** An index into Round.players, 0–3. */

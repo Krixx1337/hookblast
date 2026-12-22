@@ -90,10 +90,12 @@ export function isMine(round: Round, seat: Seat, drop: Drop): boolean {
   const gap = drop.x - mate.position.x;
   if (mate.driver.kind === 'human') {
     // One that comes right down to them is theirs, even if they sleep through it.
-    const there = Math.abs(gap) < 120;
+    const there = Math.abs(gap) < 65;
     const going = mate.velocity.x * gap > 0 && Math.abs(mate.velocity.x) > 60;
-    // Wait and see while there is still time to step in.
-    return !(there || reaches(round, mate, drop) && (going || drop.ticks > need(round, self, drop.x) + 14));
+    const mine = need(round, self, drop.x);
+    const theirs = need(round, mate, drop.x);
+    // Step in immediately if we're clearly closer and they aren't running for it; otherwise give them room while there's time.
+    return !(there || reaches(round, mate, drop) && (going || theirs <= mine + 6 && drop.ticks > mine + 16));
   }
   const mine = need(round, self, drop.x);
   const theirs = need(round, mate, drop.x);
@@ -113,8 +115,8 @@ export function playVolley(round: Round, mind: Mind): Input {
   if (ballNow !== mind.read) {
     mind.read = ballNow;
     mind.startledUntil = round.tick + skill.reaction;
-    // Nobody reads a smash as well as a lob.
-    mind.misread = wander(mind) * skill.misread * Math.max(0.6, Math.hypot(ball.velocity.x, ball.velocity.y) / 900) ** 2;
+    // Nobody reads a smash as well as a lob, but keep the error bounded so fast shots are still playable.
+    mind.misread = wander(mind) * skill.misread * Math.min(1.4, Math.max(0.6, Math.hypot(ball.velocity.x, ball.velocity.y) / 900));
     mind.miss = wander(mind) * skill.error;
     mind.smashing = roll(mind) < skill.tricks * (0.35 + style.blasts * 0.6);
     mind.runUp = roll(mind) < 0.45 + skill.tricks * 0.5;
@@ -124,16 +126,17 @@ export function playVolley(round: Round, mind: Mind): Input {
 
   const drop = dropOf(round);
   const mate = round.players[seat ^ 1];
-  // The careful one stays back.
-  const front = mate.driver.kind === 'human' ? seat % 2 === 0 : style.caution < mindOf(round, mate.seat).style.caution;
-  let to = MIDDLE - way * MIDDLE * (front ? 0.36 : 0.7);
+  // Cover the opposite zone from a human partner; between bots, the careful one stays back.
+  const humanFront = Math.abs(mate.position.x - MIDDLE) < MIDDLE * 0.52;
+  const front = mate.driver.kind === 'human' ? !humanFront : style.caution < mindOf(round, mate.seat).style.caution;
+  let to = MIDDLE - way * MIDDLE * (front ? 0.34 : 0.72);
   let jump = false;
   if (homeSide(seat, drop.x)) {
     if (isMine(round, seat, drop)) {
-      // The misreading shrinks as the ball gets closer, but never quite goes away.
-      const sure = Math.min(1, 0.35 + drop.ticks / 90);
+      // The misreading shrinks as the ball gets closer, so late touches still connect.
+      const sure = Math.min(1, 0.15 + drop.ticks / 70);
       const x = drop.x + mind.misread * sure;
-      to = x - way * 14;
+      to = x - way * 16;
       // From deep in the court only a run-up carries the ball over the net.
       if (mind.runUp && Math.abs(x - MIDDLE) > 230) to = drop.ticks > 10 ? x - way * 62 : x + way * 60;
       const meet = mind.smashing && !self.cooldown ? spikeAt(round, seat) : undefined;
@@ -141,10 +144,13 @@ export function playVolley(round: Round, mind: Mind): Input {
         to = meet.x - way * 95;
         jump = self.grounded ? meet.ticks < 30 : self.airJumpsUsed === 0 && meet.ticks < 13 && self.velocity.y > -250;
       }
+    } else if (mate.driver.kind === 'human') {
+      // Cover the other half of our court so a deflection or deep lob doesn't land unguarded.
+      const coverBack = Math.abs(drop.x - MIDDLE) < MIDDLE * 0.5;
+      to = MIDDLE - way * MIDDLE * (coverBack ? 0.74 : 0.32);
     } else {
-      // Behind the taker, out of the way, for whatever slips through.
-      // Another bot gets close cover; people get room.
-      to = drop.x - way * (mate.driver.kind === 'human' ? 150 : 75);
+      // Behind another bot for whatever slips through.
+      to = drop.x - way * 75;
       if (to < 30 || to > WIDTH - 30) to = drop.x + way * 150;
     }
   }
@@ -166,11 +172,12 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const ball = round.ball!;
   const wait = { fire: false, hook: false };
   if (round.tick < ball.servedAt || !homeSide(seat, ball.position.x)) return { ...wait, aim: pointing(mind) };
-  // Out of everyone's reach: any touch beats none.
-  const lost = homeSide(seat, drop.x) && ![self, round.players[seat ^ 1]].some(player => reaches(round, player, drop)) && drop.ticks < 40;
-  if (lost && mind.smashing && self.hook.phase === 'idle' && distance(ball.position, self.position) < 420) {
+  // Out of everyone's reach: any touch beats none, if this side still has its hook-yank left.
+  const canTug = (round as State).rally.tugged !== (seat >> 1);
+  const lost = homeSide(seat, drop.x) && ![self, round.players[seat ^ 1]].some(player => reaches(round, player, drop)) && drop.ticks < 42;
+  if (lost && canTug && skill.tricks > 0.05 && self.hook.phase === 'idle' && distance(ball.position, self.position) < 460) {
     const off = turnTo(mind, sub(path[Math.min(path.length - 1, 5)], self.position), skill.turn);
-    return { fire: false, hook: off < 0.06 && !self.previousHook, aim: pointing(mind) };
+    return { fire: false, hook: off < 0.08 && !self.previousHook, aim: pointing(mind) };
   }
   if (self.hook.phase === 'flying') return { fire: false, hook: true, aim: pointing(mind) };
   if (self.cooldown || round.tick < mind.fireAt) return { ...wait, aim: pointing(mind) };

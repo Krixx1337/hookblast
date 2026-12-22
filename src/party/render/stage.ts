@@ -1,6 +1,7 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { AimGuide } from './aim';
 import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
@@ -19,7 +20,7 @@ import type { Speck } from './textures';
 import { Water } from './water';
 import { teardown } from './teardown';
 
-interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
+interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; aim: AimGuide; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
 
 function layer(views: Container[]): Container {
   const group = new Container();
@@ -61,7 +62,7 @@ export class Stage {
     const volley = round.setup.event === 'volley';
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, volley ? (seat < 2 ? 0 : 1) : undefined),
-      rope: new Rope(look), marker: new Marker(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
+      rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {
       looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look, frame,
@@ -74,7 +75,7 @@ export class Stage {
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
-      layer(order.map(a => a.marker.view)), this.effects.callouts.view,
+      layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view,
     );
     this.history.start(round);
   }
@@ -90,7 +91,7 @@ export class Stage {
     this.effects.trail(round);
   }
 
-  draw(round: Round, alpha: number, dt: number): void {
+  draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void {
     const { effects, history, actors } = this;
     const { warp, camera, sparks } = effects;
     const world = dt * warp.scale;
@@ -107,7 +108,7 @@ export class Stage {
       if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
     }
     this.spread(round, world);
-    for (const player of round.players) this.act(player, round, alpha, dt, world);
+    for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);
       view.view.position.set(this.spot.x, this.spot.y);
@@ -125,10 +126,11 @@ export class Stage {
 
   destroy(): void {
     // These hold drawings or textures that the tree itself doesn't own.
-    for (const { gummy, marker, rope } of this.actors) {
+    for (const { gummy, marker, rope, aim } of this.actors) {
       gummy.destroy();
       marker.destroy();
       rope.destroy();
+      aim.destroy();
     }
     this.water.destroy();
     this.hazards.destroy();
@@ -166,8 +168,8 @@ export class Stage {
     }
   }
 
-  private act(player: Player, round: Round, alpha: number, dt: number, world: number): void {
-    const { gummy, rope, marker, feelings, at, hook } = this.actors[player.seat];
+  private act(player: Player, round: Round, alpha: number, dt: number, world: number, cursor?: Vec2): void {
+    const { gummy, rope, marker, aim, feelings, at, hook } = this.actors[player.seat];
     if (player.holding !== undefined) {
       const held = this.actors[player.holding].at;
       hook.x = held.x;
@@ -179,6 +181,7 @@ export class Stage {
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.frame);
+    aim.update(player, round, at, cursor);
   }
 
   private ambience(round: Round, world: number): void {

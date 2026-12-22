@@ -6,7 +6,12 @@ export interface Rumble { seat: Seat; strong: number; weak: number; milliseconds
 export function rumblesFor(events: readonly RoundEvent[]): Rumble[] {
   return events.flatMap((event): Rumble[] => {
     switch (event.type) {
-      case 'fire': return [{ seat: event.seat, strong: event.weapon === 'scatter' ? 0.6 : 0, weak: 0.35, milliseconds: event.weapon === 'scatter' ? 160 : 60 }];
+      case 'fire': return [{
+        seat: event.seat,
+        strong: event.weapon === 'scatter' ? 0.6 : event.weapon === 'hammer' ? 0.55 : 0,
+        weak: event.weapon === 'hammer' ? 0.5 : 0.35,
+        milliseconds: event.weapon === 'scatter' || event.weapon === 'hammer' ? 160 : 60,
+      }];
       case 'hit': {
         const force = Math.min(1, event.power / 1000);
         return [{ seat: event.seat, strong: 0.25 + 0.75 * force, weak: 0.3, milliseconds: 90 + 200 * force }];

@@ -164,6 +164,22 @@ describe('crate weapons', () => {
     expect(only(after, 'hit').filter(({ weapon, seat }) => weapon === 'vortex' && seat === 1)).toHaveLength(1);
   });
 
+  it('hammer delivers a one-hit bonk up close, lunges forward, deflects shots, and runs out', () => {
+    const round = room([vec(300, 606), vec(390, 606), vec(600, 606)]);
+    run(round, 1);
+    equip(round.players[0], 'hammer');
+    round.shots.push({ id: 99, kind: 'grenade', owner: 1, position: vec(370, 606), velocity: vec(-600, 0), age: 0 });
+    const events = run(round, 1, [shoot]);
+    expect(only(events, 'hit').filter(({ weapon, seat }) => weapon === 'hammer' && seat === 1)).toHaveLength(1);
+    expect(round.players[1].velocity.x).toBeGreaterThan(1200);
+    expect(round.players[2].velocity.x).toBe(0);
+    expect(round.players[0].velocity.x).toBeGreaterThan(250);
+    expect(round.shots.find(({ id }) => id === 99)).toMatchObject({ owner: 0 });
+    const after = run(round, 34, [shoot]);
+    expect(only(after, 'fire').map(({ weapon }) => weapon)).toEqual(['hammer']);
+    expect(round.players[0].weapon).toBe('grenade');
+  });
+
   it('come from crates that float down and sink when missed', () => {
     const round = createRound(setup('dry', 'raft', 3)) as State;
     round.players.forEach(player => { player.position = vec(420 + player.seat * 30, 786); });

@@ -39,7 +39,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
 
   if (target !== undefined) {
     const rival = round.players[target].position;
-    const range = { grenade: style.range, scatter: 100, vortex: 380 }[self.weapon];
+    const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
     // Keen hookers stand between their prey and the drop.
     const under = floorUnder(round, rival);

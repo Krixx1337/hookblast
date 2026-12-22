@@ -19,7 +19,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'GRENADES!', scatter: 'SCATTER!', vortex: 'VORTEX!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'GRENADES!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -255,15 +255,28 @@ export class Effects {
   private fire({ seat, weapon, aim }: Of<'fire'>, from: Vec2): void {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
-    gummy.recoil(weapon === 'scatter' ? 26 : 13);
+    gummy.recoil(weapon === 'scatter' ? 26 : weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
-    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.1, size: weapon === 'scatter' ? 110 : 66, end: 20, color: 0xfff3b0, angle });
+    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.12, size: weapon === 'scatter' || weapon === 'hammer' ? 115 : 66, end: 20, color: weapon === 'hammer' ? 0xffd84d : 0xfff3b0, angle });
     for (let i = 0; i < 3; i++) {
       this.sparks.add({
         look: 'puff', x: at.x, y: at.y, vx: aim.x * 130 + spread(60), vy: aim.y * 130 + spread(60),
         drag: 4, life: 0.35, size: 12, end: 22, color: WHITE, alpha: 0.6,
       });
+    }
+    if (weapon === 'hammer') {
+      this.camera.shake(0.38);
+      for (let i = 0; i < 11; i++) {
+        const a = angle + (i / 10 - 0.5) * 2.0;
+        const speed = 520 + Math.random() * 280;
+        this.sparks.add({
+          look: i % 2 ? 'star' : 'streak', x: from.x + Math.cos(a) * 52, y: from.y + Math.sin(a) * 52,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+          drag: 7, life: 0.22, size: i % 2 ? 22 : 16, end: 4, long: 2.8, color: i % 3 ? 0xffd84d : 0xff5a4a, follow: true,
+        });
+      }
+      return;
     }
     if (weapon !== 'scatter') return;
     this.camera.shake(0.3);

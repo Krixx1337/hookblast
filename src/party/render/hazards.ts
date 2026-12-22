@@ -111,11 +111,12 @@ const chute = new GraphicsContext()
 const glow = new GraphicsContext().star(0, 0, 12, 40, 27).fill({ color: 0xfff7c4, alpha: 0.9 });
 
 function crateArt(weapon: Crate['weapon']): GraphicsContext {
-  const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c] : [0x9f7bff, 0xd8c9ff, 0x5f36cf];
+  const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c]
+    : weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18] : [0x9f7bff, 0xd8c9ff, 0x5f36cf];
   return new GraphicsContext().roundRect(-19, -16, 38, 32, 7).fill(main).roundRect(-19, 7, 38, 9, 5).fill(dark)
     .roundRect(-14, -12, 28, 4, 2).fill(light).roundRect(-19, -16, 38, 32, 7).stroke({ color: INK, width: 3 });
 }
-const crates = { scatter: crateArt('scatter'), vortex: crateArt('vortex') };
+const crates = { scatter: crateArt('scatter'), vortex: crateArt('vortex'), hammer: crateArt('hammer') };
 
 class Parcel {
   readonly view = new Container();

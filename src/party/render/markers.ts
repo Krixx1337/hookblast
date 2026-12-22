@@ -8,8 +8,6 @@ import { BODY, ZOOM, type Frame } from './frame';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
-/** Ticks a bot's name stays up once play starts. */
-const NAMES_FOR = 100;
 const INSET = 34 * ZOOM;
 
 /** Where to point for something outside the window, or nothing when it is in view. */
@@ -46,7 +44,7 @@ export class Marker {
       shape().stroke({ color: INK, width: 9, join: 'round' });
       shape().stroke({ color: WHITE, width: 5, join: 'round' });
       shape().fill(shade);
-    } else plate.roundRect(-w / 2, -h / 2, w, h, h / 2).fill({ color: INK, alpha: 0.72 });
+    } else plate.roundRect(-w / 2, -h / 2, w, h, h / 2).fill({ color: INK, alpha: 0.78 }).stroke({ color, width: 2.6 });
     this.tag.addChild(plate, text);
 
     this.ping = new Graphics().circle(0, 0, 40).stroke({ color: WHITE, width: 5 });
@@ -76,9 +74,8 @@ export class Marker {
       bubble.scale.set(ZOOM * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
       this.arrow.rotation = away.angle;
     }
-    const fading = look.tag ? 1 : clamp01((round.startsAt + NAMES_FOR - round.tick) / 20);
-    tag.visible = !away && fading > 0;
-    tag.alpha = fading;
+    tag.visible = !away;
+    tag.alpha = look.tag ? 1 : 0.85;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
     const lift = player.out ? 104 * BODY + 14 * ZOOM : this.lift;
     const { left, top, right } = frame;

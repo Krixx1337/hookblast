@@ -1,3 +1,4 @@
+import type { Vec2 } from '@hookblast/physics';
 import { rebind, type PadStyle } from '../../momentum/shell/bindings';
 import { MenuNav } from '../../momentum/shell/nav';
 import { SafeStore } from '../../momentum/shell/storage';
@@ -129,11 +130,12 @@ export class App {
     const paused = this.screen !== undefined && this.phase !== 'demo' && this.phase !== 'over';
     if (!paused) this.advance(seconds);
     this.listenAgain(seconds);
-    this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds);
+    this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds, this.aimPoints());
     if (this.game) this.audio.setMood(this.excitement.mood(this.round, paused));
     this.audio.update();
     fillPrompts(this.root, this.playing ? this.inputs.prompts(0) : this.device, this.settings);
     document.body.classList.toggle('on-pad', (this.playing ? this.inputs.prompts(0) : this.device) !== 'keyboard');
+    document.body.classList.toggle('aiming', this.playing);
   };
 
   private advance(seconds: number): void {
@@ -209,6 +211,15 @@ export class App {
     return this.round.players.map(({ position, seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
       return human === undefined ? undefined : this.inputs.read(human, position);
+    });
+  }
+
+  private aimPoints(): (Vec2 | undefined)[] | undefined {
+    if (!this.game || !this.playing) return undefined;
+    const { cast, fixture } = this.game;
+    return this.round.players.map(({ seat }) => {
+      const human = cast[fixture.seats[seat]]?.human;
+      return human === undefined ? undefined : this.inputs.cursorWorld(human);
     });
   }
 

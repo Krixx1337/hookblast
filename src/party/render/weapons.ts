@@ -25,6 +25,12 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(21, -8, 4, 16, 2).fill(0x35e6e0).stroke({ ...edge, width: 1.8 })
     .circle(32, 0, 8).fill(0xb98cff).stroke(edge)
     .circle(30, -2.5, 2.6).fill(WHITE),
+  hammer: new GraphicsContext()
+    .roundRect(10, -4, 22, 8, 3.5).fill(0xc47b3b).stroke(edge)
+    .roundRect(24, -17, 16, 34, 6).fill(0xffcf33).stroke(edge)
+    .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
+    .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
+    .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY, hammer: 52 * BODY };

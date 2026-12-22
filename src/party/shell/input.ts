@@ -109,6 +109,19 @@ export class PlayerInputs {
     return padStyle(this.padsOf(human)[0]?.id ?? '');
   }
 
+  /** World position of the mouse cursor for a keyboard+mouse player, or undefined for gamepad players. */
+  cursorWorld(human: number): Vec2 | undefined {
+    const hub = this.hubs[human];
+    if (!hub || hub !== this.main || hub.active.kind !== 'keyboard' || !this.cursor) return undefined;
+    const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
+    if (!width || !height) return undefined;
+    const frame = frameFor(width, height);
+    return {
+      x: frame.left + (this.cursor.x - left) / frame.scale,
+      y: frame.top + (this.cursor.y - top) / frame.scale,
+    };
+  }
+
   rumble(human: number, strong: number, weak: number, milliseconds: number): void {
     if (this.hubs[human]?.active.kind !== 'gamepad') return;
     for (const pad of this.padsOf(human) as Gamepad[]) {

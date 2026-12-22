@@ -6,7 +6,7 @@ import { floorUnder } from '../sim/queries';
 import { flyShot } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, GRENADE, SCATTER, SELF_BLAST, SIDE_MARGIN, TUNING, VORTEX } from '../sim/tuning';
+import { BODY_RADIUS, DT, GRENADE, HAMMER, SCATTER, SELF_BLAST, SIDE_MARGIN, TUNING, VORTEX } from '../sim/tuning';
 import { WIDTH, type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { vortexPull } from '../sim/weapons/vortex';
 import { futureOf } from './future';
@@ -123,6 +123,9 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       if (body.weapon === 'scatter') {
         if (body.aim.y > 0.3) body.velocity.y = Math.min(body.velocity.y, 0);
         push(body, scale(body.aim, -SCATTER.recoil));
+      } else if (body.weapon === 'hammer') {
+        if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
+        push(body, scale(body.aim, HAMMER.lunge));
       } else {
         const speed = body.weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
         shot = { id: -1, kind: body.weapon, owner: seat, position: { ...body.position }, velocity: scale(body.aim, speed), age: 0 };

@@ -16,7 +16,7 @@ export const TILE = 32;
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
-export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 48 };
+export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 42 };
 export const BLAST_RADIUS = 150;
 /** Full strength up to this distance from the centre. */
 export const BLAST_CORE = 36;
@@ -28,6 +28,7 @@ export const SELF_BLAST = 640;
 export const BREAK_REACH = 48;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
+export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
   reach: 290, openTicks: 80, pull: 4800,
@@ -36,9 +37,10 @@ export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reloa
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
-  grenade: { base: 520, gain: 1350, wobble: 0.22 },
-  scatter: { base: 700, gain: 1350, wobble: 0.24 },
-  vortex: { base: 560, gain: 1350, wobble: 0.2 },
+  grenade: { base: 620, gain: 1500, wobble: 0.34 },
+  scatter: { base: 780, gain: 1500, wobble: 0.36 },
+  vortex: { base: 620, gain: 1450, wobble: 0.28 },
+  hammer: { base: 1480, gain: 1400, wobble: 0.65 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;

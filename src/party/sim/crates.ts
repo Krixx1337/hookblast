@@ -8,7 +8,7 @@ import { CRATE, DT, SIDE_MARGIN } from './tuning';
 import { WIDTH, type Crate } from './types';
 import { equip } from './weapons';
 
-const KINDS: Crate['weapon'][] = ['scatter', 'vortex'];
+const KINDS: Crate['weapon'][] = ['scatter', 'vortex', 'hammer'];
 
 export function stepCrates(round: State, spots: readonly number[]): void {
   if (spots.length && round.tick >= round.nextCrate) {
@@ -58,9 +58,10 @@ export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
 }
 
 function drop(round: State, spots: readonly number[]): void {
-  // Mostly the other one than last time.
-  const weapon = random(round) < 0.75 && round.lastCrate
-    ? KINDS.find(kind => kind !== round.lastCrate)! : KINDS[Math.floor(random(round) * KINDS.length)];
+  // Mostly a different one than last time.
+  const others = round.lastCrate ? KINDS.filter(kind => kind !== round.lastCrate) : KINDS;
+  const pool = random(round) < 0.75 ? others : KINDS;
+  const weapon = pool[Math.floor(random(round) * pool.length)];
   round.lastCrate = weapon;
   const floored = spots.filter(x => floorBelow(round, { x, y: 0 }));
   const choice = floored.length ? floored : spots;

@@ -27,7 +27,7 @@ export interface Skill {
 }
 
 export const SKILLS: Readonly<Record<Difficulty, Skill>> = {
-  easy: { reaction: 26, error: 0.17, turn: 6, think: 80, rest: 140, options: 3, panic: 0.5, tricks: 0.08, misjudge: 0.9, mercy: 0.6, misread: 85 },
+  easy: { reaction: 28, error: 0.21, turn: 5.5, think: 85, rest: 150, options: 3, panic: 0.55, tricks: 0.08, misjudge: 1.0, mercy: 0.15, misread: 85 },
   normal: { reaction: 14, error: 0.06, turn: 13, think: 50, rest: 60, options: 12, panic: 0.12, tricks: 0.45, misjudge: 0.4, mercy: 0, misread: 65 },
   hard: { reaction: 8, error: 0.02, turn: 24, think: 32, rest: 36, options: 40, panic: 0.02, tricks: 0.9, misjudge: 0.1, mercy: 0, misread: 45 },
 };

@@ -25,7 +25,7 @@ body {
   display: block; width: 100% !important; height: 100% !important;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='%232a1c4a' stroke-width='6'/%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='white' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='15' cy='15' r='2.5' fill='white' stroke='%232a1c4a'/%3E%3C/svg%3E") 15 15, crosshair;
 }
-.on-pad, .on-pad #arena { cursor: none }
+.on-pad, .on-pad #arena, .aiming #arena { cursor: none }
 #ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0; pointer-events: none }
 #ui > div { position: absolute; inset: 0; isolation: isolate }
 #screen { pointer-events: auto }

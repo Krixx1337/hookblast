@@ -1,4 +1,5 @@
 import '@fontsource/fredoka/latin-700.css';
+import type { Vec2 } from '@hookblast/physics';
 import { Application, Container, Text } from 'pixi.js';
 import type { Round } from '../sim/types';
 import { FONT } from './callouts';
@@ -19,7 +20,7 @@ export interface PartyRenderer {
   /** Call once per simulation step, after it, so no event is missed. */
   observe(round: Round): void;
   /** Draw. `alpha` 0–1 interpolates between the previous and current step. `dt` is real seconds. */
-  draw(round: Round, alpha: number, dt: number): void;
+  draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void;
   /** How fast the simulation should run right now, 0–1: hit-stop and the final-knockout slow motion. */
   timeScale(): number;
   options: { shake: number; flashes: boolean };
@@ -76,8 +77,8 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     observe(round) {
       stage?.observe(round);
     },
-    draw(round, alpha, dt) {
-      stage?.draw(round, alpha, dt);
+    draw(round, alpha, dt, aims) {
+      stage?.draw(round, alpha, dt, aims);
       app.render();
     },
     timeScale: () => stage?.effects.warp.scale ?? 1,
