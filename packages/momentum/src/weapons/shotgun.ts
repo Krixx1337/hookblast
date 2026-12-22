@@ -15,6 +15,7 @@ export const SHOTGUN = {
   kickBrake: 0.6,
   pelletImpulse: 95,
   pelletDamage: 5.5,
+  tileDamage: 12,
   /** Full strength up to here, fading to `farStrength` at `range`. */
   fullRange: 90,
   farStrength: 0.35,
@@ -28,7 +29,7 @@ export const shotgun: WeaponDefinition = {
     const { aim, velocity } = context.player;
     for (const [cos, sin] of SHOTGUN.pellets) {
       const heading = { x: aim.x * cos - aim.y * sin, y: aim.x * sin + aim.y * cos };
-      const { body, distance } = context.trace(heading, SHOTGUN.range);
+      const { body, distance } = context.trace(heading, SHOTGUN.range, SHOTGUN.tileDamage);
       if (!body) continue;
       const faded = Math.max(0, distance - SHOTGUN.fullRange) / (SHOTGUN.range - SHOTGUN.fullRange);
       const strength = 1 - (1 - SHOTGUN.farStrength) * faded;

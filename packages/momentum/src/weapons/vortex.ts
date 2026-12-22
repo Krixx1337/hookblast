@@ -15,6 +15,8 @@ export const VORTEX = {
   popFullRadius: 120,
   popImpulse: 500,
   popDamage: 10,
+  popTileDamage: 30,
+  popTileRadius: 85,
 } as const;
 
 export const vortex: WeaponDefinition = {
@@ -44,6 +46,8 @@ export const vortex: WeaponDefinition = {
         fullRadius: VORTEX.popFullRadius,
         bodyImpulse: VORTEX.popImpulse,
         bodyDamage: VORTEX.popDamage,
+        tileDamage: VORTEX.popTileDamage,
+        tileRadius: VORTEX.popTileRadius,
         playerImpulse: VORTEX.popImpulse,
       },
     });

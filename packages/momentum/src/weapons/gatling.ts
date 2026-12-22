@@ -20,7 +20,7 @@ export const gatling: WeaponDefinition = {
     const { aim, velocity } = context.player;
     const wobble = context.random(-GATLING.spread, GATLING.spread);
     const heading = direction(add(aim, { x: -aim.y * wobble, y: aim.x * wobble }), aim);
-    const { body } = context.trace(heading, GATLING.range);
+    const { body } = context.trace(heading, GATLING.range, GATLING.damage);
     if (body) {
       context.pushBody(body, scale(heading, GATLING.bulletImpulse));
       context.damageBody(body, GATLING.damage, 'shot');

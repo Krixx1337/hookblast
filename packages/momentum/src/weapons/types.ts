@@ -1,4 +1,5 @@
-import type { Body, KillSource, PlayerState, RoomEvent, Vec2, WeaponId } from '../types';
+import type { HeistEvent, Mods } from '../heist-types';
+import type { Body, KillSource, PlayerState, Vec2, WeaponId } from '../types';
 
 export interface ShellSpec {
   velocity: Vec2;
@@ -7,6 +8,12 @@ export interface ShellSpec {
   fuse: number;
   /** Carried to `impact` untouched. */
   boosted?: boolean;
+  /** Its blast leaves the player alone. */
+  pushless?: boolean;
+  /** Times it carries on after hitting something solid. `impact` is called every time. */
+  bounces?: number;
+  /** Makes it a disc as big as the player that passes through bodies, dealing this. */
+  cuts?: { readonly light: number; readonly heavy: number };
 }
 
 /** A shell that touched something or ran out of fuse. */
@@ -15,6 +22,7 @@ export interface ShellImpact {
   /** Seconds in flight. */
   readonly age: number;
   readonly boosted: boolean;
+  readonly pushless: boolean;
 }
 
 export interface TraceHit {
@@ -31,6 +39,9 @@ export interface BlastSpec {
   /** Divided by mass. */
   bodyImpulse: number;
   bodyDamage: number;
+  tileDamage: number;
+  /** Tiles break out to here. Left out, a fixed share of `radius`. */
+  tileRadius?: number;
   playerImpulse: number;
   /** Hits the player at full force anywhere in the radius. */
   playerBoosted?: boolean;
@@ -51,24 +62,35 @@ export interface VortexSpec {
   pop: Omit<BlastSpec, 'position'>;
 }
 
-/** Everything a weapon may do to the world. */
+/**
+ * Everything a weapon may do to the world. Damage, blast size and recoil relics are applied in here,
+ * so definitions only need `mods` for what is special to them.
+ */
 export interface WeaponContext {
+  /** Who fires. For an echo this is a ghost standing where the shot was first fired. */
   readonly player: Readonly<PlayerState>;
+  readonly mods: Readonly<Mods>;
   /** Seeded, minimum to maximum. */
   random(minimum: number, maximum: number): number;
   /** True for the first call shortly after each ground jump. */
   takeJumpBoost(): boolean;
   spawnShell(shell: ShellSpec): void;
+  /** This weapon's shell in flight, oldest first. */
+  flying(): { readonly position: Vec2; readonly velocity: Vec2 } | undefined;
+  /** Moves the player to this weapon's oldest shell, arriving at `velocity`, and uses it up. Only for shells that cut. */
+  blinkToShell(velocity: Vec2): void;
   /** Instant shot from the player to the nearest body or solid. Emits its `trace`. */
-  trace(direction: Vec2, range: number): TraceHit;
+  trace(direction: Vec2, range: number, tileDamage: number): TraceHit;
   /** Emits `explosion` and pushes everything in range. */
   explode(blast: BlastSpec): void;
+  /** A small extra blast from the cluster relic, a few ticks from now. */
+  cluster(blast: BlastSpec, ticks: number): void;
   openVortex(vortex: VortexSpec): void;
   setPlayerVelocity(velocity: Vec2): void;
   /** The impulse is divided by the body's mass. */
   pushBody(body: Readonly<Body>, impulse: Vec2): void;
   damageBody(body: Readonly<Body>, amount: number, source: KillSource): void;
-  emit(event: RoomEvent): void;
+  emit(event: HeistEvent): void;
 }
 
 export interface WeaponDefinition {
@@ -76,6 +98,8 @@ export interface WeaponDefinition {
   readonly name: string;
   readonly reloadTicks: number;
   fire(context: WeaponContext): void;
+  /** A fresh press, ready or not. True if it did something: that replaces the shot and starts the reload. */
+  press?(context: WeaponContext): boolean;
   /** Needed only by weapons that spawn shells. */
   impact?(context: WeaponContext, shell: ShellImpact): void;
 }

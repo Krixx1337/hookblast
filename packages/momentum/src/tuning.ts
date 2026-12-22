@@ -19,9 +19,6 @@ export const TUNING = {
     jumpSpeed: 660,
     airJumpBoost: 250,
     airJumpMinSpeed: 600,
-    /** An air jump alone never carries the player past this, just under slam.playerSpeed. */
-    airJumpSpeedCap: 845,
-    airJumps: 1,
     coyoteTicks: 6,
     jumpBufferTicks: 6,
     airSpeed: 250,
@@ -32,8 +29,7 @@ export const TUNING = {
     groundProbe: 2,
     /** Reach for ground control and jumping at the start of a tick. */
     groundControlProbe: 5,
-    respawnTicks: 24,
-    /** Counts from the player's first input after spawning. */
+    /** Counts from the player's first input. */
     spawnProtectionTicks: 90,
   },
   hook: {
@@ -109,13 +105,13 @@ export const TUNING = {
     groundKeep: 0.88,
     /** Ground bounces slower than this just stop. */
     restSpeed: 90,
-    respawnTicks: 120,
-    respawnDistance: 600,
-    /** One drone and one crate always start this close to the player, in plain sight. */
-    firstSightDistance: 700,
-    drone: { count: 6, radius: 14, mass: 0.5, health: 50 },
-    bruiser: { count: 2, radius: 26, mass: 3, health: 150 },
-    crate: { count: 8, radius: 14, mass: 0.3, health: 40 },
+    /** More than this at once is refused. */
+    most: 90,
+    /** Thrown bodies this fast go through breakable tiles, keeping this much of their speed. */
+    smashSpeed: 500,
+    smashKeep: 0.8,
+    spikeDamage: 60,
+    bouncerSpeed: 700,
   },
   drone: {
     driftSpeed: 45,
@@ -141,9 +137,11 @@ export const TUNING = {
     /** Together below slam.playerSpeed, so being hit never turns the player into a slam. */
     knockX: 700,
     knockY: 440,
-    hitProtectionTicks: 150,
-    /** Patrolling bruisers walk away from the player spawn inside this distance. */
-    spawnClearance: 1200,
+  },
+  vitals: {
+    /** Seconds without harm after being hurt. */
+    invulnerable: 1.2,
+    secondWindInvulnerable: 2.5,
   },
   chain: {
     groundTicks: 24,
