@@ -60,7 +60,7 @@ export class Contacts {
       }
 
       const thrownByPlayer = light && body.owned > 0;
-      if (!thrownByPlayer && body.definition.touched?.(body, world.enemyContext)) continue;
+      if (!thrownByPlayer && !(slamming && world.mods.slamShield) && body.definition.touched?.(body, world.enemyContext)) continue;
       if (body.dead || approach <= 0 || thrownByPlayer) continue;
       if (light) {
         // Light bodies never cost the player speed; they just get out of the way.

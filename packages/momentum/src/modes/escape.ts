@@ -46,7 +46,9 @@ export class Escape {
     this.coreDistance = this.flow.distance;
 
     const exit = exitCentre(world);
-    const route = Math.max(600, exit ? this.coreDistance[grid.indexAt(exit)] : 600);
+    const exitIndex = exit ? grid.indexAt(exit) : -1;
+    const distance = exitIndex < 0 || !Number.isFinite(this.coreDistance[exitIndex]) ? 600 : this.coreDistance[exitIndex];
+    const route = Math.max(600, distance);
     const seconds = route / ESCAPE.pace + ESCAPE.headStartSeconds;
     const average = route / seconds * mods.collapseSpeed * (level.kind === 'training' ? ESCAPE.trainingPace : 1);
     this.speed = average * ESCAPE.startShare;

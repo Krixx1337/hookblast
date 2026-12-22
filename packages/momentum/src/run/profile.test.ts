@@ -39,6 +39,7 @@ describe('daily', () => {
     expect(new Set(weapons).size).toBeGreaterThanOrEqual(4);
     expect(dailyOptions('2026-03-01')).toMatchObject({ mode: 'daily', heat: 1, seed: dailySeed('2026-03-01') });
     expect(dailyOptions('2026-03-01').relicPool).toHaveLength(RELICS.length);
+    expect(dailyOptions('1969-12-31').startWeapon).toBeDefined();
   });
 
   it('shares a card without a link or spoilers', () => {
@@ -187,6 +188,13 @@ describe('unlocks', () => {
     expect(available(result.profile).maxHeat).toBe(1);
     result = recordRun(result.profile, playHeist({}, { heat: 1 }));
     expect(available(result.profile).maxHeat).toBe(2);
+  });
+
+  it('winning a daily at heat 1 unlocks both heat 1 and heat 2', () => {
+    const { profile, unlocked } = recordRun(newProfile(), playHeist({}, dailyOptions('2026-03-01')), '2026-03-01');
+    expect(unlocked.map(({ id }) => id)).toContain('heat-1');
+    expect(unlocked.map(({ id }) => id)).toContain('heat-2');
+    expect(available(profile).maxHeat).toBe(2);
   });
 
   it('nudges towards the closest one', () => {

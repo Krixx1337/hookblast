@@ -86,7 +86,9 @@ export class Kills {
     const depth = blasts.depth + 1;
     if (depth > BLASTS.mostDepth) return;
     blasts.later({
-      ...KILLS.volatile, position: { ...body.position }, radius: KILLS.volatile.radius * mods.blastRadius,
+      ...KILLS.volatile, position: { ...body.position },
+      radius: KILLS.volatile.radius * mods.blastRadius,
+      fullRadius: KILLS.volatile.fullRadius * mods.blastRadius,
       bodyDamage: KILLS.volatile.bodyDamage * mods.weaponDamage, relic: 'volatile', depth,
       ...(body.movedBy && { weapon: body.movedBy }),
     }, KILLS.volatileTicks);

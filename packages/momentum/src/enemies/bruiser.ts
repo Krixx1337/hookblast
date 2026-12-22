@@ -22,7 +22,7 @@ export const bruiser: EnemyDefinition = {
 
     if (body.phase !== 'idle') {
       body.phaseTicks += 1;
-      const total = body.phase === 'windup' ? Math.round(BRUISER.windupTicks * context.reaction)
+      const total = body.phase === 'windup' ? Math.max(1, Math.round(BRUISER.windupTicks * context.reaction))
         : body.phase === 'charge' ? BRUISER.chargeTicks : BRUISER.stunTicks;
       body.phaseProgress = Math.min(1, body.phaseTicks / total);
       if (body.grounded) {

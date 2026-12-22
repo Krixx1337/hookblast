@@ -191,12 +191,25 @@ describe('weapon mods', () => {
     run(fastReload, 23);
     expect(fastReload.player.reload.shotgun).toBe(1);
 
+    const baseline = createWorld(flat({
+      spawn: on(0, 1000),
+      enemies: [{ kind: 'drone', position: on(200, 1000) }],
+    }));
+    run(baseline, 1, () => ({ selectWeapon: 'shotgun', fire: true, aim: RIGHT }));
+    const baseDamage = 50 - baseline.bodies[0].health;
+    expect(baseDamage).toBeGreaterThan(0);
+
     const strong = createWorld(flat({
       spawn: on(0, 1000),
       enemies: [{ kind: 'drone', position: on(200, 1000) }],
     }), { mods: { weaponDamage: 2, recoil: 1.5 } });
     run(strong, 1, () => ({ selectWeapon: 'shotgun', fire: true, aim: RIGHT }));
     expect(strong.player.velocity.x).toBeCloseTo(-900, 0);
+    expect(50 - strong.bodies[0].health).toBeCloseTo(baseDamage * 2);
+
+    const bigBlast = settled({}, { mods: { blastRadius: 1.5 } });
+    const bEvents = run(bigBlast, 20, (tick) => ({ fire: tick === 0, aim: DOWN }));
+    expect(find(bEvents, 'explosion')?.radius).toBeCloseTo(135 * 1.5);
 
     const bigVortex = createWorld(flat({ spawn: on(0, 1000) }), { mods: { vortexRadius: 1.5 } });
     const vEvents = run(bigVortex, 20, (tick) => ({ selectWeapon: 'vortex', fire: tick === 0, aim: RIGHT }));

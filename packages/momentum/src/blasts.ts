@@ -77,7 +77,7 @@ export class Blasts {
     const { player } = world;
     const { position, radius, fullRadius } = blast;
     const force = (reach: number): number =>
-      reach >= radius ? 0 : Math.min(1, (radius - reach) / (radius - fullRadius));
+      reach >= radius ? 0 : radius <= fullRadius ? 1 : Math.min(1, (radius - reach) / (radius - fullRadius));
 
     if (player.alive) {
       const offset = sub(player.position, position);

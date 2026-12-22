@@ -332,6 +332,16 @@ describe('vault flow: guide, alarm, core, overdrive, collapse, escape', () => {
     run(training, 180);
     expect(training.state.collapse!.front).toBeLessThan(normal.state.collapse!.front * 0.7);
   });
+
+  it('falls back cleanly when exit is outside the grid instead of producing NaN collapse', () => {
+    const world = createWorld(drawn(vaultMap, { exit: { x: -500, y: -500, width: 64, height: 64 } }));
+    run(world, 40, () => ({ moveX: 1 }));
+    expect(world.state.hasCore).toBe(true);
+    run(world, 180);
+    expect(Number.isFinite(world.state.collapse?.front)).toBe(true);
+    expect(world.state.collapse!.front).toBeGreaterThan(0);
+    expect(Number.isFinite(world.state.collapse?.gap)).toBe(true);
+  });
 });
 
 describe('rush and boss modes', () => {

@@ -26,11 +26,12 @@ export function dailySeed(key: string): number {
 /** Everyone gets every relic, unlocked or not: the daily is the same game for all. */
 export function dailyOptions(key: string): RunOptions {
   const day = dayNumber(key) ?? 0;
+  const weaponIndex = ((day % WEAPON_ORDER.length) + WEAPON_ORDER.length) % WEAPON_ORDER.length;
   return {
     mode: 'daily',
     seed: dailySeed(key),
     heat: DAILY_HEAT,
-    startWeapon: WEAPON_ORDER[day % WEAPON_ORDER.length],
+    startWeapon: WEAPON_ORDER[weaponIndex],
     relicPool: RELICS.map(({ id }) => id),
   };
 }

@@ -102,7 +102,9 @@ export class Motion {
     if (!world.mods.explosiveThrows || !body.thrown || slamDamage(closing) <= 0) return;
     body.thrown = false;
     world.blasts.later({
-      ...EXPLOSIVE_THROW, position: { ...body.position }, radius: EXPLOSIVE_THROW.radius * world.mods.blastRadius,
+      ...EXPLOSIVE_THROW, position: { ...body.position },
+      radius: EXPLOSIVE_THROW.radius * world.mods.blastRadius,
+      fullRadius: EXPLOSIVE_THROW.fullRadius * world.mods.blastRadius,
       relic: 'explosive-throw', depth: world.blasts.depth + 1,
     }, 1);
   }

@@ -40,10 +40,11 @@ function unlock(definition: Omit<Unlock, 'progress'>): Unlock {
 }
 
 function heatUnlock(heat: number): Unlock {
+  const winsFrom = (counts: readonly number[]): number => counts.slice(heat - 1).reduce((sum, count) => sum + count, 0);
   return unlock({
     id: `heat-${heat}`, name: `Heat ${heat}`, gives: `Heat ${heat}`, reward: { heat }, goal: 1,
     how: heat === 1 ? 'Win a heist' : `Win a run at heat ${heat - 1}`,
-    count: ({ bests }) => bests.heist.winsByHeat[heat - 1] + bests.daily.winsByHeat[heat - 1],
+    count: ({ bests }) => winsFrom(bests.heist.winsByHeat) + winsFrom(bests.daily.winsByHeat),
   });
 }
 

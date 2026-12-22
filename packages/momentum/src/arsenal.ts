@@ -214,7 +214,12 @@ export class Arsenal {
       openVortex: (spec) => {
         const position = { ...spec.position };
         const radius = spec.radius * mods.vortexRadius;
-        const pop = { ...spec.pop, radius: spec.pop.radius * mods.vortexRadius, bodyDamage: spec.pop.bodyDamage * mods.weaponDamage };
+        const pop = {
+          ...spec.pop,
+          radius: spec.pop.radius * mods.vortexRadius,
+          fullRadius: spec.pop.fullRadius * mods.vortexRadius,
+          bodyDamage: spec.pop.bodyDamage * mods.weaponDamage,
+        };
         this.vortices.push({
           id: world.takeId(), weapon, position, radius, progress: 0, spec: { ...spec, radius, pop }, echo, ticks: 0,
         });

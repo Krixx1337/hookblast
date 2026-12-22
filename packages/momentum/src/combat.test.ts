@@ -399,6 +399,29 @@ describe('bruiser', () => {
     expect(shielded.bodies[0].phase).toBe('stunned');
   });
 
+  it('slamShield prevents charge contact damage while slamming even at low relative closing speed', () => {
+    const setup = (slamShield: boolean): World => {
+      const world = createWorld(flat({ spawn: on(0, 1000), enemies: [{ kind: 'bruiser', position: on(285, 1000) }] }), {
+        mods: { slamShield },
+      });
+      awaken(world);
+      world.bodies[0].position = on(285, 1000);
+      world.bodies[0].velocity = { x: 700, y: 0 };
+      world.bodies[0].phase = 'charge';
+      world.bodies[0].facing = 1;
+      launch(world, { x: 900, y: 0 }, on(240, 1000));
+      return world;
+    };
+
+    const unshielded = setup(false);
+    expect(count(run(unshielded, 6, () => ({ moveX: 1 })), 'player-hit')).toBe(1);
+
+    const shielded = setup(true);
+    const events = run(shielded, 6, () => ({ moveX: 1 }));
+    expect(count(events, 'player-hit')).toBe(0);
+    expect(shielded.state.hits).toBe(0);
+  });
+
   it('does not walk off a ledge on its own', () => {
     const ledgeY = FLOOR - 96;
     const world = createWorld(flat({

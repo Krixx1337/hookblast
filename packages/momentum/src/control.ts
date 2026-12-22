@@ -221,7 +221,9 @@ export class PlayerControl {
     } else if (slamming && world.mods.meteor && into >= SURFACES.meteorSpeed && this.meteorTicks === 0) {
       this.meteorTicks = SURFACES.meteorTicks;
       world.blasts.explode({
-        ...SURFACES.meteor, position: { ...player.position }, radius: SURFACES.meteor.radius * world.mods.blastRadius,
+        ...SURFACES.meteor, position: { ...player.position },
+        radius: SURFACES.meteor.radius * world.mods.blastRadius,
+        fullRadius: SURFACES.meteor.fullRadius * world.mods.blastRadius,
         bodyDamage: SURFACES.meteor.bodyDamage * world.mods.weaponDamage, relic: 'meteor', depth: 1,
       });
     }
