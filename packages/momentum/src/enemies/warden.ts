@@ -40,7 +40,7 @@ export const warden: EnemyDefinition = {
   kind: 'warden',
   radius: 76,
   mass: 12,
-  health: 900,
+  health: 1600,
   loot: 100,
   step(body, context) {
     if (body.cooldownTicks > 0) body.cooldownTicks -= 1;

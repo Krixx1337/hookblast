@@ -14,9 +14,9 @@ export const START_HEARTS = 3;
 /** Loot for leaving a draft without a relic. */
 export const SKIP_LOOT = 100;
 /** A vault pays about 250 to 500 loot with bonuses. */
-const REROLL_COST = 75;
-const HEAL_COST = 150;
-const HEAL_COST_PER_DEPTH = 30;
+const REROLL_COST = 100;
+const HEAL_COST = 200;
+const HEAL_COST_PER_DEPTH = 50;
 const LEVEL_STREAM = 1;
 const WORLD_STREAM = 2;
 

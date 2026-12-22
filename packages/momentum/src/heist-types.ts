@@ -99,7 +99,7 @@ export interface Mods {
   recoil: number;
   /** Extra grenades, fanned out. Only the middle one gives the player its push. */
   extraShells: number;
-  /** Bounces before a grenade explodes on contact. */
+  /** Extra bounces for grenades; each contact explodes, though only the first blast pushes the player. */
   shellBounces: number;
   /** Small secondary blasts around every grenade explosion. */
   clusterBlasts: number;

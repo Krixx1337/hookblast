@@ -50,32 +50,32 @@ const DEPTHS: readonly DepthPlan[] = [
   {
     theme: 'depot', names: ['Loading Dock', 'Night Depot', 'Dry Storage', 'Lost Property'], swap: NO_TNT,
     sizes: [size(5, 3, 5, 6, 1), size(4, 4, 5, 6, 1)],
-    drones: 10, crates: 8, poppers: 0, bruisers: 1, turrets: 0, lasers: 0, fightSeconds: 14,
+    drones: 10, crates: 8, poppers: 0, bruisers: 1, turrets: 0, lasers: 0, fightSeconds: 6,
   },
   {
     theme: 'depot', names: ['Powder Store', 'Freight Yard', 'Blast Depot', 'Fuse Hall'], swap: NO_SPIKES,
     sizes: [size(5, 3, 6, 7, 1), size(4, 4, 6, 8, 2)],
-    drones: 11, crates: 8, poppers: 5, bruisers: 1, turrets: 0, lasers: 0, fightSeconds: 15,
+    drones: 11, crates: 8, poppers: 5, bruisers: 1, turrets: 0, lasers: 0, fightSeconds: 7,
   },
   {
     theme: 'foundry', names: ['The Crucible', 'Smelting Floor', 'Slag Works', 'Iron Lung'], swap: NO_BOUNCERS,
     sizes: [size(5, 4, 6, 8, 2)],
-    drones: 12, crates: 8, poppers: 5, bruisers: 1, turrets: 4, lasers: 0, fightSeconds: 17,
+    drones: 12, crates: 8, poppers: 5, bruisers: 1, turrets: 4, lasers: 0, fightSeconds: 8,
   },
   {
     theme: 'foundry', names: ['Hammer Mill', 'Spring Works', 'Rolling Mill', 'The Anvil'], swap: {},
     sizes: [size(5, 4, 7, 9, 2), size(4, 5, 7, 9, 2)],
-    drones: 12, crates: 9, poppers: 5, bruisers: 4, turrets: 4, lasers: 0, fightSeconds: 18,
+    drones: 12, crates: 9, poppers: 5, bruisers: 4, turrets: 4, lasers: 0, fightSeconds: 9,
   },
   {
     theme: 'cryo', names: ['Cold Storage', 'Glass Cellar', 'The Icebox', 'Deep Freeze'], swap: {},
     sizes: [size(5, 4, 8, 10, 2), size(4, 5, 8, 10, 2)],
-    drones: 13, crates: 9, poppers: 6, bruisers: 2, turrets: 4, lasers: 4, fightSeconds: 19,
+    drones: 13, crates: 9, poppers: 6, bruisers: 2, turrets: 4, lasers: 4, fightSeconds: 10,
   },
   {
     theme: 'reactor', names: ['The Reactor', 'Critical Mass', 'Heart of the Vault', 'Meltdown'], swap: {},
     sizes: [size(5, 5, 9, 11, 2)],
-    drones: 15, crates: 10, poppers: 8, bruisers: 3, turrets: 5, lasers: 4, fightSeconds: 21,
+    drones: 15, crates: 10, poppers: 8, bruisers: 3, turrets: 5, lasers: 4, fightSeconds: 11,
   },
 ];
 
@@ -230,7 +230,7 @@ function furnish(random: Random, structure: Structure, plan: DepthPlan, { seed, 
     pickups,
     lasers: crossingLasers(random, grid, plan.lasers, spawn, core, route.path),
     hints: [],
-    parSeconds: Math.round(route.length / 420 + structure.escapeLength / 650 + plan.fightSeconds),
+    parSeconds: Math.round(route.length / 500 + structure.escapeLength / 700 + plan.fightSeconds),
   };
 }
 

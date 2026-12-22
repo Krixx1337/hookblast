@@ -89,6 +89,6 @@ export function createBossLevel({ seed, heat }: BossOptions): LevelDefinition {
     reinforcements: air.slice(0, 14),
     pickups: lines.gems.map(position => ({ kind: 'gem', position })),
     lasers: [], hints: [],
-    parSeconds: 90 + heat * 5,
+    parSeconds: 45 + heat * 5,
   };
 }

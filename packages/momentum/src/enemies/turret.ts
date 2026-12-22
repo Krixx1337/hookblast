@@ -12,13 +12,13 @@ export const TURRET = {
   minCos: 0.05,
   turnStep: 0.08,
   returnStep: 0.05,
-  trackTicks: 42,
-  lockTicks: 18,
+  trackTicks: 28,
+  lockTicks: 12,
   recoilTicks: 16,
   cooldownTicks: 54,
   abortCooldownTicks: 20,
   stunTicks: 60,
-  boltSpeed: 440,
+  boltSpeed: 640,
   muzzleOffset: 20,
 } as const;
 

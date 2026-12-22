@@ -8,10 +8,10 @@ import { alive, reinforce } from './reinforcements';
 
 export const ESCAPE = {
   /** The collapse eats a wall as slowly as this many open tiles. */
-  wallCost: 5,
-  graceSeconds: 1.5,
+  wallCost: 12,
+  graceSeconds: 2.2,
   /** The front reaches the exit when a player averaging this speed along the route would, */
-  pace: 430,
+  pace: 390,
   /** plus this long to turn round and get going. */
   headStartSeconds: 3,
   /** It starts at this share of its average speed and ends as far above it. */
@@ -20,7 +20,7 @@ export const ESCAPE = {
   /** Tiles it may take in one tick. */
   tilesPerTick: 160,
   /** After catching the player it waits this long. */
-  caughtPause: 0.7,
+  caughtPause: 1.4,
   throwSpeed: 1150,
   /** Always at least this much of the throw goes up. */
   throwLift: 0.35,

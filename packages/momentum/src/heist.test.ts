@@ -281,10 +281,10 @@ describe('vault flow: guide, alarm, core, overdrive, collapse, escape', () => {
 
   it('collapse advances after grace, swallows steel, throws player when caught, and exit wins', () => {
     const hall = `
-####################
-#..................#
-#E.......P...C.....#
-####################
+####################################
+#..................................#
+#E.......................P...C.....#
+####################################
 `;
     const world = createWorld(drawn(hall), { health: 6, maxHealth: 6 });
     // Grab core.
@@ -293,7 +293,7 @@ describe('vault flow: guide, alarm, core, overdrive, collapse, escape', () => {
     const steelBefore = world.tiles.filter((tile) => tile === TILE.steel).length;
 
     // Stand still until collapse catches the player and swallows steel tiles.
-    const collapseEvents = run(world, 360);
+    const collapseEvents = run(world, 660);
     expect(world.state.collapse?.front).toBeGreaterThan(0);
     expect(world.tiles.filter((tile) => tile === TILE.steel).length).toBeLessThan(steelBefore);
     expect(all(collapseEvents, 'tiles-broken').some((event) => event.cause === 'collapse')).toBe(true);
@@ -328,8 +328,8 @@ describe('vault flow: guide, alarm, core, overdrive, collapse, escape', () => {
     const training = createWorld(drawn(hall, { kind: 'training' }));
     run(normal, 25, () => ({ moveX: 1 }));
     run(training, 25, () => ({ moveX: 1 }));
-    run(normal, 120);
-    run(training, 120);
+    run(normal, 180);
+    run(training, 180);
     expect(training.state.collapse!.front).toBeLessThan(normal.state.collapse!.front * 0.7);
   });
 });
@@ -406,6 +406,54 @@ describe('rush and boss modes', () => {
     expect(world.state.phase).toBe('escape');
     expect(world.state.exitOpen).toBe(true);
     expect(count(escapeEvents, 'core-grabbed')).toBe(1);
+  });
+
+  it('seals the boss exit gate while the warden is alive and clears it cleanly on death', () => {
+    const map = `
+########################
+#..............t.......#
+#..............bb......#
+#..............bb......#
+#..............bb......#
+#..............bb......#
+#..P...........bb....E.#
+########################
+`;
+    const world = createWorld(drawn(map, {
+      kind: 'boss',
+      enemies: [{ kind: 'warden', position: { x: 8 * TILE_SIZE, y: 7 * TILE_SIZE - 76 } }],
+    }));
+    const warden = world.bodies.find((body) => body.kind === 'warden')!;
+    const gateX = 15 * TILE_SIZE;
+
+    // Gate tiles separating the arena from the escape hall are sealed as steel while warden lives.
+    expect(world.grid.at(15, 6)).toBe(TILE.steel);
+    expect(world.grid.at(16, 6)).toBe(TILE.steel);
+    expect(world.grid.at(15, 1)).toBe(TILE.steel);
+
+    // Position player right next to the gate (inside arena) to bait a rightward charge into the gate.
+    awaken(world);
+    launch(world, { x: 0, y: 0 }, { x: 14 * TILE_SIZE, y: 6.5 * TILE_SIZE });
+    run(world, 60);
+    // Move player up out of the way while warden charges into the sealed gate.
+    launch(world, { x: 0, y: 0 }, { x: 4 * TILE_SIZE, y: 2 * TILE_SIZE });
+    run(world, 100);
+
+    // Warden must remain inside the arena and cannot breach the gate.
+    expect(warden.position.x + warden.radius).toBeLessThanOrEqual(gateX + 1);
+    expect(world.grid.at(15, 6)).toBe(TILE.steel);
+    expect(world.grid.at(16, 6)).toBe(TILE.steel);
+
+    // Killing the warden clears the exit gate cleanly and starts escape.
+    warden.owned = 1;
+    world.kills.kill(warden, 'slam');
+    const deathEvents = run(world, 1);
+    expect(world.state.phase).toBe('escape');
+    expect(world.state.exitOpen).toBe(true);
+    expect(find(deathEvents, 'tiles-broken')).toBeDefined();
+    expect(world.grid.at(15, 6)).toBe(TILE.empty);
+    expect(world.grid.at(16, 6)).toBe(TILE.empty);
+    expect(world.grid.at(15, 1)).toBe(TILE.empty);
   });
 });
 

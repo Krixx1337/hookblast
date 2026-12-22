@@ -77,34 +77,34 @@ describe('a heist', () => {
 describe('spending', () => {
   it('rerolls cost more each time, over the whole run, and never lower the score', () => {
     const { run, finish } = fakeRun();
-    finish({ loot: 475 });
+    finish({ loot: 625 });
     const first = run.draft?.offers.map(({ id }) => id);
-    expect(run.draft?.rerollCost).toBe(75);
+    expect(run.draft?.rerollCost).toBe(100);
     expect(run.reroll()).toBe(true);
     expect(run.draft?.offers.some(({ id }) => first?.includes(id))).toBe(false);
     expect(run.reroll()).toBe(true);
-    expect([run.wallet, run.draft?.rerollCost]).toEqual([250, 225]);
+    expect([run.wallet, run.draft?.rerollCost]).toEqual([325, 300]);
     expect(run.reroll()).toBe(true);
     expect(run.reroll()).toBe(false);
-    expect([run.wallet, run.score]).toEqual([25, 475]);
+    expect([run.wallet, run.score]).toEqual([25, 625]);
     run.choose(undefined);
-    expect([run.wallet, run.score]).toEqual([25 + SKIP_LOOT, 475 + SKIP_LOOT]);
+    expect([run.wallet, run.score]).toEqual([25 + SKIP_LOOT, 625 + SKIP_LOOT]);
     finish();
-    expect(run.draft?.rerollCost).toBe(300);
+    expect(run.draft?.rerollCost).toBe(400);
   });
 
   it('sells one heart per draft, and none at full health or on credit', () => {
     const { run, finish } = fakeRun();
-    finish({ loot: 200 });
+    finish({ loot: 350 });
     expect([run.draft?.healCost, run.heal()]).toEqual([undefined, false]);
     run.choose(undefined);
     finish({ health: 1 });
-    expect([run.draft?.healCost, run.health, run.heal()]).toEqual([180, 1, true]);
-    expect([run.wallet, run.health, run.draft?.healCost, run.heal()]).toEqual([120, 2, undefined, false]);
+    expect([run.draft?.healCost, run.health, run.heal()]).toEqual([250, 1, true]);
+    expect([run.wallet, run.health, run.draft?.healCost, run.heal()]).toEqual([200, 2, undefined, false]);
     run.choose(undefined);
     expect(run.world.state.health).toBe(2);
     finish({ health: 1 });
-    expect([run.draft?.healCost, run.heal(), run.health]).toEqual([210, true, 2]);
+    expect([run.draft?.healCost, run.heal(), run.health]).toEqual([300, true, 2]);
   });
 
   it('a bought heart stays bought after a reroll', () => {
@@ -177,7 +177,7 @@ describe('scoring', () => {
       finish({ health: 1 });
       return run.draft?.healCost;
     });
-    expect(costs).toEqual([150, 300]);
+    expect(costs).toEqual([200, 400]);
     expect(fakeRun({ heat: 5 }).worlds[0].options.mods).toEqual({
       ...DEFAULT_MODS, enemyReaction: 0.85, hunters: 1.5, enemyHealth: 1.35, collapseSpeed: 1.25,
     });
