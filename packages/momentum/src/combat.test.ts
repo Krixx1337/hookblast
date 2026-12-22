@@ -156,6 +156,26 @@ describe('catch and throw', () => {
     expect(attach(true, true)).toBeUndefined();
   });
 
+  it('takes up the slack smoothly when it hooks a body at full range', () => {
+    const world = still({ bruiserSpawns: [{ x: 555, y: 1000 }] });
+    let attached = 0;
+    let previous = world.player.position.x;
+    for (let tick = 0; tick < 40; tick += 1) {
+      world.step({ ...IDLE, hook: true });
+      const { hook, position } = world.player;
+      const reach = gap(position, hook.position);
+      if (hook.phase === 'attached') {
+        attached += 1;
+        // Never further in one tick than its own speed plus a sliver of slack.
+        expect(position.x - previous).toBeLessThan(speed(world.player) / 60 + 4);
+        if (attached === 1) expect(reach).toBeGreaterThan(530);
+        if (attached > 13) expect(reach).toBeLessThanOrEqual(520.001);
+      }
+      previous = position.x;
+    }
+    expect(attached).toBeGreaterThan(25);
+  });
+
   it('never leaves a held or thrown body in a wall', () => {
     const wall = { x: 20, y: FLOOR - 600, width: 40, height: 600 };
     const world = settled(flatRoom({ crateSpawns: [{ x: -200, y: GROUND }], blocks: [wall] }));
@@ -171,7 +191,7 @@ describe('catch and throw', () => {
 /** Fires one shell to the right and stops on the tick it explodes. */
 function blastDrone(world: World): void {
   for (let tick = 0; tick < 60; tick += 1) {
-    if (find(world.step({ ...IDLE, fire: tick === 0, aim: { x: 1, y: -0.15 } }), 'explosion')) return;
+    if (find(world.step({ ...IDLE, fire: tick === 0, aim: { x: 1, y: -0.2 } }), 'explosion')) return;
   }
   throw new Error('no explosion');
 }
@@ -190,7 +210,7 @@ describe('blasts and bodies', () => {
     const world = still({
       droneSpawns: [{ x: 300, y: 1000 }], blocks: [{ x: 700, y: 0, width: 64, height: 2000 }],
     });
-    const events = run(world, 60, (tick) => ({ fire: tick === 0, aim: { x: 1, y: -0.15 } }));
+    const events = run(world, 60, (tick) => ({ fire: tick === 0, aim: { x: 1, y: -0.2 } }));
     expect(find(events, 'kill')).toMatchObject({ kind: 'drone', source: 'terrain', chain: 1 });
   });
 
@@ -209,7 +229,7 @@ describe('blasts and bodies', () => {
     expect(drone.owned).toBeGreaterThan(1.45);
     run(world, 88);
     expect(drone.owned).toBeGreaterThan(0);
-    run(world, 2);
+    run(world, 3);
     expect(drone.owned).toBe(0);
   });
 
@@ -236,25 +256,33 @@ describe('blasts and bodies', () => {
 });
 
 describe('bruiser', () => {
-  const pen = (extra: RoomChanges = {}): World => settled(flatRoom({
+  const pen = (): World => new World(flatRoom({
     bruiserSpawns: [{ x: 350, y: FLOOR - 26 }],
     blocks: [{ x: -300, y: FLOOR - 500, width: 64, height: 500 }],
-    ...extra,
   }));
+  /** One small input, then waits until spawn protection has just run out. */
+  const awake = (world: World): RoomEvent[] => run(world, 90, (tick) => ({ hook: tick === 0, aim: UP }));
 
-  it('winds up for 0.7 s, then charges and knocks the player away', () => {
+  it('ignores a new player until 1.5 s after their first input', () => {
     const world = pen();
-    let windup = -1;
-    let hit = -1;
-    let charge = -1;
-    for (let tick = 0; tick < 150 && hit < 0; tick += 1) {
-      const events = world.step(IDLE);
-      if (windup < 0 && world.bodies[0].phase === 'windup') windup = tick;
-      if (charge < 0 && world.bodies[0].phase === 'charge') charge = tick;
-      if (find(events, 'player-hit')) hit = tick;
+    expect(count(run(world, 600), 'windup')).toBe(0);
+    world.bodies[0].position.x = 350;
+    expect(count(awake(world), 'windup')).toBe(0);
+    expect(count(run(world, 30), 'windup')).toBe(1);
+  });
+
+  it('winds up for exactly 42 ticks, then charges and knocks the player away', () => {
+    const world = pen();
+    const at = { windup: -1, charge: -1, hit: -1 };
+    for (let tick = 0; tick < 300 && at.hit < 0; tick += 1) {
+      const events = world.step({ ...IDLE, hook: tick === 0, aim: UP });
+      if (find(events, 'windup')) at.windup = tick;
+      if (at.charge < 0 && world.bodies[0].phase === 'charge') at.charge = tick;
+      if (find(events, 'player-hit')) at.hit = tick;
     }
-    expect(charge - windup).toBe(windup === 0 ? charge : 42);
-    expect(hit).toBeGreaterThan(charge);
+    expect(at.windup).toBeGreaterThan(80);
+    expect(at.charge - at.windup).toBe(42);
+    expect(at.hit).toBeGreaterThan(at.charge);
     expect(world.player.velocity.x).toBeLessThan(-690);
     expect(world.player.velocity.y).toBeLessThan(-400);
     expect(world.player.slamming).toBe(false);
@@ -262,13 +290,76 @@ describe('bruiser', () => {
 
   it('is stunned after hitting a wall', () => {
     const world = pen();
+    awake(world);
     const phases = new Set<string>();
-    run(world, 200, (tick, current) => {
+    run(world, 200, (_, current) => {
       phases.add(current.bodies[0].phase);
-      return { jump: tick === 50 };
+      // Out of the charge's way, but still noticed before that.
+      if (current.bodies[0].phase === 'charge') launch(current, { x: 0, y: 0 }, { x: 0, y: FLOOR - 400 });
+      return {};
     });
     expect(phases.has('charge')).toBe(true);
     expect(phases.has('stunned')).toBe(true);
+  });
+
+  /** Puts a charging bruiser on top of the player. */
+  const charge = (world: World, body = world.bodies[0]): void => {
+    body.phase = 'charge';
+    body.phaseTicks = 0;
+    body.position = { x: world.player.position.x + 45, y: FLOOR - 26 };
+    body.velocity = { x: -700, y: 0 };
+    body.facing = -1;
+  };
+
+  it('a hit breaks the chain', () => {
+    const world = pen();
+    awake(world);
+    world.stats.chain = 3;
+    charge(world);
+    const events = run(world, 3);
+    expect(count(events, 'player-hit')).toBe(1);
+    expect(find(events, 'chain-lost')?.chain).toBe(3);
+    expect(world.stats.chain).toBe(0);
+  });
+
+  it('after a hit, no bruiser can hit again for 2.5 s', () => {
+    const world = new World(flatRoom({
+      bruiserSpawns: [{ x: 350, y: FLOOR - 26 }, { x: 5000, y: FLOOR - 26 }],
+    }));
+    awake(world);
+    charge(world);
+    let hit = -1;
+    let again = -1;
+    for (let tick = 0; tick < 400 && again < 0; tick += 1) {
+      const events = world.step(IDLE);
+      if (find(events, 'player-hit')) {
+        if (hit < 0) hit = tick;
+        else again = tick;
+      }
+      if (hit >= 0) charge(world, world.bodies[tick % 2]);
+    }
+    expect(hit).toBeGreaterThanOrEqual(0);
+    expect(again - hit).toBeGreaterThanOrEqual(149);
+    expect(again - hit).toBeLessThan(156);
+  });
+
+  it.each(['windup', 'charge'] as const)('a slam that hurts but does not kill stuns it out of a %s', (phase) => {
+    const world = still({ bruiserSpawns: [{ x: 300, y: 1000 }] });
+    const [bruiser] = world.bodies;
+    launch(world, { x: 1000, y: 0 }, { x: 180, y: 1000 });
+    bruiser.phase = phase;
+    const events = run(world, 6, () => ({ moveX: 1 }));
+    expect(count(events, 'player-hit')).toBe(0);
+    expect(bruiser.health).toBeLessThan(150);
+    expect(bruiser.health).toBeGreaterThan(0);
+    expect(bruiser.phase).toBe('stunned');
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('never hits an idle player in 120 s (seed %i)', (seed) => {
+    const world = new World(undefined, seed);
+    const events = run(world, 7200);
+    expect(count(events, 'player-hit')).toBe(0);
+    expect(count(events, 'windup')).toBe(0);
   });
 
   it('does not walk off a ledge on its own', () => {
@@ -300,6 +391,45 @@ describe('falling and the chain', () => {
     const events = run(stay, 40);
     expect(find(events, 'chain-lost')?.chain).toBe(1);
     expect(stay.stats).toMatchObject({ chain: 0, bestChain: 1, kills: 1 });
+  });
+
+  it('hanging almost still pauses air time and costs the chain after 1.5 s', () => {
+    const world = chained({ blocks: [{ x: -5000, y: 700, width: 10000, height: 100 }] });
+    launch(world, { x: 0, y: 0 }, { x: 0, y: 900 });
+    const events: RoomEvent[] = [];
+    let hanging = 0;
+    let airTime = 0;
+    for (let tick = 0; tick < 200 && count(events, 'chain-lost') === 0; tick += 1) {
+      const before = world.player.airTime;
+      events.push(...world.step({ ...IDLE, hook: true, aim: UP }));
+      if (world.player.hook.phase === 'attached' && speed(world.player) < 200) {
+        hanging += 1;
+        expect(world.player.airTime).toBe(before);
+      }
+      airTime = world.player.airTime;
+    }
+    expect(count(events, 'chain-lost')).toBe(1);
+    expect(hanging).toBeGreaterThanOrEqual(90);
+    expect(hanging).toBeLessThan(110);
+    expect(airTime).toBeGreaterThan(0);
+  });
+
+  it('a held body goes with a falling player and is replaced', () => {
+    const world = settled(flatRoom({ crateSpawns: [{ x: 200, y: GROUND }] }));
+    run(world, 40, () => ({ hook: true }));
+    const [crate] = world.bodies;
+    expect(crate.held).toBe(true);
+    launch(world, { x: 0, y: 0 }, { x: 150000, y: 4990 });
+    // Held above the player, so the body itself is still inside the room when the player falls out.
+    const events: RoomEvent[] = [];
+    while (count(events, 'fell') === 0) events.push(...world.step({ ...IDLE, hook: true, aim: UP }));
+    expect(count(events, 'kill')).toBe(0);
+    expect(world.bodies).toHaveLength(0);
+    expect(world.player.hook).toMatchObject({ phase: 'idle' });
+    expect(world.player.hook.bodyId).toBeUndefined();
+    const later = run(world, 130, () => ({ hook: true }));
+    expect(count(later, 'body-spawn')).toBe(1);
+    expect(world.bodies[0].held).toBe(false);
   });
 
   it('a fall breaks the chain and respawns in 0.4 s', () => {

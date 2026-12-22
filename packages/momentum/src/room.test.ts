@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RectCollisionWorld } from '@hookblast/physics';
 import { MOMENTUM_ROOM } from './room';
-import { insideSolid, run } from './test-support';
+import { gap, insideSolid, run } from './test-support';
 import { TUNING } from './tuning';
 import { World } from './world';
 
@@ -28,6 +28,23 @@ describe('momentum room', () => {
     expect(bodies.filter((body) => body.kind === 'drone')).toHaveLength(6);
     expect(bodies.filter((body) => body.kind === 'bruiser')).toHaveLength(2);
     expect(bodies.filter((body) => body.kind === 'crate')).toHaveLength(8);
+  });
+
+  it('keeps bruisers away from the player spawn', () => {
+    for (const spawn of room.bruiserSpawns) expect(gap(spawn, room.playerSpawn)).toBeGreaterThanOrEqual(1200);
+  });
+
+  it('shows a drone and a crate from the first screen on every seed', () => {
+    const world = new RectCollisionWorld(room.solids);
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const { bodies } = new World(undefined, seed);
+      for (const kind of ['drone', 'crate']) {
+        const seen = bodies.some((body) => body.kind === kind && gap(body.position, room.playerSpawn) <= 700
+          && !world.castSegment(room.playerSpawn, body.position));
+        expect(seen, `${kind}, seed ${seed}`).toBe(true);
+      }
+      expect(bodies).toHaveLength(16);
+    }
   });
 
   it('always has something to hook above the player', () => {

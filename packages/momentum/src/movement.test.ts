@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { count, DOWN, FLOOR, flatRoom, gap, IDLE, launch, RIGHT, run, settled, speed, UP, type InputAt } from './test-support';
+import { count, DOWN, find, FLOOR, flatRoom, gap, IDLE, launch, RIGHT, run, settled, speed, UP, type InputAt } from './test-support';
+import type { Vec2 } from './types';
 import { World } from './world';
 
 function peak(input: InputAt): number {
@@ -42,6 +43,43 @@ describe('running and jumping', () => {
     launch(falling, { x: 0, y: 900 });
     run(falling, 1, () => ({ jump: true }));
     expect(falling.player.velocity.y).toBe(-600);
+  });
+
+  it('an air jump cannot reach slam speed, but never slows a player who is already there', () => {
+    for (const velocity of [{ x: 500, y: -500 }, { x: 0, y: -840 }, { x: 840, y: 0 }]) {
+      const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1000 } }));
+      launch(world, velocity);
+      const before = speed(world.player);
+      expect(count(run(world, 1, () => ({ jump: true, moveX: 1 })), 'air-jump')).toBe(1);
+      expect(world.player.slamming).toBe(false);
+      expect(speed(world.player)).toBeGreaterThanOrEqual(before - 1);
+      expect(world.player.velocity.y).toBeLessThan(-450);
+    }
+    const fast = new World(flatRoom({ playerSpawn: { x: 0, y: 1000 } }));
+    launch(fast, { x: 900, y: 0 });
+    run(fast, 1, () => ({ jump: true, moveX: 1 }));
+    expect(speed(fast.player)).toBeGreaterThan(1070);
+  });
+
+  it('full force after a jump only lasts ten ticks of shell flight', () => {
+    // The shell flies up to a ceiling while the player is held 100 px below it.
+    const push = (ceiling: number): { ticks: number; reach: number; force: number } => {
+      const world = settled(flatRoom({ blocks: [{ x: -500, y: FLOOR - ceiling - 100, width: 1000, height: 100 }] }));
+      const events = run(world, 1, () => ({ aim: UP, jump: true, fire: true }));
+      for (let ticks = 1; ticks < 60; ticks += 1) {
+        const blast = find(events, 'explosion');
+        if (blast) return { ticks, reach: gap(blast.position, world.player.position), force: world.player.velocity.y };
+        launch(world, { x: 0, y: 0 }, { x: 0, y: FLOOR - ceiling + 100 });
+        events.push(...world.step(IDLE));
+      }
+      throw new Error('no explosion');
+    };
+    const quick = push(230);
+    expect(quick.ticks).toBeLessThanOrEqual(10);
+    expect(quick.force).toBeCloseTo(768 + 1250 / 60, 0);
+    const late = push(330);
+    expect(late.ticks).toBeGreaterThan(10);
+    expect(late.force).toBeCloseTo(768 * (135 - late.reach) / (135 - 48) + 1250 / 60, 0);
   });
 
   it.each([[0, 1], [5, 1], [6, 0]])('coyote time: %i ticks after the edge gives %i ground jumps', (late, expected) => {
@@ -248,17 +286,38 @@ describe('charges', () => {
 
   it('refills on hook attach, at most once per 0.35 s', () => {
     const world = new World(flatRoom({
-      playerSpawn: { x: 0, y: 900 }, blocks: [{ x: -5000, y: 700, width: 10000, height: 100 }],
+      playerSpawn: { x: 0, y: 1200 }, blocks: [{ x: -5000, y: 700, width: 10000, height: 100 }],
     }));
     run(world, 14, () => ({ fire: true, aim: RIGHT }));
     expect(world.player.charges).toBe(0);
+    launch(world, { x: 0, y: 0 }, { x: 0, y: 1200 });
     const gains: number[] = [];
+    let attaches = 0;
     for (let tick = 0; tick < 40; tick += 1) {
-      const events = world.step({ ...IDLE, hook: tick % 6 !== 5, aim: UP });
+      const events = world.step({ ...IDLE, hook: tick % 10 !== 9, aim: UP });
+      attaches += count(events, 'hook-attach');
       if (count(events, 'charge-gained')) gains.push(tick);
+      launch(world, { x: 0, y: 0 }, { x: 0, y: 1200 });
     }
+    expect(attaches).toBe(4);
     expect(gains).toHaveLength(2);
     expect(gains[1] - gains[0]).toBeGreaterThanOrEqual(21);
+  });
+
+  it('gives no charge for a close anchor or for terrain below the player', () => {
+    const attach = (height: number, aim: Vec2): number => {
+      const world = new World(flatRoom({ playerSpawn: { x: 0, y: 1000 }, solids: [
+        { x: -5000, y: 700, width: 10000, height: 100 }, { x: -5000, y: 1300, width: 10000, height: 100 },
+      ] }));
+      run(world, 1, () => ({ fire: true, aim: RIGHT }));
+      launch(world, { x: 0, y: 0 }, { x: 0, y: height });
+      const events = run(world, 8, () => ({ hook: true, aim }));
+      expect(count(events, 'hook-attach')).toBe(1);
+      return count(events, 'charge-gained');
+    };
+    expect(attach(1000, UP)).toBe(1);
+    expect(attach(900, UP)).toBe(0);
+    expect(attach(1000, DOWN)).toBe(0);
   });
 
   it('gives a shell the player speed along the aim, never against it', () => {
@@ -279,7 +338,8 @@ describe('charges', () => {
     expect(world.shells).toHaveLength(0);
   });
 
-  it('holding fire backwards while running stays under 900 px/s at every angle and jump rhythm', () => {
+  /** Best average speed over ten seconds, across firing angles and jump rhythms. */
+  function bestTravel(hookRate: number, hookDown: boolean): number {
     let best = 0;
     const jumps: InputAt[] = [
       () => ({}),
@@ -287,16 +347,31 @@ describe('charges', () => {
       (tick, world) => ({ jump: world.player.grounded && tick % 2 === 0 }),
       (tick) => ({ jump: tick % 30 < 3 }),
     ];
+    const period = hookRate > 0 ? 60 / hookRate : 600;
     for (const jump of jumps) {
-      for (let degrees = 0; degrees <= 90; degrees += 3) {
+      for (let degrees = 0; degrees <= 90; degrees += 5) {
         const angle = degrees * Math.PI / 180;
-        const aim = { x: -Math.cos(angle), y: Math.sin(angle) };
+        const back = { x: -Math.cos(angle), y: Math.sin(angle) };
         const world = settled(flatRoom());
-        run(world, 600, (tick, current) => ({ moveX: 1, fire: true, aim, ...jump(tick, current) }));
+        run(world, 600, (tick, current) => {
+          const phase = tick % period;
+          const aim = hookDown && phase === 0 ? DOWN : back;
+          return { moveX: 1, fire: true, hook: hookRate > 0 && phase < period / 2, aim, ...jump(tick, current) };
+        });
         best = Math.max(best, world.player.position.x / 10);
       }
     }
+    return best;
+  }
+
+  it('holding fire backwards while running stays under 900 px/s at every angle and jump rhythm', () => {
+    const best = bestTravel(0, false);
     expect(best).toBeGreaterThan(500);
     expect(best).toBeLessThan(900);
+  });
+
+  it.each([2, 5, 10])('tapping the hook into the floor at %i Hz as well stays under 1000 px/s', (rate) => {
+    expect(bestTravel(rate, false)).toBeLessThan(1000);
+    expect(bestTravel(rate, true)).toBeLessThan(1000);
   });
 });

@@ -35,6 +35,7 @@ describe('soak', () => {
     const next = randomInputs(seed * 77);
     const seen: Record<string, number> = {};
     const problems: string[] = [];
+    let attached = 0;
     for (let tick = 0; tick < 36000 && problems.length < 5; tick += 1) {
       const events = world.step(next());
       for (const event of events) seen[event.type] = (seen[event.type] ?? 0) + 1;
@@ -46,7 +47,10 @@ describe('soak', () => {
         if (body.position.x < 64 || body.position.x > 3520 || body.position.y < 64) problems.push(`${tick}: ${body.kind} outside`);
       }
       if (player.position.x < 64 || player.position.x > 3520 || player.position.y < 64) problems.push(`${tick}: player outside`);
-      if (player.hook.phase === 'attached' && gap(player.position, player.hook.position) > 520.001) {
+      attached = player.hook.phase === 'attached' ? attached + 1 : 0;
+      // A body may be hooked by its near edge at full range; the excess must be gone in 12 ticks.
+      const slack = attached <= 13 && player.hook.bodyId !== undefined ? 40 : 0;
+      if (attached > 0 && gap(player.position, player.hook.position) > 520.001 + slack) {
         problems.push(`${tick}: hook past its range`);
       }
       if (bodies.length > 16 || shells.length > 12) problems.push(`${tick}: too many entities`);
