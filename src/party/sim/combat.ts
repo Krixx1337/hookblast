@@ -127,7 +127,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
   if (!broken.length) return;
   broken.push(...strandedBy(round.blocks, broken));
   const standing = alive(round).filter(player => broken.includes(supportOf(round, player.position, 6)!));
-  breakBlocks(round, broken, position);
+  breakBlocks(round, broken, position, owner);
   for (const player of standing) {
     if (!supportOf(round, player.position, 6)) influence(round, player, owner, 'floor', 620);
   }

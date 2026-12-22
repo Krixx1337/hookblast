@@ -3,7 +3,7 @@ import {
 } from '@hookblast/physics';
 import { emit, type Body, type State } from './state';
 import { BODY_RADIUS, DT, TUNING } from './tuning';
-import type { Block, Round } from './types';
+import type { Block, Round, Seat } from './types';
 
 const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net']);
 
@@ -101,12 +101,12 @@ export function strandedBy(blocks: readonly Block[], broken: readonly Block[]): 
 }
 
 /** Break brittle blocks. Hooks stuck in them come loose. */
-export function breakBlocks(round: State, blocks: readonly Block[], position: Vec2): void {
+export function breakBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): void {
   if (!blocks.length) return;
   for (const block of blocks) block.broken = true;
   refreshTerrain(round);
   loosenHooks(round, blocks.map(block => block.id));
-  emit(round, { type: 'break', blocks: blocks.map(block => block.id), position: { ...position } });
+  emit(round, { type: 'break', blocks: blocks.map(block => block.id), position: { ...position }, by });
 }
 
 /** The hook stays spent until the button is pressed again. */

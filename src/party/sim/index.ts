@@ -65,7 +65,7 @@ const waiting = (player: Player): Input => ({ move: 0, aim: player.aim, jump: fa
 export function step(publicRound: Round, inputs: readonly (Input | undefined)[]): void {
   const round = publicRound as State;
   round.events = [];
-  if (round.over) return;
+  const decided = round.over;
   round.tick += 1;
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
@@ -73,16 +73,21 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   moveBlocks(round);
 
   // Everyone decides from the same picture, before anyone acts.
-  const decided = round.players.map((player): Input => {
+  const chosen = round.players.map((player): Input => {
     const idle = waiting(player);
     const human = player.driver.kind === 'human';
     if (round.tick <= round.startsAt) return { ...idle, aim: human ? inputs[player.seat]?.aim ?? idle.aim : idle.aim };
+    if (decided) {
+      // Victory laps, but no more shooting. A bot keeps hanging on to what it holds.
+      const input = human ? inputs[player.seat] ?? idle : { ...idle, hook: player.hook.phase === 'attached' };
+      return { ...input, fire: false };
+    }
     return (human ? inputs[player.seat] : think(round, player.seat)) ?? idle;
   });
   eventOf(round).prepare?.(round);
-  useWeapons(round, decided);
+  useWeapons(round, chosen);
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
-  const sweeps = movePlayers(round, decided);
+  const sweeps = movePlayers(round, chosen);
   bowl(round, before);
   bouncePlayers(round, before);
   bumpWeights(round);
@@ -92,7 +97,9 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   stepGeysers(round);
   stepVortexes(round);
   stepShots(round);
-  if (round.tick > round.startsAt) stepCrates(round, round.crateSpots);
-  stepDucks(round, decided);
-  eventOf(round).judge(round);
+  if (round.tick > round.startsAt) stepCrates(round, decided ? [] : round.crateSpots);
+  stepDucks(round, chosen);
+  const { judge, epilogue } = eventOf(round);
+  if (decided) epilogue?.(round);
+  else judge(round);
 }

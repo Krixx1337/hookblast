@@ -11,6 +11,8 @@ export interface GameEvent {
   prepare?(round: State): void;
   /** Judges the tick, after everything has moved. */
   judge(round: State): void;
+  /** Takes over from `judge` once the round is decided, while the last knockout plays out. */
+  epilogue?(round: State): void;
 }
 
 export const EVENTS: Readonly<Record<EventId, GameEvent>> = { dry, volley, playground };

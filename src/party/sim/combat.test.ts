@@ -117,7 +117,7 @@ describe('knockouts', () => {
     // From below and to the side: too far to push, close enough to break.
     round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(900, 640), velocity: vec(0, -1000), age: 0 });
     const events = run(round, 90);
-    expect(only(events, 'break')).toHaveLength(1);
+    expect(only(events, 'break')).toMatchObject([{ by: 0 }]);
     const [splash] = only(events, 'splash');
     expect(splash).toMatchObject({ seat: 1, by: 0 });
     expect(round).toMatchObject({ over: true, winners: [0] });
@@ -215,6 +215,36 @@ describe('floor', () => {
     expect(round.blocks[0].broken).toBe(true);
     run(round, 60, [{ ...idle, move: 1 }]);
     expect(round.blocks[0].broken).toBe(false);
+  });
+});
+
+describe('after the round is decided', () => {
+  it('plays on without changing the result, even if the winner lands in the water', () => {
+    for (const x of [500, 1270]) {
+      const round = room([vec(300, 660), vec(x, 400)], []);
+      round.players[1].velocity.x = 300;
+      round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(700, 200), velocity: vec(0, 0), age: 0 });
+      expect(only(run(round, 1), 'over')).toHaveLength(1);
+      const { winners, score } = structuredClone(round);
+      const places = round.players.map(({ out }) => out);
+      const events = run(round, 60 * 60, [shoot, shoot]);
+      expect(only(events, 'blast').map(({ owner }) => owner)).toEqual([0]);
+      expect(['over', 'splash', 'fire', 'tide'].flatMap(type => events.filter(event => event.type === type))).toEqual([]);
+      expect(round).toMatchObject({ over: true, winners, score });
+      expect(round.players.map(({ out }) => out)).toEqual(places);
+      expect(winners).toEqual([1]);
+      const { position } = round.players[1];
+      expect(position.x).toBeLessThanOrEqual(1266);
+      expect(position.y).toBeLessThanOrEqual(Math.max(0, round.water! - 14) + 1e-6);
+    }
+  });
+
+  it('keeps bodies falling', () => {
+    const round = room([vec(300, 660), vec(500, 100)]);
+    run(round, 1);
+    expect(round.over).toBe(true);
+    run(round, 60);
+    expect(round.players[1].position.y).toBeGreaterThan(500);
   });
 });
 

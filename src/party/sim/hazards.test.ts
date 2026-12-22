@@ -40,7 +40,7 @@ describe('geysers', () => {
     const events: ReturnType<typeof run> = [];
     while (round.geysers[0].phase !== 'erupting') events.push(...run(round, 1));
     expect(only(events, 'geyser').map(({ phase }) => phase)).toEqual(['warning', 'erupting']);
-    expect(only(events, 'break')).toHaveLength(1);
+    expect(only(events, 'break')).toMatchObject([{ by: undefined }]);
     run(round, 8);
     expect(round.players[0].velocity.y).toBeLessThan(-900);
     expect(round.players[1].velocity.y).toBe(0);

@@ -64,6 +64,18 @@ describe('Sky Volley', () => {
     expect(behind).toMatchObject({ over: true, winners: [0, 1] });
   });
 
+  it('lets the ball bounce on after the last point, without scoring again', () => {
+    const round = rally();
+    round.score = [2, 0];
+    round.ball!.position = vec(1000, 400);
+    round.ball!.velocity = vec(0, 500);
+    while (!round.over) step(round, []);
+    const events = run(round, 300, [shoot]);
+    expect(only(events, 'ball-bounce').length).toBeGreaterThan(1);
+    expect(events.filter(({ type }) => ['point', 'over', 'serve', 'touch'].includes(type))).toEqual([]);
+    expect(round).toMatchObject({ score: [3, 0], winners: [0, 1] });
+  });
+
   it('is a draw when overtime runs out level', () => {
     const round = rally();
     round.clock = 0;

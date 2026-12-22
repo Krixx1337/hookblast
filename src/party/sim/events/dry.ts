@@ -4,6 +4,7 @@ import { creditFor, forgetInfluences } from '../combat';
 import { detach } from '../hooks';
 import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
+import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, SIDE_MARGIN, TICK_RATE } from '../tuning';
 import type { GameEvent } from '.';
 
@@ -36,6 +37,10 @@ export const dry: GameEvent = {
     round.winners = (left.length ? left : fallen).map(({ seat }) => seat);
     emit(round, { type: 'over' });
   },
+  epilogue(round) {
+    rise(round);
+    for (const winner of alive(round)) float(round, winner);
+  },
 };
 
 export function tideStart(round: State): number {
@@ -44,9 +49,23 @@ export function tideStart(round: State): number {
 
 function rise(round: State): void {
   const since = round.tick - tideStart(round);
-  if (since === -TIDE_WARNING) emit(round, { type: 'tide', phase: 'warning' });
-  if (since === 0) emit(round, { type: 'tide', phase: 'rising' });
-  if (since > 0) round.water! -= (TIDE.speed + TIDE.acceleration * since * DT) * DT;
+  if (!round.over && since === -TIDE_WARNING) emit(round, { type: 'tide', phase: 'warning' });
+  if (!round.over && since === 0) emit(round, { type: 'tide', phase: 'rising' });
+  if (since > 0) round.water = Math.max(0, round.water! - (TIDE.speed + TIDE.acceleration * since * DT) * DT);
+}
+
+/** The winner has won: the water and the sides hold them from here on. */
+function float(round: State, winner: Body): void {
+  const { position, velocity } = winner;
+  const x = clamp(position.x, BODY_RADIUS, 1280 - BODY_RADIUS);
+  if (x !== position.x) velocity.x = 0;
+  position.x = x;
+  const surface = Math.max(0, round.water! - BODY_RADIUS);
+  if (position.y > surface) {
+    position.y = surface;
+    velocity.y = Math.min(velocity.y, velocity.y * -0.35);
+  }
+  free(terrainOf(round), winner);
 }
 
 export function isOut(round: State, { position: { x, y } }: Body): boolean {

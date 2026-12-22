@@ -51,6 +51,12 @@ it.each(ARENAS)('survives button mashing on $id, and ends', ({ id, event }) => {
         throw new Error(`${id}, seed ${seed}, tick ${round.tick}: ${error}`);
       }
     }
+    const { winners, score } = structuredClone(round);
+    for (let i = 0; round.over && i < 240; i++) {
+      step(round, mashers.map(mash => mash()));
+      check(round);
+    }
+    expect(round).toMatchObject({ winners, score });
     expect(round.over).toBe(event !== 'playground');
     expect(round.players.every(({ position }) => position.x > -120 && position.x < 1400 && position.y >= 0)).toBe(true);
   }

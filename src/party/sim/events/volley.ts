@@ -22,6 +22,10 @@ export const volley: GameEvent = {
   prepare(round) {
     round.rally.starts = round.players.map(({ position }) => ({ ...position }));
   },
+  epilogue(round) {
+    keepSides(round);
+    playBall(round);
+  },
   judge(round) {
     keepSides(round);
     if (round.tick <= round.startsAt) return;
@@ -78,7 +82,7 @@ function playBall(round: State): void {
   const wall = court.castSegment(path.start, path.end);
   let first = wall?.fraction ?? Infinity;
   let receiver: Body | undefined;
-  for (const player of round.players) {
+  for (const player of round.over ? [] : round.players) {
     const contact = movingCircleContact(path, { start: rally.starts[player.seat], end: player.position }, r + BODY_RADIUS);
     if (contact !== undefined && contact < first) [first, receiver] = [contact, player];
   }
@@ -90,13 +94,14 @@ function playBall(round: State): void {
   if (receiver) bump(round, receiver, fraction);
   else if (wall) {
     const floor = round.blocks[0];
-    if (ball.position.y >= floor.y - r - 0.01) return land(round);
+    if (!round.over && ball.position.y >= floor.y - r - 0.01) return land(round);
     const power = Math.abs(dot(wall.normal, ball.velocity));
     ball.position = add(ball.position, scale(wall.normal, 0.01));
     ball.velocity = sub(ball.velocity, scale(wall.normal, 1.8 * dot(wall.normal, ball.velocity)));
     if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
   }
 
+  if (round.over) return;
   // A ball resting on the net would stop the game.
   if (distance(rally.stillAt, ball.position) > r) {
     rally.stillAt = { ...ball.position };
@@ -143,7 +148,7 @@ function touch(round: State, seat: number, smash: boolean): void {
 /** Hook the ball on your own side to yank it back towards you: the last-second save. */
 export function tugBall(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
-  if (!ball || round.tick < ball.servedAt) return;
+  if (!ball || round.over || round.tick < ball.servedAt) return;
   for (const { player, from, to } of sweeps) {
     if ((ball.position.x - 640) * forward(teamOf(player.seat)) > 0) continue;
     const still = { start: ball.position, end: ball.position };
@@ -159,7 +164,7 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
 /** A blast takes over the ball's flight: it goes where the blast sends it. */
 export function smashBall(round: State, center: Vec2, owner: number): void {
   const { ball } = round;
-  if (!ball || round.tick < ball.servedAt) return;
+  if (!ball || round.over || round.tick < ball.servedAt) return;
   const offset = sub(ball.position, center);
   const strength = blastFalloff(length(offset) - ball.radius / 2);
   if (!strength) return;
@@ -171,7 +176,11 @@ export function smashBall(round: State, center: Vec2, owner: number): void {
 }
 
 function land(round: State): void {
-  const position = { ...round.ball!.position };
+  const { ball } = round;
+  const position = { ...ball!.position };
+  // It bounces on after the last point.
+  ball!.position.y -= 0.01;
+  ball!.velocity.y *= -0.7;
   const loser: Team = position.x < 640 ? 0 : 1;
   const team: Team = loser ? 0 : 1;
   const { last } = round.rally;
