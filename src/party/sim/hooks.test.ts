@@ -1,8 +1,10 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block, deck } from './arenas/arena';
-import { FLOOR, idle, only, room, run } from './fixtures';
-import { FLING_GAIN, HOLD_TICKS, HOOK_IMMUNITY_TICKS } from './tuning';
+import { createRound } from '.';
+import { FLOOR, idle, only, room, run, setup } from './fixtures';
+import type { State } from './state';
+import { FLING_GAIN, GRAB_GRACE_TICKS, HOLD_TICKS, HOOK_IMMUNITY_TICKS } from './tuning';
 
 const hookRight = { ...idle, hook: true };
 const hookLeft = { ...idle, hook: true, aim: vec(-1, 0) };
@@ -81,6 +83,18 @@ describe('hooking rivals', () => {
       expect(round.players.every(({ holding, heldBy }) => holding === undefined && heldBy === undefined)).toBe(true);
       expect(round.players[0].hook.phase).not.toBe('attached');
     }
+  });
+
+  it('cannot happen in the first second of a round', () => {
+    const round = createRound(setup('dry', 'raft')) as State;
+    run(round, round.startsAt - 1);
+    round.players[0].position = vec(700, 200);
+    round.players[1].position = vec(850, 200);
+    expect(only(run(round, 8, [hookRight]), 'grab')).toHaveLength(0);
+    run(round, GRAB_GRACE_TICKS);
+    round.players[0].position = vec(700, 200);
+    round.players[1].position = vec(850, 200);
+    expect(only(run(round, 8, [hookRight]), 'grab')).toHaveLength(1);
   });
 
   it('does not reach through walls', () => {

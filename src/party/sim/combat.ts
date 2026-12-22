@@ -49,7 +49,7 @@ export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, dire
 }
 
 export function knock(
-  round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, power: number, wobble: number,
+  round: State, victim: Body, by: Seat, weapon: WeaponId | 'body', direction: Vec2, power: number, wobble: number,
 ): void {
   // Straight down stays straight down; anything sideways gets lifted off the floor.
   const lifted = normalizeOrZero({ x: direction.x, y: direction.y - HIT_LIFT * Math.abs(direction.x) });
@@ -88,7 +88,7 @@ export function bowl(round: State, before: readonly Vec2[]): void {
       const direction = normalizeOrZero(offset);
       const approach = dot(sub(before[player.seat], before[other.seat]), direction);
       if (length(offset) > TUNING.characterCollisionSoftRange || approach < BOWL.speed) continue;
-      knock(round, other, thrower, 'grenade', direction, approach * (BOWL.transfer + 0.5 * other.wobble), BOWL.wobble);
+      knock(round, other, thrower, 'body', direction, approach * (BOWL.transfer + 0.5 * other.wobble), BOWL.wobble);
       player.velocity = sub(before[player.seat], scale(direction, approach * 0.7));
       break;
     }

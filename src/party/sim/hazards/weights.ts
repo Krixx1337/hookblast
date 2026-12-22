@@ -5,7 +5,7 @@ import { alive, emit, type State } from '../state';
 import { BODY_RADIUS, DT, TUNING } from '../tuning';
 import type { Block } from '../types';
 
-const GRAVITY = 900;
+const GRAVITY = 1300;
 const MAX_ANGLE = 1.25;
 
 /** Swing every weight, as a velocity for moveBlocks to apply. */

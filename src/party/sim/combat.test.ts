@@ -157,7 +157,7 @@ describe('chain reactions', () => {
     thrown.tumble = 30;
     thrown.influences = [{ by: 0, how: 'hook', strength: 800, tick: round.tick }];
     const [bowled] = only(run(round, 8), 'hit');
-    expect(bowled).toMatchObject({ seat: 2, by: 0 });
+    expect(bowled).toMatchObject({ seat: 2, by: 0, weapon: 'body' });
     expect(bystander.velocity.x).toBeGreaterThan(600);
     expect(thrown.velocity.x).toBeLessThan(500);
     expect(creditFor(round, bystander)?.by).toBe(0);

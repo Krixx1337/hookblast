@@ -16,8 +16,8 @@ export const TILE = 32;
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
-export const GRENADE = { speed: 1050, gravity: 800, radius: 6, life: 120, reload: 48 };
-export const BLAST_RADIUS = 130;
+export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 48 };
+export const BLAST_RADIUS = 150;
 /** Full strength up to this distance from the centre. */
 export const BLAST_CORE = 36;
 /** How long a blast stays on screen. */
@@ -27,18 +27,18 @@ export const SELF_BLAST = 640;
 /** A blast breaks brittle tiles this close to it: a bite three or four wide and two deep. */
 export const BREAK_REACH = 48;
 
-export const SCATTER = { reload: 40, shots: 2, range: 250, halfAngle: 0.42, recoil: 760 };
+export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const VORTEX = {
-  reload: 48, shots: 1, speed: 760, gravity: 260, radius: 6, life: 50,
-  reach: 230, openTicks: 80, pull: 4200,
+  reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
+  reach: 290, openTicks: 80, pull: 4800,
 };
-export const BALLOON = { speed: 980, gravity: 900, radius: 10, life: 240, reload: 80, blast: 95, push: 330 };
+export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 80, blast: 95, push: 330 };
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
-  grenade: { base: 520, gain: 1120, wobble: 0.22 },
-  scatter: { base: 700, gain: 1120, wobble: 0.24 },
-  vortex: { base: 560, gain: 1120, wobble: 0.2 },
+  grenade: { base: 520, gain: 1350, wobble: 0.22 },
+  scatter: { base: 700, gain: 1350, wobble: 0.24 },
+  vortex: { base: 560, gain: 1350, wobble: 0.2 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
@@ -49,6 +49,8 @@ export const HOOK_BREAK = 700;
 export const FLING_GAIN = 0.6;
 export const HOLD_TICKS = 72;
 export const HOOK_IMMUNITY_TICKS = 45;
+/** Nobody can be grabbed this early in a round. */
+export const GRAB_GRACE_TICKS = 60;
 /** A player thrown this fast into somebody else knocks them flying too. */
 export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
 /** Speed a blast or scatter gives to a rival's shot, which then belongs to whoever sent it back. */
