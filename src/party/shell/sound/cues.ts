@@ -1,0 +1,158 @@
+import type { Vec2 } from '@hookblast/physics';
+import { WIDTH, type Round, type RoundEvent, type Seat } from '../../sim/types';
+import type { Sound } from './synth';
+
+/** Recordings in `/audio/`, and how many takes there are. Layered under the synths for weight. */
+export const TAKES = { explosion: 3, 'player-hit': 3 } as const;
+export type Take = keyof typeof TAKES;
+
+export interface Cue {
+  sound: Sound | Take;
+  volume: number;
+  rate: number;
+  /** Where it is heard, −1 to 1. */
+  pan: number;
+  /** When too much happens at once, lower ones go first. */
+  priority: number;
+  /** Starts this many seconds late. */
+  delay: number;
+  /** Fewest seconds between two of these. */
+  gap: number;
+}
+
+export interface Listeners {
+  /** By seat. What happens to people matters more than what happens to bots. */
+  human: readonly boolean[];
+  /** By seat: how high each gummy squeaks. */
+  voice: readonly number[];
+}
+
+const share = (value: number, low: number, high: number): number => Math.max(0, Math.min(1, (value - low) / (high - low)));
+
+type Loose = Partial<Omit<Cue, 'sound'>>;
+
+/** What one event sounds like. */
+export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Listeners): Cue[] {
+  /** 1 with a person involved, less for bots among themselves. */
+  const closeness = (...seats: (Seat | undefined)[]): number => (seats.some((seat) => seat !== undefined && human[seat]) ? 1 : 0.55);
+  const place = (seat: Seat): Vec2 => round.players[seat].position;
+  const cue = (sound: Cue['sound'], volume: number, at: Vec2 | undefined, more: Loose = {}): Cue => ({
+    sound, volume, rate: 1, pan: at ? share(at.x, 0, WIDTH) * 1.3 - 0.65 : 0, priority: 1, delay: 0, gap: 0.04, ...more,
+  });
+  const say = (sound: Sound, seat: Seat, volume: number, more: Loose = {}): Cue =>
+    cue(sound, volume * closeness(seat), place(seat), { rate: voice[seat], priority: 2, ...more });
+
+  switch (event.type) {
+    case 'jump': return [cue(event.air ? 'flip' : 'jump', 0.2 * closeness(event.seat), place(event.seat), { priority: 0, rate: 0.6 + voice[event.seat] * 0.4 })];
+    case 'land': {
+      const force = share(event.speed, 260, 1400);
+      return force > 0 ? [cue('land', (0.1 + 0.3 * force) * closeness(event.seat), place(event.seat), { priority: 0, rate: 1.2 - force * 0.4 })] : [];
+    }
+    case 'fire': {
+      const near = closeness(event.seat);
+      if (event.weapon === 'scatter') return [cue('cannon', 0.75 * near, event.position, { priority: 2 })];
+      if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
+      return round.players[event.seat].out
+        ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]
+        : [cue('pop', 0.42 * near, event.position)];
+    }
+    case 'hook': {
+      const near = closeness(event.seat);
+      if (event.action === 'launch') return [cue('zip', 0.16 * near, event.position, { priority: 0 })];
+      if (event.action === 'attach') return [cue('suction', 0.4 * near, event.position)];
+      return [];
+    }
+    case 'grab': return [
+      cue('squeak', 0.5 * closeness(event.seat, event.victim), place(event.victim), { priority: 2 }),
+      say('yelp', event.victim, 0.34, { delay: 0.06, gap: 0.2 }),
+    ];
+    case 'fling': {
+      const force = share(event.speed, 350, 1500);
+      if (force === 0) return [];
+      return [
+        cue('whistle', (0.14 + 0.24 * force) * closeness(event.seat, event.victim), place(event.victim), { rate: 1.25 - 0.4 * force, priority: 2 }),
+        ...(force > 0.45 ? [say('wail', event.victim, 0.4, { delay: 0.08, gap: 0.6 })] : []),
+      ];
+    }
+    case 'blast': {
+      if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
+      const near = 0.7 + 0.3 * closeness(event.owner);
+      return [
+        cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),
+        cue('explosion', 0.2 * near, event.position, { rate: 1.2, gap: 0.05 }),
+      ];
+    }
+    case 'hit': {
+      const force = share(event.power, 120, 1100);
+      const near = closeness(event.seat, event.by);
+      if (event.weapon === 'balloon') return [cue('bonk', 0.3 * near, place(event.seat), { rate: 1.3 })];
+      return [
+        cue(force > 0.5 ? 'slap' : 'bonk', (0.25 + 0.5 * force) * near, place(event.seat), { rate: 1.25 - 0.45 * force, priority: 2 + force }),
+        ...(force > 0.5 ? [cue('player-hit', 0.24 * near, place(event.seat), { rate: 0.9 })] : []),
+        ...(event.by !== event.seat && force > 0.25 ? [say(force > 0.75 ? 'wail' : 'yelp', event.seat, 0.3 + 0.2 * force, { delay: 0.05, gap: 0.35 })] : []),
+      ];
+    }
+    case 'break': {
+      const weight = share(event.blocks.length, 0, 8);
+      return [cue('crunch', 0.25 + 0.3 * weight, event.position, { rate: 1.15 - 0.35 * weight, gap: 0.05 })];
+    }
+    case 'bounce': {
+      const force = share(event.strength, 100, 1200);
+      return [cue('boing', 0.22 + 0.3 * force, event.position, { rate: 1.25 - 0.35 * force, gap: 0.07 })];
+    }
+    case 'geyser': {
+      const geyser = round.geysers.find(({ id }) => id === event.id);
+      const at = geyser && { x: geyser.x, y: geyser.y };
+      return [event.phase === 'warning' ? cue('gurgle', 0.36, at, { priority: 2 }) : cue('whoosh', 0.62, at, { priority: 2 })];
+    }
+    case 'vortex': return [event.action === 'open'
+      ? cue('swirl', 0.55, event.position, { priority: 3 })
+      : cue('gulp', 0.85, event.position, { priority: 3 })];
+    case 'crate': {
+      if (event.action === 'drop') return [cue('jingle', 0.34, event.position, { priority: 2 })];
+      if (event.action === 'land') return [cue('thud', 0.4, event.position)];
+      return [cue('plop', 0.35, event.position)];
+    }
+    case 'pickup': return [cue('treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
+    case 'splash': {
+      const { seat, by } = event;
+      return [
+        cue('splash', 0.55 + 0.35 * closeness(seat, by), event.position, { priority: 4, gap: 0 }),
+        ...(by !== undefined && by !== seat ? [say('giggle', by, 0.5, { delay: 0.3, priority: 3 })] : []),
+        say('quack', seat, 0.4, { delay: 0.65, priority: 3, rate: 0.7 + voice[seat] * 0.3 }),
+      ];
+    }
+    case 'save': return [
+      cue('save', 0.34 * closeness(event.seat), place(event.seat), { priority: 2 }),
+      say('phew', event.seat, 0.4, { delay: 0.12 }),
+    ];
+    case 'tide': return [event.phase === 'warning' ? cue('horn', 0.5, undefined, { priority: 4 }) : cue('gurgle', 0.6, undefined, { priority: 3, rate: 0.7 })];
+    case 'touch': {
+      const force = share(event.power, 200, 1200);
+      return event.smash
+        ? [cue('smash', 0.75, event.position, { priority: 3, rate: 1.1 - force * 0.2 })]
+        : [cue('bop', 0.35 + 0.25 * force, event.position, { priority: 2, rate: 1.1 - force * 0.15 })];
+    }
+    case 'ball-bounce': return [cue('bop', 0.14 + 0.3 * share(event.power, 80, 900), event.position, { rate: 0.85, gap: 0.06 })];
+    case 'serve': return [cue('referee', 0.17, undefined, { priority: 2 })];
+    case 'point': return [
+      cue('referee', 0.2, undefined, { priority: 4, rate: 0.9 }),
+      cue('thud', 0.6, event.position, { priority: 4 }),
+      cue('point', 0.42, event.position, { delay: 0.1, priority: 4 }),
+      cue('cheer', 0.3, undefined, { delay: 0.05, priority: 3 }),
+    ];
+    case 'over': return [cue('cheer', 0.55, undefined, { delay: 0.1, priority: 5 })];
+  }
+}
+
+export interface Playing { priority: number; volume: number }
+
+/** Which sound makes room for a new one: the least important, then the quietest. None if all matter more. */
+export function makeRoom<T extends Playing>(playing: readonly T[], priority: number): T | undefined {
+  let least: T | undefined;
+  for (const voice of playing) {
+    if (voice.priority > priority) continue;
+    if (!least || voice.priority < least.priority || (voice.priority === least.priority && voice.volume < least.volume)) least = voice;
+  }
+  return least;
+}
