@@ -23,17 +23,19 @@ All numbers are starting guesses, kept together in one tuning file.
 - Pull can build speed to 900. Above that it **turns** you and keeps your speed. Loss while hooked is at most about 50% per second while faster than 600; below 600 it brakes normally so you can hang.
 - Never drifts further than the range: outward speed becomes sideways speed.
 - Pull on a body splits by mass. The player gets `m/(1+m)`, the body `1/(1+m)`. Terrain counts as infinite mass.
-- A light body (mass < 1.5) reaching the player is caught and held. Releasing the hook throws it at player velocity + 900 along aim, with slight recoil on the player.
+- A light body (mass < 1.5) reaching the player is caught and held. Releasing the hook throws it at player velocity + 900 along aim, and never slower than 900 along the aim, with slight recoil on the player.
 - Controller only (`aimAssist`): a launch bends up to 10 degrees to a visible body in range, or to terrain if the straight ray would miss.
 
 ### Blasts
-- Two charges, minimum 0.18 s between shots. +1 per 0.5 s on the ground, +1 on hook attach (at most once per 0.35 s), +1 per slam kill.
+- Two charges, minimum 0.18 s between shots. +1 per 0.5 s on the ground (paused above 600), +1 on hook attach (at most once per 0.35 s, and only to an anchor about 150 px away or more), +1 per slam kill.
 - Shell speed 1000 plus the player's speed along the aim (only if positive). Gravity 1400, explodes on contact, 2 s fuse.
 - Radius 135 (full force inside 48). Self impulse 768. Bodies take 900 / mass and only about 30 damage. **Grenades launch, collisions kill.**
-- Holding fire backwards while running must not be a good way to travel: under 900 px/s on average.
+- Firing backwards while running must not be a good way to travel: under 900 px/s on average, or about 1000 with hook taps added.
 
 ### Slam
-- Damage = `(closing speed - 600) / 5` at a closing speed of 800 or more, otherwise a harmless bump. A plain jump must never kill.
+- Damage = `(closing speed - 600) / 5`, otherwise a harmless bump. The player's slams start at 850, body hits at 800. Neither a jump nor a double jump may kill.
+- Closing speed between bodies is the full relative speed, so grazes count on purpose: at these speeds generous hits feel fair. Terrain uses straight-on speed.
+- A slam that hurts but doesn't kill stuns a bruiser.
 - `slamming` is true at player speed 850 or more. Touching a drone then always kills it.
 - A kill keeps 92% of the player's speed. A hit that doesn't kill bounces the player at 70%.
 - The same law applies body vs body and body vs terrain. Bodies the player threw or blasted stay `owned` for 1.5 s and their kills count.
@@ -45,10 +47,11 @@ All numbers are starting guesses, kept together in one tuning file.
 | Bruiser | 3 | 150 | Walks; 0.7 s windup, then a straight charge that knocks the player away. Stunned after hitting a wall |
 | Crate | 0.3 | 40 | Inert ammo |
 
-Keep about 6 drones, 2 bruisers and 8 crates alive. Respawn after about 2 s, away from the player.
+Keep about 6 drones, 2 bruisers and 8 crates alive. Respawn after about 2 s, away from the player. A drone and a crate are always visible from the start; bruisers never start or respawn near it.
 
 ### Failing
-No health and no death screen. Falling out respawns in 0.4 s. A bruiser hit, a fall or 0.4 s standing on the ground breaks the chain.
+No health and no death screen. Falling out respawns in 0.4 s. A bruiser hit, a fall or 0.4 s standing on the ground breaks the chain. So does hanging almost still on the hook for 1.5 s.
+Bruisers ignore the player until their first input. After a hit there are about 2.5 s of protection.
 Restart is instant (R, or Start on a controller) and builds a new world.
 
 ## Feel
