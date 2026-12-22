@@ -36,13 +36,40 @@ export class MenuNav {
   }
 
   /** Attaches navigation to a newly rendered screen container. */
-  mount(root: HTMLElement | undefined, onBack?: () => void, focusSelector?: string): void {
+  mount(
+    root: HTMLElement | undefined,
+    onBack?: () => void,
+    focusSelector?: string,
+    pads?: Iterable<ConnectedPad | null>,
+  ): void {
     this.root = root;
     this.active = root !== undefined;
     this.backHandler = onBack;
     this.focused = undefined;
     this.capture = undefined;
     if (!root) return;
+
+    if (pads) {
+      this.padDown.clear();
+      this.stickDir = { x: 0, y: 0 };
+      for (const pad of pads) {
+        if (!pad?.connected || pad.mapping !== 'standard') continue;
+        pad.buttons.forEach((b, i) => {
+          if (b.pressed || b.value > 0.4) this.padDown.add(i);
+        });
+        const ax = pad.axes[0] ?? 0;
+        const ay = pad.axes[1] ?? 0;
+        let dx = ax > STICK_THRESHOLD ? 1 : ax < -STICK_THRESHOLD ? -1 : 0;
+        let dy = ay > STICK_THRESHOLD ? 1 : ay < -STICK_THRESHOLD ? -1 : 0;
+        if (pad.buttons[14]?.pressed) dx = -1;
+        if (pad.buttons[15]?.pressed) dx = 1;
+        if (pad.buttons[12]?.pressed) dy = -1;
+        if (pad.buttons[13]?.pressed) dy = 1;
+        this.stickDir = { x: dx, y: dy };
+        this.stickRepeatAt = Infinity;
+        break;
+      }
+    }
 
     const items = this.items();
     for (const item of items) {
@@ -213,20 +240,20 @@ export class MenuNav {
       case 'Enter':
       case 'Space':
         event.preventDefault();
-        this.confirm();
+        if (!event.repeat) this.confirm();
         break;
       case 'Escape':
       case 'Backspace':
         event.preventDefault();
-        this.back();
+        if (!event.repeat) this.back();
         break;
       case 'KeyQ':
         event.preventDefault();
-        this.triggerTab(-1);
+        if (!event.repeat) this.triggerTab(-1);
         break;
       case 'KeyE':
         event.preventDefault();
-        this.triggerTab(1);
+        if (!event.repeat) this.triggerTab(1);
         break;
       case 'Tab':
         event.preventDefault();

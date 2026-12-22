@@ -506,7 +506,20 @@ export function renderControls(ctx: ScreenContext, actions: ScreenActions): HTML
   return el;
 }
 
-export function renderPause(ctx: ScreenContext, actions: ScreenActions): HTMLElement {
+export const INPUT_LOCK_SECONDS = 0.45;
+export const PAUSE_LOCK_SECONDS = 0.25;
+
+export interface ScreenHandle {
+  element: HTMLElement;
+  /** Call every frame with dt in seconds to advance timers and animations. */
+  tick(dt: number): void;
+  /** Returns true if menu input should be ignored or consumed. */
+  interceptInput(): boolean;
+}
+
+export type DraftScreenHandle = ScreenHandle;
+
+export function renderPause(ctx: ScreenContext, actions: ScreenActions, skipLock = false): ScreenHandle {
   const el = document.createElement('section');
   el.className = 'hb-screen hb-overlay';
   const run = ctx.run;
@@ -528,20 +541,27 @@ export function renderPause(ctx: ScreenContext, actions: ScreenActions): HTMLEle
     </div>
   `;
 
-  el.querySelector('[data-act="resume"]')?.addEventListener('click', () => actions.resumeRun());
-  el.querySelector('[data-act="restart"]')?.addEventListener('click', () => actions.restartRun());
-  el.querySelector('[data-act="settings"]')?.addEventListener('click', () => actions.goto('settings'));
-  el.querySelector('[data-act="controls"]')?.addEventListener('click', () => actions.goto('controls'));
-  el.querySelector('[data-act="quit"]')?.addEventListener('click', () => actions.quitToTitle());
-  return el;
-}
+  let elapsed = skipLock ? PAUSE_LOCK_SECONDS : 0;
+  const guardAction = (fn: () => void) => {
+    if (elapsed < PAUSE_LOCK_SECONDS) return;
+    fn();
+  };
 
-export interface DraftScreenHandle {
-  element: HTMLElement;
-  /** Call every frame with dt in seconds to drive the count-up animation. */
-  tick(dt: number): void;
-  /** Returns true if input should be ignored or consumed to finish count-up. */
-  interceptInput(): boolean;
+  el.querySelector('[data-act="resume"]')?.addEventListener('click', () => guardAction(() => actions.resumeRun()));
+  el.querySelector('[data-act="restart"]')?.addEventListener('click', () => guardAction(() => actions.restartRun()));
+  el.querySelector('[data-act="settings"]')?.addEventListener('click', () => guardAction(() => actions.goto('settings')));
+  el.querySelector('[data-act="controls"]')?.addEventListener('click', () => guardAction(() => actions.goto('controls')));
+  el.querySelector('[data-act="quit"]')?.addEventListener('click', () => guardAction(() => actions.quitToTitle()));
+
+  return {
+    element: el,
+    tick(dt: number) {
+      elapsed += dt;
+    },
+    interceptInput(): boolean {
+      return elapsed < PAUSE_LOCK_SECONDS;
+    },
+  };
 }
 
 export function renderDraft(ctx: ScreenContext, actions: ScreenActions, skipCountUp = false): DraftScreenHandle {
@@ -650,7 +670,7 @@ export function renderDraft(ctx: ScreenContext, actions: ScreenActions, skipCoun
 
   const guardAction = (fn: () => void) => {
     // Ignore input for 0.45s, one press ends count-up, next picks.
-    if (elapsed < 0.45) return;
+    if (elapsed < INPUT_LOCK_SECONDS) return;
     if (!finished) {
       finishCountUp(true);
       return;
@@ -682,7 +702,7 @@ export function renderDraft(ctx: ScreenContext, actions: ScreenActions, skipCoun
       if (t >= 1) finishCountUp(true);
     },
     interceptInput(): boolean {
-      if (elapsed < 0.45) return true;
+      if (elapsed < INPUT_LOCK_SECONDS) return true;
       if (!finished) {
         finishCountUp(true);
         return true;
@@ -692,7 +712,7 @@ export function renderDraft(ctx: ScreenContext, actions: ScreenActions, skipCoun
   };
 }
 
-export function renderResults(ctx: ScreenContext, actions: ScreenActions): HTMLElement {
+export function renderResults(ctx: ScreenContext, actions: ScreenActions, skipLock = false): ScreenHandle {
   const el = document.createElement('section');
   el.className = 'hb-screen hb-panel-screen';
   const run = ctx.run!;
@@ -764,8 +784,14 @@ export function renderResults(ctx: ScreenContext, actions: ScreenActions): HTMLE
     </div>
   `;
 
+  let elapsed = skipLock ? INPUT_LOCK_SECONDS : 0;
+  const guardAction = (fn: () => void) => {
+    if (elapsed < INPUT_LOCK_SECONDS) return;
+    fn();
+  };
+
   const shareBtn = el.querySelector<HTMLButtonElement>('[data-act="share"]');
-  shareBtn?.addEventListener('click', () => {
+  shareBtn?.addEventListener('click', () => guardAction(() => {
     const text = shareText(run, ctx.dailyDateKey ?? dateKey(new Date()));
     void navigator.clipboard?.writeText(text).then(() => {
       shareBtn.textContent = 'COPIED!';
@@ -773,8 +799,17 @@ export function renderResults(ctx: ScreenContext, actions: ScreenActions): HTMLE
     }).catch(() => {
       shareBtn.textContent = 'COPY FAILED';
     });
-  });
-  el.querySelector('[data-act="again"]')?.addEventListener('click', () => actions.restartRun());
-  el.querySelector('[data-act="title"]')?.addEventListener('click', () => actions.quitToTitle());
-  return el;
+  }));
+  el.querySelector('[data-act="again"]')?.addEventListener('click', () => guardAction(() => actions.restartRun()));
+  el.querySelector('[data-act="title"]')?.addEventListener('click', () => guardAction(() => actions.quitToTitle()));
+
+  return {
+    element: el,
+    tick(dt: number) {
+      elapsed += dt;
+    },
+    interceptInput(): boolean {
+      return elapsed < INPUT_LOCK_SECONDS;
+    },
+  };
 }

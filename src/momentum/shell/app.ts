@@ -15,7 +15,7 @@ import { MenuNav } from './nav';
 import {
   renderCollection, renderControls, renderDraft, renderPause, renderResults, renderSettings,
   renderSetup, renderTitle,
-  type CollectionTab, type ControlsTab, type DraftScreenHandle, type ScreenActions, type ScreenContext, type ScreenId,
+  type CollectionTab, type ControlsTab, type ScreenActions, type ScreenContext, type ScreenHandle, type ScreenId,
 } from './screens';
 import { parseSettings, type Settings } from './settings';
 import { SafeStore } from './storage';
@@ -67,7 +67,7 @@ export class App {
   private recorded?: RecordedRun;
   private runRecorded = false;
   private outroLeft = 0;
-  private draftHandle?: DraftScreenHandle;
+  private screenHandle?: ScreenHandle;
   private lastFrameTime?: number;
   private escapeMusicStarted = false;
 
@@ -93,7 +93,7 @@ export class App {
       onClick: () => this.audio.playUi('click'),
       onBack: () => this.audio.playUi('back'),
       onUnlockAudio: () => this.audio.unlock(),
-      onIntercept: () => this.screen === 'draft' && Boolean(this.draftHandle?.interceptInput()),
+      onIntercept: () => Boolean(this.screenHandle?.interceptInput()),
       onPadStyle: (style) => { this.padStyle = style; },
     });
 
@@ -279,8 +279,9 @@ export class App {
   }
 
   private showScreen(screen: ScreenId, focusSelector?: string, skipDraftCountUp = false): void {
+    const prevScreen = this.screen;
     this.screen = screen;
-    this.draftHandle = undefined;
+    this.screenHandle = undefined;
     this.uiRoot.innerHTML = '';
     const playing = screen === 'playing';
     this.host.classList.toggle('is-playing', playing);
@@ -317,7 +318,8 @@ export class App {
         onBack = () => this.showScreen(this.backTarget);
         break;
       case 'paused':
-        el = renderPause(ctx, this.actions);
+        this.screenHandle = renderPause(ctx, this.actions, prevScreen !== 'playing');
+        el = this.screenHandle.element;
         onBack = () => this.resume();
         break;
       case 'draft':
@@ -325,8 +327,8 @@ export class App {
           this.showScreen('title');
           return;
         }
-        this.draftHandle = renderDraft(ctx, this.actions, skipDraftCountUp);
-        el = this.draftHandle.element;
+        this.screenHandle = renderDraft(ctx, this.actions, skipDraftCountUp);
+        el = this.screenHandle.element;
         this.audio.playMusic(SONGS.draft, 0.12);
         break;
       case 'results':
@@ -334,14 +336,15 @@ export class App {
           this.showScreen('title');
           return;
         }
-        el = renderResults(ctx, this.actions);
+        this.screenHandle = renderResults(ctx, this.actions);
+        el = this.screenHandle.element;
         this.audio.playMusic(SONGS.menu, 0.25);
         break;
     }
 
     if (el) {
       this.uiRoot.appendChild(el);
-      this.nav.mount(el, onBack, focusSelector);
+      this.nav.mount(el, onBack, focusSelector, readPads());
     }
   }
 
@@ -483,7 +486,7 @@ export class App {
 
     if (this.screen !== 'playing') {
       this.nav.pollPads(pads, now);
-      if (this.screen === 'draft') this.draftHandle?.tick(dt);
+      this.screenHandle?.tick(dt);
 
       if (this.run && (this.screen === 'paused' || this.screen === 'settings' || this.screen === 'controls' || this.screen === 'draft' || this.screen === 'results')) {
         this.renderer.render(this.run.world, this.hub.active, 1, 0);
