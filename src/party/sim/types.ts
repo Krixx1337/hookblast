@@ -137,7 +137,8 @@ export type RoundEvent =
   | { type: 'blast'; position: Vec2; radius: number; weapon: WeaponId | 'balloon'; owner: Seat }
   /** `by` equals `seat` when blasting yourself. `power` is the speed added. */
   | { type: 'hit'; seat: Seat; by: Seat; power: number; wobble: number; weapon: WeaponId | 'balloon' }
-  | { type: 'break'; blocks: readonly number[]; position: Vec2 }
+  /** `by` is whoever's shot broke them; nobody for a geyser. */
+  | { type: 'break'; blocks: readonly number[]; position: Vec2; by?: Seat }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
   | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }
@@ -177,6 +178,7 @@ export interface Round {
   clock?: number;
   /** Everything from the last step. Replaced every step. */
   events: RoundEvent[];
+  /** The result is final. Stepping on keeps the world moving for the last knockout, but changes no result. */
   over: boolean;
   /** Seats that win the round. Several on a tie or a volley win; empty in a drawn volley. */
   winners: Seat[];
