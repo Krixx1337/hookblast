@@ -1,10 +1,17 @@
+import { existsSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
+
+const input = [
+  'index.html',
+  'classic.html',
+  ...(existsSync('gallery.html') ? ['gallery.html'] : []),
+];
 
 export default defineConfig({
   plugins: [tailwindcss()],
   build: {
-    rollupOptions: { input: ['index.html', 'room.html'] },
+    rollupOptions: { input },
   },
   server: {
     proxy: {

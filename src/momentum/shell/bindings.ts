@@ -32,7 +32,8 @@ export const DEFAULT_PAD: PadBindings = {
 const FIXED_KEYS = new Set(['Escape', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight']);
 export const PAUSE_BUTTON = 9;
 
-export const canBindKey = (code: string): boolean => /^(Mouse[0-4]|[A-Z][A-Za-z0-9]+)$/.test(code) && !FIXED_KEYS.has(code);
+export const canBindKey = (code: string): boolean =>
+  (/^Mouse/.test(code) ? /^Mouse[0-4]$/.test(code) : /^[A-Z][A-Za-z0-9]+$/.test(code)) && !FIXED_KEYS.has(code);
 export const canBindButton = (button: number): boolean => Number.isInteger(button) && button >= 0 && button <= 15 && button !== PAUSE_BUTTON;
 
 /** Gives `action` this one input. Whoever had it gets the old one in exchange, so nothing ends up unbound. */
