@@ -3,7 +3,7 @@ import { MenuNav } from '../../momentum/shell/nav';
 import { SafeStore } from '../../momentum/shell/storage';
 import { createPartyRenderer, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
-import type { ArenaId, EventId, Round } from '../sim/types';
+import type { ArenaId, EventId, Input, Round } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
@@ -75,6 +75,7 @@ export class App {
   private finished = { before: [] as number[], gained: [] as number[] };
   private podium = '';
   private skipHeld = 0;
+  private skipReady = false;
   private alpha = 0;
 
   private screen?: Screen;
@@ -82,9 +83,11 @@ export class App {
   /** Seconds until the open screen listens. */
   private deaf = 0;
   private waiting?: string;
-  private lost?: { human: number; text: string };
+  private lost?: string;
   private device: Prompts = 'keyboard';
   private lastStyle: PadStyle = 'xbox';
+  /** A menu closed since the last frame. The press that closed it is not for the game. */
+  private justClosed = false;
   private previous = performance.now();
   /** Dev only: what the next round should be. */
   private forced?: Partial<Fixture>;
@@ -101,9 +104,10 @@ export class App {
       onUnlockAudio: () => this.audio.unlock(),
     });
     this.inputs = new PlayerInputs({
-      canvas, settings: () => this.settings, playing: () => this.playing,
-      onPause: () => this.pause(), onLost: (human) => this.loseController(human),
+      canvas, settings: () => this.settings, playing: () => this.playing && !this.justClosed,
+      onPause: () => this.pause(), onLost: () => this.loseController(),
     });
+    canvas.addEventListener('webglcontextlost', () => this.pauseMatch());
     this.applySettings();
     this.playAlone();
     this.listen();
@@ -120,6 +124,7 @@ export class App {
     requestAnimationFrame(this.frame);
     const seconds = Math.min(0.1, Math.max(0, (now - this.previous) / 1000));
     this.previous = now;
+    this.justClosed = false;
     this.pollPads(now / 1000);
     const paused = this.screen !== undefined && this.phase !== 'demo' && this.phase !== 'over';
     if (!paused) this.advance(seconds);
@@ -143,6 +148,8 @@ export class App {
         break;
       case 'play': this.play(seconds); break;
       case 'finale':
+        // The result is in, but the last knockout still has to land.
+        this.runEpilogue(seconds);
         if (this.timer <= 0) this.showResult();
         break;
       case 'result':
@@ -159,13 +166,25 @@ export class App {
     });
   }
 
+  private runEpilogue(seconds: number): void {
+    this.alpha = this.clock.advance(seconds, this.renderer.timeScale(), () => {
+      step(this.round, this.readInputs());
+      this.renderer.observe(this.round);
+      this.hear();
+      return true;
+    });
+  }
+
   private play(seconds: number): void {
     if (this.inputs.poll()) {
       this.pause();
       return;
     }
     const waiting = this.everyoneIsOut();
-    this.skipHeld = waiting && this.inputs.holdingJump() ? this.skipHeld + seconds : 0;
+    const holding = this.inputs.holdingJump();
+    // Jump may still be down from the fall itself. Only a new press asks to skip.
+    this.skipReady = waiting && (this.skipReady || !holding);
+    this.skipHeld = this.skipReady && holding ? this.skipHeld + seconds : 0;
     const skip = Math.min(1, this.skipHeld / HOLD_TO_SKIP);
     this.runSteps(seconds, () => this.stepGame(), skip === 1 ? SKIP_SPEED : 1);
     this.hud.update(this.round, this.hints.current, waiting ? skip : undefined);
@@ -176,15 +195,27 @@ export class App {
   private stepGame(): void {
     const { round } = this;
     const { cast, fixture, tally } = this.game!;
-    step(round, round.players.map(({ position, seat }) => {
-      const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.read(human, position);
-    }));
+    step(round, this.readInputs());
     this.renderer.observe(round);
     this.hud.watch(round, cast);
     tally.watch(round, fixture.seats);
     this.excitement.watch(round);
     this.hints.watch(round, this.peopleSeats());
+    this.hear();
+  }
+
+  private readInputs(): (Input | undefined)[] {
+    const { cast, fixture } = this.game!;
+    return this.round.players.map(({ position, seat }) => {
+      const human = cast[fixture.seats[seat]]?.human;
+      return human === undefined ? undefined : this.inputs.read(human, position);
+    });
+  }
+
+  /** What the last step sounds and feels like. */
+  private hear(): void {
+    const { round } = this;
+    const { cast, fixture } = this.game!;
     const people = round.players.map(({ seat }) => cast[fixture.seats[seat]]?.human);
     this.audio.hear(round, {
       human: people.map((human) => human !== undefined),
@@ -247,7 +278,8 @@ export class App {
     const seated = seats.map((id) => cast[id]);
     const dummy = (contender: Contender): Contender => ({ look: { ...contender.look, name: 'Dummy' }, driver: { kind: 'human' } });
     const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummy(contender) : contender)) : seated;
-    this.closeScreen();
+    // Someone may have paused while the wave rolled in.
+    if (this.screen !== 'pause') this.closeScreen();
     this.begin(createRound({
       event, arena, seed, difficulty: this.profile.difficulty,
       drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
@@ -287,6 +319,8 @@ export class App {
     this.phase = 'play';
     this.clock.reset();
     this.inputs.reset();
+    // Unplugged before the match, or between rounds.
+    if (this.inputs.missing().length > 0) this.loseController();
   }
 
   private finishRound(): void {
@@ -392,14 +426,15 @@ export class App {
       case 'gummy': return screens.gummyPicker(this.humans[0].gummy);
       case 'couch': return screens.couch(this.couch.humans, connectedPads().length);
       case 'settings': return screens.settingsScreen(settings, this.padStyle, castOf(this.humans), this.waiting);
-      case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost?.text);
+      case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost);
       case 'podium': return this.podium;
       default: return '';
     }
   }
 
   private back(): void {
-    if (this.screen === 'title') return;
+    if (this.screen === 'title' || this.tide.rolling) return;
+    this.waiting = undefined;
     if (this.screen === 'pause') {
       this.resume();
       return;
@@ -424,6 +459,11 @@ export class App {
     this.open('title');
   }
 
+  /** Something interrupted the match, between rounds included. */
+  private pauseMatch(): void {
+    if (this.game && this.phase !== 'over') this.pause();
+  }
+
   private pause(): void {
     if (this.screen) return;
     this.audio.ui('back');
@@ -432,16 +472,20 @@ export class App {
 
   private resume(): void {
     this.closeScreen();
+    this.justClosed = true;
     this.clock.reset();
     if (this.phase === 'play') this.inputs.reset();
   }
 
-  private loseController(human: number): void {
-    this.lost = {
-      human, text: this.humans.length === 1 ? 'Plug it back in, or carry on with keyboard and mouse.'
-        : `P${human + 1}: plug it back in, or press a button on a spare one.`,
-    };
+  private loseController(): void {
+    if (!this.game || this.phase === 'over' || (this.screen && this.screen !== 'pause')) return;
+    this.lost = this.humans.length === 1 ? 'Plug it back in, or carry on with keyboard and mouse.' : this.missingText();
     this.open('pause');
+  }
+
+  private missingText(): string | undefined {
+    const missing = this.inputs.missing().map((human) => `P${human + 1}`);
+    return missing.length ? `${missing.join(' and ')}: plug it back in, or press a button on a spare one.` : undefined;
   }
 
   /** What a button's `data-do` means. */
@@ -509,11 +553,13 @@ export class App {
 
   private pressCouch(device: Human['device'], press: Parameters<Couch['press']>[1] | 'start'): void {
     if (press === 'start') {
-      this.couch.press(device, 'join', this.profile.gummies);
+      if (this.couch.humans.length === 0) this.couch.press(device, 'join', this.profile.gummies);
       this.leaveCouch();
       return;
     }
     if (press === 'leave' && !this.couch.press(device, 'leave')) {
+      // A controller that never joined can't throw everyone else out.
+      if (typeof device === 'object' && this.couch.humans.length > 0) return;
       this.audio.ui('back');
       this.back();
       return;
@@ -594,6 +640,7 @@ export class App {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code === 'KeyM' && !this.waiting && !Object.values(this.settings.keys).flat().includes('KeyM')) this.toggleMute();
       if (this.screen === 'couch') this.couchKey(event);
+      else if (event.defaultPrevented) return;
       else if (!this.screen && event.code === 'Escape' && this.phase !== 'play') this.pause();
       else if (event.code === 'Space' || event.code === 'Enter') this.skipCard();
     });
@@ -605,8 +652,17 @@ export class App {
     window.addEventListener('mousemove', ({ movementX, movementY }) => {
       if (Math.hypot(movementX, movementY) > 3) this.device = 'keyboard';
     });
-    window.addEventListener('gamepadconnected', () => { if (this.screen === 'couch') this.renderScreen(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing) this.pause(); });
+    window.addEventListener('gamepadconnected', () => {
+      if (this.screen === 'pause' && this.humans.length > 1) this.lost = this.missingText();
+      if (this.screen === 'couch' || this.screen === 'pause') this.renderScreen();
+    });
+    window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
+      if (this.screen !== 'couch') return;
+      this.couch.press({ pad: index }, 'leave');
+      this.renderScreen();
+    });
+    window.addEventListener('blur', () => this.pauseMatch());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pauseMatch(); });
   }
 
   private toggleMute(): void {
@@ -643,9 +699,14 @@ export class App {
         // Whatever screen that led to starts with this press already used.
         return;
       }
-      if (this.lost && this.humans.length > 1 && !this.inputs.assigned.some((device) => typeof device === 'object' && device.pad === pad.index)) {
-        this.inputs.replace(this.lost.human, pad.index);
-        this.humans[this.lost.human].device = { pad: pad.index };
+      const [human] = this.screen === 'pause' ? this.inputs.missing() : [];
+      if (human !== undefined && !this.inputs.assigned.some((device) => typeof device === 'object' && device.pad === pad.index)) {
+        this.inputs.replace(human, pad.index);
+        this.humans[human].device = { pad: pad.index };
+        this.lost = this.missingText();
+        // This press took a seat. It doesn't also press the button in focus.
+        this.renderScreen();
+        return;
       }
       if (this.screen) continue;
       if (press === 'start' && this.phase !== 'play') this.pause();

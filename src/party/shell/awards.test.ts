@@ -26,12 +26,11 @@ describe('counting', () => {
     expect(tally.players.map(({ splashes }) => splashes)).toEqual([1, 1, 0, 1]);
   });
 
-  it('gives broken floor to the closest blast', () => {
+  it('gives broken floor to whoever broke it, and one from a geyser to nobody', () => {
     const tally = new MatchTally();
     tally.watch(roundWith([
-      { type: 'blast', position: at(900, 500), radius: 90, weapon: 'grenade', owner: 0 },
-      { type: 'blast', position: at(210, 500), radius: 90, weapon: 'grenade', owner: 1 },
-      { type: 'break', blocks: [4, 5, 6], position: at(200, 520) },
+      { type: 'break', blocks: [4, 5, 6], position: at(200, 520), by: 1 },
+      { type: 'break', blocks: [7], position: at(900, 520) },
     ]), SEATS);
     expect(tally.players.map(({ broken }) => broken)).toEqual([0, 0, 0, 3]);
   });

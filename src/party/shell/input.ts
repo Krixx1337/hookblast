@@ -16,8 +16,8 @@ interface InputOptions {
   settings(): Readonly<Settings>;
   playing(): boolean;
   onPause(): void;
-  /** A controller someone is playing with is gone. */
-  onLost(human: number): void;
+  /** A controller someone is playing with is gone, whether or not they are playing right now. */
+  onLost(): void;
 }
 
 const seconds = (): number => performance.now() / 1000;
@@ -34,9 +34,9 @@ export class PlayerInputs {
   constructor(private readonly options: InputOptions) {
     const { settings, playing, onPause, canvas } = options;
     window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
-      const human = this.devices.findIndex((device) =>
-        (typeof device === 'object' ? device.pad === index : device === 'any' && this.main.active.kind === 'gamepad'));
-      if (human >= 0 && playing()) options.onLost(human);
+      const inUse = this.devices.some((device) =>
+        (typeof device === 'object' ? device.pad === index : device === 'any' && this.main.removePad(index)));
+      if (inUse) options.onLost();
     });
     // Heist only follows the cursor while playing, and it often starts under the button just clicked.
     window.addEventListener('mousemove', ({ clientX, clientY }) => { this.cursor = { x: clientX, y: clientY }; });
@@ -54,6 +54,12 @@ export class PlayerInputs {
   }
 
   get assigned(): readonly Device[] { return this.devices; }
+
+  /** Players whose controller is not plugged in. */
+  missing(): number[] {
+    const pads = new Set(connectedPads().map(({ index }) => index));
+    return this.devices.flatMap((device, human) => (typeof device === 'object' && !pads.has(device.pad) ? [human] : []));
+  }
 
   /** Swaps a lost controller for another one. */
   replace(human: number, pad: number): void {

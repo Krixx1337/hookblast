@@ -12,6 +12,7 @@ const EFFECTS_LEVEL = 0.9;
 /** All sound and music. No audio device or missing files just mean silence. */
 export class PartyAudio {
   private context?: AudioContext;
+  private broken = false;
   private master?: GainNode;
   private effects?: GainNode;
   private musicOut?: GainNode;
@@ -39,10 +40,14 @@ export class PartyAudio {
 
   /** Call from a key, click or button: browsers only allow sound after one. */
   unlock(): void {
+    if (this.broken) return;
     try {
       this.context ??= this.create();
       if (this.context.state === 'suspended') void this.context.resume().catch(() => { /* Not a real gesture yet. */ });
-    } catch { /* No audio device. */ }
+    } catch {
+      // No audio device. Trying again on every press would pile up contexts.
+      this.broken = true;
+    }
   }
 
   setLevels(settings: Readonly<Settings>): void {

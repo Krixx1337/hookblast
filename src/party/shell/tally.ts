@@ -69,24 +69,7 @@ export class MatchTally {
         if (event.by !== undefined && event.by !== event.seat) of(event.by).knockouts += 1;
         else if (event.how !== 'tide') of(event.seat).selfSplashes += 1;
         break;
-      case 'break': {
-        // Breaking doesn't say who did it, but the blast or cannon that did is in the same step.
-        const owner = nearestBlast(round.events, event.position);
-        if (owner !== undefined) of(owner).broken += event.blocks.length;
-        break;
-      }
+      case 'break': if (event.by !== undefined) of(event.by).broken += event.blocks.length; break;
     }
   }
-}
-
-function nearestBlast(events: readonly RoundEvent[], { x, y }: { x: number; y: number }): Seat | undefined {
-  let owner: Seat | undefined;
-  let best = Infinity;
-  for (const event of events) {
-    const by = event.type === 'blast' ? event.owner : event.type === 'fire' && event.weapon === 'scatter' ? event.seat : undefined;
-    if (by === undefined || !('position' in event)) continue;
-    const distance = Math.hypot(event.position.x - x, event.position.y - y);
-    if (distance < best) [owner, best] = [by, distance];
-  }
-  return owner;
 }
