@@ -26,6 +26,7 @@ interface SimShell extends Shell, BallisticBody {
 }
 
 interface SimVortex extends Vortex {
+  readonly weapon: WeaponId;
   readonly spec: VortexSpec;
   ticks: number;
 }
@@ -371,7 +372,7 @@ export class World implements RoomWorld {
     player.velocity = pullPlayer(player.velocity, toBody, HOOK.pull * share, HOOK.bodyPullSpeed);
     if (body.mass < HOOK.lightMass) {
       body.velocity = reelLight(body.velocity, player.velocity, toPlayer, 1 - share);
-      body.owned = SLAM.ownedSeconds;
+      this.claim(body);
     } else body.velocity = reelHeavy(body.velocity, toPlayer, 1 - share);
   }
 
@@ -458,6 +459,7 @@ export class World implements RoomWorld {
     this.setHook('holding', body.position, body.id);
     body.velocity = { ...player.velocity };
     body.owned = 0;
+    delete body.movedBy;
     this.events.push({ type: 'catch', position: { ...body.position }, bodyId: body.id });
     this.placeHeldBody();
   }
@@ -482,7 +484,7 @@ export class World implements RoomWorld {
     const against = Math.max(0, -dot(player.velocity, player.aim));
     const thrown = add(player.velocity, scale(player.aim, HOOK.throwSpeed + against));
     body.velocity = clampLength(thrown, BODIES.maxSpeed);
-    body.owned = SLAM.ownedSeconds;
+    this.claim(body);
     body.ignorePlayerTicks = HOOK.throwIgnoreTicks;
     player.velocity = sub(player.velocity, scale(player.aim, HOOK.throwRecoil));
     this.events.push({
@@ -550,18 +552,19 @@ export class World implements RoomWorld {
       trace: (heading, range) => this.trace(weapon, heading, range),
       explode: (blast) => {
         this.events.push({ type: 'explosion', position: { ...blast.position }, radius: blast.radius });
-        this.blast(blast, Infinity);
+        this.blast(blast, Infinity, weapon);
       },
       openVortex: (spec) => {
         const position = { ...spec.position };
-        this.vortices.push({ id: this.takeId(), position, radius: spec.radius, progress: 0, spec, ticks: 0 });
+        this.vortices.push({ id: this.takeId(), weapon, position, radius: spec.radius, progress: 0, spec, ticks: 0 });
         this.events.push({ type: 'vortex-open', position: { ...position }, radius: spec.radius });
       },
       setPlayerVelocity: (velocity) => {
         player.velocity = clampLength(velocity, PLAYER.maxSpeed);
       },
-      pushBody: (body, impulse) => this.pushBody(body as SimBody, impulse),
+      pushBody: (body, impulse) => this.pushBody(body as SimBody, impulse, weapon),
       damageBody: (body, amount, source) => {
+        this.claim(body as SimBody, weapon);
         this.damage(body as SimBody, amount, source, length(body.velocity));
       },
       emit: (event) => {
@@ -588,9 +591,16 @@ export class World implements RoomWorld {
     return { position: { ...to }, distance: range * nearest, body: hit };
   }
 
-  private pushBody(body: SimBody, impulse: Vec2): void {
-    body.velocity = clampLength(add(body.velocity, scale(impulse, 1 / body.mass)), BODIES.maxSpeed);
+  /** Makes a body the player's projectile, and remembers the weapon if one did it. */
+  private claim(body: SimBody, weapon?: WeaponId): void {
     body.owned = SLAM.ownedSeconds;
+    if (weapon) body.movedBy = weapon;
+    else delete body.movedBy;
+  }
+
+  private pushBody(body: SimBody, impulse: Vec2, weapon: WeaponId): void {
+    body.velocity = clampLength(add(body.velocity, scale(impulse, 1 / body.mass)), BODIES.maxSpeed);
+    this.claim(body, weapon);
   }
 
   private stepShells(): void {
@@ -619,7 +629,7 @@ export class World implements RoomWorld {
   }
 
   /** Pushes and hurts everything in range. `lift` limits how fast it can send the player up. */
-  private blast(blast: BlastSpec, lift: number): void {
+  private blast(blast: BlastSpec, lift: number, weapon: WeaponId): void {
     const { position, radius, fullRadius } = blast;
     const force = (reach: number): number =>
       reach >= radius ? 0 : Math.min(1, (radius - reach) / (radius - fullRadius));
@@ -636,7 +646,7 @@ export class World implements RoomWorld {
       const offset = sub(body.position, position);
       const strength = force(Math.max(0, length(offset) - body.radius));
       if (strength <= 0) continue;
-      this.pushBody(body, scale(direction(offset, UP), blast.bodyImpulse * strength));
+      this.pushBody(body, scale(direction(offset, UP), blast.bodyImpulse * strength), weapon);
       this.damage(body, blast.bodyDamage * strength, 'blast', length(body.velocity));
     }
   }
@@ -649,7 +659,7 @@ export class World implements RoomWorld {
       vortex.progress = Math.min(1, vortex.ticks * DT / spec.seconds);
       if (vortex.progress > 1 - 1e-9) {
         this.events.push({ type: 'vortex-pop', position: { ...position }, radius: spec.radius });
-        this.blast({ ...spec.pop, position }, spec.playerLift);
+        this.blast({ ...spec.pop, position }, spec.playerLift, vortex.weapon);
         return false;
       }
       const { player } = this;
@@ -664,7 +674,7 @@ export class World implements RoomWorld {
         const inward = sub(position, body.position);
         if (length(inward) > spec.radius + body.radius) continue;
         body.velocity = gatherBody(body.velocity, inward, spec.bodyPull / Math.max(1, body.mass), spec.bodySpeed);
-        body.owned = SLAM.ownedSeconds;
+        this.claim(body, vortex.weapon);
       }
       return true;
     });
@@ -676,6 +686,7 @@ export class World implements RoomWorld {
     if (body.dead || body.held) return;
     const hooked = this.player.hook.bodyId === body.id;
     if (body.owned > 0) body.owned = Math.max(0, body.owned - DT);
+    if (body.owned <= 0) delete body.movedBy;
     if (body.ignorePlayerTicks > 0) body.ignorePlayerTicks -= 1;
     if (body.kind === 'drone') {
       if (!hooked) steerDrone(body, this.random);
@@ -734,7 +745,7 @@ export class World implements RoomWorld {
       if (slamming && (light || slamDamage(closing) > 0)) {
         const speed = length(player.velocity);
         const damage = light ? Math.max(body.health, slamDamage(closing)) : slamDamage(closing);
-        body.owned = SLAM.ownedSeconds;
+        this.claim(body);
         this.events.push({ type: 'impact', position: contactBody, bodyId: body.id, speed: closing, damage });
         if (this.damage(body, damage, 'slam', speed)) {
           player.velocity = scale(player.velocity, SLAM.killKeep);
@@ -811,8 +822,8 @@ export class World implements RoomWorld {
         if (approach > 0) {
           const closing = length(relative);
           // Whatever a projectile hits shares its remaining time, so knock-on kills count too.
-          a.owned = Math.max(a.owned, b.owned);
-          b.owned = a.owned;
+          if (a.owned > b.owned) this.shareOwnership(a, b);
+          else if (b.owned > a.owned) this.shareOwnership(b, a);
           if (at > 0) {
             // Stop fast bodies at the contact instead of letting them pass through.
             this.placeBodyAtContact(a, at);
@@ -833,6 +844,11 @@ export class World implements RoomWorld {
         }
       }
     }
+  }
+
+  private shareOwnership(from: SimBody, to: SimBody): void {
+    this.claim(to, from.movedBy);
+    to.owned = from.owned;
   }
 
   private impact(body: SimBody, closing: number, source: KillSource): void {
@@ -862,6 +878,7 @@ export class World implements RoomWorld {
     }
     this.events.push({
       type: 'kill', position: { ...body.position }, bodyId: body.id, kind: body.kind, source, speed, chain: stats.chain,
+      ...(body.movedBy && { weapon: body.movedBy }),
     });
   }
 

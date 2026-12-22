@@ -3,6 +3,7 @@ import {
   count, DOWN, find, FLOOR, flatRoom, gap, IDLE, launch, ofKind, RIGHT, run, settled, speed, UP, type RoomChanges,
 } from './test-support';
 import type { Body, RoomEvent, Vec2 } from './types';
+import { WEAPONS } from './weapons';
 import { World } from './world';
 
 const GROUND = FLOOR - 14;
@@ -43,7 +44,7 @@ describe('slam', () => {
     while (count(events, 'kill') === 0 && world.tick < 20) events = world.step({ ...IDLE, moveX: 1 });
     expect(world.player.velocity.x).toBeCloseTo(1500 * 0.92, 0);
     expect(count(events, 'weapons-reloaded')).toBe(1);
-    expect(Object.values(world.player.reload)).toEqual([1, 1, 1, 1]);
+    for (const { id } of WEAPONS) expect(world.player.reload[id], id).toBe(1);
   });
 
   it('a hit that does not kill bounces the player at 70% and follows the damage law', () => {

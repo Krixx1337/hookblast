@@ -1,7 +1,7 @@
 import type { RectCollisionWorld } from '@hookblast/physics';
 import type { Random } from './random';
 import { DT, TUNING } from './tuning';
-import type { Body, BodyKind, PlayerState, Vec2 } from './types';
+import type { Body, BodyKind, PlayerState, Vec2, WeaponId } from './types';
 import { add, clampLength, distance, length, scale, sub } from './vector';
 
 export interface SimBody extends Body {
@@ -16,6 +16,8 @@ export interface SimBody extends Body {
   driftTicks: number;
   /** After a throw: passes through the player until this runs out. */
   ignorePlayerTicks: number;
+  /** Weapon that made this body `owned`. Unset when the hook or a slam did. */
+  movedBy?: WeaponId;
 }
 
 const DRONE = TUNING.drone;

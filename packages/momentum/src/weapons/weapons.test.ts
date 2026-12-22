@@ -61,7 +61,8 @@ describe('switching and reloading', () => {
       expect(world.bodies).toHaveLength(0);
       return world;
     };
-    expect(Object.values(slam('droneSpawns').player.reload)).toEqual([1, 1, 1, 1]);
+    const { reload } = slam('droneSpawns').player;
+    for (const { id } of WEAPONS) expect(reload[id], id).toBe(1);
     expect(slam('crateSpawns').player.reload.vortex).toBeLessThan(0.3);
   });
 
@@ -81,6 +82,61 @@ describe('switching and reloading', () => {
     expect(world.player.reload[id]).toBeCloseTo(0.5);
     run(world, 1);
     expect(world.player.velocity.y).toBe(-777);
+  });
+});
+
+describe('kills name the weapon behind them', () => {
+  const kills = (events: RoomEvent[]) => events.flatMap((event) => (event.type === 'kill' ? [event] : []));
+
+  it('a vortex keeps its kills while the gatling is firing', () => {
+    const world = new World(flatRoom({
+      playerSpawn: { x: 0, y: 1000 }, droneSpawns: [{ x: 225, y: 800 }, { x: 225, y: 1200 }],
+    }));
+    const events = run(world, 60, (tick) => (tick === 0
+      ? { fire: true, selectWeapon: 'vortex', aim: RIGHT }
+      : { fire: true, selectWeapon: 'gatling', aim: { x: -1, y: 0 } }));
+    expect(count(events, 'trace')).toBeGreaterThan(10);
+    expect(kills(events).map(({ weapon }) => weapon)).toEqual(['vortex', 'vortex']);
+  });
+
+  it('direct shots, wall hits and knock-on kills', () => {
+    const shot = withDrone(50);
+    shot.bodies[0].health = 10;
+    expect(kills(run(shot, 1, () => ({ fire: true, selectWeapon: 'shotgun' })))[0].weapon).toBe('shotgun');
+
+    const wall = withDrone(50, { blocks: [{ x: 400, y: 0, width: 64, height: 2000 }] });
+    const [splat] = kills(run(wall, 40, (tick) => ({ fire: tick === 0, selectWeapon: 'shotgun' })));
+    expect(splat).toMatchObject({ source: 'terrain', weapon: 'shotgun' });
+
+    // The first drone is shot into the second, which no weapon ever touched.
+    const row = new World(flatRoom({
+      playerSpawn: { x: 0, y: 1000 }, droneSpawns: [{ x: 50, y: 1000 }, { x: 500, y: 1000 }],
+    }));
+    const bystander = row.bodies.find((body) => body.position.x > 400)?.id;
+    const knockOn = kills(run(row, 40, (tick) => ({ fire: tick === 0, selectWeapon: 'shotgun' })))
+      .find(({ bodyId }) => bodyId === bystander);
+    expect(knockOn).toMatchObject({ source: 'throw', weapon: 'shotgun' });
+  });
+
+  it('plain slams and hook throws name none, even after a weapon hit', () => {
+    const slam = withDrone(200);
+    run(slam, 1, () => ({ fire: true, selectWeapon: 'gatling' }));
+    expect(slam.bodies[0].movedBy).toBe('gatling');
+    launch(slam, { x: 1500, y: 0 }, { x: 100, y: slam.bodies[0].position.y });
+    const [slammed] = kills(run(slam, 8, () => ({ moveX: 1 })));
+    expect(slammed.source).toBe('slam');
+    expect(slammed.weapon).toBeUndefined();
+
+    const thrower = settled(flatRoom({
+      crateSpawns: [{ x: 200, y: FLOOR - 14 }], blocks: [{ x: -400, y: 2000, width: 64, height: 1000 }],
+    }));
+    run(thrower, 1, () => ({ fire: true, selectWeapon: 'gatling' }));
+    expect(thrower.bodies[0].movedBy).toBe('gatling');
+    run(thrower, 40, () => ({ hook: true }));
+    expect(thrower.bodies[0].held).toBe(true);
+    const [thrown] = kills(run(thrower, 40, () => ({ aim: { x: -1, y: -0.2 } })));
+    expect(thrown).toMatchObject({ kind: 'crate', source: 'terrain' });
+    expect(thrown.weapon).toBeUndefined();
   });
 });
 
