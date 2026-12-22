@@ -30,7 +30,7 @@ export class Marker {
 
   constructor(private readonly look: SeatLook) {
     const { color, shade, tag, name, character } = look;
-    this.lift = character === 'bunny' ? 86 : 66;
+    this.lift = character === 'bunny' ? 90 : 72;
     const text = new Text({ text: tag ?? name, style: { fontFamily: FONT, fontWeight: '700', fontSize: 40, fill: WHITE } });
     text.anchor.set(0.5);
     text.scale.set(tag ? 0.46 : 0.38);
@@ -78,7 +78,7 @@ export class Marker {
     tag.visible = !away && fading > 0;
     tag.alpha = fading;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
-    const lift = player.out ? 84 : this.lift;
+    const lift = player.out ? 96 : this.lift;
     tag.position.set(Math.max(34, Math.min(WIDTH - 34, at.x)), Math.max(20, at.y - lift + Math.sin(time * 4) * 2));
     ping.visible = round.tick < round.startsAt && !!look.tag;
     if (ping.visible) {

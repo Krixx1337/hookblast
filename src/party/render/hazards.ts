@@ -44,8 +44,9 @@ class Jet {
   private shown = 0;
 
   constructor({ width: w, height: h }: Geyser, texture: Texture) {
-    this.zone = new Graphics().roundRect(-w / 2, -h, w, h, 14).fill({ color: 0xffe23d, alpha: 0.24 })
-      .roundRect(-w / 2, -h, w, h, 14).stroke({ color: 0xffd42e, width: 4 });
+    this.zone = new Graphics().roundRect(-w / 2, -h, w, h, 14).fill({ color: 0x1f9bff, alpha: 0.32 })
+      .roundRect(-w / 2, -h, w, h, 14).stroke({ color: 0x1668c9, width: 7 })
+      .roundRect(-w / 2, -h, w, h, 14).stroke({ color: WHITE, width: 3 });
     this.rim = new Graphics().rect(-w / 2 - 3, -1, w + 6, 1).fill(0x1b86c9);
     this.column = new TilingSprite({ texture, width: w, height: 1 });
     this.column.anchor.set(0.5, 1);
@@ -106,7 +107,7 @@ const chute = new GraphicsContext()
   .moveTo(-11, -42).bezierCurveTo(-15, -62, -8, -74, 0, -74).bezierCurveTo(8, -74, 15, -62, 11, -42).quadraticCurveTo(0, -50, -11, -42).fill(WHITE)
   .moveTo(-34, -42).bezierCurveTo(-32, -84, 32, -84, 34, -42).quadraticCurveTo(23, -50, 11, -42)
   .quadraticCurveTo(0, -50, -11, -42).quadraticCurveTo(-23, -50, -34, -42).stroke({ color: INK, width: 3, join: 'round' });
-const glow = new GraphicsContext().star(0, 0, 12, 40, 27).fill({ color: 0xfff3a0, alpha: 0.75 });
+const glow = new GraphicsContext().star(0, 0, 12, 40, 27).fill({ color: 0xfff7c4, alpha: 0.9 });
 
 function crateArt(weapon: Crate['weapon']): GraphicsContext {
   const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c] : [0x9f7bff, 0xd8c9ff, 0x5f36cf];

@@ -23,10 +23,12 @@ export const court: ArenaLook = {
       const stand = view.addChild(new Graphics());
       const seats = view.addChild(new Container());
       const crowds = [0, 1, 2].map(() => seats.addChild(new Graphics()));
+      let mixed = row * 977 + 13;
       for (let i = 0, x = -14 + (row % 2) * 23; x < 1300; i++, x += 46) {
         const g = crowds[(i * 5 + row) % 3];
-        const color = mix(fans[(i * 7 + row * 3 + i * i) % fans.length], 0xd6f1ff, 0.34);
-        const kind = (i * 3 + row) % 4;
+        mixed = (mixed * 73 + 41) % 1009;
+        const color = mix(fans[mixed % fans.length], 0xd6f1ff, 0.34);
+        const kind = (mixed >> 3) % 4;
         if (kind === 0) g.poly([x - 16, y - 12, x - 13, y - 36, x - 1, y - 22, x + 13, y - 36, x + 16, y - 12]).fill(color);
         if (kind === 2) g.ellipse(x - 7, y - 32, 5, 14).ellipse(x + 7, y - 32, 5, 14).fill(color);
         g.ellipse(x, y - 8, 18, 18).fill(color);

@@ -1,5 +1,5 @@
 import '@fontsource/fredoka/latin-700.css';
-import { Application } from 'pixi.js';
+import { Application, Text, type Container } from 'pixi.js';
 import { HEIGHT, WIDTH, type Round } from '../sim/types';
 import { FONT } from './callouts';
 import { Stage } from './stage';
@@ -22,6 +22,12 @@ export interface PartyRenderer {
   destroy(): void;
 }
 
+/** Everything else comes back by itself after a lost WebGL context. Words have to be painted again. */
+function repaintWords(view: Container): void {
+  if (view instanceof Text) view.style.update();
+  view.children.forEach(repaintWords);
+}
+
 export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<PartyRenderer> {
   const app = new Application();
   await Promise.all([
@@ -41,6 +47,8 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
   const watcher = new ResizeObserver(fit);
   watcher.observe(canvas);
   fit();
+  const restored = () => repaintWords(app.stage);
+  canvas.addEventListener('webglcontextrestored', restored);
 
   return {
     options,
@@ -59,6 +67,7 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     timeScale: () => stage?.effects.warp.scale ?? 1,
     destroy() {
       watcher.disconnect();
+      canvas.removeEventListener('webglcontextrestored', restored);
       stage?.destroy();
       app.destroy();
       for (const texture of Object.values(textures)) texture.destroy(true);

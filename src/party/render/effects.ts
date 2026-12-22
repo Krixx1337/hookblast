@@ -160,10 +160,10 @@ export class Effects {
     for (const p of round.players) {
       if (p.out || !this.cast.gummies[p.seat].flying) continue;
       const { x, y } = p.position;
-      for (const back of [0, 0.5]) {
+      for (const back of [0, 0.33, 0.67]) {
         this.trails.add({
           look: 'dot', x: x - p.velocity.x * back / 60, y: y - p.velocity.y * back / 60,
-          life: 0.42, size: 30, end: 2, color: this.sender[p.seat], alpha: 0.7,
+          life: 0.4, size: 31, end: 9, color: this.sender[p.seat], alpha: 0.75,
         });
       }
       if (round.tick % 2 === 0) {
@@ -349,7 +349,7 @@ export class Effects {
         look: 'drop', x: x + spread(10), y, vx: spread(50), vy: -500 - i * 75, gravity: 1300, life: 1, size: 30, end: 8, color: FOAM, follow: true,
       });
     }
-    this.sparks.add({ look: 'ring', x, y, life: 0.5, size: 40, end: 190 * power, color: WHITE });
+    this.sparks.add({ look: 'ring', x, y, life: 0.5, size: 16, end: 66 * power, long: 3.2, color: WHITE });
   }
 
   private splash({ seat, by, how, position }: Of<'splash'>, round: Round): void {
@@ -361,7 +361,7 @@ export class Effects {
     this.plunge(x, round, 1.15);
     this.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
-    const y = (round.water ?? 690) - 118;
+    const y = (round.water ?? 690) - 160;
     this.say(this.callouts.pick(how), { x, y }, winner.color, 54, 1.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
     const line = credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;

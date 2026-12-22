@@ -41,6 +41,8 @@ export function calloutPose(t: number): Pose {
 interface Live { text: Text; x: number; y: number; age: number; life: number; size: number; tilt: number }
 
 const LIMIT = 7;
+/** The line under a headline: always straight, and free to sit close to it. */
+const SMALL = 25;
 
 export class Callouts {
   readonly view = new Container();
@@ -59,10 +61,10 @@ export class Callouts {
     let y = Math.max(74, at.y);
     // Stack instead of overlapping when several happen in one place.
     for (const other of this.live) {
-      if (other.size > 25 && Math.abs(other.x - at.x) < 190 && Math.abs(other.y - y) < 40) y = Math.max(74, other.y - 44);
+      if (other.size > SMALL && Math.abs(other.x - at.x) < 190 && Math.abs(other.y - y) < 40) y = Math.max(74, other.y - 44);
     }
     const x = Math.max(half + 16, Math.min(WIDTH - half - 16, at.x));
-    this.live.push({ text, x, y, age: 0, life, size, tilt: Math.random() * 0.16 - 0.08 });
+    this.live.push({ text, x, y, age: 0, life, size, tilt: size > SMALL ? Math.random() * 0.16 - 0.08 : 0 });
     this.place(this.live[this.live.length - 1]);
   }
 

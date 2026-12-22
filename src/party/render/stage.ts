@@ -62,7 +62,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.water.behind, this.hazards.behind, this.blocks.view, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.shots.view, this.ball.view, this.water.front, this.effects.blasts.view, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), this.effects.callouts.view,

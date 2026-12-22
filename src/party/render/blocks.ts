@@ -200,7 +200,7 @@ export class Blocks {
     const g = this.ropes;
     const [x, y] = [at.x + block.width / 2, at.y + block.height / 2];
     const angle = Math.atan2(x - pivot.x, y - pivot.y);
-    view.root.rotation = -angle * 0.6;
+    view.root.rotation = -angle;
     g.moveTo(pivot.x, pivot.y).lineTo(x, y).stroke({ color: INK, width: 8 });
     g.moveTo(pivot.x, pivot.y).lineTo(x, y).stroke({ color: mix(HOOKABLE, 0xff8a3d, 0.5), width: 4 });
     g.circle(pivot.x, pivot.y, 7).fill(0xa9b8d4).stroke({ color: INK, width: 3 });

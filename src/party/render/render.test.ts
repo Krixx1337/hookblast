@@ -1,0 +1,181 @@
+import { createCharacterState } from '@hookblast/physics';
+import { describe, expect, it } from 'vitest';
+import type { Player, Round } from '../sim/types';
+import { calloutPose, createPicker, words } from './callouts';
+import { Feelings } from './feelings';
+import { History } from './history';
+import { edgeArrow } from './markers';
+import { fade } from './particles';
+import { Spring } from './spring';
+import { mix } from './style';
+import { Surface } from './surface';
+import { TimeWarp } from './time';
+
+const player = (extra: Partial<Player> = {}): Player => ({
+  ...createCharacterState({ x: 100, y: 100 }), seat: 0, driver: { kind: 'human' }, aim: { x: 1, y: 0 },
+  wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: 0, ...extra,
+});
+const round = (extra: Partial<Round> = {}): Round => ({
+  setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, tick: 0, startsAt: 0, players: [player()],
+  blocks: [], shots: [], vortexes: [], crates: [], geysers: [], water: 680, score: [0, 0], events: [], over: false, winners: [], ...extra,
+});
+
+describe('time', () => {
+  const lasts = (power: number, importance = 1) => {
+    const warp = new TimeWarp();
+    warp.hit(power, importance);
+    let ms = 0;
+    while (warp.frozen && ms < 1000) { warp.advance(0.001); ms++; }
+    return ms;
+  };
+
+  it('freezes longer for harder hits, less between bots, and not at all for taps', () => {
+    expect(lasts(1200)).toBeGreaterThan(lasts(500) * 1.5);
+    expect(lasts(1200)).toBeLessThan(150);
+    expect(lasts(1200, 0.35)).toBeLessThan(lasts(1200) / 2);
+    expect(lasts(100)).toBe(0);
+  });
+
+  it('does not freeze again straight away in a busy fight', () => {
+    const warp = new TimeWarp();
+    warp.hit(1200, 1);
+    warp.advance(0.13);
+    warp.hit(1200, 1);
+    expect(warp.scale).toBe(1);
+    warp.advance(0.2);
+    warp.hit(1200, 1);
+    expect(warp.scale).toBeLessThan(0.1);
+  });
+
+  it('slows the last knockout, then eases back to full speed without stopping', () => {
+    const warp = new TimeWarp();
+    warp.finish();
+    expect(warp.scale).toBeLessThan(0.3);
+    let last = warp.scale;
+    for (let i = 0; i < 100; i++) {
+      warp.advance(1 / 60);
+      expect(warp.scale).toBeGreaterThanOrEqual(last);
+      last = warp.scale;
+    }
+    expect(last).toBe(1);
+  });
+});
+
+describe('history', () => {
+  const move = (r: Round, x: number) => { r.players[0].position = { x, y: 100 }; };
+
+  it('blends between the last two steps', () => {
+    const r = round();
+    const history = new History();
+    history.start(r);
+    move(r, 110);
+    history.observe(r);
+    move(r, 130);
+    history.observe(r);
+    const at = (alpha: number) => history.at('p0', r.players[0].position, alpha, { x: 0, y: 0 }).x;
+    expect([at(0), at(0.5), at(1)]).toEqual([110, 120, 130]);
+  });
+
+  it('jumps instead of sliding when something wraps round or first appears', () => {
+    const r = round({ blocks: [{ id: 7, kind: 'raft', x: 1290, y: 500, width: 90, height: 30, broken: false, velocity: { x: 60, y: 0 } }] });
+    const history = new History();
+    history.start(r);
+    r.blocks[0].x = -100;
+    r.shots = [{ id: 3, kind: 'grenade', owner: 0, position: { x: 50, y: 60 }, velocity: { x: 0, y: 0 }, age: 0 }];
+    history.observe(r);
+    expect(history.at('b7', r.blocks[0], 0, { x: 0, y: 0 }).x).toBe(-100);
+    expect(history.at('s3', r.shots[0].position, 0, { x: 0, y: 0 })).toEqual({ x: 50, y: 60 });
+  });
+});
+
+describe('feelings', () => {
+  const hit = (power: number, by = 1) => ({ type: 'hit', seat: 0, by, power, wobble: 0.3, weapon: 'grenade' }) as const;
+
+  it('winces, panics while flying, and calms down after landing', () => {
+    const feelings = new Feelings(0);
+    const p = player({ velocity: { x: 900, y: -300 } });
+    feelings.react(hit(900));
+    expect(feelings.mood(p, round())).toBe('ouch');
+    for (let i = 0; i < 12; i++) feelings.advance(p);
+    expect(feelings.mood(p, round())).toBe('panic');
+    Object.assign(p, { grounded: true, velocity: { x: 0, y: 0 } });
+    feelings.advance(p);
+    expect(feelings.launched).toBe(false);
+  });
+
+  it('is not hurt by its own blast jump', () => {
+    const feelings = new Feelings(0);
+    feelings.react(hit(900, 0));
+    expect(feelings.launched).toBe(false);
+    expect(feelings.mood(player(), round())).toBe('ready');
+  });
+
+  it('shows being held over anything else, and wobble in two stages', () => {
+    const feelings = new Feelings(0);
+    expect(feelings.mood(player({ wobble: 0.55 }), round())).toBe('woozy');
+    expect(feelings.mood(player({ wobble: 0.9 }), round())).toBe('dizzy');
+    expect(feelings.mood(player({ wobble: 0.9, heldBy: 2 }), round())).toBe('terrified');
+  });
+
+  it('is smug about knocking someone else out, not about falling in', () => {
+    const splash = (seat: number, by: number) => ({ type: 'splash', seat, by, how: 'blast', position: { x: 0, y: 0 } }) as const;
+    const feelings = new Feelings(0);
+    feelings.react(splash(0, 0));
+    expect(feelings.mood(player(), round())).toBe('ready');
+    feelings.react(splash(2, 0));
+    expect(feelings.mood(player(), round())).toBe('smug');
+  });
+});
+
+describe('small motions', () => {
+  it('fades a speck only at the end of its life', () => {
+    expect(fade(0.3, 1)).toBe(1);
+    expect(fade(0.9, 1)).toBeLessThan(0.5);
+    expect(fade(1, 1)).toBe(0);
+  });
+
+  it('pops a callout in past full size and lifts it out', () => {
+    expect(calloutPose(0).scale).toBeCloseTo(0);
+    expect(calloutPose(0.1).scale).toBeGreaterThan(1);
+    expect(calloutPose(0.5)).toMatchObject({ scale: 1, alpha: 1 });
+    expect(calloutPose(1).alpha).toBeCloseTo(0);
+  });
+
+  it('never repeats a phrase twice running', () => {
+    const pick = createPicker(() => 0);
+    const said = Array.from({ length: 6 }, () => pick('blast'));
+    expect(said.every(word => words.blast.includes(word))).toBe(true);
+    expect(said.every((word, i) => word !== said[i - 1])).toBe(true);
+  });
+
+  it('settles springs and water, even after a very slow frame', () => {
+    const spring = new Spring(420, 13);
+    spring.kick(9);
+    spring.advance(0.05);
+    expect(Math.abs(spring.value)).toBeGreaterThan(0.05);
+    for (let i = 0; i < 20; i++) spring.advance(5);
+    expect(Math.abs(spring.value)).toBeLessThan(0.01);
+
+    const water = new Surface(133);
+    water.disturb(600, -400, 26);
+    water.advance(1 / 60);
+    expect(water.at(600)).toBeLessThan(0);
+    for (let i = 0; i < 12; i++) water.advance(1 / 60);
+    // The splash travels outwards.
+    expect(Math.abs(water.at(740))).toBeGreaterThan(0.5);
+    for (let i = 0; i < 600; i++) water.advance(1 / 60);
+    expect(Math.max(...water.heights.map(Math.abs))).toBeLessThan(0.5);
+  });
+
+  it('points at players outside the arena only', () => {
+    expect(edgeArrow({ x: 640, y: 5 })).toBeUndefined();
+    const up = edgeArrow({ x: 640, y: -200 })!;
+    expect(up.x).toBe(640);
+    expect(up.y).toBeGreaterThan(0);
+    expect(up.angle).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it('mixes colours channel by channel', () => {
+    expect(mix(0x000000, 0xff8040, 0.5)).toBe(0x804020);
+  });
+});

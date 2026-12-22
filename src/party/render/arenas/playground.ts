@@ -31,7 +31,7 @@ export const playground: ArenaLook = {
     }
     view.addChild(
       sky(0xa9dcff, 0xcdeaff, 0xffeef2, 0xfff4e6), rainbow, clouds.view, bases, hills(585, 40, 210, 2, 0xc8efc6),
-      slide([330, 380, 430, 400, 380, 560, 520, 590], 40, 0xf0b0cf, 0xffc9e2, 0xffeef7), pool(592, WHITE, 0xb4eef2, 0x84ddee, 0x62cbe8), brollies,
+      slide([1330, 250, 1130, 270, 1190, 520, 1010, 590], 40, 0xf3c3d8, 0xfbd6e6, 0xfff2f8), pool(592, WHITE, 0xb4eef2, 0x84ddee, 0x62cbe8), brollies,
     );
     return { view, update: clouds.update };
   },
