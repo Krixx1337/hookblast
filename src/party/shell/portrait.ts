@@ -7,15 +7,26 @@ import { weaponArt } from '../render/weapons';
 import type { WeaponId } from '../sim/types';
 
 const cache = new Map<string, string>();
+let copies = 0;
+
+/**
+ * The exporter names gradients the same in every piece, so on a shared page the first would colour them all,
+ * and Chrome won't paint from one in a hidden part of the page. Every copy handed out gets names of its own.
+ */
 const remember = (key: string, make: () => string): string => {
   let picture = cache.get(key);
   if (!picture) cache.set(key, picture = make());
-  return picture;
+  copies += 1;
+  return picture.replaceAll('gradient-', `gradient-${copies}-`);
 };
+
+let pieces = 0;
 
 /** The exporter wraps every piece in its own document; pieces are put together in one. */
 const piece = (context: GraphicsContext, x = 0, y = 0): string => {
-  const inner = graphicsContextToSvg(context).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  pieces += 1;
+  const inner = graphicsContextToSvg(context).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
+    .replaceAll('pixi-grad-', `gradient-${pieces}-`);
   return `<g transform="translate(${x} ${y})">${inner}</g>`;
 };
 

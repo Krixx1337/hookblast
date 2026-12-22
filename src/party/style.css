@@ -22,14 +22,15 @@ body {
   font: 500 20px Fredoka, sans-serif;
   user-select: none;
 }
+#glow { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); filter: blur(34px) saturate(1.15) brightness(.86) }
 #game { position: relative; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden }
-canvas {
+#arena {
   display: block; width: 100% !important; height: 100% !important;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='%232a1c4a' stroke-width='6'/%3E%3Cpath d='M15 2v6m0 14v6M2 15h6m14 0h6' stroke='white' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='15' cy='15' r='2.5' fill='white' stroke='%232a1c4a'/%3E%3C/svg%3E") 15 15, crosshair;
 }
-.on-pad, .on-pad canvas { cursor: none }
+.on-pad, .on-pad #arena { cursor: none }
 #ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; pointer-events: none }
-#ui > div { position: absolute; inset: 0 }
+#ui > div { position: absolute; inset: 0; isolation: isolate }
 #screen { pointer-events: auto }
 #screen.deaf { pointer-events: none }
 #loading { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 34px; font-weight: 700; background: #1a86dc }
@@ -88,18 +89,49 @@ kbd svg { height: 1.2em }
 
 /* A swim ring that its gummy sits in. */
 .ring {
-  display: block; width: 78%; height: 27%; margin: -21% auto 0; position: relative; border: 5px solid var(--ink); border-radius: 50%;
+  display: block; width: 78%; aspect-ratio: 4.2; margin: -21% auto 0; position: relative; border: 5px solid var(--ink); border-radius: 50%;
   background: repeating-linear-gradient(90deg, white 0 16%, var(--gummy) 16% 33%);
   box-shadow: inset 0 -6px 0 #0002, inset 0 5px 0 #fff8;
 }
 
 #screen > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center }
-#screen:not([data-screen=title]) > div { background: radial-gradient(circle at 50% 40%, #1c7bd8dd, #0e3f95ee) }
+/* Sun rays over open water. Menus are a place in the park, not a panel over it. */
+#screen:not([data-screen=title]) > div { background: radial-gradient(circle at 50% 42%, #5bd0ff, #1f93ee 55%, #1571d6); overflow: hidden }
+#screen:not([data-screen=title]) > div::before {
+  content: ''; position: absolute; left: 50%; top: 42%; width: 1700px; height: 1700px; margin: -850px; z-index: -1; animation: spin 60s linear infinite;
+  background: repeating-conic-gradient(#ffffff24 0 10deg, #fff0 10deg 20deg); mask: radial-gradient(#000 20%, #0000 70%);
+}
+#screen:not([data-screen=title]) > div::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 120px; z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='60'%3E%3Cpath d='M-80 30Q-40 60 0 30T80 30 160 30 240 30 320 30 400 30V62H-80Z' fill='%230a57b8'/%3E%3C/svg%3E") 0 0 / 320px 60px repeat-x, linear-gradient(#0000 58px, #0a57b8 58px);
+}
+#screen > div { z-index: 0 }
+@keyframes spin { to { rotate: 1turn } }
+.enter .heading { animation: pop-in .4s var(--bounce) }
+.enter .card, .enter .slot { animation: rise .45s var(--bounce) backwards }
+.enter :nth-child(2 of .card, .slot) { animation-delay: .06s } .enter :nth-child(3 of .card, .slot) { animation-delay: .12s } .enter :nth-child(4 of .card, .slot) { animation-delay: .18s }
+.enter .row > *, .enter .level, .enter .panel > .big { animation: rise .4s .12s var(--bounce) backwards }
+@keyframes rise { from { translate: 0 420px; rotate: 8deg } }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px) } }
 
 /* ---- Title ---- */
 
-.title { background: linear-gradient(#1261bd99, #1b7edb55 45%, #0f51a8aa) }
+.title { background: radial-gradient(circle at 50% 38%, #3fb9ff99, #1668cc73 60%, #1259b9a6) }
+.enter .logo { animation: drop-in .6s var(--bounce) }
+@keyframes drop-in { from { translate: 0 -420px; rotate: 9deg } }
+/* You, mid-swing, and whoever had it coming. */
+.swinger { position: absolute; left: 4px; top: 176px; width: 270px; transform-origin: 40% -330px; animation: swing 2.3s ease-in-out infinite alternate }
+.swinger .gummy { rotate: 14deg }
+.rope { position: absolute; left: 118px; bottom: 150px; width: 11px; height: 620px; border-radius: 6px; background: var(--yellow); border: 3px solid var(--ink) }
+@keyframes swing { from { rotate: 7deg } to { rotate: -9deg } }
+.victim { position: absolute; right: -6px; top: 300px; width: 270px; animation: flung 2.3s ease-in-out infinite alternate }
+.victim .gummy { position: relative; rotate: 24deg; animation: shiver .16s linear infinite }
+@keyframes flung { from { transform: translate(-16px, 10px) rotate(-5deg) } to { transform: translate(14px, -20px) rotate(9deg) } }
+@keyframes shiver { 50% { transform: translate(3px, -2px) } }
+.impact { position: absolute; left: -92px; top: -30px; width: 330px; animation: flash .5s steps(2) infinite }
+@keyframes flash { 50% { transform: rotate(9deg) scale(.93) } }
+.drop { position: absolute; right: 6px; top: -8px; width: 26px; height: 40px; border: 4px solid var(--ink); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; background: var(--gummy); rotate: 40deg }
+.drop + .drop { right: 60px; top: -58px; scale: .7 } .drop + .drop + .drop { right: -4px; top: 210px; scale: .8; rotate: 140deg }
 .logo { position: relative; margin-top: 50px; font-size: 158px; line-height: .9; letter-spacing: -.035em; rotate: -4deg; text-shadow: 0 .06em 0 var(--ink), 0 .1em 0 #0004; -webkit-text-stroke-width: .13em }
 .logo i { display: inline-block; animation: wobble 2.6s ease-in-out calc(var(--n) * .11s) infinite }
 .logo .blast { color: var(--yellow) }
@@ -109,15 +141,15 @@ kbd svg { height: 1.2em }
   box-shadow: inset 0 6px 0 #fff6, inset 0 -7px 0 #0002, 0 7px 0 var(--ink);
 }
 @keyframes wobble { 50% { transform: translateY(-9px) scale(1.03, .97) rotate(2deg) } }
-.play { margin: 62px 0 26px; font-size: 70px; padding: 12px 112px 20px; animation: breathe 1.5s ease-in-out infinite }
+.play { margin: 66px 0 26px; font-size: 70px; padding: 12px 112px 20px; animation: breathe 1.5s ease-in-out infinite }
 @keyframes breathe { 50% { scale: 1.035 .985 } }
 .sticker {
-  position: absolute; right: 92px; top: 330px; rotate: 9deg; font-size: 25px; font-weight: 700; padding: 13px 24px; text-shadow: 0 2px 0 #0005;
+  position: absolute; left: 50%; top: 256px; translate: 210px; z-index: 1; rotate: 7deg; font-size: 25px; font-weight: 700; padding: 13px 24px; text-shadow: 0 2px 0 #0005;
   background: var(--green); border: 5px solid var(--ink); border-radius: 18px; box-shadow: 0 6px 0 var(--ink); animation: breathe 2s infinite;
 }
-.pool { position: absolute; bottom: 50px; display: flex; align-items: flex-end; gap: 74px }
-.swimmer { width: 140px; animation: bob 2.8s ease-in-out calc(var(--n) * -.7s) infinite }
-.swimmer.me { width: 200px }
+.pool { position: absolute; bottom: 44px; display: flex; align-items: flex-end; gap: 250px }
+.waves { z-index: 1 } .older { z-index: 2 }
+.swimmer { width: 180px; animation: bob 2.8s ease-in-out calc(var(--n) * -.7s) infinite }
 @keyframes bob { 50% { transform: translateY(15px) rotate(3deg) } }
 .waves { position: absolute; inset: auto 0 0; height: 74px }
 .waves i {
@@ -139,7 +171,7 @@ kbd svg { height: 1.2em }
   background: var(--fill, var(--blue)); box-shadow: inset 0 -12px 0 #0002, inset 0 8px 0 #fff6, 0 9px 0 var(--ink);
 }
 .card b, .slot > b { font-size: 31px; line-height: 1.1; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill }
-.card small, .slot small { font-size: 18px; line-height: 1.2; min-height: 44px; text-shadow: 0 1.5px 0 #0006 }
+.card small, .slot small { font-size: 18px; line-height: 1.2; min-height: 44px; text-shadow: 0 1.5px 0 #0006; text-wrap: balance }
 .card .art, .slot .art { width: 190px; margin: auto }
 .card.is-focused { transform: translateY(-12px) rotate(-1.5deg) scale(1.05); outline: 7px solid white }
 .card.is-focused .art { animation: bob 1s ease-in-out infinite }
@@ -159,6 +191,8 @@ kbd svg { height: 1.2em }
 .crew .gummy { width: 62px } .crew span { text-align: center }
 
 .gummy-card { --fill: color-mix(in srgb, var(--gummy) 45%, #fff); height: 350px }
+.gummy-card .art { width: 232px; margin-bottom: 14px }
+.gummy-card small, .slot.joined small { color: var(--ink); text-shadow: none; font-weight: 700 }
 .gummies .legend { margin-top: 46px }
 .card .ring, .slot .ring { border-width: 4px }
 .float { animation: bob 2.4s ease-in-out infinite }
@@ -253,12 +287,16 @@ kbd svg { height: 1.2em }
 
 .intro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: #0d3a8a4d; overflow: hidden }
 .banner {
-  width: 1400px; padding: 24px 0 28px; text-align: center; rotate: -4deg; background: var(--fill); border-block: 8px solid var(--ink);
+  position: relative; width: 1400px; padding: 24px 0 28px; text-align: center; rotate: -4deg; border-block: 8px solid var(--ink);
+  /* Welded vinyl. */
+  background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
 .intro.dry { --fill: var(--pink) } .intro.volley { --fill: #17b8a6 } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
 @keyframes slam { from { transform: translateX(-1300px) skewX(-14deg) } }
+.hero-left, .hero-right { position: absolute; top: -34px; width: 270px } .hero-left { left: 84px; rotate: -8deg } .hero-right { right: 84px; rotate: 10deg }
+.hero-left .gummy, .hero-right .gummy { animation: hop .5s ease-in-out infinite } .hero-right .gummy { animation-delay: -.25s }
 .faces { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 14px; font-size: 32px; font-weight: 700 }
 .mini { width: 92px } .mini small { font-size: 19px; text-shadow: 0 2px 0 #0006 }
 .alert { padding: 4px 20px; background: var(--yellow); color: var(--ink); border-radius: 18px; animation: breathe .5s infinite }
@@ -285,7 +323,7 @@ kbd svg { height: 1.2em }
 .lane > b { width: 44px; text-align: right; font-size: 46px } .lane.gained > b { color: var(--yellow); animation: cheer .5s 1s var(--bounce) }
 
 .podium > h2 { margin-top: 26px; font-size: 68px; animation: pop-in .45s var(--bounce) } .podium > p { font-size: 24px; font-weight: 700; margin-top: 10px }
-.stands { display: flex; align-items: flex-end; gap: 10px; height: 292px; margin-top: 4px }
+.stands { display: flex; align-items: flex-end; gap: 10px; height: 270px; margin-top: 0 }
 .stand { width: 156px; text-align: center }
 .hero { display: block; width: 104px; margin: 0 auto -13px; position: relative; z-index: 1 } .r1 .hero { width: 168px; margin-bottom: -20px; animation: hop .62s ease-in-out infinite }
 @keyframes hop { 50% { transform: translateY(-20px) scale(.97, 1.04) } }
@@ -294,14 +332,28 @@ kbd svg { height: 1.2em }
 @keyframes grow { from { transform: scaleY(0) } }
 .block b { display: block; font-size: 38px; line-height: 1.1; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill } .r3 .block b, .r4 .block b { font-size: 26px }
 .block small { display: block; font-weight: 700; line-height: 1; color: var(--ink) }
-.awards { display: grid; grid-template-columns: repeat(2, 440px); justify-content: center; gap: 10px 14px; margin: 0 0 24px; padding: 14px 20px 0; border-top: 6px solid var(--ink) }
-.awards li { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 16px 0 8px; background: white; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; box-shadow: inset 9px 0 0 var(--gummy); animation: pop-in .4s calc(.5s + var(--n) * .16s) var(--bounce) both }
+.awards { display: grid; grid-template-columns: repeat(2, 440px); justify-content: center; gap: 8px 14px; margin: 0 0 20px; padding: 14px 20px 0; border-top: 6px solid var(--ink) }
+.awards li { display: flex; align-items: center; gap: 12px; height: 66px; padding: 0 16px 0 8px; background: white; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; box-shadow: inset 9px 0 0 var(--gummy); animation: pop-in .4s calc(.5s + var(--n) * .16s) var(--bounce) both }
 .awards li:last-child:nth-child(odd) { grid-column: span 2; width: 440px; justify-self: center }
 .awards .gummy { width: 66px; margin-left: 8px } .awards b { display: block; font-size: 23px; line-height: 1.1 } .awards small { font-size: 17px }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
 .confetti i { position: absolute; top: -30px; left: calc(var(--x) * 1%); width: 13px; height: 20px; border-radius: 4px; background: hsl(var(--h) 95% 62%); animation: rain 3.2s var(--d) linear infinite }
 @keyframes rain { to { transform: translate(60px, 790px) rotate(900deg) } }
 
+/* ---- Splashes ---- */
+
+#ui > .wipe { inset: 100% 0 auto; height: 1000px; z-index: 9 }
+.wipe i {
+  position: absolute; inset: 0 -160px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='90'%3E%3Cpath d='M-80 50Q-40 90 0 50T80 50 160 50 240 50 320 50 400 50V100H-80Z' fill='%236fd3ff'/%3E%3C/svg%3E") 0 0 / 320px 90px repeat-x, linear-gradient(#0000 88px, #6fd3ff 88px);
+}
+.wipe i + i { top: 60px; filter: brightness(.82) saturate(1.5) } .wipe i + i + i { top: 130px; filter: brightness(.62) saturate(2) }
+.wipe.in { animation: flood .32s cubic-bezier(.4, 0, .6, 1) forwards } .wipe.out { animation: drain .5s cubic-bezier(.4, 0, .7, 1) forwards }
+@keyframes flood { to { transform: translateY(-900px) } }
+@keyframes drain { from { transform: translateY(-900px) } to { transform: translateY(100px) } }
+.droplet { position: absolute; left: -12px; top: -12px; z-index: 8; width: 24px; height: 24px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 35% 30%, white 18%, #6fd3ff 24%) }
+
 @media (prefers-reduced-motion: reduce) {
-  .logo i, .play, .swimmer, .float, .confetti i, .waves i { animation: none }
+  #ui > .wipe, .droplet { display: none }
+  .logo i, .play, .swimmer, .swinger, .victim, .victim .gummy, .impact, .float, .confetti i, .waves i, #screen > div::before { animation: none }
 }

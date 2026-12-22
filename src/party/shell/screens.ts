@@ -7,7 +7,7 @@ import { tint } from './hud';
 import type { Device } from './input';
 import { OLDER_GAMES } from './links';
 import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode } from './match';
-import { ICONS, LOGO, WAVES } from './art';
+import { ICONS, IMPACT, LOGO, WAVES } from './art';
 import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
 import { cap, keyLabel, withCaps } from './prompts';
@@ -24,12 +24,15 @@ const heading = (text: string, line = ''): string => `<h2 class="heading">${text
 const RING = '<i class="ring"></i>';
 
 export function title(me: Contender, others: readonly Contender[], stats: Stats): string {
-  const moods = ['smug', 'joy', 'scheming', 'ready'] as const;
-  const swimmers = [others[0], me, others[1], others[2]].map((contender, index) =>
-    `<div class="swimmer ${contender === me ? 'me' : ''}" style="${tint(contender.look)};--n:${index}">${portrait(contender.look, moods[index])}${RING}</div>`);
+  const [victim, ...watching] = [others[2], others[0], others[1]];
+  const swimmers = watching.map(({ look }, index) =>
+    `<div class="swimmer" style="${tint(look)};--n:${index}">${portrait(look, index ? 'joy' : 'smug')}${RING}</div>`);
   const streak = stats.streak > 1 ? `<div class="sticker">${stats.streak} wins in a row!</div>`
     : stats.bestStreak > 1 ? `<div class="sticker">Best streak: ${stats.bestStreak}</div>` : '';
-  return `<div class="title">${LOGO}${streak}
+  return `<div class="title">${WAVES}<div class="pool">${swimmers.join('')}</div>
+    <div class="swinger" style="${tint(me.look)}"><i class="rope"></i>${portrait(me.look, 'shout')}</div>
+    <div class="victim" style="${tint(victim.look)}">${IMPACT}${portrait(victim.look, 'panic')}<i class="drop"></i><i class="drop"></i><i class="drop"></i></div>
+    ${LOGO}${streak}
     ${button('play', 'Play', 'big play')}
     <div class="row">
       ${button('open', 'Events', 'pill pink', 'modes')}
@@ -37,7 +40,6 @@ export function title(me: Contender, others: readonly Contender[], stats: Stats)
       ${button('open', 'My gummy', 'pill purple', 'gummy')}
       ${button('open', 'Settings', 'pill blue', 'settings')}
     </div>
-    <div class="pool">${swimmers.join('')}</div>${WAVES}
     <nav class="older">Older games ${OLDER_GAMES.map(({ name, href }) => `<a href="${href}" tabindex="-1" data-nav>${name}</a>`).join('')}</nav>
   </div>`;
 }
@@ -67,12 +69,14 @@ const deviceName = (device: Device): string => (typeof device === 'object' ? `Co
 
 export function couch(humans: readonly Human[], pads: number): string {
   const cast = castOf(humans);
+  // There is only one keyboard, so once it's taken the empty seats ask for a controller.
+  const join = humans.some(({ device }) => device === 'keyboard') ? '<kbd>A</kbd>' : cap('join');
   const slots = [0, 1, 2, 3].map((index) => {
     const { look } = cast[index];
     const human = humans[index];
     if (!human) {
       return `<div class="slot empty"><span class="art">${portrait(look)}</span>
-        <b>${cap('join')} to join</b><small>or ${look.name} plays</small></div>`;
+        <b>${join} to join</b><small>or ${look.name} plays</small></div>`;
     }
     return `<div class="slot joined" style="${tint(look)}"><em>P${index + 1}</em><span class="art float">${portrait(look, 'joy')}${RING}</span>
       <b><i class="arrow">◀</i>${lookOf(human.gummy).name}<i class="arrow">▶</i></b><small>${deviceName(human.device)}</small></div>`;
@@ -127,8 +131,10 @@ export function intro({ event, arena, seats, decider }: Fixture, cast: readonly 
   let faces = close.length > 0 ? `<em class="alert">Match point</em>${close.map(face).join('')}` : '';
   if (decider) faces = decider.map(face).join(versus);
   else if (event === 'volley') faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;
+  const rival = cast[seats.find((id) => cast[id].human === undefined) ?? seats[seats.length - 1]];
+  const heroes = event === 'volley' || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
   const goal = decider ? 'All tied up! Whoever stays dry longest takes it all.' : first ? EVENTS[event].goal : '';
-  return `<div class="intro ${decider ? 'showdown' : event}"><div class="banner"><h2>${decider ? 'Showdown!' : EVENTS[event].name}</h2>
+  return `<div class="intro ${decider ? 'showdown' : event}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : EVENTS[event].name}</h2>
     ${goal && `<p>${goal}</p>`}${faces && `<div class="faces">${faces}</div>`}</div>
     <div class="place"><b>${ARENAS[arena].name}</b><span>${ARENAS[arena].twist}</span></div></div>`;
 }

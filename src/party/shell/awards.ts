@@ -28,7 +28,7 @@ const AWARDS: readonly AwardKind[] = [
   { title: 'Own Worst Enemy', value: (t) => t.selfSplashes, good: 3, least: 2, line: (n) => `Jumped in ${n} times. Nobody asked` },
   { title: 'Not Today!', value: (t) => t.saves, good: 5, least: 2, line: (n) => `${times(n, 'save')} from the brink` },
   { title: 'Human Piñata', value: (t) => t.hitsTaken, good: 45, least: 15, line: (n) => `Took ${n} hits, still smiling` },
-  { title: 'Clingy', value: (t) => t.grabs, good: 14, least: 5, line: (n) => `Grabbed ${times(n, 'rival')}. Hug?` },
+  { title: 'Clingy', value: (t) => t.grabs, good: 14, least: 5, line: (n) => `${n} grabs. Just wanted a hug` },
   { title: 'Spike Lord', value: (t) => t.smashes, good: 7, least: 3, line: (n) => `${n} beach balls punished` },
   { title: 'Duck of Doom', value: (t) => t.balloonHits, good: 6, least: 2, line: (n) => `${n} balloon hits from beyond` },
   { title: 'Shiny! Mine!', value: (t) => t.pickups, good: 6, least: 3, line: (n) => `Grabbed ${n} crates` },

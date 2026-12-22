@@ -8,9 +8,11 @@ import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
 import { Couch, type Human } from './couch';
+import { matchHeadline, roundHeadline } from './headlines';
 import { Hints } from './hints';
 import { Hud } from './hud';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
+import { spritz, Tide, type Surroundings } from './juice';
 import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
 import { Excitement } from './mood';
 import { PadPresses } from './padPresses';
@@ -22,7 +24,6 @@ import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAc
 import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
-import { matchHeadline, roundHeadline } from './headlines';
 
 const SETTINGS_KEY = 'hookblast-party-settings';
 const PROFILE_KEY = 'hookblast-party-profile';
@@ -58,6 +59,7 @@ export class App {
   private readonly excitement = new Excitement();
   private readonly clock = new Clock();
   private readonly pads = new PadPresses();
+  private readonly tide: Tide;
   private readonly hud: Hud;
   private readonly nav: MenuNav;
   private readonly inputs: PlayerInputs;
@@ -87,7 +89,11 @@ export class App {
   /** Dev only: what the next round should be. */
   private forced?: Partial<Fixture>;
 
-  constructor(private readonly root: HTMLElement, private readonly renderer: PartyRenderer, canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly root: HTMLElement, private readonly renderer: PartyRenderer, private readonly canvas: HTMLCanvasElement,
+    private readonly surroundings: Surroundings,
+  ) {
+    this.tide = new Tide(root);
     this.hud = new Hud(this.layer('hud'));
     this.nav = new MenuNav({
       onHover: () => this.audio.ui('hover', 0.12),
@@ -120,6 +126,7 @@ export class App {
     if (!paused) this.advance(seconds);
     this.listenAgain(seconds);
     this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds);
+    this.surroundings.update();
     if (this.game) this.audio.setMood(this.excitement.mood(this.round, paused));
     this.audio.update();
     fillPrompts(this.root, this.playing ? this.inputs.prompts(0) : this.device, this.settings);
@@ -263,6 +270,12 @@ export class App {
     this.audio.ui('stroke', 0.5);
   }
 
+  /** Big changes of scene happen under a wave. */
+  private sweep(change: () => void): void {
+    if (!this.tide.rolling) this.audio.ui('splash', 0.3, 1.25);
+    this.tide.sweep(change);
+  }
+
   private begin(round: Round, crew: readonly Contender[]): void {
     this.round = round;
     this.clock.reset();
@@ -311,8 +324,7 @@ export class App {
   }
 
   private leaveResult(): void {
-    if (this.game!.match.champion === undefined) this.nextRound();
-    else this.showPodium();
+    this.sweep(() => (this.game!.match.champion === undefined ? this.nextRound() : this.showPodium()));
   }
 
   private showPodium(): void {
@@ -343,6 +355,8 @@ export class App {
     this.deaf = 0;
     this.waiting = undefined;
     this.renderScreen();
+    // Only a newly opened screen makes an entrance, not every small change on it.
+    this.layer('screen').firstElementChild?.classList.add('enter');
   }
 
   private closeScreen(): void {
@@ -434,15 +448,17 @@ export class App {
 
   /** What a button's `data-do` means. */
   private act(action: string, value: string, target: HTMLElement): void {
+    if (this.tide.rolling) return;
     this.audio.ui('click', 0.32);
+    if (action !== 'level') spritz(this.root, target.closest('[data-do]')!, this.canvas.clientWidth / 1280);
     switch (action) {
-      case 'play': this.startMatch('quick'); break;
+      case 'play': this.sweep(() => this.startMatch('quick')); break;
       case 'open': {
         if (value === 'couch') this.couch = new Couch([], GUMMY_IDS);
         this.open(value as Screen);
         break;
       }
-      case 'start': this.startMatch(value as MatchMode); break;
+      case 'start': this.sweep(() => this.startMatch(value as MatchMode)); break;
       case 'difficulty':
         this.profile.difficulty = value as Profile['difficulty'];
         this.saveProfile();
@@ -475,14 +491,14 @@ export class App {
         break;
       case 'back': this.back(); break;
       case 'resume': this.resume(); break;
-      case 'again': this.nextRound(); break;
-      case 'quit': this.goHome(); break;
+      case 'again': this.sweep(() => this.nextRound()); break;
+      case 'quit': this.sweep(() => this.goHome()); break;
       case 'harder':
         this.profile.difficulty = value as Profile['difficulty'];
         this.saveProfile();
-        this.startMatch(this.mode);
+        this.sweep(() => this.startMatch(this.mode));
         break;
-      case 'rematch': this.startMatch(this.mode); break;
+      case 'rematch': this.sweep(() => this.startMatch(this.mode)); break;
     }
   }
 
@@ -681,7 +697,7 @@ export class App {
   }
 }
 
-export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement): Promise<App> {
+export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement, surroundings: Surroundings): Promise<App> {
   await Promise.all(['500', '700'].map((weight) => document.fonts.load(`${weight} 20px Fredoka`)));
-  return new App(root, await createPartyRenderer(canvas), canvas);
+  return new App(root, await createPartyRenderer(canvas), canvas, surroundings);
 }

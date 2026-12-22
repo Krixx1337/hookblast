@@ -9,6 +9,19 @@ export const LOGO = `<h1 class="logo" aria-label="Hookblast Party">
 
 export const WAVES = '<div class="waves"><i></i><i></i></div>';
 
+/** The comic flash of a good hit. */
+export const IMPACT = `<svg class="impact" viewBox="-100 -100 200 200" aria-hidden="true"><path fill="#ff9a1f" d="${star(17, 98, 46)}"/><path fill="white" d="${star(13, 78, 34)}"/></svg>`;
+
+/** Uneven spikes, so it looks drawn rather than stamped. */
+function star(points: number, outer: number, inner: number): string {
+  const corners = Array.from({ length: points * 2 }, (_, index) => {
+    const reach = index % 2 ? inner : outer * (0.74 + 0.26 * ((index * 0.618) % 1));
+    const angle = (index * Math.PI) / points;
+    return `${(Math.cos(angle) * reach).toFixed(1)} ${(Math.sin(angle) * reach).toFixed(1)}`;
+  });
+  return `M${corners.join('L')}Z`;
+}
+
 const icon = (inner: string): string => `<svg viewBox="0 0 120 90" aria-hidden="true">${inner}</svg>`;
 
 /** `ink` outlines, and the fills are the park's colours. */
