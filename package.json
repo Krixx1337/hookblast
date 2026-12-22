@@ -12,7 +12,7 @@
     "dev:online": "concurrently -k -n server,vite -c cyan,magenta \"npm run dev:server\" \"vite\"",
     "build:kenney-tiles": "node scripts/assets/build-kenney-tiles.mjs",
     "compile:maps": "npm run build:kenney-tiles && tsx scripts/compile-maps.ts",
-    "build": "npm run compile:maps && npm run typecheck:physics && npm run typecheck:game-core && npm run typecheck:server && tsc -b && vite build",
+    "build": "npm run compile:maps && npm run typecheck:physics && npm run typecheck:game-core && npm run typecheck:momentum && npm run typecheck:server && tsc -b && vite build",
     "preview": "vite preview",
     "start": "npm run start -w @hookblast/server",
     "deploy": "npm run build && wrangler deploy",
@@ -22,6 +22,7 @@
     "benchmark:server": "tsx scripts/benchmark-server-load.ts",
     "typecheck:physics": "tsc -p packages/physics/tsconfig.json",
     "typecheck:game-core": "tsc -p packages/game-core/tsconfig.json",
+    "typecheck:momentum": "tsc -p packages/momentum/tsconfig.json",
     "typecheck:server": "tsc -p packages/server/tsconfig.json"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@fontsource/chakra-petch": "^5.3.0",
     "@fontsource/fredoka": "^5.3.0",
     "@hookblast/game-core": "0.1.0",
+    "@hookblast/momentum": "0.1.0",
     "@hookblast/physics": "0.1.0",
     "pixi-filters": "^6.1.5",
     "pixi.js": "^8.0.0"

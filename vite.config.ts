@@ -3,6 +3,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [tailwindcss()],
+  build: {
+    rollupOptions: { input: ['index.html', 'room.html'] },
+  },
   server: {
     proxy: {
       '/api': {
