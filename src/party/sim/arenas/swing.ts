@@ -14,7 +14,7 @@ const RIGS: (() => Layout)[] = [
         ...mass(26, 11, 4), ...mass(28, 12, 2, 4),
       ]),
     ],
-    spawns: [on(9, 23), on(25, 25), on(34, 25), on(50, 23), on(27, 25), on(32, 25)],
+    spawns: [on(7, 23), on(26, 25), on(33, 25), on(52, 23), on(29, 11)],
     crates: over(7, 26, 33, 52),
     weights: [
       { pivot: { x: line(18.5), y: 48 }, length: 570, angle: 0.45, size: 96 },
@@ -31,7 +31,7 @@ const RIGS: (() => Layout)[] = [
       ]),
       ...mass(26, 28, 8, 2),
     ],
-    spawns: [on(9, 24), on(14, 24), on(45, 24), on(50, 24), on(28, 28), on(31, 28)],
+    spawns: [on(8, 24), on(13, 24), on(46, 24), on(51, 24), on(29, 28)],
     crates: over(14, 29, 45),
     weights: [{ pivot: { x: line(30), y: 48 }, length: 640, angle: 0.55, size: 128 }],
   }),
@@ -43,7 +43,7 @@ const RIGS: (() => Layout)[] = [
       ...mass(49, 19, 8, 2), ...mass(51, 21, 4, 10), ...mass(26, 15, 8, 2), ...mass(3, 10, 5), ...mass(52, 9, 5),
       hold(21, 9), hold(38, 9),
     ],
-    spawns: [on(20, 25), on(24, 25), on(35, 23), on(39, 23), on(9, 20), on(50, 19)],
+    spawns: [on(21, 25), on(37, 23), on(7, 20), on(52, 19), on(29, 15)],
     crates: over(7, 21, 30, 37, 52),
     weights: [
       { pivot: { x: line(15), y: 112 }, length: 400, angle: 0.55, size: 64 },

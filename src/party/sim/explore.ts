@@ -25,10 +25,10 @@ export interface Ground { left: number; right: number; y: number; moving: boolea
 /** The floors to stand on, by row and gap. A whole lane of rafts counts as one. */
 export function groundsOf(round: State): Ground[] {
   const grounds: Ground[] = [];
-  const blocks = round.blocks.filter(({ kind }) => ['solid', 'brittle', 'raft'].includes(kind));
-  for (const { id, x, y, width, velocity } of blocks) {
+  const blocks = round.blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
+  for (const { id, kind, x, y, width, velocity } of blocks) {
     const covered = blocks.some(above => Math.abs(above.y + above.height - y) < 1 && above.x < x + 1 && above.x + above.width > x + width - 1);
-    if (y < 40 || covered) continue;
+    if (y < 40 || covered || kind === 'bumper') continue;
     const known = grounds.find(ground => ground.y === y && (velocity ? ground.moving : Math.abs(ground.right - x) < 1));
     if (known) {
       known.ids.add(id);
@@ -106,6 +106,29 @@ export function explore(
     if (landed) reached.add(landed);
   }
   return { reached, tries: i };
+}
+
+/** The floors that nobody can get to, or away from, with jumps and hooks. */
+export function cutOff(round: State, tries: number): Ground[] {
+  const grounds = groundsOf(round);
+  const spread = (next: (from: Ground[], rest: Ground[]) => Ground | undefined): Ground[] => {
+    const linked = [grounds[0]];
+    let rest = grounds.slice(1);
+    for (let found = next(linked, rest); found; found = rest.length ? next(linked, rest) : undefined) {
+      linked.push(found);
+      rest = rest.filter(ground => ground !== found);
+    }
+    return rest;
+  };
+  const go = (from: Ground, to: Ground[]) => [...explore(round, footholds(round, from), to, 'hook', tries, undefined, 1).reached][0];
+  const out = (linked: Ground[], rest: Ground[]) => {
+    for (const from of [...linked].reverse()) {
+      const found = go(from, rest);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return [...spread(out), ...spread((linked, rest) => rest.find(from => go(from, linked)))];
 }
 
 /** Places to stand on a floor. On a lane, only rafts in the picture. */

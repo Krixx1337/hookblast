@@ -40,7 +40,7 @@ const STREAMS: (() => Layout)[] = [
       ...dig([...mass(21, 15, 18, 3), ...mass(19, 18, 22, 4), ...mass(22, 22, 16, 2)], 19, 18, 22, 3), ...mass(29, 18, 2),
       ...mass(28, 14, 4), ...both([...mass(4, 17, 8, 2), ...mass(4, 19, 4, 4), ...mass(14, 14, 3), hold(15, 21), hold(24, 4)]),
     ],
-    spawns: [on(23, 15), on(36, 15), on(22, 21), on(37, 21), on(10, 17), on(49, 17)],
+    spawns: [on(24, 15), on(35, 15), on(25, 21), on(34, 21), on(8, 17), on(51, 17)],
     crates: over(23, 27, 32, 36),
   }),
   // The locks: two fast lanes between tall banks.
@@ -52,7 +52,7 @@ const STREAMS: (() => Layout)[] = [
       ]),
       ...mass(26, 11, 8, 3), ...mass(28, 7, 4, 4), ...mass(24, 7, 12),
     ],
-    spawns: [on(26, 27), on(41, 27), on(15, 20), on(30, 20), on(14, 12), on(45, 12)],
+    spawns: [on(26, 27), on(41, 27), on(15, 20), on(30, 20), on(11, 12), on(48, 12)],
     crates: over(12, 25, 34, 47),
   }),
 ];

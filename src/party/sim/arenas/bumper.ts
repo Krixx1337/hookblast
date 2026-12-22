@@ -16,7 +16,7 @@ const TABLES: (() => Layout)[] = [
       ]),
       pin(28, 17, 4), pin(23, 11), pin(34, 11),
     ],
-    spawns: [on(16, 23), on(22, 25), on(37, 25), on(43, 23), on(10, 21), on(49, 21)],
+    spawns: [on(15, 23), on(21, 25), on(38, 25), on(44, 23), on(10, 21), on(49, 21)],
     crates: over(16, 22, 37, 43),
   }),
   // The mushroom: an island with a bouncy cap, and a drain on either side.
@@ -29,7 +29,7 @@ const TABLES: (() => Layout)[] = [
         ...mass(21, 6, 4), hold(20, 18),
       ]),
     ],
-    spawns: [on(25, 24), on(34, 24), on(15, 23), on(44, 23), on(29, 24)],
+    spawns: [on(26, 24), on(33, 24), on(14, 23), on(45, 23), on(12, 14), on(47, 14)],
     crates: over(13, 25, 34, 46),
   }),
   // The chute: ledges back and forth all the way down, with a pin at every turn.
@@ -40,7 +40,7 @@ const TABLES: (() => Layout)[] = [
       ...mass(6, 5, 2, 2), ...mass(51, 10, 2, 2), ...mass(7, 15, 2, 2), ...mass(50, 22, 2, 2), ...mass(24, 19, 2, 2),
       pin(26, 7), pin(35, 18), pin(22, 24), hold(41, 6), hold(56, 8), hold(39, 20), hold(4, 22),
     ],
-    spawns: [on(35, 24), on(41, 24), on(47, 24), on(15, 25), on(21, 17), on(28, 17)],
+    spawns: [on(36, 24), on(44, 24), on(13, 25), on(15, 17), on(25, 17), on(40, 12)],
     crates: over(14, 34, 40, 46),
   }),
 ];
@@ -51,6 +51,6 @@ export const bumper: Arena = {
   name: 'Bumper Pool',
   event: 'dry',
   water: 1008,
-  tideAfter: 18,
+  tideAfter: 16,
   build: roll => pick(TABLES, roll),
 };

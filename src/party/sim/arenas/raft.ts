@@ -15,7 +15,7 @@ const HULLS: (() => Layout)[] = [
       ...mass(2, 28, 4), ...mass(54, 28, 4),
       hold(4, 20), hold(13, 10), hold(46, 10), hold(55, 20),
     ],
-    spawns: [on(18, 24), on(24, 24), on(35, 24), on(42, 24), on(21, 14), on(38, 14)],
+    spawns: [on(17, 24), on(24, 24), on(35, 24), on(42, 24), on(23, 14), on(36, 14)],
     crates: over(12, 25, 34, 47),
   }),
   // The wreck: a hull snapped in two, its ends in the air and the mast lying across the gap.
@@ -23,11 +23,11 @@ const HULLS: (() => Layout)[] = [
     blocks: [
       ...both([
         ...mass(4, 17, 6, 3), ...mass(6, 20, 7, 3), ...mass(9, 23, 8, 3), ...mass(13, 25, 9, 3),
-        ...mass(8, 9, 8), ...mass(11, 10, 2, 3), ...mass(2, 28, 4), hold(20, 11), hold(2, 12),
+        ...mass(8, 9, 8), ...mass(11, 10, 2, 3), ...mass(2, 28, 4), hold(20, 11), hold(1, 19),
       ]),
       ...mass(21, 18, 18), ...mass(21, 17, 2), ...mass(37, 17, 2), ...mass(28, 12, 4, 6), ...mass(27, 28, 6, 2), hold(29, 6), hold(30, 6),
     ],
-    spawns: [on(15, 23), on(19, 25), on(40, 25), on(44, 23), on(25, 18), on(34, 18)],
+    spawns: [on(14, 23), on(19, 25), on(40, 25), on(45, 23), on(24, 18), on(35, 18)],
     crates: over(17, 25, 34, 42),
   }),
   // The barge: containers stacked at one end, a crane reaching over to the other.
@@ -38,7 +38,7 @@ const HULLS: (() => Layout)[] = [
       ...dig(mass(30, 8, 4, 17), 30, 20, 4, 5), ...mass(21, 8, 28, 2), ...mass(44, 15, 10, 2), ...mass(48, 17, 2, 3),
       hold(17, 14), hold(24, 14), hold(39, 15), hold(57, 18), hold(3, 14),
     ],
-    spawns: [on(22, 25), on(27, 25), on(33, 25), on(43, 26), on(17, 22), on(50, 26)],
+    spawns: [on(22, 25), on(31, 25), on(45, 26), on(51, 26), on(10, 17), on(17, 22)],
     crates: over(17, 24, 45, 50),
   }),
 ];
