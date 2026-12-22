@@ -1,0 +1,53 @@
+import type { CharacterId } from '../render/style';
+import type { ArenaId, BotId, Difficulty, EventId } from '../sim/types';
+import type { MatchMode } from './match';
+
+/** `<k jump>` in any text becomes the key or button the player has for it. */
+
+export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> = {
+  dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
+  volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
+  playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
+};
+
+export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
+  { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
+  { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
+  { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
+  { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
+];
+
+export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> = {
+  raft: { name: 'The Raft', twist: 'All of it breaks' },
+  bumper: { name: 'Bumper Pool', twist: 'Everything bounces back' },
+  river: { name: 'Lazy River', twist: 'The floor drifts away' },
+  geyser: { name: 'Geyser Grounds', twist: 'Bubbles mean: jump, or fly' },
+  swing: { name: 'Swing Set', twist: 'Hook the weights. Mind your head' },
+  court: { name: 'Beach Court', twist: 'New partner every time' },
+  playground: { name: 'The Playground', twist: 'The dummy had it coming' },
+};
+
+export const DIFFICULTY_NAMES: Readonly<Record<Difficulty, { name: string; line: string }>> = {
+  easy: { name: 'Easy', line: 'Paddling pool' },
+  normal: { name: 'Normal', line: 'Proper splash' },
+  hard: { name: 'Hard', line: 'Shark tank' },
+};
+
+export const GUMMIES: Readonly<Record<CharacterId, string>> = {
+  cat: 'Always lands on somebody',
+  blob: 'Has opinions about floors',
+  bunny: 'Hugs hard. Lets go harder',
+  candy: 'Sweet, until it matters',
+};
+
+export const YOU_WIN = ['Dry as toast!', 'Still standing!', 'Nice and crispy!', 'Not a drop!', 'Look at you go!'];
+export const TEAM_WINS = ['High five!', 'Beach bosses!', 'Sand in their eyes!', 'Told you we had it!'];
+export const NOBODY_WINS = ['Everybody’s soggy!', 'Group bath!', 'Well, that’s awkward.'];
+export const TAUNTS: Readonly<Record<BotId, readonly string[]>> = {
+  pip: ['“Too slow!”', '“Winner? Where? Oh, me!”', '“Did you even try?”'],
+  zest: ['“You were standing on what, exactly?”', '“Floors are overrated.”', '“Mind the gap!”'],
+  mochi: ['“Come here. Now go away.”', '“I just wanted a hug.”', '“You dropped. Oops.”'],
+  taffy: ['“I simply waited.”', '“Patience, dear.”', '“Oh, is it over already?”'],
+};
+
+export const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];

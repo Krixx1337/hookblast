@@ -76,6 +76,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     }
     case 'blast': {
       if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
+      // Its pop comes with an event of its own.
+      if (event.weapon === 'vortex') return [];
       const near = 0.7 + 0.3 * closeness(event.owner);
       return [
         cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),

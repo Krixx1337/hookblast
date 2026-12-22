@@ -1,0 +1,109 @@
+import type { Round, RoundEvent, Seat } from '../sim/types';
+
+interface Moment {
+  round: Round;
+  /** Seats played by people. */
+  people: readonly Seat[];
+}
+
+interface Hint {
+  id: string;
+  /** `<k jump>` becomes the player's own key. */
+  text: string;
+  when(moment: Moment): boolean;
+  /** The player just did it, so there is nothing left to teach. */
+  done?(event: RoundEvent, people: readonly Seat[]): boolean;
+}
+
+const by = (event: RoundEvent, people: readonly Seat[]): boolean => 'seat' in event && event.seat !== undefined && people.includes(event.seat);
+const dry = ({ round }: Moment): boolean => round.setup.event !== 'volley';
+/** Someone who is still in and past the first seconds. */
+const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
+  round.tick > round.startsAt + seconds * 60 && people.some((seat) => !round.players[seat].out);
+
+const HINTS: readonly Hint[] = [
+  {
+    id: 'duck', text: 'You’re a duck now! Lob balloons with <k fire>',
+    when: ({ round, people }) => people.some((seat) => round.players[seat].out),
+    done: (event, people) => event.type === 'blast' && event.weapon === 'balloon' && people.includes(event.owner),
+  },
+  { id: 'tide', text: 'Water’s coming up. So should you!', when: ({ round }) => round.events.some(({ type }) => type === 'tide') },
+  {
+    id: 'crate', text: 'New toy! Touch the crate to grab it',
+    when: (moment) => settled(0)(moment) && moment.round.crates.length > 0,
+    done: (event, people) => event.type === 'pickup' && by(event, people),
+  },
+  {
+    id: 'wobble', text: 'You’re wobbly. The next hit sends you much further!',
+    when: ({ round, people }) => people.some((seat) => !round.players[seat].out && round.players[seat].wobble > 0.5),
+  },
+  {
+    id: 'smash', text: 'Bump the ball, or shoot it with <k fire> for a smash',
+    when: (moment) => !dry(moment) && settled(0.2)(moment),
+    done: (event, people) => event.type === 'touch' && event.smash && by(event, people),
+  },
+  {
+    id: 'jump', text: '<k jump> to jump, again in the air for one more',
+    when: settled(0.5),
+    done: (event, people) => event.type === 'jump' && event.air && by(event, people),
+  },
+  {
+    id: 'blast', text: 'Shoot the floor under you to blast off',
+    when: (moment) => dry(moment) && settled(4)(moment),
+    done: (event, people) => event.type === 'hit' && event.by === event.seat && by(event, people),
+  },
+  {
+    id: 'hook', text: 'Hold <k hook> to swing. Let go to fly',
+    when: (moment) => dry(moment) && settled(7)(moment),
+    done: (event, people) => event.type === 'hook' && event.action === 'attach' && by(event, people),
+  },
+  {
+    id: 'grab', text: 'Your hook grabs rivals too. Yank, then let go!',
+    when: (moment) => dry(moment) && settled(10)(moment),
+    done: (event, people) => event.type === 'grab' && by(event, people),
+  },
+];
+
+const SHOWN_TICKS = 270;
+const BETWEEN_TICKS = 100;
+
+/** Shows one thing at a time, when it matters, until it's been done or seen. Call `watch` once per step. */
+export class Hints {
+  current?: { id: string; text: string };
+  private since = 0;
+  private quietUntil = 0;
+
+  /** `learned` is the saved list, and is added to. */
+  constructor(private readonly learned: string[], private readonly onLearned: () => void) {}
+
+  startRound(): void {
+    this.current = undefined;
+    this.quietUntil = 0;
+  }
+
+  watch(round: Round, people: readonly Seat[]): void {
+    for (const hint of HINTS) {
+      if (hint.done && !this.learned.includes(hint.id) && round.events.some((event) => hint.done!(event, people))) this.learn(hint.id);
+    }
+    if (this.current) {
+      if (this.learned.includes(this.current.id) || round.over) this.hide(round);
+      else if (round.tick - this.since > SHOWN_TICKS) this.learn(this.current.id);
+      return;
+    }
+    if (round.tick < this.quietUntil || round.over) return;
+    const next = HINTS.find(({ id, when }) => !this.learned.includes(id) && when({ round, people }));
+    if (!next) return;
+    this.current = next;
+    this.since = round.tick;
+  }
+
+  private learn(id: string): void {
+    this.learned.push(id);
+    this.onLearned();
+  }
+
+  private hide(round: Round): void {
+    this.current = undefined;
+    this.quietUntil = round.tick + BETWEEN_TICKS;
+  }
+}

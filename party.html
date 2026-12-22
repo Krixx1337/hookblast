@@ -3,33 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a86dc">
+  <meta name="description" content="Hookblast Party: four gummies, one hook each, and a pool nobody wants to end up in.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>Hookblast Party</title>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Hook<span>blast</span></h1>
-      <nav aria-label="Game mode">
-        <button data-mode="playground" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z"/></svg>Playground</button>
-        <button data-mode="ring"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/><ellipse cx="12" cy="12" rx="5" ry="3"/></svg>Ring Out</button>
-        <button data-mode="volley"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 12Q8 6 13 2m-1 10q8-1 9 4m-9-4q-3 7-8 6"/></svg>Sky Volley</button>
-        <button data-mode="race"><svg viewBox="0 0 24 24"><path d="M5 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0"/></svg>Switch Run</button>
-      </nav>
-      <div class="tools">
-        <button id="sound" aria-label="Mute" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/></svg></button>
-        <button id="reset" aria-label="Restart" title="Restart (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg></button>
-        <button id="pause" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path id="pause-icon" stroke-width="4" d="M8 5v14m8-14v14"/></svg></button>
-      </div>
-    </header>
-    <section>
-      <div id="field">
-        <canvas aria-label="Hookblast water park arena" width="1280" height="720"></canvas>
-        <div id="overlay"><h2>Filling the pool…</h2><p></p><button id="action" hidden>Resume</button></div>
-      </div>
-      <div id="bar"><strong id="clock"></strong><span id="goal"></span><div id="scores"></div></div>
-    </section>
-    <footer id="controls"></footer>
+  <main id="game">
+    <canvas aria-label="Hookblast water park arena" width="1280" height="720"></canvas>
+    <div id="ui">
+      <div id="hud" hidden></div>
+      <div id="card" hidden></div>
+      <div id="screen" hidden></div>
+    </div>
+    <div id="loading">Filling the pool…</div>
   </main>
   <script type="module" src="/src/party/main.ts"></script>
 </body>

@@ -1,0 +1,687 @@
+import { rebind, type PadStyle } from '../../momentum/shell/bindings';
+import { MenuNav } from '../../momentum/shell/nav';
+import { SafeStore } from '../../momentum/shell/storage';
+import { createPartyRenderer, type PartyRenderer } from '../render';
+import { createRound, step } from '../sim';
+import type { ArenaId, EventId, Round } from '../sim/types';
+import { pickAwards } from './awards';
+import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
+import { Clock } from './clock';
+import { Couch, type Human } from './couch';
+import { Hints } from './hints';
+import { Hud } from './hud';
+import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
+import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
+import { Excitement } from './mood';
+import { PadPresses } from './padPresses';
+import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
+import { fillPrompts } from './prompts';
+import { rumblesFor } from './rumble';
+import * as screens from './screens';
+import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAction, type Level, type Settings } from './settings';
+import { PartyAudio } from './sound/audio';
+import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
+import { MatchTally } from './tally';
+import { matchHeadline, roundHeadline } from './headlines';
+
+const SETTINGS_KEY = 'hookblast-party-settings';
+const PROFILE_KEY = 'hookblast-party-profile';
+
+/** Seconds. */
+const INTRO = 1.3;
+const INTRO_FIRST = 2.2;
+const FINALE = 1.2;
+const RESULT = 2.6;
+/** Presses this soon after a screen appears were meant for the fight. */
+const MASHING = 0.7;
+const HOLD_TO_SKIP = 0.3;
+const SKIP_SPEED = 8;
+const DEMO_PAUSE = 2.5;
+
+type Screen = 'title' | 'modes' | 'gummy' | 'couch' | 'settings' | 'pause' | 'podium';
+/** What runs behind any open screen. */
+type Phase = 'demo' | 'intro' | 'play' | 'finale' | 'result' | 'over';
+
+interface Game {
+  match: Match;
+  cast: readonly Contender[];
+  tally: MatchTally;
+  fixture: Fixture;
+}
+
+export class App {
+  private readonly store = new SafeStore(() => localStorage);
+  private readonly settings: Settings = parseSettings(this.store.read(SETTINGS_KEY));
+  private readonly profile: Profile = parseProfile(this.store.read(PROFILE_KEY));
+  private readonly audio = new PartyAudio(this.settings);
+  private readonly hints = new Hints(this.profile.hints, () => this.saveProfile());
+  private readonly excitement = new Excitement();
+  private readonly clock = new Clock();
+  private readonly pads = new PadPresses();
+  private readonly hud: Hud;
+  private readonly nav: MenuNav;
+  private readonly inputs: PlayerInputs;
+
+  private humans: Human[] = [];
+  private couch = new Couch([], GUMMY_IDS);
+  private mode: MatchMode = 'quick';
+  private game?: Game;
+  private round!: Round;
+  private phase: Phase = 'demo';
+  private timer = 0;
+  /** Points before the round that just ended, and who gained one. */
+  private finished = { before: [] as number[], gained: [] as number[] };
+  private podium = '';
+  private skipHeld = 0;
+  private alpha = 0;
+
+  private screen?: Screen;
+  private readonly trail: Screen[] = [];
+  /** Seconds until the open screen listens. */
+  private deaf = 0;
+  private waiting?: string;
+  private lost?: { human: number; text: string };
+  private device: Prompts = 'keyboard';
+  private lastStyle: PadStyle = 'xbox';
+  private previous = performance.now();
+  /** Dev only: what the next round should be. */
+  private forced?: Partial<Fixture>;
+
+  constructor(private readonly root: HTMLElement, private readonly renderer: PartyRenderer, canvas: HTMLCanvasElement) {
+    this.hud = new Hud(this.layer('hud'));
+    this.nav = new MenuNav({
+      onHover: () => this.audio.ui('hover', 0.12),
+      onClick: () => {},
+      onBack: () => this.audio.ui('back'),
+      onUnlockAudio: () => this.audio.unlock(),
+    });
+    this.inputs = new PlayerInputs({
+      canvas, settings: () => this.settings, playing: () => this.playing,
+      onPause: () => this.pause(), onLost: (human) => this.loseController(human),
+    });
+    this.applySettings();
+    this.playAlone();
+    this.listen();
+    this.startDemo();
+    this.open('title');
+    requestAnimationFrame(this.frame);
+  }
+
+  // ---- Frame ----
+
+  private get playing(): boolean { return this.phase === 'play' && !this.screen; }
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const seconds = Math.min(0.1, Math.max(0, (now - this.previous) / 1000));
+    this.previous = now;
+    this.pollPads(now / 1000);
+    const paused = this.screen !== undefined && this.phase !== 'demo' && this.phase !== 'over';
+    if (!paused) this.advance(seconds);
+    this.listenAgain(seconds);
+    this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds);
+    if (this.game) this.audio.setMood(this.excitement.mood(this.round, paused));
+    this.audio.update();
+    fillPrompts(this.root, this.playing ? this.inputs.prompts(0) : this.device, this.settings);
+    document.body.classList.toggle('on-pad', (this.playing ? this.inputs.prompts(0) : this.device) !== 'keyboard');
+  };
+
+  private advance(seconds: number): void {
+    this.timer -= seconds;
+    switch (this.phase) {
+      case 'demo':
+        if (this.round.over && this.timer <= 0) this.startDemo();
+        else this.runSteps(seconds, () => this.stepDemo());
+        break;
+      case 'intro':
+        if (this.timer <= 0) this.beginPlay();
+        break;
+      case 'play': this.play(seconds); break;
+      case 'finale':
+        if (this.timer <= 0) this.showResult();
+        break;
+      case 'result':
+        if (this.timer <= 0) this.leaveResult();
+        break;
+      case 'over': break;
+    }
+  }
+
+  private runSteps(seconds: number, run: () => void, speed = 1): void {
+    this.alpha = this.clock.advance(seconds, this.renderer.timeScale() * speed, () => {
+      run();
+      return !this.round.over;
+    });
+  }
+
+  private play(seconds: number): void {
+    if (this.inputs.poll()) {
+      this.pause();
+      return;
+    }
+    const waiting = this.everyoneIsOut();
+    this.skipHeld = waiting && this.inputs.holdingJump() ? this.skipHeld + seconds : 0;
+    const skip = Math.min(1, this.skipHeld / HOLD_TO_SKIP);
+    this.runSteps(seconds, () => this.stepGame(), skip === 1 ? SKIP_SPEED : 1);
+    this.hud.update(this.round, this.hints.current, waiting ? skip : undefined);
+    if (this.hud.counted) this.audio.ui(this.hud.counted === 'go' ? 'go' : 'count', 0.36);
+    if (this.round.over) this.finishRound();
+  }
+
+  private stepGame(): void {
+    const { round } = this;
+    const { cast, fixture, tally } = this.game!;
+    step(round, round.players.map(({ position, seat }) => {
+      const human = cast[fixture.seats[seat]]?.human;
+      return human === undefined ? undefined : this.inputs.read(human, position);
+    }));
+    this.renderer.observe(round);
+    this.hud.watch(round, cast);
+    tally.watch(round, fixture.seats);
+    this.excitement.watch(round);
+    this.hints.watch(round, this.peopleSeats());
+    const people = round.players.map(({ seat }) => cast[fixture.seats[seat]]?.human);
+    this.audio.hear(round, {
+      human: people.map((human) => human !== undefined),
+      voice: round.players.map(({ seat }) => VOICES[(cast[fixture.seats[seat]] ?? cast[cast.length - 1]).look.character]),
+    });
+    for (const { seat, strong, weak, milliseconds } of rumblesFor(round.events)) {
+      if (people[seat] !== undefined) this.inputs.rumble(people[seat], strong, weak, milliseconds);
+    }
+  }
+
+  private peopleSeats(): number[] {
+    const { cast, fixture } = this.game!;
+    return this.round.players.flatMap(({ seat }) => (cast[fixture.seats[seat]]?.human === undefined ? [] : [seat]));
+  }
+
+  private everyoneIsOut(): boolean {
+    const people = this.peopleSeats();
+    return people.length > 0 && people.every((seat) => this.round.players[seat].out);
+  }
+
+  // ---- Matches ----
+
+  /** Gummies having a go behind the menus. */
+  private startDemo(): void {
+    this.game = undefined;
+    this.phase = 'demo';
+    this.timer = 0;
+    const { arena } = createMatch('dry', Math.floor(Math.random() * 1e9)).next();
+    const cast = castOf([]);
+    this.begin(createRound({
+      event: 'dry', arena, seed: Math.floor(Math.random() * 1e9), drivers: cast.map(({ driver }) => driver), difficulty: 'normal',
+    }), cast);
+    this.audio.playSong(POOLSIDE_SONG);
+    this.audio.setMood({ heat: 0.5, tension: 0, muffled: false });
+  }
+
+  private stepDemo(): void {
+    step(this.round, []);
+    this.renderer.observe(this.round);
+    if (this.round.over) this.timer = DEMO_PAUSE;
+  }
+
+  private startMatch(mode: MatchMode): void {
+    this.mode = mode;
+    const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), this.profile.stats.matches === 0 && mode !== 'playground' ? 'raft' : undefined);
+    this.game = { match, cast: castOf(this.humans), tally: new MatchTally(), fixture: undefined as unknown as Fixture };
+    this.inputs.assign(this.humans.map(({ device }) => device));
+    this.nextRound();
+  }
+
+  private nextRound(): void {
+    const game = this.game!;
+    const seen = game.match.fixtures.map(({ event }) => event);
+    game.fixture = Object.assign(game.match.next(), this.forced);
+    this.forced = undefined;
+    const { cast, match, fixture } = game;
+    const { event, arena, seed } = fixture;
+    // The playground needs no bots, just someone to bully.
+    const seats = event === 'playground' ? fixture.seats.slice(0, Math.min(4, this.humans.length + 1)) : fixture.seats;
+    const seated = seats.map((id) => cast[id]);
+    const dummy = (contender: Contender): Contender => ({ look: { ...contender.look, name: 'Dummy' }, driver: { kind: 'human' } });
+    const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummy(contender) : contender)) : seated;
+    this.closeScreen();
+    this.begin(createRound({
+      event, arena, seed, difficulty: this.profile.difficulty,
+      drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
+    }), crew);
+    game.tally.startRound();
+    this.hints.startRound();
+    this.excitement.startRound();
+    this.hud.startRound(cast, fixture, match.points);
+    this.skipHeld = 0;
+    this.phase = 'intro';
+    const first = !seen.includes(event);
+    this.timer = event === 'playground' ? 0.6 : first || fixture.decider ? INTRO_FIRST : INTRO;
+    this.deaf = 0.25;
+    this.show('card', event === 'playground' ? '' : screens.intro(fixture, cast, match.points, first));
+    this.layer('hud').hidden = true;
+    const close = fixture.decider || Math.max(...match.points) === 4;
+    this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
+    this.audio.ui('stroke', 0.5);
+  }
+
+  private begin(round: Round, crew: readonly Contender[]): void {
+    this.round = round;
+    this.clock.reset();
+    this.alpha = 0;
+    this.renderer.start(round, crew.map(({ look }) => look));
+  }
+
+  private beginPlay(): void {
+    this.show('card', '');
+    this.layer('hud').hidden = false;
+    this.phase = 'play';
+    this.clock.reset();
+    this.inputs.reset();
+  }
+
+  private finishRound(): void {
+    const { match, fixture, cast, tally } = this.game!;
+    const before = [...match.points];
+    const gained = match.finish(outcomeOf(this.round));
+    this.finished = { before, gained };
+    this.phase = 'finale';
+    this.timer = FINALE;
+    const won = gained.some((id) => cast[id].human !== undefined);
+    this.audio.sting(won ? 'clear' : 'lose');
+    if (this.humans.length > 1) return;
+    const { stats } = this.profile;
+    stats.rounds += 1;
+    if (won) stats.roundWins += 1;
+    if (match.champion === undefined || !fixture) return;
+    stats.knockouts += tally.players[0].knockouts;
+    stats.splashes += tally.players[0].splashes;
+    countMatch(stats, match.champion === 0);
+    this.saveProfile();
+  }
+
+  private showResult(): void {
+    const { match, cast, fixture } = this.game!;
+    this.layer('hud').hidden = true;
+    const { headline, line } = roundHeadline(cast, this.finished.gained, fixture);
+    this.phase = 'result';
+    this.timer = RESULT;
+    this.deaf = MASHING;
+    this.show('card', screens.result(headline, line, cast, this.finished.before, match.points));
+    this.audio.ui('stroke', 0.55);
+    if (this.finished.gained.length > 0) setTimeout(() => this.phase === 'result' && this.audio.ui('point', 0.4), 650);
+  }
+
+  private leaveResult(): void {
+    if (this.game!.match.champion === undefined) this.nextRound();
+    else this.showPodium();
+  }
+
+  private showPodium(): void {
+    const { match, cast, tally } = this.game!;
+    const { stats, difficulty } = this.profile;
+    const champion = match.champion!;
+    const alone = this.humans.length === 1;
+    const won = cast[champion].human !== undefined;
+    this.show('card', '');
+    this.phase = 'over';
+    this.audio.sting(won ? 'win' : 'lose');
+    this.audio.ui('cheer', won ? 0.6 : 0.3);
+    this.audio.playSong(POOLSIDE_SONG, 1.6);
+    const harder = alone && won ? DIFFICULTIES[DIFFICULTIES.indexOf(difficulty) + 1] : undefined;
+    this.podium = screens.podium({
+      cast, champion, points: match.points, awards: pickAwards(tally.players), harder,
+      ...matchHeadline(cast, champion, match.points, alone ? stats.streak : 0),
+    });
+    this.open('podium');
+    this.deaf = MASHING + 0.3;
+  }
+
+  // ---- Screens ----
+
+  private open(screen: Screen): void {
+    if (this.screen && this.screen !== screen) this.trail.push(this.screen);
+    this.screen = screen;
+    this.deaf = 0;
+    this.waiting = undefined;
+    this.renderScreen();
+  }
+
+  private closeScreen(): void {
+    this.screen = undefined;
+    this.trail.length = 0;
+    this.lost = undefined;
+    this.nav.unmount();
+    this.show('screen', '');
+  }
+
+  /** Draws the open screen again, keeping the same thing in focus. */
+  private renderScreen(focus?: string): void {
+    const root = this.layer('screen');
+    this.show('screen', this.screenHtml());
+    root.dataset.screen = this.screen;
+    for (const range of root.querySelectorAll<HTMLElement>('[data-range]')) {
+      range.addEventListener('nav-step', (event) => this.changeLevel(range, (event as CustomEvent<number>).detail));
+    }
+    this.mount(focus ?? '.first');
+  }
+
+  private mount(focus: string): void {
+    if (this.screen === 'couch') this.nav.unmount();
+    else this.nav.mount(this.layer('screen'), () => this.back(), focus, mergePads(connectedPads()));
+  }
+
+  private screenHtml(): string {
+    const { profile, settings } = this;
+    switch (this.screen) {
+      case 'title': {
+        const [me, ...others] = castOf(this.humans);
+        return screens.title(me, others, profile.stats);
+      }
+      case 'modes': return screens.modes(this.mode, profile.difficulty, this.humans);
+      case 'gummy': return screens.gummyPicker(this.humans[0].gummy);
+      case 'couch': return screens.couch(this.couch.humans, connectedPads().length);
+      case 'settings': return screens.settingsScreen(settings, this.padStyle, this.waiting);
+      case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost?.text);
+      case 'podium': return this.podium;
+      default: return '';
+    }
+  }
+
+  private back(): void {
+    if (this.screen === 'title') return;
+    if (this.screen === 'pause') {
+      this.resume();
+      return;
+    }
+    if (this.screen === 'podium') {
+      this.goHome();
+      return;
+    }
+    this.screen = this.trail.pop() ?? 'title';
+    if (this.screen === 'title') this.playAlone();
+    // Leaving the podium for the menus ends that match.
+    if (this.screen === 'podium') this.goHome();
+    else this.renderScreen();
+  }
+
+  private goHome(): void {
+    this.closeScreen();
+    this.show('card', '');
+    this.layer('hud').hidden = true;
+    this.playAlone();
+    this.startDemo();
+    this.open('title');
+  }
+
+  private pause(): void {
+    if (this.screen) return;
+    this.audio.ui('back');
+    this.open('pause');
+  }
+
+  private resume(): void {
+    this.closeScreen();
+    this.clock.reset();
+    if (this.phase === 'play') this.inputs.reset();
+  }
+
+  private loseController(human: number): void {
+    this.lost = {
+      human, text: this.humans.length === 1 ? 'Plug it back in, or carry on with keyboard and mouse.'
+        : `P${human + 1}: plug it back in, or press a button on a spare one.`,
+    };
+    this.open('pause');
+  }
+
+  /** What a button's `data-do` means. */
+  private act(action: string, value: string, target: HTMLElement): void {
+    this.audio.ui('click', 0.32);
+    switch (action) {
+      case 'play': this.startMatch('quick'); break;
+      case 'open': {
+        if (value === 'couch') this.couch = new Couch([], GUMMY_IDS);
+        this.open(value as Screen);
+        break;
+      }
+      case 'start': this.startMatch(value as MatchMode); break;
+      case 'difficulty':
+        this.profile.difficulty = value as Profile['difficulty'];
+        this.saveProfile();
+        this.renderScreen(`[data-value="${value}"]`);
+        break;
+      case 'gummy':
+        this.profile.gummies[0] = value;
+        this.saveProfile();
+        this.playAlone();
+        this.audio.ui('join', 0.4, VOICES[this.humans[0].gummy]);
+        this.back();
+        break;
+      case 'couch-ready': this.leaveCouch(); break;
+      case 'level': {
+        const step = (target.closest('[data-step]') as HTMLElement | null)?.dataset.step;
+        const range = target.closest<HTMLElement>('[data-range]')!;
+        if (step) this.setLevel(range, Number(step) / screens.LEVEL_STEPS);
+        break;
+      }
+      case 'toggle':
+        this.settings[value as 'muted' | 'flashes'] = !this.settings[value as 'muted' | 'flashes'];
+        this.applySettings();
+        this.renderScreen(`[data-value="${value}"]`);
+        break;
+      case 'bind': void this.bind(value); break;
+      case 'reset':
+        Object.assign(this.settings, DEFAULT_SETTINGS);
+        this.applySettings();
+        this.renderScreen('[data-do="reset"]');
+        break;
+      case 'back': this.back(); break;
+      case 'resume': this.resume(); break;
+      case 'again': this.nextRound(); break;
+      case 'quit': this.goHome(); break;
+      case 'harder':
+        this.profile.difficulty = value as Profile['difficulty'];
+        this.saveProfile();
+        this.startMatch(this.mode);
+        break;
+      case 'rematch': this.startMatch(this.mode); break;
+    }
+  }
+
+  // ---- People ----
+
+  private playAlone(): void {
+    const gummy = GUMMY_IDS.find((id) => id === this.profile.gummies[0]) ?? GUMMY_IDS[0];
+    this.humans = [{ device: 'any', gummy }];
+  }
+
+  private pressCouch(device: Human['device'], press: Parameters<Couch['press']>[1] | 'start'): void {
+    if (press === 'start') {
+      this.couch.press(device, 'join', this.profile.gummies);
+      this.leaveCouch();
+      return;
+    }
+    if (press === 'leave' && !this.couch.press(device, 'leave')) {
+      this.audio.ui('back');
+      this.back();
+      return;
+    }
+    if (press !== 'leave' && !this.couch.press(device, press, this.profile.gummies)) return;
+    this.audio.ui(press === 'join' ? 'join' : press === 'leave' ? 'back' : 'hover', 0.35);
+    this.renderScreen();
+  }
+
+  private leaveCouch(): void {
+    const { humans } = this.couch;
+    if (humans.length === 0) return;
+    humans.forEach(({ gummy }, index) => { this.profile.gummies[index] = gummy; });
+    this.saveProfile();
+    // Alone on the couch is just playing alone.
+    this.humans = humans.length === 1 ? [{ device: 'any', gummy: humans[0].gummy }] : [...humans];
+    this.audio.ui('click');
+    this.open('modes');
+  }
+
+  // ---- Settings ----
+
+  private applySettings(): void {
+    this.audio.setLevels(this.settings);
+    this.renderer.options.shake = this.settings.shake;
+    this.renderer.options.flashes = this.settings.flashes;
+    this.store.write(SETTINGS_KEY, this.settings);
+  }
+
+  private saveProfile(): void { this.store.write(PROFILE_KEY, this.profile); }
+
+  private changeLevel(range: HTMLElement, step: number): void {
+    this.setLevel(range, this.settings[range.dataset.range as Level] + step / screens.LEVEL_STEPS);
+  }
+
+  private setLevel(range: HTMLElement, value: number): void {
+    const level = range.dataset.range as Level;
+    this.settings[level] = clampLevel(value);
+    range.querySelector('.bubbles')!.innerHTML = screens.bubblesFor(this.settings[level]);
+    this.applySettings();
+  }
+
+  private async bind(id: string): Promise<void> {
+    const [kind, action] = id.split(' ');
+    this.waiting = id;
+    const focus = `[data-value="${id}"]`;
+    this.renderScreen(focus);
+    if (kind === 'key') {
+      const code = await this.nav.captureKey();
+      if (code) this.settings.keys = rebind(this.settings.keys, action as Action, code);
+    } else {
+      const button = await this.nav.capturePad(mergePads(connectedPads()));
+      if (button !== undefined) this.settings.buttons = rebind(this.settings.buttons, action as ButtonAction, button);
+    }
+    // Left the screen, or started another one.
+    if (this.waiting !== id) return;
+    this.waiting = undefined;
+    this.applySettings();
+    if (this.screen === 'settings') this.renderScreen(focus);
+  }
+
+  // ---- Devices ----
+
+  private get padStyle(): PadStyle { return this.device === 'keyboard' ? this.lastStyle : this.device; }
+
+  private listen(): void {
+    const screen = this.layer('screen');
+    // Buttons never take the browser's focus, or Space would press them a second time.
+    screen.addEventListener('mousedown', (event) => event.preventDefault());
+    screen.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const found = target.closest<HTMLElement>('[data-do]');
+      if (found && this.deaf <= 0) this.act(found.dataset.do!, found.dataset.value ?? '', target);
+    });
+    window.addEventListener('keydown', (event) => {
+      this.audio.unlock();
+      this.device = 'keyboard';
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code === 'KeyM' && !this.waiting && !Object.values(this.settings.keys).flat().includes('KeyM')) this.toggleMute();
+      if (this.screen === 'couch') this.couchKey(event);
+      else if (!this.screen && event.code === 'Escape' && this.phase !== 'play') this.pause();
+      else if (event.code === 'Space' || event.code === 'Enter') this.skipCard();
+    });
+    window.addEventListener('mousedown', () => {
+      this.audio.unlock();
+      this.device = 'keyboard';
+      this.skipCard();
+    });
+    window.addEventListener('mousemove', ({ movementX, movementY }) => {
+      if (Math.hypot(movementX, movementY) > 3) this.device = 'keyboard';
+    });
+    window.addEventListener('gamepadconnected', () => { if (this.screen === 'couch') this.renderScreen(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing) this.pause(); });
+  }
+
+  private toggleMute(): void {
+    this.settings.muted = !this.settings.muted;
+    this.applySettings();
+    if (this.screen === 'settings') this.renderScreen('[data-value="muted"]');
+  }
+
+  private couchKey(event: KeyboardEvent): void {
+    const presses: Record<string, Parameters<App['pressCouch']>[1]> = {
+      Space: 'join', Enter: 'start', Escape: 'leave', Backspace: 'leave',
+      ArrowLeft: 'previous', KeyA: 'previous', ArrowRight: 'next', KeyD: 'next',
+    };
+    const press = presses[event.code];
+    if (!press) return;
+    event.preventDefault();
+    this.pressCouch('keyboard', press);
+  }
+
+  /** Any press moves on from the intro and the standings, unless it was left over from the fight. */
+  private skipCard(): void {
+    if (!this.screen && this.deaf <= 0 && (this.phase === 'intro' || this.phase === 'result')) this.timer = 0;
+  }
+
+  private pollPads(now: number): void {
+    const pads = connectedPads();
+    for (const { pad, press } of this.pads.read(pads)) {
+      this.audio.unlock();
+      this.device = this.lastStyle = pad.style;
+      if (this.screen === 'couch') {
+        const presses = { confirm: 'join', back: 'leave', start: 'start', left: 'previous', right: 'next', other: undefined } as const;
+        const meaning = presses[press];
+        if (meaning) this.pressCouch({ pad: pad.index }, meaning);
+        // Whatever screen that led to starts with this press already used.
+        return;
+      }
+      if (this.lost && this.humans.length > 1 && !this.inputs.assigned.some((device) => typeof device === 'object' && device.pad === pad.index)) {
+        this.inputs.replace(this.lost.human, pad.index);
+        this.humans[this.lost.human].device = { pad: pad.index };
+      }
+      if (this.screen) continue;
+      if (press === 'start' && this.phase !== 'play') this.pause();
+      else if (press === 'confirm') this.skipCard();
+    }
+    if (this.screen && this.deaf <= 0) this.nav.pollPads(mergePads(pads), now);
+  }
+
+  /** The podium ignores presses at first, then puts Rematch in focus. */
+  private listenAgain(seconds: number): void {
+    if (this.deaf <= 0) return;
+    this.deaf -= seconds;
+    this.layer('screen').classList.toggle('deaf', this.deaf > 0 && this.screen !== undefined);
+    if (this.screen === undefined) return;
+    if (this.deaf > 0) this.nav.unmount();
+    else this.mount('[data-do="rematch"]');
+  }
+
+  private layer(name: 'hud' | 'card' | 'screen'): HTMLElement { return this.root.querySelector<HTMLElement>(`#${name}`)!; }
+
+  private show(layer: 'card' | 'screen', html: string): void {
+    const element = this.layer(layer);
+    element.innerHTML = html;
+    element.hidden = html === '';
+  }
+
+  /** For checking screens by hand. Only dev builds expose it. */
+  get dev() {
+    return {
+      app: this,
+      state: () => ({ phase: this.phase, screen: this.screen, mode: this.mode, points: this.game?.match.points, fixture: this.game?.fixture, round: this.round, profile: this.profile }),
+      open: (screen: Screen) => this.open(screen),
+      /** Straight into one round: `party.start('dry', 'raft', 7)`. */
+      start: (event: EventId = 'dry', arena?: ArenaId, seed?: number) => {
+        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }) };
+        this.startMatch(event);
+      },
+      /** Ends the running round for these contestants. 0 is the first person. */
+      win: (...contestants: number[]) => {
+        this.round.over = true;
+        this.round.winners = contestants.map((id) => this.game!.fixture.seats.indexOf(id));
+        this.finishRound();
+      },
+      points: (...points: number[]) => points.forEach((value, id) => { this.game!.match.points[id] = value; }),
+      home: () => this.goHome(),
+    };
+  }
+}
+
+export async function startApp(root: HTMLElement, canvas: HTMLCanvasElement): Promise<App> {
+  await Promise.all(['500', '700'].map((weight) => document.fonts.load(`${weight} 20px Fredoka`)));
+  return new App(root, await createPartyRenderer(canvas), canvas);
+}

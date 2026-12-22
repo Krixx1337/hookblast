@@ -1,0 +1,39 @@
+import { graphicsContextToSvg, type GraphicsContext } from 'pixi.js';
+import { createBody } from '../render/characters';
+import { createFace } from '../render/face';
+import type { Mood } from '../render/feelings';
+import type { SeatLook } from '../render/style';
+import { weaponArt } from '../render/weapons';
+import type { WeaponId } from '../sim/types';
+
+const cache = new Map<string, string>();
+const remember = (key: string, make: () => string): string => {
+  let picture = cache.get(key);
+  if (!picture) cache.set(key, picture = make());
+  return picture;
+};
+
+/** The exporter wraps every piece in its own document; pieces are put together in one. */
+const piece = (context: GraphicsContext, x = 0, y = 0): string => {
+  const inner = graphicsContextToSvg(context).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  return `<g transform="translate(${x} ${y})">${inner}</g>`;
+};
+
+/** A gummy for the menus, from the same art as in the arena. */
+export function portrait(look: SeatLook, mood: Mood = 'ready'): string {
+  return remember(`${look.character} ${mood}`, () => {
+    const { context, halo, dangles, foot } = createBody(look);
+    const face = createFace();
+    face.show(mood, false);
+    const features = face.view.children.map((part) =>
+      piece((part as unknown as { context: GraphicsContext }).context, part.x + 2, part.y));
+    const feet = [-8, 8].map((x) => piece(foot, x, 12)).join('');
+    const back = dangles.map((part) => piece(part.halo, part.x, part.y)).join('') + piece(halo)
+      + dangles.map((part) => piece(part.context, part.x, part.y)).join('');
+    return `<svg class="gummy" viewBox="-44 -58 88 80" aria-hidden="true">${back}${feet}${piece(context)}${features.join('')}</svg>`;
+  });
+}
+
+export function weaponIcon(weapon: WeaponId): string {
+  return remember(weapon, () => `<svg viewBox="0 -16 44 32" aria-hidden="true">${piece(weaponArt[weapon])}</svg>`);
+}

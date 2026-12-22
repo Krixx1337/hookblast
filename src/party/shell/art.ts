@@ -1,0 +1,20 @@
+import type { MatchMode } from './match';
+
+/** Drawings that only the menus use. */
+
+const letters = (word: string): string => [...word].map((letter, index) => `<i style="--n:${index}">${letter}</i>`).join('');
+
+export const LOGO = `<h1 class="logo" aria-label="Hookblast Party">
+  <span class="hook">${letters('Hook')}</span><span class="blast">${letters('blast')}</span><em>Party</em></h1>`;
+
+export const WAVES = '<div class="waves"><i></i><i></i></div>';
+
+const icon = (inner: string): string => `<svg viewBox="0 0 120 90" aria-hidden="true">${inner}</svg>`;
+
+/** `ink` outlines, and the fills are the park's colours. */
+export const ICONS: Readonly<Record<MatchMode, string>> = {
+  quick: icon('<path class="ink yellow" d="M70 4 26 50h26l-9 36 48-50H64z"/><path class="spray" d="M18 20h14M10 36h12M96 62h14M88 76h12"/>'),
+  dry: icon('<circle class="ink white" cx="60" cy="42" r="27"/><path class="ink red" d="M41 23a27 27 0 0 1 38 0L68 34a11 11 0 0 0-16 0zM41 61a27 27 0 0 0 38 0L68 50a11 11 0 0 1-16 0z"/><circle class="ink blue" cx="60" cy="42" r="11"/><path class="ink blue" d="M6 66q9-10 18 0t18 0 18 0 18 0 18 0 18 0v22H6z"/><path class="spray" d="M24 34 14 22M96 34l10-12"/>'),
+  volley: icon('<path class="ink white" d="M22 40h9v46h-9z"/><path class="net" d="M31 46h34M31 56h30M31 66h26M42 42v32M53 42v30"/><circle class="ink white" cx="80" cy="38" r="27"/><path class="ink red" d="M76 32 61 19a27 27 0 0 1 26-7z"/><path class="ink blue" d="M84 32l22-2a27 27 0 0 1-8 28z"/><path class="ink yellow" d="M78 42l1 23a27 27 0 0 1-25-20z"/><circle class="ink white" cx="80" cy="36" r="6"/>'),
+  playground: icon('<path class="ink green" d="M8 72q52-20 104 0v14H8z"/><path class="ink red" d="M44 68V34a16 18 0 0 1 32 0v34z"/><path class="ink white" d="M44 44h32v10H44z"/><circle class="ink yellow" cx="60" cy="12" r="7"/><path class="spray" d="M30 44 18 36M90 44l12-8M32 24l-8-10M88 24l8-10"/>'),
+};

@@ -1,0 +1,122 @@
+import type { SeatLook } from '../render/style';
+import type { Round } from '../sim/types';
+import type { Contender } from './cast';
+import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
+import { portrait, weaponIcon } from './portrait';
+import { withCaps } from './prompts';
+
+const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color)};--shade:${hex(shade)}`;
+
+/** Writes only real changes, as this runs every frame. */
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** Everything drawn over the arena during play. It stays along the edges. */
+export class Hud {
+  /** The countdown step that appeared this frame. */
+  counted?: 'number' | 'go';
+  private badges: HTMLElement[] = [];
+  private readonly middle: HTMLElement;
+  private readonly count: HTMLElement;
+  private readonly hint: HTMLElement;
+  private readonly skip: HTMLElement;
+  private shownCount = '';
+  private shownHint?: string;
+  private seats: readonly Contestant[] = [];
+
+  constructor(private readonly root: HTMLElement) {
+    root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
+      <div class="hint"></div><div class="skip">${withCaps('<k jump>')}<span>Hold to skip</span><i></i></div>`;
+    const find = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
+    this.middle = find('middle');
+    this.count = find('count');
+    this.hint = find('hint');
+    this.skip = find('skip');
+  }
+
+  startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
+    this.seats = seats;
+    // In volley the badges stand on their owner's side of the net.
+    const order = event === 'volley' ? seats : [...seats].sort((a, b) => a - b);
+    this.root.querySelector('.badges')!.innerHTML = event === 'playground' ? '' : order.map((id) => {
+      const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
+      const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
+      const team = event === 'volley' ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
+      return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
+        <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
+        <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><span class="toy"></span></div>`;
+    }).join('');
+    this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
+    this.middle.innerHTML = event === 'volley' ? '<b>0</b><span class="clock"></span><b>0</b>' : '<span class="tide">Water rising</span>';
+    this.middle.className = `middle ${event}`;
+    this.shownCount = '';
+    this.count.className = 'count';
+  }
+
+  /** Once per simulation step. */
+  watch(round: Round, cast: readonly Contender[]): void {
+    for (const event of round.events) {
+      if (event.type === 'tide') this.middle.classList.add('rising');
+      if (event.type !== 'splash' || round.setup.event !== 'dry') continue;
+      const id = this.seats[event.seat];
+      const badge = this.badgeOf(id);
+      badge.classList.add('out');
+      badge.querySelector('.face')!.innerHTML = portrait(cast[id].look, 'sulk');
+      if (event.by === undefined || event.by === event.seat) continue;
+      const by = this.seats[event.by];
+      badge.querySelector('.taker')!.innerHTML = portrait(cast[by].look, 'smug');
+      const winner = this.badgeOf(by);
+      winner.classList.remove('cheer');
+      // Restarts the animation for a second knockout in a row.
+      void winner.offsetWidth;
+      winner.classList.add('cheer');
+    }
+  }
+
+  /** Once per frame. `skip` is 0–1 while someone holds the button, or undefined when it isn't offered. */
+  update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
+    this.updateCount(round);
+    if (round.setup.event === 'volley') {
+      const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
+      setText(left, String(round.score[0]));
+      setText(right, String(round.score[1]));
+      const seconds = Math.ceil((round.clock ?? 0) / 60);
+      setText(clock, seconds === 0 ? 'Next point wins!' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+      clock.classList.toggle('hurry', seconds <= 10);
+    }
+    for (const badge of this.badges) {
+      const player = round.players[this.seats.indexOf(Number(badge.dataset.id))];
+      const held = player.weapon === 'grenade' || player.out ? '' : `${player.weapon} ${player.ammo}`;
+      if ((badge.dataset.toy ?? '') === held) continue;
+      badge.dataset.toy = held;
+      badge.querySelector('.toy')!.innerHTML = held && `${weaponIcon(player.weapon)}${'<i></i>'.repeat(player.ammo)}`;
+    }
+    if (this.shownHint !== hint?.id) {
+      this.shownHint = hint?.id;
+      if (hint) this.hint.innerHTML = withCaps(hint.text);
+      this.hint.classList.toggle('on', hint !== undefined);
+    }
+    this.skip.classList.toggle('on', skip !== undefined);
+    this.skip.style.setProperty('--held', String(skip ?? 0));
+  }
+
+  private badgeOf(id: Contestant): HTMLElement {
+    return this.badges.find(({ dataset }) => dataset.id === String(id))!;
+  }
+
+  private updateCount({ startsAt, tick }: Round): void {
+    this.counted = undefined;
+    const left = startsAt - tick;
+    const text = startsAt === 0 || left < -36 ? '' : left <= 0 ? 'Go!' : String(Math.min(3, Math.ceil((left * 3) / startsAt)));
+    if (text === this.shownCount) return;
+    this.shownCount = text;
+    this.count.textContent = text;
+    this.count.className = 'count';
+    if (!text) return;
+    this.counted = text === 'Go!' ? 'go' : 'number';
+    void this.count.offsetWidth;
+    this.count.className = `count on ${this.counted}`;
+  }
+}

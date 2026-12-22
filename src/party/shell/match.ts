@@ -1,3 +1,4 @@
+import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat } from '../sim/types';
 import { random, shuffled, type Random } from './random';
 
@@ -6,13 +7,6 @@ export type Contestant = number;
 export type MatchMode = 'quick' | EventId;
 
 export const POINTS_TO_WIN = 5;
-
-/** Where each event is played. A new arena only needs adding here. */
-export const EVENT_ARENAS: Readonly<Record<EventId, readonly ArenaId[]>> = {
-  dry: ['raft', 'bumper', 'river', 'geyser', 'swing'],
-  volley: ['court'],
-  playground: ['playground'],
-};
 
 export interface Fixture {
   event: EventId;
@@ -110,7 +104,7 @@ function eventOrder(mode: MatchMode, next: Random): () => EventId {
 
 /** Every arena once before any comes back, and never the same one twice in a row. */
 function arenaOrder(event: EventId, next: Random, opening?: ArenaId): () => ArenaId {
-  const arenas = EVENT_ARENAS[event];
+  const arenas = ARENAS.filter((arena) => arena.event === event).map(({ id }) => id);
   let queue: ArenaId[] = [];
   let last: ArenaId | undefined;
   return () => {
