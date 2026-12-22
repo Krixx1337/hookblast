@@ -1,0 +1,29 @@
+import { GraphicsContext } from 'pixi.js';
+import type { WeaponId } from '../sim/types';
+import { INK, WHITE } from './style';
+
+const edge = { color: INK, width: 2.4, join: 'round' } as const;
+
+/** Drawn pointing right from the middle of the body, so the muzzle sits on the line of fire. */
+export const weaponArt: Record<WeaponId, GraphicsContext> = {
+  grenade: new GraphicsContext()
+    .roundRect(12, -7, 18, 14, 5).fill(0xf4622a).stroke(edge)
+    .roundRect(14, -4.5, 11, 3, 1.5).fill({ color: WHITE, alpha: 0.6 })
+    .roundRect(27, -9, 8, 18, 3.5).fill(0xffc93a).stroke(edge)
+    .ellipse(33, 0, 1.8, 5).fill(INK),
+  scatter: new GraphicsContext()
+    .roundRect(9, -6, 14, 12, 4).fill(0xe8edf5).stroke(edge)
+    .rect(13, -6, 4, 12).fill(0x2f6fe0)
+    .poly([19, -6, 35, -13, 35, 13, 19, 6]).fill(0xff3b52).stroke(edge)
+    .poly([21, -4, 32, -8.5, 32, -5, 21, -1.5]).fill({ color: WHITE, alpha: 0.5 })
+    .ellipse(35, 0, 4, 13).fill(0xffe066).stroke(edge)
+    .ellipse(35.5, 0, 2, 9).fill(INK),
+  vortex: new GraphicsContext()
+    .roundRect(10, -6, 17, 12, 6).fill(0x5b2ad0).stroke(edge)
+    .roundRect(15, -9, 4, 18, 2).fill(0x35e6e0).stroke({ ...edge, width: 1.8 })
+    .roundRect(21, -8, 4, 16, 2).fill(0x35e6e0).stroke({ ...edge, width: 1.8 })
+    .circle(32, 0, 8).fill(0xb98cff).stroke(edge)
+    .circle(30, -2.5, 2.6).fill(WHITE),
+};
+
+export const MUZZLE: Record<WeaponId, number> = { grenade: 36, scatter: 38, vortex: 38 };

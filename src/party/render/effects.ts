@@ -1,0 +1,383 @@
+import type { Vec2 } from '@hookblast/physics';
+import type { Texture } from 'pixi.js';
+import { WIDTH, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
+import type { ArenaLook } from './arenas/look';
+import type { BallView } from './ball';
+import { Blasts } from './blasts';
+import type { Blocks } from './blocks';
+import { Callouts } from './callouts';
+import { Camera } from './camera';
+import type { Gummy } from './gummy';
+import { Particles } from './particles';
+import { mix, TEAMS, WHITE, type SeatLook } from './style';
+import type { Speck } from './textures';
+import { TimeWarp } from './time';
+import type { Water } from './water';
+import { MUZZLE } from './weapons';
+
+type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
+
+const FOAM = 0xe4f8ff;
+const weaponNames: Record<WeaponId, string> = { grenade: 'GRENADES!', scatter: 'SCATTER!', vortex: 'VORTEX!' };
+const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
+
+export interface Cast {
+  looks: readonly SeatLook[];
+  gummies: readonly Gummy[];
+  blocks: Blocks;
+  ball: BallView;
+  water: Water;
+  arena: ArenaLook;
+}
+
+/** Turns what happened in a step into everything loud: sparks, blasts, shakes, freezes and words. */
+export class Effects {
+  readonly sparks: Particles;
+  /** Drawn behind the players, so a trail never hides who is flying. */
+  readonly trails: Particles;
+  readonly blasts = new Blasts();
+  readonly callouts = new Callouts();
+  readonly camera = new Camera();
+  readonly warp = new TimeWarp();
+  /** Whose colour each player's trail wears: whoever sent them flying. */
+  private readonly sender: number[];
+  private ballTrail: number | undefined;
+
+  constructor(
+    textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean },
+  ) {
+    this.sparks = new Particles(textures);
+    this.trails = new Particles(textures);
+    this.sender = cast.looks.map(l => l.color);
+  }
+
+  react(event: RoundEvent, round: Round): void {
+    const { cast, sparks, camera } = this;
+    const { gummies, looks } = cast;
+    const where = (seat: Seat) => round.players[seat].position;
+    switch (event.type) {
+      case 'jump': {
+        gummies[event.seat].jump();
+        const { x, y } = where(event.seat);
+        if (event.air) sparks.add({ look: 'ring', x, y: y + 14, life: 0.25, size: 14, end: 46, color: WHITE, alpha: 0.8 });
+        this.dust({ x, y: y + 13 }, 3, 90);
+        break;
+      }
+      case 'land': {
+        gummies[event.seat].land(event.speed);
+        if (event.speed < 260) break;
+        const { x, y } = where(event.seat);
+        this.dust({ x, y: y + 12 }, Math.min(8, event.speed / 110), 80 + event.speed / 5);
+        break;
+      }
+      case 'fire': return this.fire(event, where(event.seat));
+      case 'hook':
+        if (event.action === 'attach') this.pop(event.position, looks[event.seat].color, 4, 150);
+        break;
+      case 'grab': {
+        const { x, y } = where(event.victim);
+        gummies[event.victim].hit(400);
+        this.pop({ x, y }, looks[event.seat].color, 8, 260);
+        sparks.add({ look: 'ring', x, y, life: 0.28, size: 100, end: 40, color: looks[event.seat].color });
+        break;
+      }
+      case 'fling':
+        this.sender[event.victim] = looks[event.seat].color;
+        gummies[event.victim].hit(event.speed);
+        if (event.speed > 500) this.pop(where(event.victim), looks[event.seat].color, 7, 300);
+        break;
+      case 'blast': return this.blast(event.position, event.radius, event.weapon, looks[event.owner].color, round);
+      case 'hit': return this.hit(event, where(event.seat));
+      case 'break': return this.break(event.blocks, event.position, round);
+      case 'bounce':
+        cast.blocks.bounce(event.block, event.strength);
+        sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.24, size: 20, end: 84, color: 0xffb8dc });
+        this.pop(event.position, 0xff7cc0, 5, 240);
+        break;
+      case 'geyser': {
+        const g = round.geysers.find(other => other.id === event.id);
+        if (!g || event.phase !== 'erupting') break;
+        camera.shake(0.28);
+        this.spray({ x: g.x, y: g.y }, 16, 620, g.width);
+        break;
+      }
+      case 'vortex':
+        if (event.action === 'open') {
+          sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 240, end: 20, color: 0xd7b8ff });
+        }
+        break;
+      case 'crate': {
+        const { x, y } = event.position;
+        if (event.action === 'land') this.dust({ x, y: y + 14 }, 6, 130);
+        else if (event.action === 'lost') this.plunge(x, round, 0.4);
+        else sparks.add({ look: 'ring', x, y: Math.max(20, y), life: 0.6, size: 30, end: 170, color: 0xffe98a });
+        break;
+      }
+      case 'pickup':
+        this.pop(where(event.seat), 0xffe23d, 10, 300);
+        this.say(weaponNames[event.weapon], this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 28 : 20, 0.9);
+        break;
+      case 'splash': return this.splash(event, round);
+      case 'save':
+        this.say(this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32, 1);
+        break;
+      case 'tide':
+        if (event.phase !== 'warning') break;
+        this.say(this.callouts.pick('rising'), { x: WIDTH / 2, y: (round.water ?? 690) - 70 }, 0x8fe9ff, 46, 1.9);
+        camera.shake(0.35);
+        break;
+      case 'touch': return this.touch(event);
+      case 'ball-bounce':
+        cast.ball.hit(event.power);
+        this.dust(event.position, 4, 120);
+        this.ballTrail = undefined;
+        break;
+      case 'serve':
+        this.ballTrail = undefined;
+        if (round.ball) {
+          const { x, y } = round.ball.position;
+          sparks.add({ look: 'ring', x, y, life: 0.4, size: 130, end: 50, color: TEAMS[event.team] });
+        }
+        break;
+      case 'point':
+        this.ballTrail = undefined;
+        camera.shake(0.45);
+        this.blasts.add(event.position, 90, TEAMS[event.team], 0.4, this.glare);
+        this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
+        break;
+      case 'over': {
+        if (round.setup.event === 'playground') break;
+        const last = round.events.find(e => e.type === 'splash' || e.type === 'point');
+        camera.look(last?.position ?? { x: WIDTH / 2, y: 360 });
+        this.warp.finish();
+        break;
+      }
+    }
+  }
+
+  /** Once per step: trails behind anything sent flying. */
+  trail(round: Round): void {
+    for (const p of round.players) {
+      if (p.out || !this.cast.gummies[p.seat].flying) continue;
+      const { x, y } = p.position;
+      for (const back of [0, 0.5]) {
+        this.trails.add({
+          look: 'dot', x: x - p.velocity.x * back / 60, y: y - p.velocity.y * back / 60,
+          life: 0.42, size: 30, end: 2, color: this.sender[p.seat], alpha: 0.7,
+        });
+      }
+      if (round.tick % 2 === 0) {
+        this.trails.add({
+          look: 'streak', x: x + spread(22), y: y + spread(22), vx: p.velocity.x * 0.25, vy: p.velocity.y * 0.25,
+          life: 0.24, size: 9, end: 3, long: 5, color: WHITE, follow: true,
+        });
+      }
+    }
+    for (const { kind, owner, position: { x, y } } of round.shots) {
+      const color = kind === 'balloon' ? 0x9fe6ff : this.cast.looks[owner].color;
+      this.trails.add({ look: 'dot', x, y, life: 0.2, size: 13, end: 2, color: mix(color, WHITE, 0.35), alpha: 0.8 });
+    }
+    if (round.ball && this.ballTrail !== undefined) {
+      const { x, y } = round.ball.position;
+      this.trails.add({ look: 'dot', x, y, life: 0.36, size: 54, end: 4, color: this.ballTrail, alpha: 0.6 });
+    }
+  }
+
+  confetti(at: Vec2, count: number, colors: readonly number[]): void {
+    for (let i = 0; i < count; i++) {
+      this.sparks.add({
+        look: 'confetti', x: at.x, y: at.y, vx: spread(420), vy: -180 - Math.random() * 460, gravity: 620, drag: 1.4,
+        life: 1.3 + Math.random() * 0.7, size: 17, color: colors[i % colors.length], angle: Math.random() * 6, spin: spread(12),
+      });
+    }
+  }
+
+  /** `dt` is real time; `world` is the same slowed to match the simulation. */
+  advance(dt: number, world: number): void {
+    this.sparks.advance(world);
+    this.trails.advance(world);
+    this.blasts.advance(world);
+    this.callouts.advance(dt);
+    this.warp.advance(dt);
+    this.camera.advance(dt, this.warp.drama, this.options.shake);
+  }
+
+  private get glare(): number {
+    return this.options.flashes ? 1 : 0.45;
+  }
+
+  private human(...seats: Seat[]): boolean {
+    return seats.some(seat => !!this.cast.looks[seat].tag);
+  }
+
+  private above(seat: Seat, round: Round): Vec2 {
+    const { x, y } = round.players[seat].position;
+    return { x, y: y - 84 };
+  }
+
+  private say(word: string, at: Vec2, color: number, size: number, life: number): void {
+    this.callouts.show(word, at, mix(color, WHITE, 0.25), size, life);
+  }
+
+  private dust({ x, y }: Vec2, count: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1;
+      this.sparks.add({
+        look: 'puff', x, y, vx: side * speed * (0.4 + Math.random()), vy: -Math.random() * 60, drag: 5,
+        life: 0.3 + Math.random() * 0.15, size: 13 + Math.random() * 7, end: 3, color: WHITE, alpha: 0.85,
+      });
+    }
+  }
+
+  private pop({ x, y }: Vec2, color: number, count: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = i / count * Math.PI * 2 + Math.random();
+      this.sparks.add({
+        look: 'star', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 4, gravity: 300,
+        life: 0.35 + Math.random() * 0.2, size: 15, end: 5, color, spin: spread(9),
+      });
+    }
+  }
+
+  private spray(at: Vec2, count: number, speed: number, width: number): void {
+    for (let i = 0; i < count; i++) {
+      this.sparks.add({
+        look: 'drop', x: at.x + spread(width / 2), y: at.y, vx: spread(speed * 0.5), vy: -speed * (0.35 + Math.random() * 0.75),
+        gravity: 1300, life: 0.7 + Math.random() * 0.4, size: 14 + Math.random() * 14, end: 5, color: FOAM, follow: true,
+      });
+    }
+  }
+
+  private fire({ seat, weapon, aim }: Of<'fire'>, from: Vec2): void {
+    const gummy = this.cast.gummies[seat];
+    if (!gummy.armed) return;
+    gummy.recoil(weapon === 'scatter' ? 26 : 13);
+    const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
+    const angle = Math.atan2(aim.y, aim.x);
+    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.1, size: weapon === 'scatter' ? 78 : 44, end: 20, color: 0xfff3b0, angle });
+    for (let i = 0; i < 3; i++) {
+      this.sparks.add({
+        look: 'puff', x: at.x, y: at.y, vx: aim.x * 130 + spread(60), vy: aim.y * 130 + spread(60),
+        drag: 4, life: 0.35, size: 12, end: 22, color: WHITE, alpha: 0.6,
+      });
+    }
+    if (weapon !== 'scatter') return;
+    this.camera.shake(0.3);
+    for (let i = 0; i < 13; i++) {
+      const a = angle + (i / 12 - 0.5) * 0.85;
+      const speed = 900 + Math.random() * 500;
+      this.sparks.add({
+        look: 'streak', x: from.x + Math.cos(a) * 34, y: from.y + Math.sin(a) * 34, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        drag: 5, life: 0.24, size: 15, end: 5, long: 3.4, color: i % 3 ? 0xffe066 : 0xff5a4a, follow: true,
+      });
+    }
+  }
+
+  private blast(at: Vec2, radius: number, weapon: WeaponId | 'balloon', color: number, round: Round): void {
+    if (weapon === 'balloon') {
+      this.blasts.add(at, radius, 0x8fdcff, 0.26, this.glare * 0.8);
+      this.spray(at, 10, 330, 16);
+      return;
+    }
+    this.blasts.add(at, radius, mix(0xffb52e, color, 0.22), weapon === 'vortex' ? 0.42 : 0.32, this.glare);
+    this.camera.shake(weapon === 'vortex' ? 0.5 : 0.26);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + Math.random() * 0.5;
+      this.sparks.add({
+        look: 'puff', x: at.x, y: at.y, vx: Math.cos(a) * radius * 3.2, vy: Math.sin(a) * radius * 3.2, drag: 5.5,
+        life: 0.35 + Math.random() * 0.2, size: 24, end: 6, color: i % 2 ? WHITE : mix(color, WHITE, 0.35), alpha: 0.9,
+      });
+    }
+    if (round.water !== undefined && round.water - at.y < radius) {
+      this.cast.water.splash(at.x, 0.8);
+      this.spray({ x: at.x, y: round.water }, 9, 480, 50);
+    }
+  }
+
+  private hit({ seat, by, power, weapon }: Of<'hit'>, { x, y }: Vec2): void {
+    const { looks, gummies } = this.cast;
+    gummies[seat].hit(power);
+    if (by === seat || weapon === 'balloon') return;
+    const mine = this.human(seat, by);
+    this.sender[seat] = looks[by].color;
+    this.warp.hit(power, mine ? 1 : 0.35);
+    this.camera.shake(Math.min(0.75, power / 1700) * (mine ? 1 : 0.6));
+    const count = Math.min(11, 3 + power / 130);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 180 + Math.random() * power * 0.4;
+      // Bits of jelly fly off in the colour of whoever got hit.
+      this.sparks.add({
+        look: 'drop', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 120, gravity: 1100,
+        life: 0.45 + Math.random() * 0.25, size: 15, end: 5, color: looks[seat].color, follow: true,
+      });
+    }
+    if (power < 380) return;
+    this.pop({ x, y }, looks[by].color, 5, 330);
+    if (power > 650 && (mine || Math.random() < 0.35)) {
+      this.say(this.callouts.pick('hit'), { x, y: y - 58 }, looks[by].color, mine ? 30 : 22, 0.6);
+    }
+  }
+
+  private break(ids: readonly number[], at: Vec2, round: Round): void {
+    const colors = this.cast.arena.brittle;
+    const each = Math.min(6, Math.max(2, Math.floor(26 / ids.length)));
+    for (const id of ids) {
+      const b = round.blocks.find(block => block.id === id);
+      if (!b) continue;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      this.sparks.add({ look: 'ring', x, y, life: 0.2, size: Math.min(b.width, b.height), end: Math.max(b.width, b.height) * 1.5, color: WHITE });
+      const away = Math.atan2(y - at.y, x - at.x);
+      for (let i = 0; i < each; i++) {
+        const a = away + spread(0.9);
+        const speed = 160 + Math.random() * 380;
+        this.sparks.add({
+          look: 'shard', x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
+          gravity: 1500, life: 0.5 + Math.random() * 0.3, size: 24, end: 9, color: colors[i % 2].main, angle: Math.random() * 6, spin: spread(16),
+        });
+      }
+    }
+  }
+
+  private plunge(x: number, round: Round, power: number): void {
+    const y = round.water ?? 720;
+    this.cast.water.splash(x, power);
+    this.spray({ x, y }, 30 * power, 760 * power + 180, 60);
+    // A tall column up the middle, inside the wider fan.
+    for (let i = 0; i < 9 * power; i++) {
+      this.sparks.add({
+        look: 'drop', x: x + spread(10), y, vx: spread(50), vy: -500 - i * 75, gravity: 1300, life: 1, size: 30, end: 8, color: FOAM, follow: true,
+      });
+    }
+    this.sparks.add({ look: 'ring', x, y, life: 0.5, size: 40, end: 190 * power, color: WHITE });
+  }
+
+  private splash({ seat, by, how, position }: Of<'splash'>, round: Round): void {
+    const { looks } = this.cast;
+    const x = Math.max(24, Math.min(WIDTH - 24, position.x));
+    const credited = by !== undefined && by !== seat;
+    const loser = looks[seat];
+    const winner = credited ? looks[by] : loser;
+    this.plunge(x, round, 1.15);
+    this.camera.shake(0.7);
+    this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
+    const y = (round.water ?? 690) - 118;
+    this.say(this.callouts.pick(how), { x, y }, winner.color, 54, 1.7);
+    const name = (look: SeatLook) => look.tag ?? look.name;
+    const line = credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
+    this.callouts.show(line, { x, y: y + 46 }, WHITE, 21, 1.7);
+  }
+
+  private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>): void {
+    this.cast.ball.hit(power);
+    this.cast.gummies[seat].recoil(4);
+    const color = TEAMS[seat < 2 ? 0 : 1];
+    this.sparks.add({ look: 'ring', x, y, life: 0.22, size: 30, end: smash ? 150 : 80, color: WHITE });
+    this.ballTrail = smash ? color : undefined;
+    if (!smash) return;
+    this.pop({ x, y }, color, 9, 420);
+    this.camera.shake(0.45);
+    this.warp.hit(power, 0.7);
+    this.say(this.callouts.pick('smash'), { x, y: y - 50 }, color, 36, 0.8);
+  }
+}

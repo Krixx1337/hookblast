@@ -1,0 +1,162 @@
+import type { Vec2 } from '@hookblast/physics';
+import { Container, type Texture } from 'pixi.js';
+import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { arenaLook } from './arenas';
+import { BallView } from './ball';
+import { Blocks } from './blocks';
+import { Effects } from './effects';
+import { Feelings } from './feelings';
+import { Gummy } from './gummy';
+import { Hazards, Roster } from './hazards';
+import { History } from './history';
+import { Marker } from './markers';
+import { Rope } from './ropes';
+import { ShotView } from './shots';
+import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
+import type { Speck } from './textures';
+import { Water } from './water';
+
+interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; feelings: Feelings; at: Vec2; hook: Vec2 }
+
+function layer(views: Container[]): Container {
+  const group = new Container();
+  group.addChild(...views);
+  return group;
+}
+
+/** Everything on screen for one round. A new round gets a new stage. */
+export class Stage {
+  readonly view = new Container();
+  readonly effects: Effects;
+  private readonly look;
+  private readonly scenery;
+  private readonly blocks;
+  private readonly water;
+  private readonly hazards = new Hazards();
+  private readonly ball = new BallView();
+  private readonly shots;
+  private readonly actors: Actor[];
+  private readonly history = new History();
+  private readonly spot = { x: 0, y: 0 };
+  private time = 0;
+  private sinceConfetti = 0;
+  private sinceMote = 0;
+  private rising = false;
+
+  constructor(round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>, options: { shake: number; flashes: boolean }) {
+    const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
+    this.look = arenaLook(round.setup.arena);
+    this.scenery = this.look.scenery();
+    this.blocks = new Blocks(this.look);
+    this.water = new Water(this.look.water);
+    this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
+    const volley = round.setup.event === 'volley';
+    this.actors = looks.map((look, seat) => ({
+      look, gummy: new Gummy(look, volley ? (seat < 2 ? 0 : 1) : undefined),
+      rope: new Rope(look), marker: new Marker(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 },
+    }));
+    this.effects = new Effects(textures, {
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look,
+    }, options);
+
+    // Humans go on top of bots, and the first human on top of everyone.
+    const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
+    this.view.addChild(
+      this.scenery.view, this.water.behind, this.hazards.behind, this.blocks.view, this.ball.shadow, this.hazards.front,
+      this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.shots.view, this.ball.view, this.water.front, this.effects.blasts.view, this.effects.sparks.view,
+      layer(order.map(a => a.marker.view)), this.effects.callouts.view,
+    );
+    this.history.start(round);
+  }
+
+  observe(round: Round): void {
+    this.history.observe(round);
+    for (const event of round.events) {
+      for (const { feelings } of this.actors) feelings.react(event);
+      if (event.type === 'tide') this.rising = true;
+      this.effects.react(event, round);
+    }
+    for (const player of round.players) this.actors[player.seat].feelings.advance(player);
+    this.effects.trail(round);
+  }
+
+  draw(round: Round, alpha: number, dt: number): void {
+    const { effects, history, actors } = this;
+    const { warp, camera, sparks } = effects;
+    const world = dt * warp.scale;
+    this.time += world;
+
+    this.scenery.update?.(this.time);
+    this.water.update(round.water, world, this.rising);
+    this.blocks.update(round, history, alpha, world);
+    this.hazards.update(round, history, alpha, this.time, world, sparks);
+    // Everyone's position first, since a hook may end on somebody drawn later.
+    for (const player of round.players) {
+      const { at } = actors[player.seat];
+      history.at('p' + player.seat, player.position, alpha, at);
+      if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
+    }
+    for (const player of round.players) this.act(player, round, alpha, dt, world);
+    this.shots.update(round.shots, (view, shot) => {
+      history.at('s' + shot.id, shot.position, alpha, this.spot);
+      view.view.position.set(this.spot.x, this.spot.y);
+      view.update(shot, this.time);
+    });
+    if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
+    this.ball.update(round.ball, round, this.spot, this.time, world);
+    this.ambience(round, world);
+    effects.advance(dt, world);
+
+    this.view.pivot.set(camera.focus.x, camera.focus.y);
+    this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
+    this.view.scale.set(camera.zoom);
+  }
+
+  destroy(): void {
+    // These share drawings or textures that a plain teardown of the tree would leave behind.
+    for (const { gummy, marker, rope } of this.actors) {
+      gummy.destroy();
+      marker.destroy();
+      rope.destroy();
+    }
+    this.water.destroy();
+    this.hazards.destroy();
+    this.view.destroy({ children: true });
+  }
+
+  private act(player: Player, round: Round, alpha: number, dt: number, world: number): void {
+    const { gummy, rope, marker, feelings, at, hook } = this.actors[player.seat];
+    if (player.holding !== undefined) {
+      const held = this.actors[player.holding].at;
+      hook.x = held.x;
+      hook.y = held.y;
+    } else this.history.at('h' + player.seat, player.hook.position, alpha, hook);
+    gummy.update(player, round, feelings, at, world, this.effects.warp.frozen);
+    // Everyone plops in one after another at the start of a round.
+    const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
+    gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
+    rope.update(player, at, hook, this.time);
+    marker.update(player, round, at, dt);
+  }
+
+  private ambience(round: Round, world: number): void {
+    const { effects, look, actors } = this;
+    this.sinceConfetti += world;
+    if (round.over && round.setup.event !== 'playground' && this.sinceConfetti > 0.12) {
+      this.sinceConfetti = 0;
+      for (const seat of round.winners) {
+        const { at, look: { color } } = actors[seat];
+        effects.confetti({ x: at.x, y: at.y - 20 }, 3, [color, WHITE, 0xffe23d]);
+      }
+    }
+    this.sinceMote += world;
+    if (look.motes && this.sinceMote > 0.3) {
+      this.sinceMote = 0;
+      effects.sparks.add({
+        look: 'dot', x: Math.random() * WIDTH, y: 200 + Math.random() * 440, vx: Math.random() * 30 - 15, vy: -look.motes.rise,
+        life: 3.5, size: 3, end: 7, color: look.motes.color, alpha: 0.7,
+      });
+    }
+  }
+}

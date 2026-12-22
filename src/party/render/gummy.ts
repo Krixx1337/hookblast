@@ -1,0 +1,297 @@
+import type { Vec2 } from '@hookblast/physics';
+import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import type { Player, Round } from '../sim/types';
+import { createBody, destroyBody } from './characters';
+import { createFace } from './face';
+import type { Feelings } from './feelings';
+import { Spring } from './spring';
+import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
+import { weaponArt } from './weapons';
+
+const FEET = 14;
+/** Drawn larger than the collision box, growing up from the feet, so faces read across a couch. */
+const SIZE = 1.24;
+/** The body rides above the feet by this much. */
+const LEGS = 4.5;
+const GRIP = 4;
+/** How far a duck sits above the waterline. */
+const AFLOAT = 13;
+
+const duckArt = {
+  back: new GraphicsContext()
+    .moveTo(-34, 2).quadraticCurveTo(-44, -8, -42, -20).quadraticCurveTo(-30, -10, -18, -10).lineTo(20, -12)
+    .bezierCurveTo(40, -8, 40, 22, 14, 24).lineTo(-14, 24).bezierCurveTo(-28, 24, -34, 14, -34, 2)
+    .fill(0xffb31a).stroke({ color: INK, width: 2.8, join: 'round' }),
+  front: new GraphicsContext()
+    .moveTo(-33, 0).quadraticCurveTo(0, 12, 34, 0).bezierCurveTo(37, 16, 28, 24, 14, 24)
+    .lineTo(-14, 24).bezierCurveTo(-28, 24, -34, 14, -33, 0)
+    .fill(0xffd52e).stroke({ color: INK, width: 2.8, join: 'round' })
+    .moveTo(-17, 9).quadraticCurveTo(-3, 22, 9, 10).stroke({ color: 0xf09a10, width: 3, cap: 'round' }),
+  head: new GraphicsContext()
+    .poly([11, -4, 25, -1, 24, 5, 11, 6]).fill(0xff7a21).stroke({ color: INK, width: 2.6, join: 'round' })
+    .circle(0, 0, 14).fill(0xffd52e).stroke({ color: INK, width: 2.8 })
+    .ellipse(-5, -7, 4, 2.4).fill({ color: WHITE, alpha: 0.85 })
+    .circle(5, -3, 2.6).fill(INK).circle(4.2, -4, 0.9).fill(WHITE),
+  balloon: new GraphicsContext()
+    .poly([-3, -9, 3, -9, 0, -4]).fill(WHITE).stroke({ color: INK, width: 2 })
+    .ellipse(0, 1, 8, 8.5).fill(WHITE).stroke({ color: INK, width: 2.4 })
+    .ellipse(-3, -2, 2, 2.8).fill({ color: WHITE, alpha: 0.9 }),
+};
+const star = new GraphicsContext().star(0, 0, 5, 6.5, 3).fill(0xffe23d).stroke({ color: INK, width: 1.8, join: 'round' });
+
+export class Gummy {
+  readonly view = new Container();
+  /** The rubber duck, behind the water's edge. */
+  readonly raft = new Container();
+  private readonly spinner = new Container();
+  private readonly axis = new Container();
+  private readonly counter = new Container();
+  private readonly body = new Container();
+  /** Everything but the feet. */
+  private readonly torso = new Container();
+  private readonly halo = new Container();
+  private readonly haloTorso = new Container();
+  private readonly art;
+  private readonly dangles;
+  private readonly feet;
+  private readonly arms;
+  private readonly face = createFace();
+  private readonly gun = new Graphics(weaponArt.grenade);
+  private readonly stars = [0, 1, 2, 3].map(() => new Graphics(star));
+  private readonly duckBack = new Graphics(duckArt.back);
+  private readonly duckHead = new Graphics(duckArt.head);
+  private readonly duckFront = new Graphics(duckArt.front);
+  private readonly balloon = new Graphics(duckArt.balloon);
+  private readonly collar = new Graphics();
+  private readonly squash = new Spring(420, 13);
+  private readonly swing = new Spring(150, 7);
+  private readonly pop = new Spring(500, 16);
+  private readonly bump = new Spring(300, 12);
+  /** Tumbling through the air after a hit, so a trail follows. */
+  flying = false;
+  /** Has a weapon in hand, not a water balloon. */
+  armed = true;
+  private stretch = 0;
+  private stretchAngle = 0;
+  private spin = 0;
+  private time = Math.random() * 9;
+  private lastVx = 0;
+  private lastVy = 0;
+  private wasReloading = false;
+
+  constructor(readonly look: SeatLook, team: number | undefined) {
+    this.art = createBody(look);
+    const { art, body, torso, halo, haloTorso } = this;
+    halo.addChild(haloTorso);
+    haloTorso.addChild(new Graphics(art.halo));
+    this.dangles = art.dangles.map(d => {
+      const back = haloTorso.addChild(new Graphics(d.halo));
+      const front = new Graphics(d.context);
+      for (const piece of [back, front]) piece.position.set(d.x, d.y);
+      return { ...d, back, front };
+    });
+    const footHalos = [0, 1].map(() => halo.addChild(new Graphics().ellipse(1, 0, 7.5, 4.6).stroke({ color: WHITE, width: 8.5 })));
+    this.feet = footHalos.map(back => ({ back, front: new Graphics(art.foot) }));
+    this.arms = [-1, 1].map(side => {
+      const arm = new Graphics(art.limb);
+      arm.position.set(side * 16, 1);
+      return arm;
+    });
+    torso.addChild(this.arms[0], ...this.dangles.map(d => d.front), new Graphics(art.context));
+    if (team !== undefined) torso.addChild(headband(TEAMS[team]));
+    torso.addChild(this.face.view);
+    body.addChild(halo, ...this.feet.map(f => f.front), torso);
+
+    this.counter.addChild(body);
+    this.axis.addChild(this.counter);
+    this.spinner.addChild(this.axis);
+    this.collar.moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: INK, width: 8, cap: 'round' })
+      .moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: look.color, width: 4.5, cap: 'round' });
+    this.balloon.tint = look.color;
+    this.raft.addChild(this.duckBack);
+    this.view.addChild(this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, ...this.stars);
+  }
+
+  jump(): void { this.squash.kick(5); }
+  land(speed: number): void { this.squash.kick(-Math.min(9, speed / 95)); }
+  recoil(kick: number): void { this.bump.kick(-kick); }
+  hit(power: number): void { this.squash.kick(Math.min(9, power / 110) * (Math.random() < 0.5 ? -1 : 1)); }
+
+  /** `dt` runs with the world, so freezes and slow motion hold the jelly still too. `at` is the drawn position. */
+  update(player: Player, round: Round, feelings: Feelings, at: Vec2, dt: number, frozen: boolean): void {
+    this.time += dt;
+    const { time, body, view } = this;
+    const { velocity: v, aim, wobble } = player;
+    const mood = feelings.mood(player, round);
+    const facing = aim.x < 0 ? -1 : 1;
+    const speed = Math.hypot(v.x, v.y);
+    const afloat = !!player.out;
+    this.flying = feelings.launched && !afloat;
+    this.armed = !afloat;
+
+    view.position.set(at.x, at.y);
+    if (frozen && mood === 'ouch') view.x += Math.random() * 6 - 3;
+    if (player.heldBy !== undefined) view.x += Math.sin(time * 60) * 1.4;
+
+    // Pieces that lag behind changes of speed.
+    this.swing.kick((v.x - this.lastVx) * facing * -0.012 + (v.y - this.lastVy) * 0.008);
+    this.lastVx = v.x;
+    this.lastVy = v.y;
+    const swing = this.swing.advance(dt);
+    for (const d of this.dangles) {
+      const flutter = Math.sin(time * 3.4 + d.x) * 0.06 + Math.sin(time * 21 + d.x) * 0.16 * clamp01(speed / 900);
+      const turn = Math.max(-0.9, Math.min(0.9, d.sway * (swing * 0.8 - v.x * facing / 1300) + flutter * (0.4 + Math.abs(d.sway))));
+      d.front.rotation = d.back.rotation = turn;
+    }
+
+    // Stretch along the pull of a hook, or along the flight when launched.
+    const hook = player.hook;
+    const pulled = hook.phase === 'attached' && !afloat;
+    let want = clamp01((speed - 420) / 1300) * (feelings.launched ? 0.42 : 0.2);
+    let angle = Math.atan2(v.y, v.x);
+    if (pulled) {
+      want = 0.13 + 0.16 * clamp01(speed / 800);
+      angle = Math.atan2(hook.position.y - at.y, hook.position.x - at.x);
+    }
+    if (afloat) want = 0;
+    this.stretch += (want - this.stretch) * (1 - Math.exp(-18 * dt));
+    if (want > 0.02) this.stretchAngle = angle;
+    this.axis.rotation = this.stretchAngle;
+    this.counter.rotation = -this.stretchAngle;
+    this.axis.scale.set(1 + this.stretch, 1 - this.stretch * 0.55);
+
+    // Tumble when launched, lean into runs otherwise.
+    if (feelings.launched) this.spin += (v.x < 0 ? -1 : 1) * Math.min(15, 4 + speed / 110) * dt;
+    else {
+      this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin));
+      const lean = afloat ? 0 : Math.max(-0.22, Math.min(0.22, v.x / 2600)) + drunk(wobble) * 0.16 * Math.sin(time * 4.3);
+      this.spin += (lean - this.spin) * (1 - Math.exp(-14 * dt));
+    }
+    this.spinner.rotation = this.spin;
+
+    // Wobble: looser, faster jelly that also swells a little, so it reads at a glance.
+    const loose = drunk(wobble);
+    const jiggle = Math.sin(time * 15) * 0.13 * loose + Math.sin(time * 2.6) * 0.018;
+    const spring = this.squash.advance(dt);
+    const joy = mood === 'joy' && !afloat ? Math.abs(Math.sin(time * 7)) : 0;
+    const tall = Math.max(0.55, Math.min(1.5, 1 + spring * 0.5 + jiggle + joy * 0.12));
+    const size = SIZE * (1 + 0.1 * clamp01(wobble));
+    body.pivot.y = FEET;
+    body.position.y = FEET - joy * 13;
+    body.scale.set(facing * size / Math.sqrt(tall), size * Math.sqrt(tall) * Math.sqrt(tall));
+    body.skew.x = Math.sin(time * 11.3) * 0.16 * loose;
+
+    this.limbs(player, mood, facing, at, speed);
+    this.hands(player, facing, dt, afloat);
+
+    // White edge for humans. Everyone's turns hot when the next hit will send them flying.
+    const danger = wobble >= 0.95 && !afloat;
+    this.halo.visible = danger || !!this.look.tag;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 13);
+    this.halo.tint = danger ? (pulse > 0.5 ? 0xff2d3d : 0xffe23d) : WHITE;
+
+    this.face.show(mood, Math.sin(time * 1.7) > 0.985);
+    this.face.view.position.set(2.5 + aim.x * facing * 1.5, -2.5 + aim.y * 2 + (mood === 'terrified' ? Math.sin(time * 70) * 0.7 : 0));
+
+    const seeing = afloat ? 0 : wobble >= 0.95 ? 4 : wobble >= 0.7 ? 3 : wobble >= 0.45 ? 2 : 0;
+    this.stars.forEach((s, i) => {
+      s.visible = i < seeing;
+      if (!s.visible) return;
+      const a = time * 4.6 + i * Math.PI * 2 / seeing;
+      s.position.set(Math.cos(a) * 27, -44 + Math.sin(a) * 6);
+      s.scale.set(0.85 + 0.25 * Math.sin(a));
+      s.alpha = Math.sin(a) < -0.3 ? 0.55 : 1;
+    });
+
+    this.float(afloat, facing, player, time);
+  }
+
+  destroy(): void {
+    this.view.destroy({ children: true });
+    destroyBody(this.art);
+  }
+
+  private limbs(player: Player, mood: string, facing: number, at: Vec2, speed: number): void {
+    const { time, feet, arms } = this;
+    const flail = mood === 'panic' || mood === 'terrified';
+    const run = player.grounded ? clamp01(Math.abs(player.velocity.x) / 260) : 0;
+    const phase = time * 24;
+    feet.forEach(({ back, front }, i) => {
+      const side = i ? 1 : -1;
+      const step = Math.sin(phase + i * Math.PI);
+      let x = side * 8.5 + step * 6 * run;
+      let y = 9.5 - Math.max(0, Math.cos(phase + i * Math.PI)) * 6 * run;
+      if (!player.grounded && !flail) {
+        x -= Math.min(4, speed / 200);
+        y += player.velocity.y < 0 ? 2.5 : -1;
+      }
+      if (flail) {
+        x += Math.cos(time * 34 + i * 2.4) * 5;
+        y += Math.sin(time * 34 + i * 2.4) * 5;
+      }
+      front.position.set(x, y);
+      back.position.set(x, y);
+    });
+
+    this.torso.y = this.haloTorso.y = -LEGS - Math.abs(Math.sin(phase)) * 2.5 * run;
+
+    const [free] = arms;
+    if (flail) free.rotation = 2.4 + Math.sin(time * 38) * 0.9;
+    else if (player.hook.phase !== 'idle' && !player.out) {
+      // The arm hangs down at rest, so subtract a quarter turn to point it at the hook.
+      const dx = (player.hook.position.x - at.x) * facing;
+      free.rotation = Math.atan2(player.hook.position.y - at.y, dx) - Math.PI / 2;
+    } else if (mood === 'joy') free.rotation = 2.6 + Math.sin(time * 14) * 0.4;
+    else free.rotation = 0.55 + Math.sin(phase) * 0.7 * run;
+  }
+
+  private hands(player: Player, facing: number, dt: number, afloat: boolean): void {
+    const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
+    const art = weaponArt[player.weapon];
+    if (gun.context !== art) {
+      gun.context = art;
+      this.pop.kick(9);
+    }
+    if (this.wasReloading && player.cooldown <= 0) this.pop.kick(3.5);
+    this.wasReloading = player.cooldown > 0;
+    const pop = this.pop.advance(dt);
+    const kick = this.bump.advance(dt) * 7;
+    const angle = Math.atan2(aim.y, aim.x);
+    const panicking = player.heldBy !== undefined;
+    gun.visible = !afloat;
+    gun.scale.set(1 + pop * 0.35, facing * (1 + pop * 0.35));
+    gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);
+    // Held a little low so it doesn't hide the face; the barrel still lies along the aim.
+    gun.position.set(aim.x * kick, aim.y * kick + GRIP);
+    const arm = arms[1];
+    arm.visible = !afloat;
+    arm.rotation = angle - Math.PI / 2;
+    // The near hand grips under the barrel.
+    arm.position.set(aim.x * (4 + kick) - aim.y * facing * 5, aim.y * (4 + kick) + aim.x * facing * 5 + GRIP);
+  }
+
+  private float(afloat: boolean, facing: number, player: Player, time: number): void {
+    const { raft, duckFront, duckHead, collar, balloon, view, spinner } = this;
+    raft.visible = duckFront.visible = duckHead.visible = collar.visible = afloat;
+    balloon.visible = afloat && player.cooldown <= 0;
+    spinner.position.y = afloat ? -16 - AFLOAT : 0;
+    view.rotation = afloat ? Math.sin(time * 2.1) * 0.07 : 0;
+    if (!afloat) return;
+    raft.y = duckFront.y = -AFLOAT;
+    raft.scale.x = duckFront.scale.x = duckHead.scale.x = facing;
+    duckHead.position.set(facing * 31, -18 - AFLOAT + Math.sin(time * 4) * 1.2);
+    collar.position.set(facing * 28, -4 - AFLOAT);
+    balloon.position.set(-facing * 18 + player.aim.x * 4, -34 - AFLOAT + Math.sin(time * 5) * 1.5);
+  }
+}
+
+function drunk(wobble: number): number {
+  return clamp01((wobble - 0.12) / 0.88) ** 1.2;
+}
+
+function headband(color: number): Graphics {
+  return new Graphics()
+    .moveTo(-19, -14).quadraticCurveTo(0, -20, 19, -14).stroke({ color: INK, width: 9 })
+    .moveTo(-19, -14).quadraticCurveTo(0, -20, 19, -14).stroke({ color, width: 5 })
+    .poly([-19, -15, -30, -20, -29, -10]).fill(color).stroke({ color: INK, width: 2.2, join: 'round' });
+}

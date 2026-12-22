@@ -1,0 +1,70 @@
+import type { Player, Round, RoundEvent, Seat } from '../sim/types';
+
+export type Mood =
+  | 'ready' | 'shout' | 'scheming' | 'smug' | 'phew' | 'joy' | 'sulk'
+  | 'ouch' | 'panic' | 'terrified' | 'woozy' | 'dizzy';
+
+/** Speed added by a hit that throws the body around rather than just pushing it. */
+const LAUNCH = 430;
+
+/** What one gummy is going through. Counts simulation ticks, so slow motion holds the face too. */
+export class Feelings {
+  launched = false;
+  private launchedFor = 0;
+  private ouch = 0;
+  private smug = 0;
+  private phew = 0;
+  private shout = 0;
+
+  constructor(private readonly seat: Seat) {}
+
+  react(event: RoundEvent): void {
+    const { seat } = this;
+    switch (event.type) {
+      case 'hit':
+        if (event.seat !== seat || event.by === seat || event.weapon === 'balloon') return;
+        this.ouch = 16;
+        this.smug = 0;
+        if (event.power > LAUNCH) this.launch();
+        break;
+      case 'fling':
+        if (event.victim === seat && event.speed > LAUNCH) this.launch();
+        break;
+      case 'fire': if (event.seat === seat) this.shout = 9; break;
+      case 'splash': if (event.by === seat && event.seat !== seat) this.smug = 100; break;
+      case 'save': if (event.seat === seat) this.phew = 60; break;
+      case 'point': if (event.seat === seat) this.smug = 100; break;
+    }
+  }
+
+  advance(player: Player): void {
+    this.launchedFor += 1;
+    const speed = Math.hypot(player.velocity.x, player.velocity.y);
+    if (this.launchedFor > 6 && (player.grounded || speed < 260 || player.hook.phase === 'attached')) this.launched = false;
+    this.ouch = Math.max(0, this.ouch - 1);
+    this.smug = Math.max(0, this.smug - 1);
+    this.phew = Math.max(0, this.phew - 1);
+    this.shout = Math.max(0, this.shout - 1);
+  }
+
+  mood(player: Player, round: Round): Mood {
+    if (round.over && round.winners.includes(player.seat)) return 'joy';
+    if (player.out) return this.smug || this.shout ? 'scheming' : 'sulk';
+    if (player.heldBy !== undefined) return 'terrified';
+    if (this.ouch > 6) return 'ouch';
+    const doomed = round.water !== undefined && player.velocity.y > 380 && round.water - player.position.y < 170;
+    if (this.launched || doomed) return 'panic';
+    if (this.phew) return 'phew';
+    if (this.smug) return 'smug';
+    if (this.shout) return 'shout';
+    if (player.holding !== undefined) return 'scheming';
+    if (player.wobble >= 0.8) return 'dizzy';
+    if (player.wobble >= 0.5) return 'woozy';
+    return 'ready';
+  }
+
+  private launch(): void {
+    this.launched = true;
+    this.launchedFor = 0;
+  }
+}

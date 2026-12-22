@@ -1,0 +1,22 @@
+import type { Container } from 'pixi.js';
+
+export interface WaterLook { top: number; deep: number; foam: number; far: number }
+
+export interface Vinyl { light: number; main: number; dark: number; edge: number }
+
+/** One place in the water park. Scenery stays paler than anything you can touch. */
+export interface ArenaLook {
+  solid: Vinyl;
+  /** Brittle cushions alternate between these two. */
+  brittle: readonly [Vinyl, Vinyl];
+  raft: Vinyl;
+  water: WaterLook;
+  /** Bubbles, sparkles or fireflies drifting through the air. */
+  motes?: { color: number; rise: number };
+  scenery(): Scenery;
+}
+
+export interface Scenery {
+  view: Container;
+  update?(time: number): void;
+}
