@@ -77,7 +77,16 @@ export function hookRing(g: Graphics, x: number, y: number, r: number) {
   g.beginPath().arc(x, y, r, 3.5, 4.6).stroke({ color: WHITE, width: 2, cap: 'round' });
 }
 
+/** A long hold is a white pole with a hook ring every so often, solid from end to end. */
+function beam(g: Graphics, w: number, h: number) {
+  g.roundRect(0, 0, w, h, h / 2).fill(gradient(0xffffff, 0xb4c3de, 0x6d7fa8)).stroke({ color: INK, width: 3.5, alignment: 1 });
+  g.roundRect(h / 2, 5, w - h, 4, 2).fill({ color: WHITE, alpha: 0.9 });
+  const count = Math.max(2, Math.round(w / 64));
+  for (let i = 0; i < count; i++) hookRing(g, w * (i + 0.5) / count, h / 2, h * 0.27);
+}
+
 function anchor(g: Graphics, w: number, h: number) {
+  if (w > h * 2) return beam(g, w, h);
   const [x, y, r] = [w / 2, h / 2, Math.max(20, Math.min(w, h) * 0.6)];
   g.circle(x, y, r).fill(gradient(0xffffff, 0xb4c3de, 0x6d7fa8)).stroke({ color: INK, width: 3.5 });
   g.circle(x, y, r * 0.62).stroke({ color: INK, width: 11 }).circle(x, y, r * 0.62).stroke({ color: HOOKABLE, width: 6 });
