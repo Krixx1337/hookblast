@@ -14,7 +14,7 @@ export interface SimBody extends Body {
   cooldownTicks: number;
   drift: Vec2;
   driftTicks: number;
-  /** After a throw: passes through the player until this runs out and they have separated. */
+  /** After a throw: passes through the player until this runs out. */
   ignorePlayerTicks: number;
 }
 
@@ -76,8 +76,13 @@ export function enterPhase(body: SimBody, phase: Body['phase']): void {
   body.phaseProgress = 0;
 }
 
-/** Returns true on the tick a windup starts. */
-export function steerBruiser(body: SimBody, player: PlayerState, collision: RectCollisionWorld): boolean {
+/** Returns true on the tick a windup starts. Bruisers never notice a protected player. */
+export function steerBruiser(
+  body: SimBody,
+  player: PlayerState,
+  playerProtected: boolean,
+  collision: RectCollisionWorld,
+): boolean {
   if (body.cooldownTicks > 0) body.cooldownTicks -= 1;
   const toward = (speed: number, acceleration: number): void => {
     const change = speed - body.velocity.x;
@@ -105,7 +110,7 @@ export function steerBruiser(body: SimBody, player: PlayerState, collision: Rect
 
   if (!body.grounded) return false;
   const offset = sub(player.position, body.position);
-  const near = player.alive && Math.abs(offset.x) < BRUISER.noticeX && Math.abs(offset.y) < BRUISER.noticeY;
+  const near = player.alive && !playerProtected && Math.abs(offset.x) < BRUISER.noticeX && Math.abs(offset.y) < BRUISER.noticeY;
   if (near && body.cooldownTicks <= 0 && body.owned <= 0
     && !collision.castSegment(body.position, player.position)) {
     body.facing = offset.x < 0 ? -1 : 1;

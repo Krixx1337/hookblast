@@ -38,6 +38,7 @@ export const MOMENTUM_ROOM: RoomDefinition = {
   ],
   playerSpawn: { x: 192, y: 1776 },
   droneSpawns: [
+    { x: 576, y: 1600 },
     { x: 800, y: 1360 },
     { x: 1200, y: 720 },
     { x: 640, y: 640 },
@@ -50,11 +51,12 @@ export const MOMENTUM_ROOM: RoomDefinition = {
     { x: 2944, y: 608 },
     { x: 3360, y: 928 },
   ],
+  // All at least 1200 px from the player spawn.
   bruiserSpawns: [
-    { x: 1344, y: 1760 },
-    { x: 2208, y: 1760 },
-    { x: 2912, y: 1760 },
-    { x: 832, y: 1760 },
+    { x: 1472, y: 1760 },
+    { x: 2144, y: 1760 },
+    { x: 2688, y: 1760 },
+    { x: 3136, y: 1760 },
   ],
   crateSpawns: [
     { x: 512, y: 1776 },

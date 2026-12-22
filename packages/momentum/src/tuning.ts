@@ -20,6 +20,8 @@ export const TUNING = {
     jumpSpeed: 660,
     airJumpBoost: 250,
     airJumpMinSpeed: 600,
+    /** An air jump alone never carries the player past this, just under slam.playerSpeed. */
+    airJumpSpeedCap: 845,
     airJumps: 1,
     coyoteTicks: 6,
     jumpBufferTicks: 6,
@@ -32,7 +34,8 @@ export const TUNING = {
     moveDeadzone: 0.15,
     groundProbe: 2,
     respawnTicks: 24,
-    spawnProtectionTicks: 60,
+    /** Counts from the player's first input after spawning. */
+    spawnProtectionTicks: 90,
   },
   hook: {
     range: 520,
@@ -49,6 +52,10 @@ export const TUNING = {
     /** Pull fades in over this distance past hangDistance so hanging doesn't jitter. */
     hangSoftness: 30,
     hangKeep: 0.88,
+    /** Hooked and slower than this counts as hanging: air time pauses and the chain runs out. */
+    hangSpeed: 200,
+    /** How fast the slack from hooking a body's near edge at full range is taken in. */
+    slackTicks: 12,
     lightMass: 1.5,
     reelSpeed: 1400,
     reelSidewaysKeep: 0.8,
@@ -72,6 +79,8 @@ export const TUNING = {
     /** Ground refill waits until the player has slowed to this. */
     refillMaxSpeed: 600,
     hookRefillTicks: 21,
+    /** Closer anchors give no charge, or tapping the floor would. */
+    hookRefillDistance: 150,
     shellSpeed: 1000,
     shellGravity: 1400,
     fuse: 2,
@@ -80,6 +89,8 @@ export const TUNING = {
     selfImpulse: 768,
     /** A shell fired this soon after a ground jump hits its shooter at full force. */
     jumpGraceTicks: 6,
+    /** ...as long as it lands within this long of being fired. */
+    jumpGraceFlightTicks: 10,
     bodyImpulse: 900,
     bodyDamage: 30,
   },
@@ -107,6 +118,8 @@ export const TUNING = {
     restSpeed: 90,
     respawnTicks: 120,
     respawnDistance: 600,
+    /** One drone and one crate always start this close to the player, in plain sight. */
+    firstSightDistance: 700,
     drone: { count: 6, radius: 14, mass: 0.5, health: 50 },
     bruiser: { count: 2, radius: 26, mass: 3, health: 150 },
     crate: { count: 8, radius: 14, mass: 0.3, health: 40 },
@@ -135,9 +148,10 @@ export const TUNING = {
     /** Together below slam.playerSpeed, so being hit never turns the player into a slam. */
     knockX: 700,
     knockY: 440,
-    hitProtectionTicks: 45,
+    hitProtectionTicks: 150,
   },
   chain: {
     groundTicks: 24,
+    hangTicks: 90,
   },
 } as const;
