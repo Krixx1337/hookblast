@@ -18,6 +18,8 @@ export interface PlayerInput {
   aimAssist: boolean;
   /** Weapon to switch to this tick, if any. Switching is instant. */
   selectWeapon?: WeaponId;
+  /** Playtest switch: looser air control instead of Teeworlds'. Temporary. */
+  looseAir?: boolean;
 }
 
 export type BodyKind = 'drone' | 'bruiser' | 'crate';

@@ -13,12 +13,20 @@ Weapons 1-4 on the number keys, mouse wheel, Q for the last one used. Controller
 All numbers are starting guesses, kept together in one tuning file.
 
 ### Movement (60 Hz, body 28x28)
-- Gravity 1250, fall cap 1800, speed cap 2400. No Teeworlds velocity ramp.
-- Run 500. Ground speed above 500 decays gently, even with a direction held.
-- Ground jump 660, **added** to any upward speed. One air jump: `vy = min(vy - 250, -600)`.
-- Coyote time 6 ticks, jump buffer 6 ticks. Blast-then-jump and jump-then-blast within that window must reach a similar height.
-- Air control accelerates to 300 but never removes speed in the held direction. Holding the opposite way brakes.
-- With no direction held in the air: speed above 300 is almost kept (0.995 per 1/50 s); below it, 0.95 for precise landings.
+**Teeworlds is the base: core movement must feel familiar to its players at once.** Numbers come from `TEE_PHYSICS_TUNING`. A change to it has to earn its place: it may quietly help, but a Teeworlds player must not feel it as wrong. New ideas belong in weapons, throwing and slamming.
+
+As in Teeworlds:
+- Gravity 1250. Run 500, acceleration 5000, ground friction 0.5 per 1/50 s with no direction held. Ground jump 660, one air jump 600.
+- Air control 250, acceleration 3750. With no direction held, air friction is 0.95 per 1/50 s at any speed.
+- Holding the direction you're moving in never costs speed, on the ground or in the air.
+
+Kept changes, because they only help:
+- Ground jump is **added** to upward speed. Air jump is `vy = min(vy - 250, -600)`, so it never cuts a launch short; when falling it is Teeworlds' air jump.
+- Coyote time 6 ticks, jump buffer 6 ticks. Blast-then-jump and jump-then-blast within that window reach a similar height.
+- No velocity ramp: speed is honest, since slams depend on it.
+- Fall cap 1800, speed cap 2400.
+
+Playtest switch (`looseAir`, T or the controller's View button): the earlier air control, limit 300 and 0.995 per 1/50 s above it. Off by default. One of the two gets deleted after the playtest.
 
 ### Hook
 **On terrain it must feel exactly like Teeworlds** (playtest feedback: Teeworlds players should feel at home at once). The rules and numbers come from `updateHook` in `packages/physics/src/character.ts` and `TEE_PHYSICS_TUNING`:
