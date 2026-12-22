@@ -46,9 +46,9 @@ No ammo and no charges (playtest feedback: limits killed the chaos). **Every wea
 | Slot | Weapon | Attack | Movement | Reload |
 |---|---|---|---|---|
 | 1 | Grenade | Arcing shell, blast radius 135 (full inside 48), bodies take 900 / mass and about 30 damage | Self-blast 768: the big launch, needs a surface | 0.35 s |
-| 2 | Shotgun | 7 instant pellets, about 24 degree cone, range 300. Point blank throws a drone at about 1300 and nearly kills it | 600 kick opposite the aim, works in mid-air. First removes 70% of the speed going against the kick, so it is a sharp change of direction | 0.75 s |
+| 2 | Shotgun | 7 instant pellets, about 24 degree cone, range 300. Point blank throws a drone at about 1300 and nearly kills it | 600 kick opposite the aim, works in mid-air. First removes 60% of the speed going against the kick, so it is a sharp change of direction | 0.75 s |
 | 3 | Gatling | 15 instant bullets a second, range 700, 7 damage each, small push | Steady thrust opposite the aim, weaker than gravity: glide, steer and slow a fall. Builds sideways speed up to 900, never beyond | 0.067 s |
-| 4 | Vortex | Orb at 900 that opens on contact or after 0.45 s and pulls everything within 320 for 0.45 s, then pops with a 500 push. Bodies it gathers crash into each other | Pulls the player too: a slingshot you can place anywhere. It turns fast players instead of braking them, unlike the hook | 1.4 s |
+| 4 | Vortex | Orb at 900 that opens on contact or after 0.25 s and pulls everything within 320 for 0.45 s, then pops with a 500 push. Bodies it gathers crash into each other | Pulls the player too: a slingshot you can place anywhere. It turns fast players instead of braking them, unlike the hook | 1.4 s |
 
 - **No single weapon can climb forever in open air.** Aimed any way you like and held down, it loses height over 5 s. Combining weapons and the hook may climb: that is the reward for swapping.
 - Shell speed gains the player's speed along the aim (only if positive). Grenades have gravity 1400, explode on contact, 2 s fuse.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { HeistState, RunOptions } from '../heist-types';
+import { TILE, type HeistState, type LevelDefinition, type RunOptions } from '../heist-types';
 import type { PlayerInput } from '../types';
+import { World } from '../world';
 import { createRun, dailyOptions, newProfile, recordRun, RELICS, type Run } from './index';
 
 /** The real worlds and levels under a run. */
@@ -65,5 +66,54 @@ describe('a run on the real simulation', () => {
     const first = play(createRun(dailyOptions('2026-03-01')), 900);
     expect(play(createRun(dailyOptions('2026-03-01')), 900)).toBe(first);
     expect(play(createRun(dailyOptions('2026-03-02')), 900)).not.toBe(first);
+  });
+
+  it('counts a thrown drone dying on a wall as a throw kill, and ignores thrown crates', () => {
+    const box = (kind: 'drone' | 'crate'): LevelDefinition => {
+      const columns = 24;
+      const rows = 12;
+      const tiles = new Uint8Array(columns * rows);
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < columns; x += 1) {
+          if (x === 0 || x === columns - 1 || y === 0 || y === rows - 1) tiles[y * columns + x] = TILE.steel;
+        }
+      }
+      return {
+        kind: 'vault', name: 'Box', theme: 'depot', columns, rows, tiles,
+        playerSpawn: { x: 10 * 32, y: 10 * 32 },
+        enemies: [{ kind, position: { x: 15 * 32, y: 10 * 32 } }],
+        reinforcements: [], pickups: [], lasers: [], hints: [], parSeconds: 60,
+      };
+    };
+
+    const throwIntoWall = (kind: 'drone' | 'crate'): Run => {
+      const level = box(kind);
+      const run = createRun(OPTIONS, {
+        createWorld: (def, options) => new World(def, options),
+        createVault: () => level,
+        createBoss: () => level,
+        createRush: () => level,
+        createTraining: () => level,
+      });
+      const idle: PlayerInput = { moveX: 0, aim: { x: 1, y: 0 }, jump: false, fire: false, hook: false, aimAssist: false };
+      for (let tick = 0; tick < 60 && run.world.player.hook.phase !== 'holding'; tick += 1) {
+        run.step({ ...idle, hook: true });
+      }
+      expect(run.world.player.hook.phase).toBe('holding');
+      for (let tick = 0; tick < 60; tick += 1) {
+        run.step({ ...idle, aim: { x: -1, y: -0.1 }, hook: false });
+      }
+      return run;
+    };
+
+    const droneRun = throwIntoWall('drone');
+    expect(droneRun.world.stats.kills).toBe(1);
+    expect(droneRun.killsBySource.throw).toBe(1);
+    expect(droneRun.killsBySource.terrain).toBe(0);
+
+    const crateRun = throwIntoWall('crate');
+    expect(crateRun.world.stats.kills).toBe(0);
+    expect(crateRun.killsBySource.throw).toBe(0);
+    expect(crateRun.killsBySource.terrain).toBe(0);
   });
 });

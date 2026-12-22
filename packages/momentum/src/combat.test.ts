@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import type { HeistEvent } from './heist-types';
 import {
-  count, DOWN, find, FLOOR, flatRoom, gap, IDLE, launch, ofKind, RIGHT, run, settled, speed, UP, type RoomChanges,
+  awaken, count, createWorld, find, flat, FLOOR, gap, IDLE, launch, MIDDLE, on, RIGHT, run, settled, speed, UP,
+  type FlatOptions,
 } from './test-support';
-import type { Body, RoomEvent, Vec2 } from './types';
-import { WEAPONS } from './weapons';
-import { World } from './world';
+import type { Vec2 } from './types';
+import { WEAPONS, WEAPON_ORDER } from './weapons';
+import type { World } from './world';
 
 const GROUND = FLOOR - 14;
 
-function still(room: RoomChanges): World {
-  return new World(flatRoom({ playerSpawn: { x: 0, y: 1000 }, ...room }));
+function still(options: FlatOptions = {}): World {
+  return createWorld(flat({ spawn: on(0, 1000), ...options }));
 }
 
 describe('slam', () => {
   it('a plain jump or running jump onto a drone never kills or hurts it', () => {
     for (const moveX of [0, 1]) {
       for (let offset = -40; offset <= 160; offset += 8) {
-        const world = new World(flatRoom({ droneSpawns: [{ x: offset + moveX * 250, y: GROUND - 60 }] }));
+        const world = createWorld(flat({ enemies: [{ kind: 'drone', position: on(offset + moveX * 250, GROUND - 60) }] }));
         const events = run(world, 100, (tick) => ({ moveX, jump: tick === 20 }));
         expect(count(events, 'kill')).toBe(0);
         expect(world.bodies[0]?.health).toBe(50);
@@ -27,8 +29,8 @@ describe('slam', () => {
   it('touching a drone while slamming always kills it', () => {
     for (const pace of [860, 1200, 2400]) {
       for (let side = -26; side <= 26; side += 4) {
-        const world = still({ droneSpawns: [{ x: 300, y: 1000 }] });
-        launch(world, { x: pace, y: 0 }, { x: 300 - pace / 10, y: world.bodies[0].position.y + side });
+        const world = still({ enemies: [{ kind: 'drone', position: on(300, 1000) }] });
+        launch(world, { x: pace, y: 0 }, on(300 - pace / 10, world.bodies[0].position.y + side));
         const kill = find(run(world, 15, () => ({ moveX: 1 })), 'kill');
         expect(kill, `pace ${pace}, side ${side}`).toMatchObject({ kind: 'drone', source: 'slam', chain: 1 });
       }
@@ -36,11 +38,11 @@ describe('slam', () => {
   });
 
   it('a kill keeps 92% of the speed and reloads every weapon', () => {
-    const world = still({ droneSpawns: [{ x: 200, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'drone', position: on(200, 1000) }] });
     run(world, 1, () => ({ fire: true, aim: UP }));
     expect(world.player.reload.grenade).toBeLessThan(1);
-    launch(world, { x: 1500, y: 0 }, { x: 100, y: 1000 });
-    let events: RoomEvent[] = [];
+    launch(world, { x: 1500, y: 0 }, on(100, 1000));
+    let events: HeistEvent[] = [];
     while (count(events, 'kill') === 0 && world.tick < 20) events = world.step({ ...IDLE, moveX: 1 });
     expect(world.player.velocity.x).toBeCloseTo(1500 * 0.92, 0);
     expect(count(events, 'weapons-reloaded')).toBe(1);
@@ -48,9 +50,9 @@ describe('slam', () => {
   });
 
   it('a hit that does not kill bounces the player at 70% and follows the damage law', () => {
-    const world = still({ bruiserSpawns: [{ x: 300, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'bruiser', position: on(300, 1000) }] });
     const bruiser = world.bodies[0];
-    launch(world, { x: 1100, y: 0 }, { x: 180, y: 1000 });
+    launch(world, { x: 1100, y: 0 }, on(180, 1000));
     const events = run(world, 6, () => ({ moveX: 1 }));
     const impact = find(events, 'impact');
     expect(impact?.speed).toBeGreaterThan(1090);
@@ -61,13 +63,13 @@ describe('slam', () => {
   });
 
   it('a fast enough slam kills a bruiser', () => {
-    const world = still({ bruiserSpawns: [{ x: 300, y: 1000 }] });
-    launch(world, { x: 1450, y: 0 }, { x: 180, y: 1000 });
+    const world = still({ enemies: [{ kind: 'bruiser', position: on(300, 1000) }] });
+    launch(world, { x: 1450, y: 0 }, on(180, 1000));
     expect(find(run(world, 6, () => ({ moveX: 1 })), 'kill')).toMatchObject({ kind: 'bruiser', source: 'slam' });
   });
 
   it('slamming is reported from 850 up', () => {
-    const world = still({});
+    const world = still();
     launch(world, { x: 840, y: 0 });
     run(world, 1, () => ({ moveX: 1 }));
     expect(world.player.slamming).toBe(false);
@@ -77,10 +79,10 @@ describe('slam', () => {
   });
 });
 
-/** Player in mid-air; hooks the body to the right, then throws it along `aim`. */
-function catchAndThrow(room: RoomChanges, aim: Vec2, ticks = 60): { world: World; events: RoomEvent[]; id: number } {
-  const world = settled(flatRoom(room));
-  const events: RoomEvent[] = [];
+/** Player on the ground; hooks the body to the right, then throws it along `aim`. */
+function catchAndThrow(options: FlatOptions, aim: Vec2, ticks = 60): { world: World; events: HeistEvent[]; id: number } {
+  const world = settled(options);
+  const events: HeistEvent[] = [];
   let tick = 0;
   while (world.player.hook.phase !== 'holding' && tick < 60) {
     events.push(...world.step({ ...IDLE, hook: true }));
@@ -95,11 +97,8 @@ function catchAndThrow(room: RoomChanges, aim: Vec2, ticks = 60): { world: World
 
 describe('catch and throw', () => {
   it.each(['drone', 'crate'] as const)('a thrown %s kills another drone', (kind) => {
-    const spawn = [{ x: 250, y: GROUND }];
-    const target = { x: -300, y: GROUND - 20 };
     const { world, events, id } = catchAndThrow({
-      droneSpawns: kind === 'drone' ? [spawn[0], target] : [target],
-      crateSpawns: kind === 'crate' ? spawn : [],
+      enemies: [{ kind, position: on(250, GROUND) }, { kind: 'drone', position: on(-300, GROUND - 20) }],
     }, { x: -1, y: -0.05 });
     expect(find(events, 'catch')?.bodyId).toBe(id);
     expect(find(events, 'throw')?.bodyId).toBe(id);
@@ -109,7 +108,7 @@ describe('catch and throw', () => {
   });
 
   it('throws at player velocity plus 900 along the aim, with a slight recoil', () => {
-    const world = settled(flatRoom({ crateSpawns: [{ x: 200, y: GROUND }] }));
+    const world = settled({ enemies: [{ kind: 'crate', position: on(200, GROUND) }] });
     run(world, 40, () => ({ hook: true }));
     expect(world.bodies[0].held).toBe(true);
     launch(world, { x: 0, y: -500 });
@@ -121,7 +120,7 @@ describe('catch and throw', () => {
   });
 
   it('a throw against the player\'s own motion still leaves at 900', () => {
-    const world = settled(flatRoom({ crateSpawns: [{ x: 200, y: GROUND }] }));
+    const world = settled({ enemies: [{ kind: 'crate', position: on(200, GROUND) }] });
     run(world, 40, () => ({ hook: true }));
     launch(world, { x: 1000, y: -500 });
     run(world, 1, () => ({ aim: { x: -1, y: 0 } }));
@@ -129,17 +128,18 @@ describe('catch and throw', () => {
   });
 
   it('catches a crate even while flying away from it at 1400', () => {
-    const world = still({ crateSpawns: [{ x: 200, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'crate', position: on(200, 1000) }] });
     launch(world, { x: -1400, y: 0 });
     const events = run(world, 60, () => ({ hook: true, moveX: -1 }));
     expect(count(events, 'catch')).toBe(1);
   });
 
   it('pulls the player to a bruiser more than the bruiser to the player', () => {
-    const world = settled(flatRoom({ bruiserSpawns: [{ x: 400, y: FLOOR - 26 }] }));
+    const world = settled({ enemies: [{ kind: 'bruiser', position: on(400, FLOOR - 26) }] });
     const start = world.bodies[0].position.x;
+    const playerStart = world.player.position.x;
     run(world, 22, () => ({ hook: true }));
-    expect(world.player.position.x).toBeGreaterThan((start - world.bodies[0].position.x) * 2);
+    expect(world.player.position.x - playerStart).toBeGreaterThan((start - world.bodies[0].position.x) * 2);
     expect(world.bodies[0].held).toBe(false);
   });
 
@@ -148,8 +148,8 @@ describe('catch and throw', () => {
     const aim = { x: Math.cos(angle), y: -Math.sin(angle) };
     const attach = (aimAssist: boolean, wall: boolean): number | undefined => {
       const world = still({
-        droneSpawns: [{ x: 350, y: 1000 }],
-        ...(wall ? { solids: [{ x: 200, y: 990, width: 20, height: 60 }] } : {}),
+        enemies: [{ kind: 'drone', position: on(350, 1000) }],
+        ...(wall ? { blocks: [{ x: MIDDLE + 192, y: 960, width: 32, height: 96 }] } : {}),
       });
       return find(run(world, 10, () => ({ hook: true, aimAssist, aim })), 'hook-attach')?.bodyId;
     };
@@ -159,7 +159,7 @@ describe('catch and throw', () => {
   });
 
   it('takes up the slack smoothly when it hooks a body at full range', () => {
-    const world = still({ bruiserSpawns: [{ x: 416, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'bruiser', position: on(416, 1000) }] });
     let attached = 0;
     let previous = world.player.position.x;
     for (let tick = 0; tick < 40; tick += 1) {
@@ -179,12 +179,12 @@ describe('catch and throw', () => {
   });
 
   it('never leaves a held or thrown body in a wall', () => {
-    const wall = { x: 20, y: FLOOR - 600, width: 40, height: 600 };
-    const world = settled(flatRoom({ crateSpawns: [{ x: -200, y: GROUND }], blocks: [wall] }));
+    const wall = { x: MIDDLE + 32, y: FLOOR - 608, width: 32, height: 608 };
+    const world = settled({ enemies: [{ kind: 'crate', position: on(-200, GROUND) }], blocks: [wall] });
     run(world, 40, () => ({ hook: true, aim: { x: -1, y: 0 } }));
     run(world, 5, () => ({ hook: true, aim: RIGHT, moveX: 1 }));
     expect(world.bodies[0].held).toBe(true);
-    expect(world.bodies[0].position.x).toBeLessThanOrEqual(6);
+    expect(world.bodies[0].position.x).toBeLessThanOrEqual(MIDDLE + 32 - 14);
     const events = run(world, 3);
     expect(find(events, 'kill')).toMatchObject({ kind: 'crate', source: 'terrain' });
   });
@@ -200,7 +200,7 @@ function blastDrone(world: World): void {
 
 describe('blasts and bodies', () => {
   it('a blast alone launches a drone but does not kill it', () => {
-    const world = still({ droneSpawns: [{ x: 300, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'drone', position: on(300, 1000) }] });
     const drone = world.bodies[0];
     blastDrone(world);
     expect(drone.health).toBeCloseTo(20);
@@ -210,7 +210,8 @@ describe('blasts and bodies', () => {
 
   it('a launched drone dies on the wall and the kill counts', () => {
     const world = still({
-      droneSpawns: [{ x: 300, y: 1000 }], blocks: [{ x: 700, y: 0, width: 64, height: 2000 }],
+      enemies: [{ kind: 'drone', position: on(300, 1000) }],
+      blocks: [{ x: MIDDLE + 704, y: 0, width: 64, height: 2016 }],
     });
     const events = run(world, 60, (tick) => ({ fire: tick === 0, aim: { x: 1, y: -0.2 } }));
     expect(find(events, 'kill')).toMatchObject({ kind: 'drone', source: 'terrain', chain: 1 });
@@ -218,14 +219,15 @@ describe('blasts and bodies', () => {
 
   it('breaking a crate reports a kill but never feeds the chain', () => {
     const { world, events } = catchAndThrow({
-      crateSpawns: [{ x: 250, y: GROUND }], blocks: [{ x: -400, y: 2000, width: 64, height: 1000 }],
+      enemies: [{ kind: 'crate', position: on(250, GROUND) }],
+      blocks: [{ x: MIDDLE - 416, y: FLOOR - 1216, width: 64, height: 1216 }],
     }, { x: -1, y: -0.2 });
     expect(find(events, 'kill')).toMatchObject({ kind: 'crate', source: 'terrain', chain: 0 });
     expect(world.stats.kills).toBe(0);
   });
 
   it('stops counting as the player\'s after 1.5 s', () => {
-    const world = still({ droneSpawns: [{ x: 300, y: 1000 }] });
+    const world = still({ enemies: [{ kind: 'drone', position: on(300, 1000) }] });
     const drone = world.bodies[0];
     blastDrone(world);
     expect(drone.owned).toBeGreaterThan(1.45);
@@ -235,41 +237,47 @@ describe('blasts and bodies', () => {
     expect(drone.owned).toBe(0);
   });
 
-  it('respawns a lost body after about 2 s, away from the player', () => {
-    const world = still({ droneSpawns: [{ x: 200, y: 1000 }, { x: 3000, y: 1000 }] });
-    const near = ofKind(world, 'drone').find((drone) => drone.position.x < 1000) as Body;
-    launch(world, { x: 1000, y: 0 }, { x: 100, y: near.position.y });
-    // Free the far spawn too, so both are candidates.
-    const far = ofKind(world, 'drone').find((drone) => drone !== near) as Body;
-    far.position = { x: 9000, y: 1000 };
-    run(world, 10, () => ({ moveX: 1 }));
-    expect(world.bodies).toHaveLength(1);
-    let waited = 0;
-    let events: RoomEvent[] = [];
-    while (count(events, 'body-spawn') === 0 && waited < 200) {
-      launch(world, { x: 0, y: 0 }, { x: 100, y: 1000 });
-      events = world.step(IDLE);
-      waited += 1;
-    }
-    expect(waited).toBeGreaterThan(100);
-    expect(waited).toBeLessThan(125);
-    expect(find(events, 'body-spawn')?.position.x).toBe(3000);
+  it('knock-on credit follows the faster body along the collision normal', () => {
+    // Case 1: second body (b) is owned & fast flying left into stationary unowned first body (a).
+    const reverse = still({
+      enemies: [{ kind: 'drone', position: on(200, 1000) }, { kind: 'drone', position: on(260, 1000) }],
+    });
+    const [a1, b1] = reverse.bodies;
+    b1.velocity = { x: -1400, y: 0 };
+    b1.owned = 1.2;
+    b1.movedBy = 'grenade';
+    const events1 = run(reverse, 5);
+    expect(find(events1, 'kill')).toMatchObject({ bodyId: a1.id, source: 'throw', weapon: 'grenade' });
+
+    // Case 2: slow owned body (a) hit by fast UNOWNED body (b) — ownership must NOT transfer to b.
+    const unowned = still({
+      enemies: [{ kind: 'drone', position: on(200, 1000) }, { kind: 'drone', position: on(260, 1000) }],
+    });
+    const [a2, b2] = unowned.bodies;
+    a2.velocity = { x: 100, y: 0 };
+    a2.owned = 1.2;
+    a2.movedBy = 'shotgun';
+    b2.velocity = { x: -1400, y: 0 };
+    b2.owned = 0;
+    const events2 = run(unowned, 5);
+    // a2 dies from being hit by b2 (a2 was owned so a2's death is credited), while b2 stays unowned and is NOT credited.
+    const kills2 = events2.filter((event) => event.type === 'kill');
+    expect(kills2.some((kill) => kill.type === 'kill' && kill.bodyId === b2.id)).toBe(false);
+    expect(b2.owned).toBe(0);
   });
 });
 
 describe('bruiser', () => {
-  const pen = (): World => new World(flatRoom({
-    bruiserSpawns: [{ x: 350, y: FLOOR - 26 }],
-    blocks: [{ x: -300, y: FLOOR - 500, width: 64, height: 500 }],
+  const pen = (): World => createWorld(flat({
+    enemies: [{ kind: 'bruiser', position: on(350, FLOOR - 26) }],
+    blocks: [{ x: MIDDLE - 320, y: FLOOR - 512, width: 64, height: 512 }],
   }));
-  /** One small input, then waits until spawn protection has just run out. */
-  const awake = (world: World): RoomEvent[] => run(world, 90, (tick) => ({ hook: tick === 0, aim: UP }));
 
   it('ignores a new player until 1.5 s after their first input', () => {
     const world = pen();
     expect(count(run(world, 600), 'windup')).toBe(0);
-    world.bodies[0].position.x = 350;
-    expect(count(awake(world), 'windup')).toBe(0);
+    world.bodies[0].position.x = MIDDLE + 350;
+    expect(count(run(world, 90, (tick) => ({ hook: tick === 0, aim: UP })), 'windup')).toBe(0);
     expect(count(run(world, 30), 'windup')).toBe(1);
   });
 
@@ -292,12 +300,12 @@ describe('bruiser', () => {
 
   it('is stunned after hitting a wall', () => {
     const world = pen();
-    awake(world);
+    awaken(world);
     const phases = new Set<string>();
     run(world, 200, (_, current) => {
       phases.add(current.bodies[0].phase);
       // Out of the charge's way, but still noticed before that.
-      if (current.bodies[0].phase === 'charge') launch(current, { x: 0, y: 0 }, { x: 0, y: FLOOR - 400 });
+      if (current.bodies[0].phase === 'charge') launch(current, { x: 0, y: 0 }, on(0, FLOOR - 400));
       return {};
     });
     expect(phases.has('charge')).toBe(true);
@@ -315,7 +323,7 @@ describe('bruiser', () => {
 
   it('a hit breaks the chain', () => {
     const world = pen();
-    awake(world);
+    awaken(world);
     world.stats.chain = 3;
     charge(world);
     const events = run(world, 3);
@@ -324,15 +332,15 @@ describe('bruiser', () => {
     expect(world.stats.chain).toBe(0);
   });
 
-  it('after a hit, no bruiser can hit again for 2.5 s', () => {
-    const world = new World(flatRoom({
-      bruiserSpawns: [{ x: 350, y: FLOOR - 26 }, { x: 5000, y: FLOOR - 26 }],
+  it('after a hit, no bruiser can hit again for 1.2 s', () => {
+    const world = createWorld(flat({
+      enemies: [{ kind: 'bruiser', position: on(350, FLOOR - 26) }, { kind: 'bruiser', position: on(2000, FLOOR - 26) }],
     }));
-    awake(world);
+    awaken(world);
     charge(world);
     let hit = -1;
     let again = -1;
-    for (let tick = 0; tick < 400 && again < 0; tick += 1) {
+    for (let tick = 0; tick < 200 && again < 0; tick += 1) {
       const events = world.step(IDLE);
       if (find(events, 'player-hit')) {
         if (hit < 0) hit = tick;
@@ -341,50 +349,75 @@ describe('bruiser', () => {
       if (hit >= 0) charge(world, world.bodies[tick % 2]);
     }
     expect(hit).toBeGreaterThanOrEqual(0);
-    expect(again - hit).toBeGreaterThanOrEqual(149);
-    expect(again - hit).toBeLessThan(156);
+    expect(again - hit).toBeGreaterThanOrEqual(71);
+    expect(again - hit).toBeLessThan(77);
   });
 
-  it.each(['windup', 'charge'] as const)('a slam that hurts but does not kill stuns it out of a %s', (phase) => {
-    const world = still({ bruiserSpawns: [{ x: 300, y: 1000 }] });
-    const [bruiser] = world.bodies;
-    launch(world, { x: 1000, y: 0 }, { x: 180, y: 1000 });
-    bruiser.phase = phase;
-    const events = run(world, 6, () => ({ moveX: 1 }));
-    expect(count(events, 'player-hit')).toBe(0);
-    expect(bruiser.health).toBeLessThan(150);
-    expect(bruiser.health).toBeGreaterThan(0);
-    expect(bruiser.phase).toBe('stunned');
-  });
+  it('a slam stuns a winding-up bruiser, and beats a charging one from behind but not head-on', () => {
+    // Windup: slammed head-on stuns it.
+    const windup = still({ enemies: [{ kind: 'bruiser', position: on(300, 1000) }] });
+    windup.bodies[0].phase = 'windup';
+    windup.bodies[0].facing = -1;
+    launch(windup, { x: 1000, y: 0 }, on(180, 1000));
+    const windupEvents = run(windup, 6, () => ({ moveX: 1 }));
+    expect(count(windupEvents, 'player-hit')).toBe(0);
+    expect(windup.bodies[0].phase).toBe('stunned');
 
-  it.each([1, 2, 3, 4, 5, 6])('never hits an idle player in 120 s (seed %i)', (seed) => {
-    const world = new World(undefined, seed);
-    const events = run(world, 7200);
-    expect(count(events, 'player-hit')).toBe(0);
-    expect(count(events, 'windup')).toBe(0);
-  });
+    // Charging from behind (bruiser facing right, player slams right into its back): stuns it.
+    const behind = still({ enemies: [{ kind: 'bruiser', position: on(300, 1000) }] });
+    behind.bodies[0].phase = 'charge';
+    behind.bodies[0].facing = 1;
+    launch(behind, { x: 1000, y: 0 }, on(180, 1000));
+    const behindEvents = run(behind, 6, () => ({ moveX: 1 }));
+    expect(count(behindEvents, 'player-hit')).toBe(0);
+    expect(behind.bodies[0].phase).toBe('stunned');
 
-  it.each([1, 2, 3, 4, 5, 6])('leaves a player who starts late alone near the spawn (seed %i)', (seed) => {
-    const world = new World(undefined, seed);
-    run(world, 3600);
-    const events = run(world, 1800, (tick) => ({ fire: tick === 0 }));
-    expect(count(events, 'player-hit')).toBe(0);
+    // Charging head-on (bruiser facing left, player slams right into its horns): charge wins.
+    const headOn = still({ enemies: [{ kind: 'bruiser', position: on(300, 1000) }] });
+    awaken(headOn);
+    headOn.bodies[0].position = on(300, 1000);
+    headOn.bodies[0].velocity = { x: 0, y: 0 };
+    headOn.bodies[0].phase = 'charge';
+    headOn.bodies[0].facing = -1;
+    launch(headOn, { x: 1000, y: 0 }, on(180, 1000));
+    const headOnEvents = run(headOn, 6, () => ({ moveX: 1 }));
+    expect(count(headOnEvents, 'player-hit')).toBe(1);
+    expect(headOn.bodies[0].health).toBe(150);
+
+    // With slamShield, even a head-on slam beats a charging bruiser.
+    const shielded = createWorld(flat({ spawn: on(0, 1000), enemies: [{ kind: 'bruiser', position: on(300, 1000) }] }), {
+      mods: { slamShield: true },
+    });
+    awaken(shielded);
+    shielded.bodies[0].position = on(300, 1000);
+    shielded.bodies[0].velocity = { x: 0, y: 0 };
+    shielded.bodies[0].phase = 'charge';
+    shielded.bodies[0].facing = -1;
+    launch(shielded, { x: 1000, y: 0 }, on(180, 1000));
+    const shieldedEvents = run(shielded, 6, () => ({ moveX: 1 }));
+    expect(count(shieldedEvents, 'player-hit')).toBe(0);
+    expect(shielded.bodies[0].phase).toBe('stunned');
   });
 
   it('does not walk off a ledge on its own', () => {
-    const world = new World(flatRoom({
-      solids: [{ x: 0, y: FLOOR, width: 400, height: 64 }, { x: 5000, y: FLOOR, width: 400, height: 64 }],
-      playerSpawn: { x: 5200, y: GROUND }, bruiserSpawns: [{ x: 200, y: FLOOR - 26 }],
+    const ledgeY = FLOOR - 96;
+    const world = createWorld(flat({
+      blocks: [
+        { x: MIDDLE - 2048, y: ledgeY, width: 416, height: 64 },
+        { x: MIDDLE + 1024, y: ledgeY, width: 416, height: 64 },
+      ],
+      spawn: on(1200, ledgeY - 14),
+      enemies: [{ kind: 'bruiser', position: on(-1856, ledgeY - 26) }],
     }));
     run(world, 1800);
-    expect(world.bodies[0].position.y).toBeCloseTo(FLOOR - 26, 0);
+    expect(world.bodies[0].position.y).toBeCloseTo(ledgeY - 26, 0);
   });
 });
 
-describe('falling and the chain', () => {
-  function chained(room: RoomChanges = {}): World {
-    const world = still({ droneSpawns: [{ x: 200, y: 1000 }], ...room });
-    launch(world, { x: 1200, y: 0 }, { x: 100, y: world.bodies[0].position.y });
+describe('the chain', () => {
+  function chained(options: FlatOptions = {}): World {
+    const world = still({ enemies: [{ kind: 'drone', position: on(200, 1000) }], ...options });
+    launch(world, { x: 1200, y: 0 }, on(100, world.bodies[0].position.y));
     run(world, 6, () => ({ moveX: 1 }));
     expect(world.stats.chain).toBe(1);
     return world;
@@ -392,20 +425,20 @@ describe('falling and the chain', () => {
 
   it('breaks after 0.4 s on the ground, not on a quick touch', () => {
     const touch = chained();
-    launch(touch, { x: 0, y: 100 }, { x: 0, y: GROUND - 5 });
+    launch(touch, { x: 0, y: 100 }, on(0, GROUND - 5));
     run(touch, 60, (tick) => ({ jump: tick === 15 }));
     expect(touch.stats.chain).toBe(1);
     const stay = chained();
-    launch(stay, { x: 0, y: 100 }, { x: 0, y: GROUND - 5 });
+    launch(stay, { x: 0, y: 100 }, on(0, GROUND - 5));
     const events = run(stay, 40);
     expect(find(events, 'chain-lost')?.chain).toBe(1);
     expect(stay.stats).toMatchObject({ chain: 0, bestChain: 1, kills: 1 });
   });
 
   it('hanging almost still pauses air time and costs the chain after 1.5 s', () => {
-    const world = chained({ blocks: [{ x: -5000, y: 700, width: 10000, height: 100 }] });
-    launch(world, { x: 0, y: 0 }, { x: 0, y: 900 });
-    const events: RoomEvent[] = [];
+    const world = chained({ blocks: [{ x: MIDDLE - 4096, y: 704, width: 8192, height: 96 }] });
+    launch(world, { x: 0, y: 0 }, on(0, 900));
+    const events: HeistEvent[] = [];
     let hanging = 0;
     for (let tick = 0; tick < 200 && count(events, 'chain-lost') === 0; tick += 1) {
       const before = world.player.airTime;
@@ -419,39 +452,12 @@ describe('falling and the chain', () => {
     expect(hanging).toBeLessThan(130);
   });
 
-  it('a held body goes with a falling player and is replaced', () => {
-    const world = settled(flatRoom({ crateSpawns: [{ x: 200, y: GROUND }] }));
-    run(world, 40, () => ({ hook: true }));
-    const [crate] = world.bodies;
-    expect(crate.held).toBe(true);
-    launch(world, { x: 0, y: 0 }, { x: 150000, y: 4990 });
-    // Held above the player, so the body itself is still inside the room when the player falls out.
-    const events: RoomEvent[] = [];
-    while (count(events, 'fell') === 0) events.push(...world.step({ ...IDLE, hook: true, aim: UP }));
-    expect(count(events, 'kill')).toBe(0);
+  it('does not reload weapons when smashing a crate', () => {
+    const world = still({ enemies: [{ kind: 'crate', position: on(200, 1000) }] });
+    run(world, WEAPON_ORDER.length, (tick) => ({ fire: true, aim: UP, selectWeapon: WEAPON_ORDER[tick] }));
+    launch(world, { x: 1500, y: 0 }, on(100, 1000));
+    run(world, 6, () => ({ moveX: 1 }));
     expect(world.bodies).toHaveLength(0);
-    expect(world.player.hook).toMatchObject({ phase: 'idle' });
-    expect(world.player.hook.bodyId).toBeUndefined();
-    const later = run(world, 130, () => ({ hook: true }));
-    expect(count(later, 'body-spawn')).toBe(1);
-    expect(world.bodies[0].held).toBe(false);
-  });
-
-  it('a fall breaks the chain and respawns in 0.4 s', () => {
-    const world = chained();
-    launch(world, { x: 0, y: 0 }, { x: 150000, y: 4990 });
-    const events: RoomEvent[] = [];
-    let dead = 0;
-    for (let tick = 0; tick < 60; tick += 1) {
-      events.push(...world.step({ ...IDLE, aim: DOWN }));
-      if (!world.player.alive) dead += 1;
-    }
-    expect(count(events, 'fell')).toBe(1);
-    expect(count(events, 'chain-lost')).toBe(1);
-    expect(count(events, 'respawn')).toBe(1);
-    expect(dead).toBe(24);
-    expect(world.player.alive).toBe(true);
-    expect(gap(world.player.position, world.room.playerSpawn)).toBeLessThan(700);
-    expect(speed(world.player)).toBeLessThan(1000);
+    expect(world.player.reload.vortex).toBeLessThan(0.3);
   });
 });

@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { RectCollisionWorld } from '@hookblast/physics';
+import { ENEMIES } from './enemies';
+import { TILE, TILE_SIZE, type LevelDefinition } from './heist-types';
 import { MOMENTUM_ROOM } from './room';
-import { gap, insideSolid, run, UP } from './test-support';
-import { TUNING } from './tuning';
-import { World } from './world';
+import { createWorld, fill, gap, insideSolid, run, UP } from './test-support';
 
 const room = MOMENTUM_ROOM;
+
+function roomLevel(): LevelDefinition {
+  const columns = room.width / TILE_SIZE;
+  const rows = room.height / TILE_SIZE;
+  const tiles = new Uint8Array(columns * rows);
+  for (const solid of room.solids) {
+    const height = Math.min(solid.height, room.height - solid.y);
+    if (height > 0) fill(tiles, columns, { ...solid, height }, TILE.steel);
+  }
+  return {
+    kind: 'training', name: room.name, theme: 'training', columns, rows, tiles, playerSpawn: room.playerSpawn,
+    enemies: [], reinforcements: [], pickups: [], lasers: [], hints: [], parSeconds: 60,
+  };
+}
 
 describe('momentum room', () => {
   it('sits on the 32 px grid', () => {
@@ -14,46 +27,28 @@ describe('momentum room', () => {
     }
   });
 
-  it('keeps every spawn clear of solids, with one to spare per kind', () => {
+  it('keeps every spawn clear of solids', () => {
+    const world = createWorld(roomLevel());
     const kinds = [['drone', room.droneSpawns], ['bruiser', room.bruiserSpawns], ['crate', room.crateSpawns]] as const;
-    expect(insideSolid(room, room.playerSpawn, 14)).toBe(false);
+    expect(insideSolid(world, room.playerSpawn, 14)).toBe(false);
     for (const [kind, spawns] of kinds) {
-      expect(spawns.length).toBeGreaterThan(TUNING.bodies[kind].count);
-      for (const spawn of spawns) expect(insideSolid(room, spawn, TUNING.bodies[kind].radius), `${kind} ${spawn.x},${spawn.y}`).toBe(false);
+      for (const spawn of spawns) {
+        expect(insideSolid(world, spawn, ENEMIES[kind].radius), `${kind} ${spawn.x},${spawn.y}`).toBe(false);
+      }
     }
-  });
-
-  it('starts with the full cast', () => {
-    const { bodies } = new World();
-    expect(bodies.filter((body) => body.kind === 'drone')).toHaveLength(6);
-    expect(bodies.filter((body) => body.kind === 'bruiser')).toHaveLength(2);
-    expect(bodies.filter((body) => body.kind === 'crate')).toHaveLength(8);
   });
 
   it('keeps bruisers away from the player spawn', () => {
     for (const spawn of room.bruiserSpawns) expect(gap(spawn, room.playerSpawn)).toBeGreaterThanOrEqual(1200);
   });
 
-  it('shows a drone and a crate from the first screen on every seed', () => {
-    const world = new RectCollisionWorld(room.solids);
-    for (let seed = 1; seed <= 300; seed += 1) {
-      const { bodies } = new World(undefined, seed);
-      for (const kind of ['drone', 'crate']) {
-        const seen = bodies.some((body) => body.kind === kind && gap(body.position, room.playerSpawn) <= 700
-          && !world.castSegment(room.playerSpawn, body.position));
-        expect(seen, `${kind}, seed ${seed}`).toBe(true);
-      }
-      expect(bodies).toHaveLength(16);
-    }
-  });
-
   it('always has something to hook above the player', () => {
     // A preview goes through the same code as a launch, so this is what a player can really hook.
     const bare: string[] = [];
-    const world = new World({ ...room, droneSpawns: [], bruiserSpawns: [], crateSpawns: [] });
+    const world = createWorld(roomLevel());
     for (let x = 80; x < 3520; x += 32) {
       for (let y = 80; y < 1792; y += 32) {
-        if (insideSolid(room, { x, y }, 14)) continue;
+        if (insideSolid(world, { x, y }, 14)) continue;
         world.player.position = { x, y };
         let reachable = false;
         for (let degrees = 15; degrees <= 165 && !reachable; degrees += 5) {
@@ -67,7 +62,7 @@ describe('momentum room', () => {
   });
 
   it.each([1, -1])('can be crossed over the pit on the hook alone (direction %i)', (heading) => {
-    const world = new World({ ...room, droneSpawns: [], bruiserSpawns: [], crateSpawns: [] });
+    const world = createWorld(roomLevel());
     world.player.position = { x: 1792 - heading * 640, y: 1300 };
     world.player.velocity = { x: heading * 300, y: -300 };
     let aim = UP;
@@ -93,11 +88,11 @@ describe('momentum room', () => {
     expect(landed).toBe(false);
   });
 
-  it('has a pit you can fall into and come back from', () => {
-    const world = new World();
-    (world.player as { position: unknown }).position = { x: 1792, y: 1700 };
-    const events = run(world, 80);
-    expect(events.some((event) => event.type === 'fell')).toBe(true);
-    expect(events.some((event) => event.type === 'respawn')).toBe(true);
+  it('treats outside the grid as steel so the bottom of the pit catches the player', () => {
+    const world = createWorld(roomLevel());
+    world.player.position = { x: 1792, y: 1700 };
+    run(world, 80);
+    expect(world.player.alive).toBe(true);
+    expect(world.player.position.y).toBeCloseTo(room.height - 14, 1);
   });
 });

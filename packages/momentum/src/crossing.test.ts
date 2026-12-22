@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { count, flatRoom, IDLE, launch, RIGHT, run } from './test-support';
+import { count, createWorld, flat, IDLE, launch, on, RIGHT, run } from './test-support';
 import type { PlayerInput, Vec2 } from './types';
 import { TUNING } from './tuning';
 import { GRENADE } from './weapons/grenade';
-import { World } from './world';
 
 /** Drones fly straight while owned. Aims one at top speed so that it meets the shell or hook tip `meet` px in front of the player. */
 function misses(input: Partial<PlayerInput>, event: 'explosion' | 'hook-attach', tipSpeed: number, tipStart: number, drop: number, headings: Vec2[]): string[] {
   const missed: string[] = [];
   for (const heading of headings) {
     for (let meet = 150; meet <= 370; meet += 3) {
-      const world = new World(flatRoom({ playerSpawn: { x: 0, y: 0 }, droneSpawns: [{ x: 5000, y: 0 }] }));
+      const world = createWorld(flat({ spawn: on(0, 1500), enemies: [{ kind: 'drone', position: on(5000, 1500) }] }));
       const [drone] = world.bodies;
       const lead = (meet - tipStart) / tipSpeed;
-      drone.position = { x: meet - heading.x * lead, y: drop * lead * lead / 2 - heading.y * lead };
+      drone.position = on(meet - heading.x * lead, 1500 + drop * lead * lead / 2 - heading.y * lead);
       drone.velocity = { ...heading };
       drone.owned = 1;
       launch(world, { x: 0, y: 0 });

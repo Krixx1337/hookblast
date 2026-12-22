@@ -183,3 +183,52 @@ describe('scoring', () => {
     });
   });
 });
+
+describe('kill tally', () => {
+  const HERE = { x: 0, y: 0 };
+
+  it('ignores crates so killsBySource matches stats.kills', () => {
+    const { run, worlds } = fakeRun();
+    worlds[0].next.push(
+      { type: 'throw', position: HERE, bodyId: 1, direction: { x: 1, y: 0 } },
+      { type: 'kill', position: HERE, bodyId: 1, kind: 'crate', source: 'terrain', speed: 900, chain: 0 },
+      { type: 'kill', position: HERE, bodyId: 2, kind: 'crate', source: 'slam', speed: 800, chain: 0 },
+      { type: 'kill', position: HERE, bodyId: 3, kind: 'crate', source: 'blast', speed: 0, chain: 0, weapon: 'grenade' },
+      { type: 'kill', position: HERE, bodyId: 4, kind: 'drone', source: 'slam', speed: 800, chain: 1 },
+    );
+    run.step(INPUT);
+    expect(run.killsBySource).toEqual({
+      slam: 1, throw: 0, terrain: 0, blast: 0, shot: 0, lightning: 0, collapse: 0,
+    });
+  });
+
+  it('counts thrown enemies dying on terrain as throw kills without miscounting unrelated terrain kills', () => {
+    const { run, worlds, finish } = fakeRun();
+    worlds[0].next.push(
+      // Thrown drone splatting on a wall -> counts as throw.
+      { type: 'throw', position: HERE, bodyId: 10, direction: { x: 1, y: 0 } },
+      { type: 'kill', position: HERE, bodyId: 10, kind: 'drone', source: 'terrain', speed: 900, chain: 1 },
+      // Weapon-pushed drone splatting on a wall -> stays terrain, even if it was thrown earlier.
+      { type: 'throw', position: HERE, bodyId: 11, direction: { x: 1, y: 0 } },
+      { type: 'kill', position: HERE, bodyId: 11, kind: 'drone', source: 'terrain', speed: 900, chain: 2, weapon: 'shotgun' },
+      // Unthrown enemy knocked into a wall (e.g. TNT blast or bruiser slam) -> stays terrain.
+      { type: 'kill', position: HERE, bodyId: 12, kind: 'bruiser', source: 'terrain', speed: 700, chain: 3 },
+      // Thrown enemy that was re-caught before dying on terrain -> stays terrain.
+      { type: 'throw', position: HERE, bodyId: 13, direction: { x: 1, y: 0 } },
+      { type: 'catch', position: HERE, bodyId: 13 },
+      { type: 'kill', position: HERE, bodyId: 13, kind: 'drone', source: 'terrain', speed: 700, chain: 4 },
+      // Thrown enemy that survives into the next level must not taint the same bodyId in level 2.
+      { type: 'throw', position: HERE, bodyId: 14, direction: { x: 1, y: 0 } },
+    );
+    run.step(INPUT);
+    expect(run.killsBySource).toMatchObject({ throw: 1, terrain: 3 });
+
+    finish();
+    run.choose(undefined);
+    worlds[1].next.push(
+      { type: 'kill', position: HERE, bodyId: 14, kind: 'drone', source: 'terrain', speed: 700, chain: 1 },
+    );
+    run.step(INPUT);
+    expect(run.killsBySource).toMatchObject({ throw: 1, terrain: 4 });
+  });
+});

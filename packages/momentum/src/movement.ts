@@ -59,7 +59,7 @@ export function pullPlayer(velocity: Vec2, toAnchor: Vec2, pull: number, pullSpe
 export function dragPlayer(velocity: Vec2, toAnchor: Vec2, moveX: number): Vec2 {
   const reach = length(toAnchor);
   if (reach <= HOOK.minDistance) return velocity;
-  const drag = scale(toAnchor, HOOK.pull * DT / reach);
+  const drag = scale(scale(toAnchor, 1 / reach), HOOK.pull * DT);
   if (drag.y > 0) drag.y *= HOOK.downwardPull;
   drag.x *= moveX * drag.x > 0 ? HOOK.sidewaysPullHeld : HOOK.sidewaysPull;
   const dragged = add(velocity, drag);

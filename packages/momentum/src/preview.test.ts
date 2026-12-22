@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { find, FLOOR, flatRoom, IDLE, settled } from './test-support';
+import { find, FLOOR, IDLE, MIDDLE, on, settled, snapshot } from './test-support';
 import type { Vec2 } from './types';
 
 /** Player and targets all rest on or inside solids, so nothing moves between preview and launch. */
-const room = () => settled(flatRoom({
-  blocks: [{ x: -400, y: FLOOR - 300, width: 64, height: 200 }, { x: 60, y: FLOOR - 420, width: 64, height: 32 }],
-  crateSpawns: [{ x: 300, y: FLOOR - 14 }, { x: -200, y: FLOOR - 14 }],
-}));
+const room = () => settled({
+  blocks: [{ x: MIDDLE - 416, y: FLOOR - 288, width: 64, height: 192 }, { x: MIDDLE + 64, y: FLOOR - 416, width: 64, height: 32 }],
+  enemies: [{ kind: 'crate', position: on(300, FLOOR - 14) }, { kind: 'crate', position: on(-200, FLOOR - 14) }],
+});
 
 describe('previewHook', () => {
   it.each([false, true])('agrees with a real launch all the way round (aim assist %s)', (aimAssist) => {
@@ -15,9 +15,9 @@ describe('previewHook', () => {
       const angle = degrees * Math.PI / 180;
       const aim: Vec2 = { x: Math.cos(angle) * 7, y: Math.sin(angle) * 7 };
       const world = room();
-      const before = JSON.stringify(world);
+      const before = snapshot(world);
       const preview = world.previewHook(aim, aimAssist);
-      expect(JSON.stringify(world)).toBe(before);
+      expect(snapshot(world)).toBe(before);
 
       let done = false;
       while (!done) {
