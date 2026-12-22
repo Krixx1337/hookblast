@@ -50,7 +50,7 @@ describe('daily', () => {
     game.finish({ outcome: 'died', seconds: 20, health: 0 });
     const text = shareText(game.run, '2026-03-01');
     expect(text.split('\n').slice(0, 4)).toEqual([
-      'Hookblast Daily 2026-03-01', '💥 Got to 3/7', '🟪🟧🟥⬛⬛⬛⬛', '💎 1,594  ⛓️ 14  ⏱️ 2:21',
+      'Hookblast Daily 2026-03-01', '💥 Got to 3/7', '🟪🟧🟥⬛⬛⬛⬛', '💎 1,644  ⛓️ 14  ⏱️ 2:21',
     ]);
     expect(text).not.toMatch(/http|www|\.com/);
     for (const { name } of game.run.relics) expect(text).not.toContain(name);

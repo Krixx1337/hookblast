@@ -1,5 +1,6 @@
-import type { HeistEvent, HeistState, LevelDefinition, LevelKind, Outcome, RunOptions, WorldOptions } from '../heist-types';
-import type { HeistWorld } from '../heist-types';
+import type {
+  HeistEvent, HeistState, HeistWorld, LevelDefinition, LevelKind, Outcome, RunOptions, WorldOptions,
+} from '../heist-types';
 import type { KillSource, PlayerInput, WeaponId } from '../types';
 import { RELICS } from './relics';
 import { HeistRunner, type RunParts } from './run';

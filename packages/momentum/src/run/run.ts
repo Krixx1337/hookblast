@@ -12,10 +12,11 @@ import { mixSeed } from './seeds';
 export const VAULTS_PER_RUN = 6;
 export const START_HEARTS = 3;
 /** Loot for leaving a draft without a relic. */
-export const SKIP_LOOT = 60;
-const REROLL_COST = 30;
-const HEAL_COST = 80;
-const HEAL_COST_PER_DEPTH = 20;
+export const SKIP_LOOT = 100;
+/** A vault pays about 250 to 500 loot with bonuses. */
+const REROLL_COST = 75;
+const HEAL_COST = 150;
+const HEAL_COST_PER_DEPTH = 30;
 const LEVEL_STREAM = 1;
 const WORLD_STREAM = 2;
 
