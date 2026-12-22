@@ -35,7 +35,8 @@ export class Placer {
   /** The drone and crate you can play with before anything happens. */
   greet(drone: Vec2, crate: Vec2): void {
     if (this.fits('drone', drone, 0)) this.enemies.push({ kind: 'drone', position: drone });
-    this.enemies.push({ kind: 'crate', position: this.grid.settle(crate, BODY_ROOM.crate) });
+    const settled = this.grid.settle(crate, BODY_ROOM.crate);
+    if (this.fits('crate', settled, 0)) this.enemies.push({ kind: 'crate', position: settled });
   }
 
   /** Fliers in a row, spaced so one pass at speed can take them all. */
@@ -93,7 +94,7 @@ export class Placer {
 
   private fits(kind: BodyKind, position: Vec2, spacing: number): boolean {
     return this.grid.hasRoom(position, BODY_ROOM[kind] - 0.01)
-      && this.enemies.every(enemy => !isNear(enemy.position, position, spacing));
+      && this.enemies.every(enemy => !isNear(enemy.position, position, Math.max(spacing, BODY_ROOM[kind] + BODY_ROOM[enemy.kind])));
   }
 }
 
@@ -126,19 +127,35 @@ const LASER_PERIOD = 2.6;
 const LASER_ON = 1;
 
 /** Beams across the route, from steel to steel, each off long enough to dash through. */
-export function crossingLasers(random: Random, grid: TileGrid, count: number, spawn: Vec2, core: Vec2, route: readonly number[]): LaserDefinition[] {
+export function crossingLasers(
+  random: Random, grid: TileGrid, count: number, spawn: Vec2, core: Vec2, route: readonly number[], avoid: readonly Vec2[] = [],
+): LaserDefinition[] {
   const lasers: LaserDefinition[] = [];
   const middles: Vec2[] = [];
   for (const index of shuffle(random, route.slice(1, -1))) {
     if (lasers.length >= count) break;
     const at = grid.centre(index);
     if (isNear(at, spawn, 1100) || isNear(at, core, tiles(9)) || middles.some(middle => isNear(at, middle, tiles(22)))) continue;
-    const beam = beamThrough(grid, index, 0, 1) ?? beamThrough(grid, index, 1, 0);
+    const candidates = [beamThrough(grid, index, 0, 1), beamThrough(grid, index, 1, 0)];
+    const beam = candidates.find(candidate => candidate !== undefined
+      && !avoid.some(point => nearSegment(point, candidate.from, candidate.to, TILE_SIZE)));
     if (beam === undefined) continue;
     middles.push(at);
     lasers.push({ ...beam, periodSeconds: LASER_PERIOD, onSeconds: LASER_ON, offsetSeconds: Math.floor(random.next() * 4) * LASER_PERIOD / 4 });
   }
   return lasers;
+}
+
+function nearSegment(point: Vec2, from: Vec2, to: Vec2, reach: number): boolean {
+  const minX = Math.min(from.x, to.x);
+  const maxX = Math.max(from.x, to.x);
+  const minY = Math.min(from.y, to.y);
+  const maxY = Math.max(from.y, to.y);
+  const cx = Math.max(minX, Math.min(maxX, point.x));
+  const cy = Math.max(minY, Math.min(maxY, point.y));
+  const dx = point.x - cx;
+  const dy = point.y - cy;
+  return dx * dx + dy * dy < reach * reach;
 }
 
 function beamThrough(grid: TileGrid, index: number, dx: number, dy: number): { from: Vec2; to: Vec2 } | undefined {

@@ -55,8 +55,11 @@ function checkContents(level: LevelDefinition, grid: TileGrid): string[] {
   if (level.exit && !grid.isClear(level.exit)) problems.push('exit is blocked');
   if (level.kind !== 'rush' && (!level.core || !level.exit)) problems.push('no core or exit');
 
+  const reachable = smashingReachable(grid, grid.indexAt(level.playerSpawn));
+
   for (const { kind, position, weapon } of level.pickups) {
     needRoom(kind, position, 12);
+    if (!reachable[grid.indexAt(position)]) problems.push(`${kind} is unreachable at ${Math.round(position.x)},${Math.round(position.y)}`);
     if ((kind === 'weapon') !== (weapon !== undefined)) problems.push(`${kind} pickup with weapon ${weapon}`);
   }
   const count = (kind: string): number => level.pickups.filter(pickup => pickup.kind === kind).length;
@@ -69,8 +72,16 @@ function checkContents(level: LevelDefinition, grid: TileGrid): string[] {
   if (nearStart.length > 2 || new Set(nearStart).size < nearStart.length || nearStart.some(kind => kind !== 'drone' && kind !== 'crate')) {
     problems.push(`${nearStart.join(', ')} near the start`);
   }
-  for (const { kind, position, normal } of level.enemies) {
+  for (let i = 0; i < level.enemies.length; i++) {
+    const { kind, position, normal } = level.enemies[i];
     needRoom(kind, position, BODY_ROOM[kind]);
+    if (!reachable[grid.indexAt(position)]) problems.push(`${kind} is unreachable at ${Math.round(position.x)},${Math.round(position.y)}`);
+    for (let j = i + 1; j < level.enemies.length; j++) {
+      const other = level.enemies[j];
+      if (isNear(position, other.position, BODY_ROOM[kind] + BODY_ROOM[other.kind])) {
+        problems.push(`${kind} and ${other.kind} overlap`);
+      }
+    }
     if (kind !== 'turret') continue;
     if (!normal || Math.abs(normal.x) + Math.abs(normal.y) !== 1) problems.push('turret without a normal');
     else if (grid.tiles[grid.indexAt({ x: position.x - normal.x * TILE_SIZE, y: position.y - normal.y * TILE_SIZE })] !== TILE.steel) problems.push('turret off its wall');
@@ -78,7 +89,10 @@ function checkContents(level: LevelDefinition, grid: TileGrid): string[] {
   if (level.kind === 'boss' && level.enemies.filter(({ kind }) => kind === 'warden').length !== 1) problems.push('needs one warden');
 
   if (level.reinforcements.length < (level.kind === 'training' ? 2 : 8)) problems.push('too few reinforcement points');
-  for (const point of level.reinforcements) needRoom('reinforcement', point, 40);
+  for (const point of level.reinforcements) {
+    needRoom('reinforcement', point, 40);
+    if (!reachable[grid.indexAt(point)]) problems.push(`reinforcement is unreachable at ${Math.round(point.x)},${Math.round(point.y)}`);
+  }
 
   if (level.lasers.length > MOST.lasers) problems.push('too many lasers');
   for (const { from, to, periodSeconds, onSeconds } of level.lasers) {
@@ -87,6 +101,31 @@ function checkContents(level: LevelDefinition, grid: TileGrid): string[] {
     if (periodSeconds - onSeconds < 1.2) problems.push('laser leaves no time to pass');
   }
   return problems;
+}
+
+/** Tiles reachable from `start` through open or breakable space. */
+function smashingReachable(grid: TileGrid, start: number): Uint8Array {
+  const { columns, tiles } = grid;
+  const seen = new Uint8Array(tiles.length);
+  const canEnter = (tile: number): boolean =>
+    tile === TILE.empty || tile === TILE.brittle || tile === TILE.safe || tile === TILE.tnt;
+  if (start < 0 || start >= tiles.length || !canEnter(tiles[start])) return seen;
+  const queue = new Int32Array(tiles.length);
+  let head = 0;
+  let tail = 0;
+  seen[start] = 1;
+  queue[tail++] = start;
+  const offsets = [1, -1, columns, -columns];
+  while (head < tail) {
+    const from = queue[head++];
+    for (let d = 0; d < 4; d++) {
+      const to = from + offsets[d];
+      if (to < 0 || to >= tiles.length || seen[to] || !canEnter(tiles[to])) continue;
+      seen[to] = 1;
+      queue[tail++] = to;
+    }
+  }
+  return seen;
 }
 
 /** The middle of a 3x3 box standing where the player stands. */
@@ -120,6 +159,11 @@ function checkBoss(level: LevelDefinition, grid: TileGrid): string[] {
   const start = grid.indexAt(level.core);
   const door = standingTile(grid, { x: level.exit.x + level.exit.width / 2, y: level.exit.y + level.exit.height });
   if (new RouteMap(grid, start, passableTiles(grid), door).to(door)) return ['the way out is not closed'];
-  const smashing = new RouteMap(grid, start, passableTiles(grid, true), door).to(door);
-  return !smashing || smashing.length < BOSS_STRETCH ? ['the way out is missing or too short'] : [];
+  const smashingPassable = passableTiles(grid, true);
+  const smashing = new RouteMap(grid, start, smashingPassable, door).to(door);
+  if (!smashing || smashing.length < BOSS_STRETCH) return ['the way out is missing or too short'];
+  const problems: string[] = [];
+  if (!canJumpReach(grid, start, smashingPassable, door, JUMP_LIMIT)) problems.push('boss way out needs a climb nothing helps with');
+  if (dropsOntoSpikes(grid, smashing)) problems.push('boss way out drops onto spikes');
+  return problems;
 }

@@ -181,10 +181,14 @@ export function jumpReachRaw(grid: TileGrid, start: number, passable: Passable, 
       const t0 = tiles[below - 1];
       const t1 = tiles[below];
       const t2 = tiles[below + 1];
-      if ((t0 !== TILE.empty && t0 !== TILE.spikes)
+      const isGrounded = (t0 !== TILE.empty && t0 !== TILE.spikes)
         || (t1 !== TILE.empty && t1 !== TILE.spikes)
-        || (t2 !== TILE.empty && t2 !== TILE.spikes)) {
+        || (t2 !== TILE.empty && t2 !== TILE.spikes);
+      if (isGrounded) {
         after = 0;
+      } else if (dir === 3) {
+        const fallFloor = maxCost - 45;
+        if (after < fallFloor) after = fallFloor;
       }
       if (after >= used[to]) continue;
       used[to] = after;
@@ -204,7 +208,7 @@ const BLIND_DROP = 6;
 export function dropsOntoSpikes(grid: TileGrid, { path }: Route): boolean {
   let fall = 0;
   for (let index = 1; index < path.length; index++) {
-    const isFall = path[index] - path[index - 1] === grid.columns;
+    const isFall = Math.floor(path[index] / grid.columns) > Math.floor(path[index - 1] / grid.columns);
     fall = isFall ? fall + 1 : 0;
     if (fall < BLIND_DROP) continue;
     let below = path[index];

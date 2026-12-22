@@ -11,6 +11,8 @@ import {
   validateLevel,
 } from './index';
 import { BODY_ROOM, TURRET_OFFSET } from './placer';
+import { canJumpReach, dropsOntoSpikes, JUMP_LIMIT, passableTiles } from './routes';
+import { TileGrid } from './tile-grid';
 
 function cloneLevel(level: LevelDefinition): LevelDefinition {
   return {
@@ -33,10 +35,11 @@ function cloneLevel(level: LevelDefinition): LevelDefinition {
 
 describe('vault generation', () => {
   it('validates 300+ seeds across all 6 depths and heats 0-5 with zero failures or one-tile gaps', () => {
-    const seeds = [388032, ...Array.from({ length: 300 }, (_, index) => 1001 + index * 7919)];
+    const seeds = [388032, 32677, ...Array.from({ length: 300 }, (_, index) => 1001 + index * 7919)];
     // Warm up JIT before measuring steady-state timing.
     generateVault({ seed: 1, depth: 0, heat: 0 });
     const failures: string[] = [];
+    const laserGemOverlaps: string[] = [];
     let totalMs = 0;
     let worstMs = 0;
     let count = 0;
@@ -55,6 +58,22 @@ describe('vault generation', () => {
         if (problems.length > 0) {
           failures.push(`seed=${seed} depth=${depth} heat=${heat}: ${problems.join('; ')}`);
         }
+
+        for (const laser of level.lasers) {
+          const minX = Math.min(laser.from.x, laser.to.x);
+          const maxX = Math.max(laser.from.x, laser.to.x);
+          const minY = Math.min(laser.from.y, laser.to.y);
+          const maxY = Math.max(laser.from.y, laser.to.y);
+          for (const pickup of level.pickups) {
+            const cx = Math.max(minX, Math.min(maxX, pickup.position.x));
+            const cy = Math.max(minY, Math.min(maxY, pickup.position.y));
+            const dx = pickup.position.x - cx;
+            const dy = pickup.position.y - cy;
+            if (dx * dx + dy * dy < TILE_SIZE * TILE_SIZE) {
+              laserGemOverlaps.push(`seed=${seed} depth=${depth} ${pickup.kind}`);
+            }
+          }
+        }
       }
     }
 
@@ -63,6 +82,7 @@ describe('vault generation', () => {
     expect(avgMs).toBeLessThan(25);
     expect(worstMs).toBeLessThan(100);
     expect(failures).toEqual([]);
+    expect(laserGemOverlaps).toEqual([]);
   }, 60_000);
 
   it('is deterministic for the same seed, depth, and heat', () => {
@@ -111,7 +131,10 @@ describe('boss, rush, and training levels', () => {
       const options = { seed: 700 + i * 991 };
       const level = createRushLevel(options);
       expect(validateLevel(level)).toEqual([]);
-      expect(level.enemies.some(enemy => enemy.kind === 'bruiser')).toBe(true);
+      expect(level.enemies.every(enemy => enemy.kind === 'drone' || enemy.kind === 'crate')).toBe(true);
+      const drones = level.enemies.filter(enemy => enemy.kind === 'drone').length;
+      expect(drones).toBeGreaterThanOrEqual(6);
+      expect(drones).toBeLessThanOrEqual(8);
       expect(createRushLevel(options)).toEqual(level);
     }
   });
@@ -301,5 +324,86 @@ describe('validateLevel negative tests', () => {
       }
     }
     expect(validateLevel(sealedExit)).toContain('the way out is missing or too short');
+  });
+
+  it('catches unreachable pickups, enemies, and reinforcements, plus overlapping enemies', () => {
+    // Carve a sealed 7x7 pocket inside solid steel (or surround an empty spot with steel) in baseVault.
+    const pocket = cloneLevel(baseVault);
+    // Build a sealed 5x5 empty room surrounded by steel in the top-left corner area (rows 2..8, cols 2..8).
+    for (let r = 2; r <= 8; r++) {
+      for (let c = 2; c <= 8; c++) {
+        const edge = r === 2 || r === 8 || c === 2 || c === 8;
+        pocket.tiles[r * pocket.columns + c] = edge ? TILE.steel : TILE.empty;
+      }
+    }
+    const trapped = { x: 5.5 * TILE_SIZE, y: 5.5 * TILE_SIZE };
+
+    const trappedPickup = cloneLevel(pocket);
+    trappedPickup.pickups.push({ kind: 'gem', position: trapped });
+    expect(validateLevel(trappedPickup).some(p => p.startsWith('gem is unreachable'))).toBe(true);
+
+    const trappedEnemy = cloneLevel(pocket);
+    trappedEnemy.enemies.push({ kind: 'drone', position: trapped });
+    expect(validateLevel(trappedEnemy).some(p => p.startsWith('drone is unreachable'))).toBe(true);
+
+    const trappedReinf = cloneLevel(pocket);
+    trappedReinf.reinforcements.push(trapped);
+    expect(validateLevel(trappedReinf).some(p => p.startsWith('reinforcement is unreachable'))).toBe(true);
+
+    const overlap = cloneLevel(baseVault);
+    const firstEnemy = overlap.enemies[0];
+    overlap.enemies.push({ kind: 'drone', position: { x: firstEnemy.position.x + 5, y: firstEnemy.position.y } });
+    expect(validateLevel(overlap).some(p => p.includes('overlap'))).toBe(true);
+  });
+
+  it('forfeits ground jump when falling into ungrounded air and detects diagonal drops onto spikes', () => {
+    // Build a 20x25 room: standing ledge at left (row 5), deep drop to ungrounded air (row 16),
+    // and a target ledge 7 tiles above the drop (row 9) on the right — reachable only if falling wrongly kept ground jump.
+    const cols = 20;
+    const rows = 25;
+    const tiles = new Uint8Array(cols * rows).fill(TILE.empty);
+    for (let c = 0; c < cols; c++) {
+      tiles[c] = TILE.steel;
+      tiles[(rows - 1) * cols + c] = TILE.steel;
+    }
+    for (let r = 0; r < rows; r++) {
+      tiles[r * cols] = TILE.steel;
+      tiles[r * cols + cols - 1] = TILE.steel;
+    }
+    // Start ledge on left at row 7, columns 1..5.
+    for (let c = 1; c <= 5; c++) tiles[7 * cols + c] = TILE.steel;
+    // Wall dividing left and right from row 1 to row 14 at column 9, forcing a fall below row 14 to cross.
+    for (let r = 1; r <= 14; r++) tiles[r * cols + 9] = TILE.steel;
+    // Target ledge on right at row 10, columns 13..18 (7 tiles above the bottom of the divider at row 17).
+    for (let c = 13; c <= 18; c++) tiles[10 * cols + c] = TILE.steel;
+    // Floor at bottom is spikes so landing there doesn't reset jump.
+    for (let c = 1; c < cols - 1; c++) tiles[(rows - 2) * cols + c] = TILE.spikes;
+
+    const grid = new TileGrid(cols, rows, tiles);
+    const passable = passableTiles(grid);
+    const start = 5 * cols + 3; // standing on left ledge (row 5, floor at row 7)
+    const goal = 8 * cols + 15; // standing on right ledge (row 8, floor at row 10)
+    expect(canJumpReach(grid, start, passable, goal, JUMP_LIMIT)).toBe(false);
+
+    // Diagonal downward path of 6+ steps ending above spikes must be flagged by dropsOntoSpikes.
+    const diagPath = [4 * cols + 4, 5 * cols + 5, 6 * cols + 6, 7 * cols + 7, 8 * cols + 8, 9 * cols + 9, 10 * cols + 10];
+    expect(dropsOntoSpikes(grid, { path: diagPath, length: 6 * TILE_SIZE })).toBe(true);
+  });
+
+  it('catches boss way out needing an impossible climb', () => {
+    const tallExit = cloneLevel(baseBoss);
+    // Raise the exit high up in the boss escape hall so it can't be jumped to without a ledge.
+    tallExit.exit = { ...tallExit.exit!, y: TILE_SIZE * 2 };
+    // Clear steel around the raised exit so it's open but unreachable by jump.
+    const ex0 = Math.floor(tallExit.exit.x / TILE_SIZE) - 1;
+    const ex1 = Math.floor((tallExit.exit.x + tallExit.exit.width) / TILE_SIZE) + 1;
+    for (let r = 1; r < tallExit.rows - 2; r++) {
+      for (let c = Math.max(1, ex0); c <= Math.min(tallExit.columns - 2, ex1); c++) {
+        if (tallExit.tiles[r * tallExit.columns + c] === TILE.steel) {
+          tallExit.tiles[r * tallExit.columns + c] = TILE.empty;
+        }
+      }
+    }
+    expect(validateLevel(tallExit)).toContain('boss way out needs a climb nothing helps with');
   });
 });

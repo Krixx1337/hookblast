@@ -47,15 +47,13 @@ export function createRushLevel({ seed }: { readonly seed: number }): LevelDefin
   const open = new RouteMap(grid, grid.indexAt({ x: spawn.x, y: spawn.y - BLOCK }), passableTiles(grid));
   const air = spreadPoints(grid, 32, spawn, open.distance);
   placer.greet({ x: spawn.x + 6 * BLOCK, y: spawn.y - 4 * BLOCK }, { x: spawn.x + BLOCK, y: spawn.y - 10 });
-  for (const mark of shuffle(random, canvas.find('w'))) placer.ground('bruiser', mark);
-  for (const mark of shuffle(random, canvas.find('d'))) placer.chain(['drone', 'drone', 'drone'], mark, { x: 1, y: 0 });
   for (const mark of canvas.find('c')) placer.ground('crate', mark);
-  shuffle(random, air).forEach((point, index) => {
-    if (index < 7) placer.put('drone', point);
-    else if (index < 12) placer.put('popper', point);
-    else if (index < 14) placer.ground('bruiser', point);
-    else if (index < 22) placer.ground('crate', point);
-  });
+  let drones = 6;
+  let crates = 6;
+  for (const point of shuffle(random, air)) {
+    if (drones > 0 && placer.put('drone', point)) drones--;
+    else if (crates > 0 && placer.ground('crate', point)) crates--;
+  }
   const lines = new GemLines(grid, 64);
   for (const mark of canvas.find('a')) lines.swing(mark);
   return {
