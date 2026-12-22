@@ -1,4 +1,6 @@
 import { TUNING, type PlayerInput, type Vec2, type WeaponId } from '@hookblast/momentum';
+import { DEFAULT_PAD, PAUSE_BUTTON, type PadAction, type PadBindings, type PadStyle, padStyle } from './shell/bindings';
+import { DEFAULT_SETTINGS } from './shell/settings';
 import { WeaponSelector } from './weaponSelect';
 
 /**
@@ -169,6 +171,7 @@ export class KeyboardMouseSource extends InputSource {
 /** The parts of the browser's Gamepad that are used. */
 export interface PadState {
   /** Only 'standard' pads have a known button layout. */
+  readonly id?: string;
   readonly mapping: string;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
@@ -178,28 +181,30 @@ const MOVE_DEADZONE = 0.2;
 const MOVE_FULL_TILT = 0.7;
 /** Starts above the simulation's own deadzone, so this one is the only one felt. */
 const MOVE_MINIMUM = TUNING.player.moveDeadzone + 0.05;
-/** High enough that a released stick springing back can't flip the aim. */
-const AIM_DEADZONE = 0.35;
 const TRIGGER_PRESS = 0.3;
 const TRIGGER_RELEASE = 0.2;
 const WAKE_STICK_CHANGE = 0.2;
 /** A held stick or button this long without any change is a stuck one, not a player. */
 const STUCK_SECONDS = 5;
-const START_BUTTON = 9;
-const AIR_MODE_BUTTON = 8;
-const NEXT_WEAPON_BUTTON = 5;
-const LAST_WEAPON_BUTTON = 3;
-/** D-pad, clockwise from slot 1. */
-const SLOT_BUTTONS = [12, 15, 13, 14];
-export const PAD_SLOT_LABELS = ['↑', '→', '↓', '←'];
-/** Act once per press. */
-const ACTION_BUTTONS = [NEXT_WEAPON_BUTTON, LAST_WEAPON_BUTTON, ...SLOT_BUTTONS, START_BUTTON, AIR_MODE_BUTTON];
+/** Held as long as the button is. Everything else acts once per press. */
+const HELD_ACTIONS = ['jump', 'hook', 'fire'] as const;
+type PressAction = Exclude<PadAction, (typeof HELD_ACTIONS)[number]>;
+
+/** What the player can change about controllers. */
+export interface PadConfig {
+  bindings: PadBindings;
+  /** The default is high enough that a released stick springing back can't flip the aim. */
+  aimDeadzone: number;
+  aimAssist: boolean;
+}
+
+export type ConnectedPad = PadState & { readonly index: number; readonly connected: boolean };
 
 /** What a pad can ask for besides moving and aiming. */
 export interface PadActions {
   activate(): void;
-  /** One of the buttons that act once per press. */
-  press(button: number): void;
+  /** A button that acts once per press. */
+  press(button: number, action: PressAction | 'pause'): void;
 }
 
 export class GamepadSource extends InputSource {
@@ -208,8 +213,17 @@ export class GamepadSource extends InputSource {
   private readonly restingSticks = [0, 0, 0, 0];
   private aiming = false;
   private lastChange = -Infinity;
+  style: PadStyle = 'xbox';
+
+  constructor(private readonly config: Readonly<PadConfig>) { super(); }
 
   override get busy(): boolean { return super.busy || this.aiming; }
+
+  /** Buttons held right now count as already used, so the press that closed a menu isn't also a jump. */
+  ignoreHeld(pad: PadState): void {
+    this.down.clear();
+    pad.buttons.forEach(({ pressed, value }, index) => { if (pressed || value > TRIGGER_RELEASE) this.down.add(index); });
+  }
 
   /** Held right now by someone who is really playing. */
   engaged(now: number): boolean { return this.busy && now - this.lastChange < STUCK_SECONDS; }
@@ -220,21 +234,26 @@ export class GamepadSource extends InputSource {
       this.lastChange = this.lastUsed = now;
       actions.activate();
     };
+    const { bindings, aimDeadzone } = this.config;
+    this.style = padStyle(pad.id ?? '');
     const axes = [0, 1, 2, 3].map((index) => pad.axes[index] ?? 0);
     if (this.sticksMoved(axes)) wake();
     const move = axes[0];
     this.moveX = shapeMove(move);
-    this.aiming = Math.hypot(axes[2], axes[3]) > AIM_DEADZONE;
+    this.aiming = Math.hypot(axes[2], axes[3]) > aimDeadzone;
     if (this.aiming) {
       this.aim.x = axes[2];
       this.aim.y = axes[3];
     }
     // Weapons before the trigger: a swap and a shot in one poll mean the new weapon.
-    for (const button of ACTION_BUTTONS) this.onPress(pad, button, wake, () => actions.press(button));
-    this.updateButton(pad, 0, this.jump, wake);
-    this.updateButton(pad, 4, this.jump, wake);
-    this.updateButton(pad, 6, this.hook, wake);
-    this.updateButton(pad, 7, this.fire, wake);
+    for (const action of Object.keys(bindings) as PadAction[]) {
+      if (isHeldAction(action)) continue;
+      for (const button of bindings[action]) this.onPress(pad, button, wake, () => actions.press(button, action));
+    }
+    this.onPress(pad, PAUSE_BUTTON, wake, () => actions.press(PAUSE_BUTTON, 'pause'));
+    for (const action of HELD_ACTIONS) {
+      for (const button of bindings[action]) this.updateButton(pad, button, this[action], wake);
+    }
     if (this.engaged(now)) this.lastUsed = now;
   }
 
@@ -243,7 +262,7 @@ export class GamepadSource extends InputSource {
   }
 
   private onPress(pad: PadState, index: number, wake: () => void, action: () => void): void {
-    const isDown = pad.buttons[index]?.pressed ?? false;
+    const isDown = isPressed(pad, index, this.down.has(index));
     if (!isDown) {
       this.down.delete(index);
     } else if (!this.down.has(index)) {
@@ -254,12 +273,8 @@ export class GamepadSource extends InputSource {
   }
 
   private updateButton(pad: PadState, index: number, queue: ButtonQueue, wake: () => void): void {
-    const button = pad.buttons[index];
     const wasDown = this.down.has(index);
-    const analog = index === 6 || index === 7;
-    const isDown = analog
-      ? Math.max(button?.value ?? 0, button?.pressed && !button.value ? 1 : 0) > (wasDown ? TRIGGER_RELEASE : TRIGGER_PRESS)
-      : button?.pressed ?? false;
+    const isDown = isPressed(pad, index, wasDown);
     if (isDown === wasDown) return;
     if (isDown) {
       wake();
@@ -279,10 +294,21 @@ export class GamepadSource extends InputSource {
       if (change < WAKE_STICK_CHANGE) continue;
       this.restingSticks[stick] = axes[stick];
       this.restingSticks[stick + 1] = axes[stick + 1];
-      if (Math.hypot(axes[stick], axes[stick + 1]) > AIM_DEADZONE) moved = true;
+      if (Math.hypot(axes[stick], axes[stick + 1]) > this.config.aimDeadzone) moved = true;
     }
     return moved;
   }
+}
+
+function isHeldAction(action: PadAction): action is (typeof HELD_ACTIONS)[number] {
+  return (HELD_ACTIONS as readonly PadAction[]).includes(action);
+}
+
+/** Triggers count from a light pull, and let go a little below that. */
+function isPressed(pad: PadState, index: number, wasDown: boolean): boolean {
+  const button = pad.buttons[index];
+  if (index !== 6 && index !== 7) return button?.pressed ?? false;
+  return Math.max(button?.value ?? 0, button?.pressed && !button.value ? 1 : 0) > (wasDown ? TRIGGER_RELEASE : TRIGGER_PRESS);
 }
 
 /** One deadzone, then a ramp that reaches full run speed well before full tilt. */
@@ -303,8 +329,10 @@ export class InputHub {
   active: InputSource = this.keyboard;
   /** A pad with an unknown button layout is plugged in. */
   unsupportedPad = false;
-  private restartRequested = false;
-  private airToggle = false;
+  readonly padConfig: PadConfig = {
+    bindings: DEFAULT_PAD, aimDeadzone: DEFAULT_SETTINGS.aimDeadzone, aimAssist: DEFAULT_SETTINGS.aimAssist,
+  };
+  private pauseRequested = false;
   private readonly weapons = new WeaponSelector();
 
   activate(source: InputSource): void {
@@ -323,11 +351,21 @@ export class InputHub {
 
   swapBack(): void { this.weapons.swapBack(this.active.fire.recorded); }
 
-  requestRestart(): void { this.restartRequested = true; }
+  pickWeapon(weapon: WeaponId): void { this.weapons.pick(weapon, this.active.fire.recorded); }
 
-  takeRestart(): boolean {
-    const requested = this.restartRequested;
-    this.restartRequested = false;
+  ownWeapons(weapons: readonly WeaponId[]): void { this.weapons.own(weapons); }
+
+  /** A new level, or coming back from a menu: nothing pressed before now counts. */
+  start(owned: readonly WeaponId[], inHand: WeaponId, pads: Iterable<ConnectedPad | null>): void {
+    this.releaseAll();
+    this.weapons.reset(owned, inHand);
+    this.pauseRequested = false;
+    for (const pad of pads) if (pad?.connected && pad.mapping === 'standard') this.sourceOf(pad.index).ignoreHeld(pad);
+  }
+
+  takePause(): boolean {
+    const requested = this.pauseRequested;
+    this.pauseRequested = false;
     return requested;
   }
 
@@ -350,16 +388,7 @@ export class InputHub {
     return true;
   }
 
-  /** Two presses in one frame cancel out. */
-  requestAirToggle(): void { this.airToggle = !this.airToggle; }
-
-  takeAirToggle(): boolean {
-    const requested = this.airToggle;
-    this.airToggle = false;
-    return requested;
-  }
-
-  updatePads(pads: Iterable<(PadState & { readonly index: number; readonly connected: boolean }) | null>, now: number): void {
+  updatePads(pads: Iterable<ConnectedPad | null>, now: number): void {
     this.unsupportedPad = false;
     // One controller can show up as two pads, and its press must not count twice.
     const pressed = new Set<number>();
@@ -370,36 +399,42 @@ export class InputHub {
     }
   }
 
-  removePad(index: number): void {
-    this.pads.get(index)?.releaseAll();
+  /** True if it was the one being played with. */
+  removePad(index: number): boolean {
+    const source = this.pads.get(index);
+    source?.releaseAll();
     this.pads.delete(index);
+    return source !== undefined && source === this.active;
+  }
+
+  private sourceOf(index: number): GamepadSource {
+    let source = this.pads.get(index);
+    if (!source) {
+      source = new GamepadSource(this.padConfig);
+      this.pads.set(index, source);
+    }
+    return source;
   }
 
   private updatePad(index: number, pad: PadState, now: number, pressed: Set<number>): void {
-    let source = this.pads.get(index);
-    if (!source) {
-      source = new GamepadSource();
-      this.pads.set(index, source);
-    }
-    const target = source;
+    const target = this.sourceOf(index);
     target.update(pad, now, {
       activate: () => this.activate(target),
-      press: (button) => {
+      press: (button, action) => {
         if (pressed.has(button)) return;
         pressed.add(button);
-        this.padAction(button);
+        this.padAction(action);
       },
     });
     const { active } = this;
     if (active !== target && target.engaged(now) && !active.busy && now - active.lastUsed > WIN_BACK_SECONDS) this.activate(target);
   }
 
-  private padAction(button: number): void {
-    if (button === START_BUTTON) this.requestRestart();
-    else if (button === AIR_MODE_BUTTON) this.requestAirToggle();
-    else if (button === NEXT_WEAPON_BUTTON) this.cycleWeapon(1);
-    else if (button === LAST_WEAPON_BUTTON) this.swapBack();
-    else this.pickSlot(SLOT_BUTTONS.indexOf(button));
+  private padAction(action: PressAction | 'pause'): void {
+    if (action === 'pause') this.pauseRequested = true;
+    else if (action === 'nextWeapon') this.cycleWeapon(1);
+    else if (action === 'lastWeapon') this.swapBack();
+    else this.pickSlot(Number(action.slice(4)) - 1);
   }
 
   /** `weapon` is what the world has in hand. */
@@ -412,7 +447,7 @@ export class InputHub {
       jump: active.jump.next(),
       fire: active.fire.next(),
       hook: active.hook.next(),
-      aimAssist: active.kind === 'gamepad',
+      aimAssist: active.kind === 'gamepad' && this.padConfig.aimAssist,
       selectWeapon,
     };
   }

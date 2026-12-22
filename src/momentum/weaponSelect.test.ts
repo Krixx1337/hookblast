@@ -85,9 +85,8 @@ describe('weapon changes and the trigger', () => {
 
   it('counts a press once when one controller shows up as two pads', () => {
     const hub = new InputHub();
-    hub.updatePads([poll(0, 5, 8), poll(1, 5, 8)], 0);
+    hub.updatePads([poll(0, 5), poll(1, 5)], 0);
     expect(hub.nextTick(first).selectWeapon).toBe(second);
-    expect(hub.takeAirToggle()).toBe(true);
     hub.updatePads([poll(0), poll(1)], 0.1);
     hub.updatePads([poll(0, 5), poll(1)], 0.2);
     expect(hub.nextTick(second).selectWeapon).toBe(third);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from '@hookblast/momentum';
 import { ButtonQueue, InputHub, shapeMove, type PadState } from './input';
+import { DEFAULT_PAD, rebind } from './shell/bindings';
 
 function pad(axes: number[] = [0, 0, 0, 0], down: Record<number, number> = {}): PadState & { index: number; connected: boolean } {
   return { index: 0, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 16 }, (_, index) => ({ pressed: (down[index] ?? 0) > 0.5, value: down[index] ?? 0 })) };
@@ -85,13 +86,52 @@ describe('InputHub', () => {
     expect(hub.nextTick('grenade').jump).toBe(true);
   });
 
-  it('restarts once per Start press', () => {
+  it('pauses once per Start press', () => {
     const hub = new InputHub();
     hub.updatePads([pad(undefined, { 9: 1 })], 0);
     hub.updatePads([pad(undefined, { 9: 1 })], 0);
-    expect(hub.takeRestart()).toBe(true);
+    expect(hub.takePause()).toBe(true);
     hub.updatePads([pad(undefined, { 9: 1 })], 0);
-    expect(hub.takeRestart()).toBe(false);
+    expect(hub.takePause()).toBe(false);
+  });
+
+  it('ignores buttons still held from a menu until they are pressed again', () => {
+    const hub = new InputHub();
+    const held = pad(undefined, { 0: 1, 7: 1 });
+    hub.start(['shotgun'], 'shotgun', [held]);
+    hub.updatePads([held], 0);
+    expect(hub.nextTick('shotgun')).toMatchObject({ jump: false, fire: false });
+    hub.updatePads([pad()], 0.1);
+    hub.updatePads([held], 0.2);
+    expect(hub.nextTick('shotgun')).toMatchObject({ jump: true, fire: true });
+  });
+
+  it('only offers owned weapons, and new ones once they are picked up', () => {
+    const hub = new InputHub();
+    hub.start(['shotgun'], 'shotgun', []);
+    hub.pickSlot(0);
+    hub.cycleWeapon(1);
+    expect(hub.nextTick('shotgun').selectWeapon).toBeUndefined();
+    hub.ownWeapons(['shotgun', 'vortex']);
+    hub.pickSlot(1);
+    expect(hub.nextTick('shotgun').selectWeapon).toBe('vortex');
+  });
+
+  it('follows changed pad buttons and aim settings', () => {
+    const hub = new InputHub();
+    hub.padConfig.bindings = rebind(DEFAULT_PAD, 'jump', 10);
+    hub.padConfig.aimAssist = false;
+    hub.updatePads([pad(undefined, { 0: 1 })], 0);
+    expect(hub.nextTick('grenade').jump).toBe(false);
+    hub.updatePads([pad(undefined, { 10: 1 })], 0);
+    expect(hub.nextTick('grenade')).toMatchObject({ jump: true, aimAssist: false });
+  });
+
+  it('says whether the controller that vanished was in use', () => {
+    const hub = new InputHub();
+    hub.updatePads([pad(undefined, { 0: 1 })], 0);
+    expect(hub.removePad(1)).toBe(false);
+    expect(hub.removePad(0)).toBe(true);
   });
 
   it('lets the latest direction key win', () => {

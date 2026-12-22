@@ -44,3 +44,28 @@ describe('FixedLoop', () => {
     expect(loop.frozen).toBe(false);
   });
 });
+
+describe('slow motion', () => {
+  it('runs fewer ticks while it lasts, then returns to full speed', () => {
+    const loop = new FixedLoop();
+    let ticks = 0;
+    const tick = () => { ticks += 1; };
+    loop.slow(0.25, 1);
+    for (let frame = 0; frame < 60; frame += 1) loop.advance(1 / 60, tick);
+    expect(ticks).toBeGreaterThan(15);
+    expect(ticks).toBeLessThan(35);
+    ticks = 0;
+    for (let frame = 0; frame < 60; frame += 1) loop.advance(1 / 60, tick);
+    expect(ticks).toBeGreaterThanOrEqual(59);
+  });
+
+  it('starts after a freeze has ended', () => {
+    const loop = new FixedLoop();
+    loop.slow(0.5, 0.1);
+    loop.freeze(1);
+    for (let frame = 0; frame < 30; frame += 1) loop.advance(1 / 60, () => {});
+    expect(loop.rate).toBe(0);
+    for (let frame = 0; frame < 31; frame += 1) loop.advance(1 / 60, () => {});
+    expect(loop.rate).toBeLessThan(1);
+  });
+});

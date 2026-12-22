@@ -1,6 +1,4 @@
-import { WEAPONS, type WeaponId } from '@hookblast/momentum';
-
-const ORDER: readonly WeaponId[] = WEAPONS.map(({ id }) => id);
+import { WEAPON_ORDER, type WeaponId } from '@hookblast/momentum';
 
 interface Choice {
   weapon: WeaponId;
@@ -13,10 +11,22 @@ interface Choice {
  * until the world agrees, so a choice made during hit-stop or a respawn holds.
  */
 export class WeaponSelector {
-  private wanted: WeaponId = ORDER[0];
+  private owned: readonly WeaponId[] = WEAPON_ORDER;
+  private wanted: WeaponId = WEAPON_ORDER[0];
   private last?: WeaponId;
-  private inHand: WeaponId = ORDER[0];
+  private inHand: WeaponId = WEAPON_ORDER[0];
   private readonly pending: Choice[] = [];
+
+  /** A new level: only `owned` can be picked, in slot order, and `inHand` is where it starts. */
+  reset(owned: readonly WeaponId[], inHand: WeaponId): void {
+    this.owned = owned;
+    this.wanted = this.inHand = inHand;
+    this.last = undefined;
+    this.pending.length = 0;
+  }
+
+  /** Owning more keeps the current choice. */
+  own(weapons: readonly WeaponId[]): void { this.owned = weapons; }
 
   /** `trigger` counts trigger changes so far, which keeps "fire, swap, fire" in order. */
   pick(weapon: WeaponId, trigger = 0): void {
@@ -29,13 +39,14 @@ export class WeaponSelector {
   }
 
   pickSlot(slot: number, trigger?: number): void {
-    const weapon = ORDER[slot];
+    const weapon = this.owned[slot];
     if (weapon) this.pick(weapon, trigger);
   }
 
   cycle(step: number, trigger?: number): void {
-    const index = ORDER.indexOf(this.wanted) + step;
-    this.pick(ORDER[((index % ORDER.length) + ORDER.length) % ORDER.length], trigger);
+    const { owned } = this;
+    const index = owned.indexOf(this.wanted) + step;
+    this.pick(owned[((index % owned.length) + owned.length) % owned.length], trigger);
   }
 
   /** Back to the last weapon; before there is one, on to the next. */
