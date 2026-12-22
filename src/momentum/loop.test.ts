@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { FixedLoop, TICK } from './loop';
+
+describe('FixedLoop', () => {
+  it('runs the same number of ticks at any frame rate', () => {
+    for (const fps of [30, 60, 144]) {
+      const loop = new FixedLoop();
+      let ticks = 0;
+      for (let frame = 0; frame < fps * 2; frame += 1) loop.advance(1 / fps, () => { ticks += 1; });
+      expect(Math.abs(ticks - 120)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('caps catch-up and drops the rest', () => {
+    const loop = new FixedLoop();
+    let ticks = 0;
+    const tick = () => { ticks += 1; };
+    loop.advance(10, tick);
+    expect(ticks).toBe(5);
+    loop.advance(TICK, tick);
+    expect(ticks).toBeLessThanOrEqual(7);
+  });
+
+  it('freezes on the tick that asked for it, holding still, then resumes', () => {
+    const loop = new FixedLoop();
+    let ticks = 0;
+    const alpha = loop.advance(TICK * 3, () => { ticks += 1; loop.freeze(0.05); });
+    expect(ticks).toBe(1);
+    expect(alpha).toBe(1);
+    expect(loop.advance(0.03, () => { ticks += 1; })).toBe(1);
+    expect(loop.frozen).toBe(true);
+    expect(ticks).toBe(1);
+    loop.advance(0.021, () => { ticks += 1; });
+    expect(loop.frozen).toBe(false);
+    expect(ticks).toBe(2);
+  });
+
+  it('does not add overlapping freezes together', () => {
+    const loop = new FixedLoop();
+    loop.freeze(0.05);
+    loop.freeze(0.05);
+    loop.advance(0.051, () => {});
+    expect(loop.frozen).toBe(false);
+  });
+});
