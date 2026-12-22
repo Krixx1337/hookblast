@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgePoint, raySolids } from './geometry';
+import { edgePoint, extendOutwards, raySolids } from './geometry';
 
 describe('raySolids', () => {
   const wall = { x: 100, y: -50, width: 20, height: 100 };
@@ -16,5 +16,15 @@ describe('edgePoint', () => {
     expect(edgePoint(400, 300, 800, 600, 30)).toBeUndefined();
     expect(edgePoint(2000, 300, 800, 600, 30)).toMatchObject({ x: 770, y: 300, angle: 0 });
     expect(edgePoint(400, -900, 800, 600, 30)).toMatchObject({ x: 400, y: 30 });
+  });
+});
+
+describe('extendOutwards', () => {
+  const room = { width: 1000, fallY: 800 };
+  it('grows only the sides that touch the outer shell', () => {
+    expect(extendOutwards({ x: 0, y: 64, width: 64, height: 900 }, room, 500))
+      .toEqual({ x: -500, y: 64, width: 564, height: 1400 });
+    expect(extendOutwards({ x: 200, y: 300, width: 100, height: 20 }, room, 500))
+      .toEqual({ x: 200, y: 300, width: 100, height: 20 });
   });
 });

@@ -7,7 +7,7 @@ import type { CueContext } from './audio';
 import { BodyViews } from './bodyViews';
 import { RoomCamera } from './camera';
 import { RoomEffects } from './effects';
-import { edgePoint, raySolids } from './geometry';
+import { edgePoint, extendOutwards, raySolids } from './geometry';
 import { KeyboardMouseSource, type InputSource } from './input';
 import { lookOf } from './look';
 import { sampleTrack, type MotionTracker } from './interpolation';
@@ -82,7 +82,6 @@ export class RoomRenderer {
   reset(): void {
     this.bodies.reset();
     this.creditedKills.clear();
-    this.camera.reset();
     this.player.reset();
     this.effects.clear();
     this.shake = createCameraShake();
@@ -106,7 +105,7 @@ export class RoomRenderer {
     sampleTrack(tracker.hook, alpha, this.hookPosition);
 
     const { width, height } = this.app.screen;
-    this.camera.update(position, player.alive ? player.velocity : STILL, { width, height }, world.room, dt);
+    this.camera.update(position, { width, height });
     const { center, scale } = this.camera;
     const shake = sampleCameraShake(this.shake);
     this.scene.pivot.set(center.x, center.y);
@@ -323,7 +322,7 @@ function drawTerrain(g: Graphics, room: RoomDefinition): void {
   }
   g.stroke({ width: 3, color: INK, alpha: 0.22 });
   // Red bands: nothing down here but a fall.
-  const deep = room.fallY + 400;
+  const deep = room.fallY + 1200;
   for (const top of [room.height - 110, room.height - 55, room.height]) {
     g.rect(0, top, room.width, deep - top).fill({ color: RED, alpha: 0.3 });
   }
@@ -337,8 +336,9 @@ function drawTerrain(g: Graphics, room: RoomDefinition): void {
     .rect(0, -outside, room.width, outside)
     .fill(INK);
   // Every outline first, then every fill, so touching blocks merge into one silhouette.
-  for (const solid of room.solids) g.rect(solid.x, solid.y, solid.width, solid.height);
+  const solids = room.solids.map((solid) => extendOutwards(solid, room, outside));
+  for (const solid of solids) g.rect(solid.x, solid.y, solid.width, solid.height);
   g.stroke({ width: 5, color: CREAM, alignment: 0 });
-  for (const solid of room.solids) g.rect(solid.x, solid.y, solid.width, solid.height);
+  for (const solid of solids) g.rect(solid.x, solid.y, solid.width, solid.height);
   g.fill(INK);
 }

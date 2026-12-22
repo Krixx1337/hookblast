@@ -1,4 +1,4 @@
-import type { Rect, Vec2 } from '@hookblast/momentum';
+import type { Rect, RoomDefinition, Vec2 } from '@hookblast/momentum';
 
 /** Distance along a unit ray to the nearest solid, or `range` if it hits nothing. */
 export function raySolids(origin: Readonly<Vec2>, dx: number, dy: number, range: number, solids: readonly Rect[]): number {
@@ -36,4 +36,13 @@ export function edgePoint(x: number, y: number, width: number, height: number, i
     dy === 0 ? Infinity : (height / 2 - inset) / Math.abs(dy),
   );
   return { x: width / 2 + dx * fit, y: height / 2 + dy * fit, angle: Math.atan2(dy, dx) };
+}
+
+/** For drawing only: grows the room's outer shell outwards, so a locked camera never sees its back edge. */
+export function extendOutwards(solid: Rect, room: Pick<RoomDefinition, 'width' | 'fallY'>, by: number): Rect {
+  const left = solid.x <= 0 ? solid.x - by : solid.x;
+  const top = solid.y <= 0 ? solid.y - by : solid.y;
+  const right = solid.x + solid.width + (solid.x + solid.width >= room.width ? by : 0);
+  const bottom = solid.y + solid.height + (solid.y + solid.height >= room.fallY ? by : 0);
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }

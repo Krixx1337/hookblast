@@ -55,7 +55,7 @@ Bruisers ignore the player until their first input. After a hit there are about 
 Restart is instant (R, or Start on a controller) and builds a new world.
 
 ## Feel
-- Camera looks ahead along velocity, widens with speed, never loses the player.
+- Camera is locked to the player at a fixed zoom (playtest feedback: a moving view got in the way).
 - Colour is a rule: cream = hookable, yellow = explosive, red = will hurt you, cyan = yours and dangerous. Shape carries the same meaning.
 - Short hit-stop on kills by the player only. Never freeze for events the player didn't cause.
 - Every verb has a sound.
