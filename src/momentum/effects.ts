@@ -1,7 +1,8 @@
 import type { Container, Graphics, Renderer } from 'pixi.js';
-import type { BodyKind, RoomEvent, Vec2 } from '@hookblast/momentum';
+import type { BodyKind, PlayerState, RoomEvent, Vec2 } from '@hookblast/momentum';
 import { ParticleSystem } from '../game/render/ParticleSystem';
 import type { CueContext } from './audio';
+import { fadeOut } from './geometry';
 import { weaponLook, type WeaponLook } from './weapons';
 import { CREAM, CYAN, INK, RED, WHITE, YELLOW } from './palette';
 
@@ -34,6 +35,8 @@ export interface EffectTargets {
   showWeapon(): void;
 }
 
+/** Blasts further away than this, about the edge of the view, don't shake it. */
+const SHAKE_REACH = 900;
 const MAX_RINGS = 32;
 /** Enough for a full shotgun blast on top of steady gatling fire. */
 const MAX_TRACES = 32;
@@ -72,11 +75,13 @@ export class RoomEffects {
     if (this.flash) this.flash.age += dt;
   }
 
-  draw(g: Graphics): void {
+  /** Fills go under the player and bodies, so a blast never hides them. Outlines go on top. */
+  draw(under: Graphics, over: Graphics): void {
     for (const ring of this.rings) {
       if (ring.age >= ring.life) continue;
       const t = ring.age / ring.life;
       const eased = 1 - (1 - t) ** 3;
+      const g = ring.fill ? under : over;
       g.circle(ring.x, ring.y, ring.from + (ring.to - ring.from) * eased);
       if (ring.fill) g.fill({ color: ring.color, alpha: 0.8 * (1 - t) });
       else g.stroke({ width: ring.width * (1 - t) + 1, color: ring.color, alpha: 1 - t });
@@ -84,7 +89,7 @@ export class RoomEffects {
   }
 
   /** Muzzle flash and tracers. The flash stays on the player, who may be moving fast. */
-  drawShots(g: Graphics, player: Readonly<Vec2>): void {
+  drawShots(under: Graphics, g: Graphics, player: Readonly<Vec2>): void {
     for (const { fromX, fromY, toX, toY, tracer, age } of this.traces) {
       const t = age / tracer.life;
       if (t >= 1) continue;
@@ -113,7 +118,7 @@ export class RoomEffects {
       const fade = 1 - age / 0.11;
       wedge(34, 105 * size * (0.6 + 0.4 * fade), 34, YELLOW, 0.5 * fade + 0.2);
       wedge(34, 58 * size, 17, WHITE, 0.5 + 0.3 * fade);
-      if (this.flashes) g.circle(player.x, player.y, 58 * size).fill({ color: YELLOW, alpha: 0.1 * fade });
+      if (this.flashes) under.circle(player.x, player.y, 58 * size).fill({ color: YELLOW, alpha: 0.1 * fade });
     }
     if (age >= look.flash.life) return;
     const left = 1 - age / look.flash.life;
@@ -121,9 +126,12 @@ export class RoomEffects {
     wedge(34, look.flash.length * size * 0.55, look.flash.width * 0.5 * left, WHITE, left);
   }
 
-  handle(event: RoomEvent, context: CueContext, velocity: Readonly<Vec2>, aim: Readonly<Vec2>): void {
+  handle(event: RoomEvent, context: CueContext, { position, velocity, aim }: Readonly<PlayerState>): void {
     const { targets } = this;
     const at = event.position;
+    const blastShake = (radius: number) => {
+      targets.shake(0.2 * fadeOut(Math.hypot(at.x - position.x, at.y - position.y), radius, SHAKE_REACH));
+    };
     switch (event.type) {
       case 'fire': {
         const look = weaponLook(event.weapon);
@@ -150,7 +158,7 @@ export class RoomEffects {
         if (this.flashes) this.ring(at, YELLOW, 10, event.radius * 0.35, 0.12, 0, true);
         this.ring(at, YELLOW, event.radius * 0.2, event.radius, 0.26, 12);
         this.sparks(at, YELLOW, 20, [260, 900]);
-        targets.shake(0.2);
+        blastShake(event.radius);
         break;
       case 'weapons-reloaded':
         this.ring(at, YELLOW, 70, 22, 0.22, 7);
@@ -203,7 +211,7 @@ export class RoomEffects {
         if (this.flashes) this.ring(at, YELLOW, 20, event.radius * 0.6, 0.14, 0, true);
         this.ring(at, YELLOW, 20, event.radius, 0.28, 9);
         this.sparks(at, YELLOW, 16, [180, 620]);
-        targets.shake(0.2);
+        blastShake(event.radius);
         break;
       case 'impact': {
         const force = Math.min(1, event.speed / 2000);

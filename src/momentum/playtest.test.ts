@@ -6,6 +6,10 @@ import { createTestWorld } from './testWorld';
 const kill = (source: 'slam' | 'throw', speed: number, chain = 1) =>
   ({ type: 'kill', position: { x: 0, y: 0 }, bodyId: 1, kind: 'drone', source, speed, chain }) as const;
 
+const [first, second] = WEAPONS.map(({ id }) => id);
+const at = { x: 0, y: 0 };
+const fire = (weapon: WeaponId) => ({ type: 'fire', position: at, weapon, direction: at }) as const;
+
 function memoryStorage() {
   const items = new Map<string, string>();
   return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => { items.set(key, value); } };
@@ -36,24 +40,28 @@ describe('PlaytestRecorder', () => {
     expect(recorder.bestChain).toBe(7);
   });
 
-  it('counts shots, kills and swaps per weapon', () => {
+  it('counts shots per weapon, and kills only for the weapon behind them', () => {
     const recorder = new PlaytestRecorder();
-    const world = { ...createTestWorld(), tick: 50 };
-    const [first, second] = WEAPONS.map(({ id }) => id);
-    const at = { x: 0, y: 0 };
-    const fire = (weapon: WeaponId) => ({ type: 'fire', position: at, weapon, direction: at }) as const;
-    const swap = { type: 'weapon-switch', position: at, weapon: second } as const;
-    recorder.tick(world, [fire(first)], 'keyboard', true, 1);
-    recorder.tick(world, [swap, fire(second)], 'keyboard', true, 1);
-    recorder.tick(world, [kill('throw', 900)], 'keyboard', true, 1);
-    recorder.tick(world, [kill('slam', 900)], 'keyboard', true, 1);
-    recorder.tick({ ...world, tick: 1 }, [swap], 'keyboard', true, 1);
+    recorder.tick(createTestWorld(), [fire(first), fire(second), { ...kill('throw', 900), weapon: first }, kill('slam', 900)], 'keyboard', true, 1);
     const { keyboard, gamepad } = recorder.stats();
-    expect(keyboard.weapons[first]).toEqual({ shots: 1, kills: 0 });
-    expect(keyboard.weapons[second]).toEqual({ shots: 1, kills: 1 });
-    expect(keyboard.swaps).toBe(1);
-    expect(keyboard.swapsPerMinute).toBeCloseTo(12);
+    expect(keyboard.weapons[first]).toEqual({ shots: 1, kills: 1 });
+    expect(keyboard.weapons[second]).toEqual({ shots: 1, kills: 0 });
     expect(gamepad.weapons[second]).toEqual({ shots: 0, kills: 0 });
+  });
+
+  it('counts shots that follow another weapon, not the swaps between them', () => {
+    const recorder = new PlaytestRecorder();
+    const swap = (weapon: WeaponId) => ({ type: 'weapon-switch', position: at, weapon }) as const;
+    recorder.tick(createTestWorld(), [fire(first), fire(first), swap(second), swap(first), fire(first), swap(second), fire(second), fire(first)], 'keyboard', true, 5);
+    expect(recorder.stats().keyboard).toMatchObject({ switchedShots: 2, switchedShotsPerMinute: 24 });
+  });
+
+  it('takes the median from the latest slams only', () => {
+    const recorder = new PlaytestRecorder();
+    const world = createTestWorld();
+    recorder.tick(world, Array.from({ length: 500 }, () => kill('slam', 900)), 'keyboard', true, 1);
+    recorder.tick(world, Array.from({ length: 500 }, () => kill('slam', 1500)), 'keyboard', true, 1);
+    expect(recorder.stats().keyboard).toMatchObject({ medianSlamSpeed: 1500, kills: { slam: 1000 } });
   });
 
   it('leaves out idle time', () => {

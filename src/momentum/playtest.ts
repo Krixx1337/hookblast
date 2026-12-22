@@ -3,16 +3,16 @@ import type { DeviceKind } from './input';
 
 /** After this long without input, time stops counting as play. */
 const IDLE_SECONDS = 10;
-const STORAGE_KEY = 'hookblast-room-playtest-2';
+const STORAGE_KEY = 'hookblast-room-playtest-3';
 const SAVE_SECONDS = 1;
 const DEVICES: readonly DeviceKind[] = ['keyboard', 'gamepad'];
 const SOURCES: readonly KillSource[] = ['slam', 'throw', 'terrain', 'blast', 'shot'];
-/** As long as a body a weapon moved stays the player's. */
-const WEAPON_CREDIT_SECONDS = 1.5;
+/** Only the latest slams count towards the median, so a long session stays small. */
+const MAX_SLAM_SPEEDS = 500;
 
 export interface WeaponStats {
   shots: number;
-  /** Kills within 1.5 s of firing it, if it was the last one fired. Events don't name the weapon behind a kill. */
+  /** Kills it caused, directly or by moving the body. Plain slams and throws belong to no weapon. */
   kills: number;
 }
 
@@ -25,8 +25,9 @@ export interface DeviceStats {
   restarts: number;
   /** By weapon id. */
   weapons: Record<string, WeaponStats>;
-  swaps: number;
-  swapsPerMinute: number;
+  /** Shots with a different weapon than the shot before. Unlike swaps, scrolling past a weapon doesn't count. */
+  switchedShots: number;
+  switchedShotsPerMinute: number;
   /** Minutes of active play; idle and paused time is left out. */
   minutes: number;
 }
@@ -39,7 +40,7 @@ interface DeviceRecord {
   bestChain: number;
   longestAirTime: number;
   restarts: number;
-  swaps: number;
+  switchedShots: number;
   weapons: Record<string, WeaponStats>;
   seconds: number;
 }
@@ -48,7 +49,7 @@ export type PlaytestStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 const emptyRecord = (): DeviceRecord => ({
   kills: { slam: 0, throw: 0, terrain: 0, blast: 0, shot: 0 },
-  slamSpeeds: [], bestChain: 0, longestAirTime: 0, restarts: 0, swaps: 0, seconds: 0,
+  slamSpeeds: [], bestChain: 0, longestAirTime: 0, restarts: 0, switchedShots: 0, seconds: 0,
   weapons: Object.fromEntries(WEAPONS.map(({ id }) => [id, { shots: 0, kills: 0 }])),
 });
 
@@ -58,7 +59,6 @@ export class PlaytestRecorder {
   private idle = Infinity;
   private unsaved = 0;
   private lastFired?: string;
-  private sinceFired = Infinity;
 
   constructor(private readonly storage?: PlaytestStorage) {
     this.records = load(storage);
@@ -76,21 +76,20 @@ export class PlaytestRecorder {
     this.idle = busy ? 0 : this.idle + dt;
     if (this.playing) record.seconds += dt;
     record.longestAirTime = Math.max(record.longestAirTime, world.player.airTime);
-    this.sinceFired += dt;
     for (const event of events) {
       if (event.type === 'fire') {
+        if (this.lastFired !== undefined && this.lastFired !== event.weapon) record.switchedShots += 1;
         this.lastFired = event.weapon;
-        this.sinceFired = 0;
         weaponRecord(record, event.weapon).shots += 1;
       }
-      // A new world starts with the first weapon; getting the old one back isn't a swap.
-      if (event.type === 'weapon-switch' && world.tick > 1) record.swaps += 1;
       // Crates are ammo: breaking one says nothing about fighting.
       if (event.type !== 'kill' || event.kind === 'crate') continue;
       record.kills[event.source] += 1;
-      if (this.lastFired && this.sinceFired <= WEAPON_CREDIT_SECONDS) weaponRecord(record, this.lastFired).kills += 1;
+      if (event.weapon) weaponRecord(record, event.weapon).kills += 1;
       record.bestChain = Math.max(record.bestChain, event.chain);
-      if (event.source === 'slam') record.slamSpeeds.push(event.speed);
+      if (event.source !== 'slam') continue;
+      record.slamSpeeds.push(event.speed);
+      if (record.slamSpeeds.length > MAX_SLAM_SPEEDS) record.slamSpeeds.shift();
     }
     this.unsaved += dt;
     if (this.unsaved >= SAVE_SECONDS) this.save();
@@ -115,11 +114,12 @@ export class PlaytestRecorder {
 const weaponRecord = (record: DeviceRecord, weapon: string): WeaponStats => (record.weapons[weapon] ??= { shots: 0, kills: 0 });
 
 function summarise(record: DeviceRecord): DeviceStats {
-  const { kills, slamSpeeds, bestChain, longestAirTime, restarts, swaps, seconds } = record;
+  const { kills, slamSpeeds, bestChain, longestAirTime, restarts, switchedShots, seconds } = record;
   const minutes = seconds / 60;
   return {
     kills: { ...kills }, medianSlamSpeed: median(slamSpeeds), bestChain, longestAirTime, restarts,
-    weapons: structuredClone(record.weapons), swaps, swapsPerMinute: minutes > 0 ? swaps / minutes : 0, minutes,
+    weapons: structuredClone(record.weapons), minutes,
+    switchedShots, switchedShotsPerMinute: minutes > 0 ? switchedShots / minutes : 0,
   };
 }
 
@@ -132,13 +132,13 @@ function load(storage?: PlaytestStorage): Record<DeviceKind, DeviceRecord> {
       const from = saved?.[device];
       if (!from) continue;
       const to = records[device];
-      for (const key of ['bestChain', 'longestAirTime', 'restarts', 'swaps', 'seconds'] as const) to[key] = count(from[key]);
+      for (const key of ['bestChain', 'longestAirTime', 'restarts', 'switchedShots', 'seconds'] as const) to[key] = count(from[key]);
       for (const source of SOURCES) to.kills[source] = count(from.kills?.[source]);
       for (const [weapon, stats] of Object.entries(to.weapons)) {
         stats.shots = count(from.weapons?.[weapon]?.shots);
         stats.kills = count(from.weapons?.[weapon]?.kills);
       }
-      if (Array.isArray(from.slamSpeeds)) to.slamSpeeds = from.slamSpeeds.filter(Number.isFinite);
+      if (Array.isArray(from.slamSpeeds)) to.slamSpeeds = from.slamSpeeds.filter(Number.isFinite).slice(-MAX_SLAM_SPEEDS);
     }
   } catch {
     // Start again from zero.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgePoint, extendOutwards, raySolids } from './geometry';
+import { edgePoint, extendOutwards, fadeOut, raySolids } from './geometry';
 
 describe('raySolids', () => {
   const wall = { x: 100, y: -50, width: 20, height: 100 };
@@ -26,5 +26,11 @@ describe('extendOutwards', () => {
       .toEqual({ x: -500, y: 64, width: 564, height: 1400 });
     expect(extendOutwards({ x: 200, y: 300, width: 100, height: 20 }, room, 500))
       .toEqual({ x: 200, y: 300, width: 100, height: 20 });
+  });
+});
+
+describe('fadeOut', () => {
+  it('is full up close and gone at the far edge', () => {
+    expect([0, 100, 500, 900, 2000].map((distance) => fadeOut(distance, 100, 900))).toEqual([1, 1, 0.5, 0, 0]);
   });
 });

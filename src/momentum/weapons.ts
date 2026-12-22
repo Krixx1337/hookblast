@@ -1,4 +1,5 @@
 import type { Graphics } from 'pixi.js';
+import { WEAPONS } from '@hookblast/momentum';
 import type { Cue } from './audio';
 import { INK, WHITE, YELLOW } from './palette';
 
@@ -85,4 +86,13 @@ const LOOKS: Readonly<Partial<Record<string, WeaponLook>>> = {
 
 export function weaponLook(weapon: string): WeaponLook {
   return Object.hasOwn(LOOKS, weapon) ? LOOKS[weapon]! : GRENADE;
+}
+
+/** Seconds. Faster weapons are ready again before a cue could be read, so theirs would only flicker. */
+const READABLE_RELOAD = 0.2;
+const TOO_FAST = new Set<string>(WEAPONS.filter(({ reload }) => reload < READABLE_RELOAD).map(({ id }) => id));
+
+/** Reload progress to show: 0..1, where 1 is ready. */
+export function shownReload(weapon: string, progress: number): number {
+  return TOO_FAST.has(weapon) ? 1 : progress;
 }

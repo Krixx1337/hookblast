@@ -1,8 +1,8 @@
 import { TUNING, WEAPONS, type RoomWorld } from '@hookblast/momentum';
 import { AIR_MODES, type AirModeId, type AirStats } from './airMode';
-import type { DeviceKind } from './input';
+import { PAD_SLOT_LABELS, type DeviceKind } from './input';
 import type { DeviceStats, PlaytestStats } from './playtest';
-import { weaponLook } from './weapons';
+import { shownReload, weaponLook } from './weapons';
 
 const CONTROLS: Record<DeviceKind, readonly (readonly [key: string, action: string])[]> = {
   keyboard: [
@@ -46,7 +46,7 @@ export class RoomHud {
   private readonly speedBar: HTMLElement;
   private readonly air: HTMLElement;
   private readonly weaponBar: HTMLElement;
-  private readonly weapons: { slot: HTMLElement; fill: HTMLElement }[];
+  private readonly weapons: { slot: HTMLElement; fill: HTMLElement; label: HTMLElement }[];
   private readonly controls: HTMLElement;
   private readonly panel: HTMLElement;
   private device?: DeviceKind;
@@ -73,10 +73,10 @@ export class RoomHud {
     this.weapons = WEAPONS.map(({ id, name }, index) => {
       const slot = element(this.weaponBar, 'room-weapon');
       const fill = element(slot, 'room-weapon-fill');
-      element(slot, 'room-weapon-number', String(index + 1));
+      const label = element(slot, 'room-weapon-number', String(index + 1));
       slot.appendChild(weaponIcon(id));
       element(slot, 'room-weapon-name', name);
-      return { slot, fill };
+      return { slot, fill, label };
     });
     this.controls = element(root, 'room-controls');
     this.notice = element(root, 'room-notice', "This controller isn't supported. Try its Xbox mode, or another one.");
@@ -116,7 +116,7 @@ export class RoomHud {
     this.speed.classList.toggle('is-slamming', player.slamming);
     WEAPONS.forEach(({ id }, index) => {
       const { slot, fill } = this.weapons[index];
-      const reload = player.reload[id];
+      const reload = shownReload(id, player.reload[id]);
       slot.classList.toggle('is-current', id === player.weapon);
       slot.classList.toggle('is-ready', reload >= 1);
       fill.style.transform = `scaleY(${reload.toFixed(2)})`;
@@ -125,6 +125,9 @@ export class RoomHud {
       this.device = device;
       this.controlsAge = 0;
       this.controls.replaceChildren();
+      this.weapons.forEach(({ label }, index) => {
+        setText(label, device === 'gamepad' ? PAD_SLOT_LABELS[index] ?? '' : String(index + 1));
+      });
       for (const [key, action] of CONTROLS[device]) {
         const item = element(this.controls, 'room-control');
         element(item, 'room-key', key);
@@ -160,12 +163,12 @@ function describe({ keyboard, gamepad, air }: PlaytestStats & { air: AirStats })
     line('best chain', (stats) => stats.bestChain),
     line('longest air (s)', (stats) => stats.longestAirTime.toFixed(1)),
     line('restarts', (stats) => stats.restarts),
-    line('swaps per minute', (stats) => stats.swapsPerMinute.toFixed(1)),
+    line('switched shots/min', (stats) => stats.switchedShotsPerMinute.toFixed(1)),
     '',
     ...(Object.keys(AIR_MODES) as AirModeId[]).map((mode) =>
       row(`min. air ${AIR_MODES[mode]}`, air[mode].keyboard.toFixed(1), air[mode].gamepad.toFixed(1))),
     '',
-    'shots / kills after',
+    'shots / kills',
     ...WEAPONS.map(({ id, name }) => line(name.toLowerCase(), ({ weapons }) => `${weapons[id].shots} / ${weapons[id].kills}`)),
   ].join('\n');
 }

@@ -1,5 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js';
-import { TUNING, WEAPONS, type Body, type RoomDefinition, type RoomEvent, type RoomWorld, type Vec2 } from '@hookblast/momentum';
+import { TUNING, type Body, type RoomDefinition, type RoomEvent, type RoomWorld, type Vec2 } from '@hookblast/momentum';
 import {
   addCameraShakeTrauma, createCameraShake, sampleCameraShake, updateCameraShake, type CameraShake,
 } from '../game/viewMath';
@@ -13,12 +13,10 @@ import { lookOf } from './look';
 import { sampleTrack, type MotionTracker } from './interpolation';
 import { CREAM, CYAN, INK, RED, SKY, WHITE, YELLOW } from './palette';
 import { PlayerView } from './playerView';
-import { weaponLook } from './weapons';
+import { shownReload, weaponLook } from './weapons';
 
 const CHARGE_DISTANCE = (TUNING.bruiser.chargeSpeed * TUNING.bruiser.chargeTicks) / 60;
 const PAD_CROSSHAIR_DISTANCE = 170;
-/** Faster weapons are ready again before a cue could be read. */
-const READABLE_RELOAD = 0.2;
 const STILL: Readonly<Vec2> = { x: 0, y: 0 };
 
 export class RoomRenderer {
@@ -93,7 +91,7 @@ export class RoomRenderer {
 
   handle(event: RoomEvent, context: CueContext, world: RoomWorld): void {
     if (event.type === 'kill') this.creditedKills.add(event.bodyId);
-    this.effects.handle(event, context, world.player.velocity, world.player.aim);
+    this.effects.handle(event, context, world.player);
   }
 
   render(world: RoomWorld, tracker: MotionTracker, source: InputSource, alpha: number, dt: number): void {
@@ -131,8 +129,8 @@ export class RoomRenderer {
     this.drawVortices(world);
     this.drawShells(world, tracker, alpha);
     this.effects.update(dt);
-    this.effects.drawShots(this.over, position);
-    this.effects.draw(this.over);
+    this.effects.drawShots(this.under, this.over, position);
+    this.effects.draw(this.under, this.over);
     if (player.alive) this.drawCrosshair(world, source, shake);
     if (this.hurt > 0 && !this.reducedMotion) {
       this.ui.rect(0, 0, width, height).stroke({ width: 26, color: RED, alpha: this.hurt * 0.7, alignment: 1 });
@@ -269,7 +267,7 @@ export class RoomRenderer {
         const inwards = 1 - ((this.time * 2.5 + phase) % 1);
         this.under.circle(x, y, radius * inwards).stroke({ width: 3, color: YELLOW, alpha: 0.5 * (1 - inwards) });
       }
-      this.over.circle(x, y, 18).fill(INK);
+      this.under.circle(x, y, 18).fill(INK);
       this.over.moveTo(x, y - 18).arc(x, y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress).stroke({ width: 5, color: YELLOW });
     }
   }
@@ -303,8 +301,8 @@ export class RoomRenderer {
     this.ui.circle(x, y, 11).stroke({ width: 2.5, color: WHITE });
     this.ui.circle(x, y, 2.5).fill(WHITE);
     const { weapon, reload } = world.player;
-    const progress = reload[weapon];
-    if (progress >= 1 || (WEAPONS.find(({ id }) => id === weapon)?.reload ?? 1) < READABLE_RELOAD) return;
+    const progress = shownReload(weapon, reload[weapon]);
+    if (progress >= 1) return;
     this.ui.circle(x, y, 18).stroke({ width: 5, color: INK, alpha: 0.6 });
     this.ui.moveTo(x, y - 18).arc(x, y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress).stroke({ width: 3, color: YELLOW });
   }

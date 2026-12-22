@@ -46,3 +46,8 @@ export function extendOutwards(solid: Rect, room: Pick<RoomDefinition, 'width' |
   const bottom = solid.y + solid.height + (solid.y + solid.height >= room.fallY ? by : 0);
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
+
+/** 1 up to `near`, then falling evenly to 0 at `far`. */
+export function fadeOut(distance: number, near: number, far: number): number {
+  return Math.max(0, Math.min(1, (far - distance) / (far - near)));
+}
