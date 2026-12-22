@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FixedLoop, TICK } from './loop';
+import { DT } from '@hookblast/momentum';
+import { FixedLoop } from './loop';
 
 describe('FixedLoop', () => {
   it('runs the same number of ticks at any frame rate', () => {
@@ -17,14 +18,14 @@ describe('FixedLoop', () => {
     const tick = () => { ticks += 1; };
     loop.advance(10, tick);
     expect(ticks).toBe(5);
-    loop.advance(TICK, tick);
+    loop.advance(DT, tick);
     expect(ticks).toBeLessThanOrEqual(7);
   });
 
   it('freezes on the tick that asked for it, holding still, then resumes', () => {
     const loop = new FixedLoop();
     let ticks = 0;
-    const alpha = loop.advance(TICK * 3, () => { ticks += 1; loop.freeze(0.05); });
+    const alpha = loop.advance(DT * 3, () => { ticks += 1; loop.freeze(0.05); });
     expect(ticks).toBe(1);
     expect(alpha).toBe(1);
     expect(loop.advance(0.03, () => { ticks += 1; })).toBe(1);

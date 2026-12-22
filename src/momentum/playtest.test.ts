@@ -9,6 +9,7 @@ describe('PlaytestRecorder', () => {
     const kill = (source: 'slam' | 'throw', speed: number) =>
       ({ type: 'kill', position: { x: 0, y: 0 }, bodyId: 1, kind: 'drone', source, speed, chain: 1 }) as const;
     recorder.tick(world, [kill('slam', 900), kill('slam', 2000), kill('throw', 1100)], 'keyboard', true, 1 / 60);
+    recorder.tick(world, [{ ...kill('throw', 3000), kind: 'crate' }], 'keyboard', true, 1 / 60);
     expect(recorder.stats()).toMatchObject({ kills: { slam: 2, throw: 1, terrain: 0, blast: 0 }, medianKillSpeed: 1100 });
   });
 

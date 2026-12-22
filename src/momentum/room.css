@@ -1,0 +1,39 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
+#app { position: fixed; inset: 0; cursor: none; user-select: none; }
+#app canvas { display: block; }
+
+.room-hud {
+  position: absolute; inset: 0; pointer-events: none; color: #fff;
+  font: 600 14px/1.3 'Chakra Petch', system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.room-chain { position: absolute; top: 20px; left: 0; right: 0; text-align: center; }
+.room-chain-count { font-size: 64px; line-height: 1; opacity: 0.35; transition: opacity 0.2s; }
+.room-chain-count.is-live { opacity: 1; }
+.room-chain-count.is-bumped { animation: room-bump 0.22s ease-out; }
+@keyframes room-bump { from { transform: scale(1.45); } to { transform: scale(1); } }
+
+.room-speed, .room-controls { background: rgb(20 10 46 / 0.8); border-radius: 8px; padding: 10px 12px; }
+.room-speed { position: absolute; left: 20px; bottom: 20px; width: 220px; }
+.room-speed-row { display: flex; align-items: center; justify-content: space-between; }
+.room-speed-value { font-size: 28px; line-height: 1.1; }
+.room-speed-value.is-slamming { color: #2ff3ff; }
+.room-speed-track { position: relative; height: 8px; margin-top: 6px; background: rgb(255 255 255 / 0.18); }
+.room-speed-bar { height: 100%; background: #fff; transform-origin: left; }
+.room-speed-bar.is-slamming { background: #2ff3ff; }
+.room-speed-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #2ff3ff; }
+.room-charges { display: flex; gap: 6px; }
+.room-charge { width: 14px; height: 14px; border: 2px solid #ffd21f; border-radius: 50%; box-sizing: border-box; }
+.room-charge.is-full { background: #ffd21f; }
+
+.room-controls { position: absolute; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 300px); }
+.room-control { display: flex; gap: 6px; }
+.room-action { opacity: 0.75; font-weight: 400; }
+.room-panel {
+  position: absolute; top: 20px; right: 20px; padding: 12px 14px; border-radius: 8px;
+  background: rgb(20 10 46 / 0.9); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre;
+}
+.room-panel[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .room-chain-count.is-bumped { animation: none; }
+}

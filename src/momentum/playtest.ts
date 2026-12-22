@@ -30,11 +30,14 @@ export class PlaytestRecorder {
     this.bestChain = Math.max(this.bestChain, world.stats.bestChain);
     this.longestAirTime = Math.max(this.longestAirTime, world.stats.longestAirTime);
     for (const event of events) {
-      if (event.type !== 'kill') continue;
+      // Crates are ammo: breaking one says nothing about fighting.
+      if (event.type !== 'kill' || event.kind === 'crate') continue;
       this.kills[event.source] += 1;
       this.speeds.push(event.speed);
     }
   }
+
+  get sessionBestChain(): number { return this.bestChain; }
 
   restart(): void { this.restarts += 1; }
 
