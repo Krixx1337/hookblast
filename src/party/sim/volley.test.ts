@@ -100,6 +100,36 @@ describe('Sky Volley', () => {
     expect(round.score).toEqual([1, 0]);
   });
 
+  it('lets a hook yank the ball back into play, on your own half only', () => {
+    for (const x of [450, 760]) {
+      const round = rally();
+      round.players[0].position = vec(300, 500);
+      round.ball!.position = vec(x, 500);
+      round.ball!.velocity = vec(0, 300);
+      const events = run(round, 9, [{ ...idle, hook: true, aim: vec(1, 0.1) }]);
+      expect(only(events, 'touch')).toHaveLength(x < 640 ? 1 : 0);
+      if (x < 640) expect(round.ball!.velocity).toMatchObject({ x: expect.closeTo(-420, -2) });
+      expect(round.ball!.velocity.y < 0).toBe(x < 640);
+    }
+  });
+
+  it('spikes the ball for a player landing on top, and a smash stings who receives it', () => {
+    const round = rally();
+    round.players[0].position = vec(500, 330);
+    round.players[0].velocity = vec(0, 300);
+    round.ball!.position = vec(505, 375);
+    round.ball!.velocity = vec(0, 0);
+    expect(only(run(round, 2), 'touch')).toMatchObject([{ seat: 0, smash: true }]);
+    expect(round.ball!.velocity.x).toBeGreaterThan(600);
+
+    round.ball!.position = vec(800, 590);
+    round.ball!.velocity = vec(1200, 0);
+    round.players[2].position = vec(860, 606);
+    run(round, 3);
+    expect(round.players[2].velocity.x).toBeGreaterThan(200);
+    expect(round.ball!.velocity.y).toBeLessThan(0);
+  });
+
   it('stops shots at the net and never pushes other players', () => {
     const round = rally();
     round.ball!.position = vec(1100, 200);

@@ -69,8 +69,8 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
   for (const player of movers) {
     const input = inputs[player.seat];
     jump(round, player, input.jump && !player.previousJump, terrain);
-    // The rope to a rival pulls in grab(), so keep the terrain pull out of it.
-    if (player.holding !== undefined) player.hook.position = { ...player.position };
+    // A hooked rival or crate comes to you, so there is nothing to be dragged towards.
+    if (player.holding !== undefined || player.reeling !== undefined) player.hook.position = { ...player.position };
     const wasFlying = player.hook.phase === 'flying';
     const wasGrounded = player.grounded;
     const from = wasFlying ? { ...player.hook.position } : { ...player.position };

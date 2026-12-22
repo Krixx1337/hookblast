@@ -22,7 +22,7 @@ export const BLAST_TICKS = 16;
 /** Blasting yourself always adds the same speed, so rocket jumps can be learned. */
 export const SELF_BLAST = 640;
 /** A brittle block breaks when a blast lands this close to it. */
-export const BREAK_REACH = 14;
+export const BREAK_REACH = 26;
 
 export const SCATTER = { reload: 40, shots: 2, range: 250, halfAngle: 0.42, recoil: 760 };
 export const VORTEX = {
@@ -43,18 +43,22 @@ export const HIT_LIFT = 0.4;
 export const HOOK_BREAK = 700;
 
 /** Extra speed of a throw per point of the victim's wobble. */
-export const FLING_GAIN = 0.4;
+export const FLING_GAIN = 0.6;
 export const HOLD_TICKS = 72;
 export const HOOK_IMMUNITY_TICKS = 45;
+/** A player thrown this fast into somebody else knocks them flying too. */
+export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
+/** Speed a blast or scatter gives to a rival's shot, which then belongs to whoever sent it back. */
+export const DEFLECT_SPEED = 1000;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */
 export const HOOK_GRAB_RADIUS = 30;
 
 export const VOLLEY = {
-  seconds: 60, overtime: 15, points: 3, radius: 24, gravity: 800, fastest: 1500, smash: 1250, pause: 55,
+  seconds: 60, overtime: 15, points: 3, radius: 24, gravity: 800, fastest: 1500, sting: 950, smash: 1250, pause: 55,
   serve: { x: 640, y: 215 },
 };
 
-export const CRATE = { fallSpeed: 130, radius: 20, reach: 36 };
+export const CRATE = { fallSpeed: 130, reelSpeed: 900, radius: 20, reach: 36 };
 
 /** Players past this margin at the sides are out. */
 export const SIDE_MARGIN = 30;

@@ -2,7 +2,7 @@ import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block, deck } from './arenas/arena';
 import { FLOOR, idle, only, room, run } from './fixtures';
-import { HOLD_TICKS, HOOK_IMMUNITY_TICKS } from './tuning';
+import { FLING_GAIN, HOLD_TICKS, HOOK_IMMUNITY_TICKS } from './tuning';
 
 const hookRight = { ...idle, hook: true };
 const hookLeft = { ...idle, hook: true, aim: vec(-1, 0) };
@@ -33,7 +33,7 @@ describe('hooking rivals', () => {
       run(round, 12, [hookRight]);
       return only(run(round, 1), 'fling')[0].speed;
     });
-    expect(wobbly).toBeCloseTo(fresh * 1.4, 0);
+    expect(wobbly).toBeCloseTo(fresh * (1 + FLING_GAIN), 0);
   });
 
   it('ends by itself, then leaves the victim alone for a moment', () => {
@@ -96,6 +96,20 @@ describe('hooking rivals', () => {
     expect(round.players[1].heldBy).toBe(0);
     run(round, 14, [hookRight, idle, { ...idle, fire: true, aim: vec(1, -0.05) }]);
     expect(round.players[1].heldBy).toBeUndefined();
+  });
+});
+
+describe('hooking crates', () => {
+  it('reels one in, and lets a rival on the way snatch it', () => {
+    for (const taker of [0, 1]) {
+      const round = room([vec(300, 606), taker ? vec(450, 570) : vec(900, 606)]);
+      round.players[1].immuneUntil = Infinity;
+      round.crates = [{ id: 70, weapon: 'scatter', falling: false, position: vec(600, 560) }];
+      const events = run(round, 40, [{ ...idle, hook: true, aim: vec(300, -46) }]);
+      expect(only(events, 'pickup')).toMatchObject([{ seat: taker }]);
+      expect(round.players[0].reeling).toBeUndefined();
+      expect(round.players[0].hook.phase).toBe('retracting');
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
-import { hit } from '../combat';
+import { deflect, hit } from '../combat';
 import { alive } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_RADIUS, SCATTER } from '../tuning';
@@ -25,6 +25,11 @@ export const scatter: Weapon = {
       hit(round, rival, player.seat, 'scatter', normalizeOrZero({
         x: offset.x / (distance || 1) + player.aim.x, y: offset.y / (distance || 1) + player.aim.y,
       }), strength);
+    }
+    for (const shot of round.shots) {
+      const offset = sub(shot.position, player.position);
+      if (shot.owner === player.seat || length(offset) > SCATTER.range) continue;
+      if (dot(normalizeOrZero(offset), player.aim) > Math.cos(SCATTER.halfAngle * 1.3)) deflect(shot, player.seat, player.aim);
     }
     // Recoil cancels a fall first, so aiming down always lifts.
     if (player.aim.y > 0.3) player.velocity.y = Math.min(player.velocity.y, 0);

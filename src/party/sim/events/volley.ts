@@ -4,6 +4,7 @@ import {
 } from '@hookblast/physics';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
+import { stagger, type Sweep } from '../motion';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, VOLLEY } from '../tuning';
 import type { Team } from '../types';
 import type { GameEvent } from '.';
@@ -108,10 +109,25 @@ function bump(round: State, player: Body, fraction: number): void {
   const start = round.rally.starts[player.seat];
   const contact = add(start, scale(sub(player.position, start), fraction));
   const normal = normalizeOrZero(sub(ball.position, contact));
+  const incoming = ball.velocity;
+  const team = teamOf(player.seat);
+  // Taking a smash on the chest: it stays in play, but it knocks you over.
+  const last = round.rally.last;
+  const stung = length(incoming) > VOLLEY.sting && last !== undefined && teamOf(last) !== team;
+  if (stung) {
+    player.velocity = add(player.velocity, vec(incoming.x * 0.55, -160));
+    stagger(player, 520);
+  }
+  // Coming down on top of the ball spikes it.
+  if (normal.y > 0.35) {
+    ball.velocity = vec(forward(team) * 760 + player.velocity.x * 0.4, 330);
+    return touch(round, player.seat, true);
+  }
   // Long rallies speed up until somebody misses.
   const heat = 1 + clamp((round.rally.touches - 5) * 0.03, 0, 0.35);
   ball.velocity = vec(
-    (forward(teamOf(player.seat)) * 335 + normal.x * 190 + player.velocity.x * 0.3) * heat,
+    // Where you stand and run decides whether it is a pass or a return.
+    (forward(team) * 230 + normal.x * 260 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
     clamp(-685 + player.velocity.y * 0.35, -845, -510),
   );
   touch(round, player.seat, false);
@@ -122,6 +138,22 @@ function touch(round: State, seat: number, smash: boolean): void {
   round.rally.touches += 1;
   round.rally.last = seat;
   emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash });
+}
+
+/** Hook the ball on your own side to yank it back towards you: the last-second save. */
+export function tugBall(round: State, sweeps: readonly Sweep[]): void {
+  const { ball } = round;
+  if (!ball || round.tick < ball.servedAt) return;
+  for (const { player, from, to } of sweeps) {
+    if ((ball.position.x - 640) * forward(teamOf(player.seat)) > 0) continue;
+    const still = { start: ball.position, end: ball.position };
+    if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
+    const pull = scale(normalizeOrZero(sub(player.position, ball.position)), 420);
+    ball.velocity = vec(pull.x, Math.min(pull.y, 0) - 430);
+    player.hookedTo = undefined;
+    player.hook.phase = 'retracting';
+    touch(round, player.seat, false);
+  }
 }
 
 /** A blast takes over the ball's flight: it goes where the blast sends it. */

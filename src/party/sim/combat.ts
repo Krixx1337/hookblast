@@ -1,13 +1,13 @@
-import { applyImpulse, clamp, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, breakBlocks, supportOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BREAK_REACH, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST,
+  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
 } from './tuning';
-import type { Seat, WeaponId } from './types';
+import type { Seat, Shot, WeaponId } from './types';
 
 /** How long a push can earn a knockout. */
 const CREDIT_TICKS = 240;
@@ -45,11 +45,16 @@ export function blastFalloff(distance: number, radius = BLAST_RADIUS): number {
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
 export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
-  const power = hitPower(weapon, victim.wobble) * strength;
+  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength, HITS[weapon].wobble * (0.35 + 0.65 * strength));
+}
+
+export function knock(
+  round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, power: number, wobble: number,
+): void {
   // Straight down stays straight down; anything sideways gets lifted off the floor.
   const lifted = normalizeOrZero({ x: direction.x, y: direction.y - HIT_LIFT * Math.abs(direction.x) });
   applyImpulse(victim, scale(lifted, power));
-  victim.wobble += HITS[weapon].wobble * (0.35 + 0.65 * strength);
+  victim.wobble += wobble;
   victim.hitAt = round.tick;
   victim.footing = 0;
   stagger(victim, power);
@@ -64,6 +69,32 @@ export function selfPush(round: State, player: Body, weapon: WeaponId, delta: Ve
   emit(round, { type: 'hit', seat: player.seat, by: player.seat, power: length(delta), wobble: player.wobble, weapon });
 }
 
+/** Send a rival's shot back. From now on it is yours. */
+export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
+  shot.velocity = scale(direction, DEFLECT_SPEED);
+  shot.owner = by;
+  shot.age = 0;
+}
+
+/** A thrown player takes others down like a bowling ball, for whoever threw them. */
+export function bowl(round: State, before: readonly Vec2[]): void {
+  if (round.setup.event === 'volley') return;
+  for (const player of alive(round)) {
+    const thrower = player.tumble ? creditFor(round, player)?.by : undefined;
+    if (thrower === undefined) continue;
+    for (const other of alive(round)) {
+      if (other === player || other.seat === thrower) continue;
+      const offset = sub(other.position, player.position);
+      const direction = normalizeOrZero(offset);
+      const approach = dot(sub(before[player.seat], before[other.seat]), direction);
+      if (length(offset) > TUNING.characterCollisionSoftRange || approach < BOWL.speed) continue;
+      knock(round, other, thrower, 'grenade', direction, approach * (BOWL.transfer + 0.5 * other.wobble), BOWL.wobble);
+      player.velocity = sub(before[player.seat], scale(direction, approach * 0.7));
+      break;
+    }
+  }
+}
+
 export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId): void {
   const position = { ...center };
   emit(round, { type: 'blast', position, radius: BLAST_RADIUS, weapon, owner });
@@ -74,6 +105,12 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
     else if (round.setup.event !== 'volley') hit(round, player, owner, weapon, direction, strength);
+  }
+  for (const shot of round.shots) {
+    if (shot.owner === owner || shot.kind === 'balloon') continue;
+    const offset = sub(shot.position, position);
+    const strength = blastFalloff(length(offset));
+    if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
   smashBall(round, position, owner);
   for (const pendulum of round.pendulums) {

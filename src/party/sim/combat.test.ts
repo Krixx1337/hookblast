@@ -6,6 +6,7 @@ import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { aimAt, createRound, step } from '.';
 import { GRENADE, HITS } from './tuning';
 import type { State } from './state';
+import { equip } from './weapons';
 
 const right = { ...shoot, aim: vec(1, -0.05) };
 
@@ -143,6 +144,47 @@ describe('knockouts', () => {
     const right = { ...idle, move: 1 };
     const events = [...run(round, 2, [idle, right]), ...run(round, 1, [idle, { ...right, jump: true }]), ...run(round, 100, [idle, right])];
     expect(only(events, 'save')).toEqual([{ type: 'save', seat: 1 }]);
+  });
+});
+
+describe('chain reactions', () => {
+  it('knock down a bystander hit by a thrown player, for whoever threw them', () => {
+    const round = room([vec(200, 606), vec(300, 500), vec(420, 500)]);
+    const [, thrown, bystander] = round.players;
+    thrown.velocity = vec(1000, 0);
+    thrown.tumble = 30;
+    thrown.influences = [{ by: 0, how: 'hook', strength: 800, tick: round.tick }];
+    const [bowled] = only(run(round, 8), 'hit');
+    expect(bowled).toMatchObject({ seat: 2, by: 0 });
+    expect(bystander.velocity.x).toBeGreaterThan(600);
+    expect(thrown.velocity.x).toBeLessThan(500);
+    expect(creditFor(round, bystander)?.by).toBe(0);
+  });
+
+  it('do not start from somebody just running into you', () => {
+    const round = room([vec(300, 606), vec(400, 606)]);
+    expect(only(run(round, 60, [{ ...idle, move: 1 }, { ...idle, move: -1 }]), 'hit')).toHaveLength(0);
+  });
+
+  it.each(['grenade', 'scatter'] as const)('send a rival grenade back with a %s', weapon => {
+    const round = room([vec(300, 300), vec(900, 300)]);
+    equip(round.players[0], weapon);
+    round.shots.push({ id: 99, kind: 'grenade', owner: 1, position: vec(430, 300), velocity: vec(-600, 0), age: 0 });
+    // The grenade has to go off next to it, so shoot at a wall there.
+    if (weapon === 'grenade') round.shots.push({ id: 98, kind: 'grenade', owner: 0, position: vec(370, 300), velocity: vec(), age: 119 });
+    run(round, 1, [weapon === 'scatter' ? shoot : idle]);
+    const shot = round.shots.find(({ id }) => id === 99)!;
+    expect(shot.owner).toBe(0);
+    expect(shot.velocity.x).toBeGreaterThan(900);
+  });
+
+  it('set off every grenade a vortex swallowed when it pops', () => {
+    const round = room([vec(100, 606), vec(1200, 606)]);
+    round.vortexes = [{ id: 5, owner: 0, position: vec(600, 300), radius: 230, openedAt: 0, until: round.tick + 1 }];
+    for (const x of [560, 640]) round.shots.push({ id: x, kind: 'grenade', owner: 1, position: vec(x, 300), velocity: vec(), age: 0 });
+    const events = run(round, 1);
+    expect(only(events, 'blast').map(({ weapon, owner }) => [weapon, owner])).toEqual([['vortex', 0], ['grenade', 0], ['grenade', 0]]);
+    expect(round.shots).toHaveLength(0);
   });
 });
 

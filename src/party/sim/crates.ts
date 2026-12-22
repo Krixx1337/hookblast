@@ -1,4 +1,6 @@
-import { distance } from '@hookblast/physics';
+import { distance, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { dropHook } from './hooks';
+import type { Sweep } from './motion';
 import { floorBelow } from './queries';
 import { alive, emit, random, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
@@ -28,6 +30,31 @@ export function stepCrates(round: State, spots: readonly number[]): void {
     emit(round, { type: 'crate', id: crate.id, action: 'lost', position: { ...crate.position } });
     return false;
   });
+}
+
+/** Hook a crate to pull it in. Anybody on the way can snatch it. */
+export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
+  for (const { player, from, to } of sweeps) {
+    const crate = round.crates.find(({ position }) =>
+      movingCircleContact({ start: from, end: to }, { start: position, end: position }, CRATE.radius + 6) !== undefined);
+    if (!crate || terrainOf(round).bodies.castSegment(from, crate.position)) continue;
+    player.reeling = crate.id;
+    player.hookedTo = undefined;
+    player.hook.phase = 'attached';
+  }
+  for (const player of alive(round)) {
+    if (player.reeling === undefined) continue;
+    const crate = round.crates.find(({ id }) => id === player.reeling);
+    if (!crate) dropHook(round, player);
+    else if (player.hook.phase === 'idle') player.reeling = undefined;
+    else {
+      const pull = scale(normalizeOrZero(sub(player.position, crate.position)), CRATE.reelSpeed);
+      const half = { x: CRATE.radius, y: CRATE.radius };
+      crate.position = terrainOf(round).bodies.moveBox(crate.position, pull, half, DT).position;
+      crate.falling = true;
+      player.hook.position = { ...crate.position };
+    }
+  }
 }
 
 function drop(round: State, spots: readonly number[]): void {

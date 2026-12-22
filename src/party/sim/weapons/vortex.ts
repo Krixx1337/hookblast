@@ -52,6 +52,10 @@ export function stepVortexes(round: State): void {
   round.vortexes = round.vortexes.filter(({ until }) => until > round.tick);
   for (const { id, owner, position } of done) {
     emit(round, { type: 'vortex', id, action: 'pop', position: { ...position } });
+    // Whatever it swallowed goes off with it.
+    const caught = round.shots.filter(shot => shot.kind === 'grenade' && length(sub(shot.position, position)) < VORTEX.reach);
+    round.shots = round.shots.filter(shot => !caught.includes(shot));
     explode(round, position, owner, 'vortex');
+    for (const shot of caught) explode(round, shot.position, owner, 'grenade');
   }
 }

@@ -17,6 +17,8 @@ export interface Body extends Player {
   tumble: number;
   /** The block this player's hook is stuck in. */
   hookedTo?: number;
+  /** The crate this player's hook is pulling in. */
+  reeling?: number;
   grabbedAt: number;
   immuneUntil: number;
   influences: Influence[];

@@ -1,9 +1,11 @@
 import { vec } from '@hookblast/physics';
 import { think } from '../bots/index';
 import { ARENAS as arenas, arenaOf } from './arenas';
-import { stepCrates } from './crates';
+import { bowl } from './combat';
+import { reelCrates, stepCrates } from './crates';
 import { stepDucks } from './ducks';
 import { EVENTS } from './events';
+import { tugBall } from './events/volley';
 import { bouncePlayers } from './hazards/bumpers';
 import { createGeyser, stepGeysers } from './hazards/geysers';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
@@ -81,8 +83,11 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   useWeapons(round, decided);
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
   const sweeps = movePlayers(round, decided);
+  bowl(round, before);
   bouncePlayers(round, before);
   bumpWeights(round);
+  reelCrates(round, sweeps);
+  tugBall(round, sweeps);
   hookRivals(round, sweeps);
   stepGeysers(round);
   stepVortexes(round);

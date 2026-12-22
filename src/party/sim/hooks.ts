@@ -22,6 +22,7 @@ export function letGo(round: State, player: Body): void {
 export function dropHook(round: State, player: Body): void {
   letGo(round, player);
   player.hookedTo = undefined;
+  player.reeling = undefined;
   if (player.hook.phase !== 'idle') player.hook.phase = 'retracting';
 }
 
@@ -35,7 +36,7 @@ function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]
   let best: Body | undefined;
   let first = Infinity;
   for (const rival of rivals) {
-    if (rival === player || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+    if (player.reeling !== undefined || rival === player || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
     const still = { start: rival.position, end: rival.position };
     const contact = movingCircleContact({ start: from, end: to }, still, HOOK_GRAB_RADIUS);
     if (contact !== undefined && contact < first) [best, first] = [rival, contact];
