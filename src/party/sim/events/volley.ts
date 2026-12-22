@@ -6,7 +6,7 @@ import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, VOLLEY } from '../tuning';
-import type { Team } from '../types';
+import { WIDTH, type Team } from '../types';
 import type { GameEvent } from '.';
 
 export const teamOf = (seat: number): Team => seat < 2 ? 0 : 1;
@@ -68,15 +68,15 @@ function playBall(round: State): void {
   const ball = round.ball!;
   const r = ball.radius;
   const { rally } = round;
-  // The centre against walls grown by the ball's radius.
-  const court = new RectCollisionWorld(round.blocks.map(({ x, y, width, height }) => ({
+  // The centre against walls grown by the ball's radius. Like bodies, it passes anchors.
+  const court = new RectCollisionWorld(round.blocks.filter(({ kind }) => kind !== 'anchor').map(({ x, y, width, height }) => ({
     x: x - r, y: y - r, width: width + r * 2, height: height + r * 2,
   })));
   // Players and floor share one timeline: running in after the ball has landed saves nothing.
   const gravity = VOLLEY.gravity * DT;
   const speed = length(ball.velocity);
   // Smashes start fast and lose the excess, so there is a chance to answer.
-  ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, 900))));
+  ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, 1050))));
   const move = scale(add(ball.velocity, vec(0, gravity / 2)), DT);
   const path = { start: ball.position, end: add(ball.position, move) };
   const wall = court.castSegment(path.start, path.end);
@@ -125,15 +125,15 @@ function bump(round: State, player: Body, fraction: number): void {
   }
   // Coming down on top of the ball spikes it.
   if (normal.y > 0.35) {
-    ball.velocity = vec(forward(team) * 760 + player.velocity.x * 0.4, 330);
+    ball.velocity = vec(forward(team) * 950 + player.velocity.x * 0.4, 420);
     return touch(round, player.seat, true);
   }
   // Long rallies speed up until somebody misses.
   const heat = 1 + clamp((round.rally.touches - 5) * 0.03, 0, 0.35);
   ball.velocity = vec(
     // Where you stand and run decides whether it is a pass or a return.
-    (forward(team) * 230 + normal.x * 260 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
-    clamp(-685 + player.velocity.y * 0.35, -845, -510),
+    (forward(team) * 300 + normal.x * 320 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
+    clamp(-900 + player.velocity.y * 0.35, -1080, -700),
   );
   touch(round, player.seat, false);
 }
@@ -150,11 +150,11 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
   if (!ball || round.over || round.tick < ball.servedAt) return;
   for (const { player, from, to } of sweeps) {
-    if ((ball.position.x - 640) * forward(teamOf(player.seat)) > 0) continue;
+    if ((ball.position.x - WIDTH / 2) * forward(teamOf(player.seat)) > 0) continue;
     const still = { start: ball.position, end: ball.position };
     if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
-    const pull = scale(normalizeOrZero(sub(player.position, ball.position)), 420);
-    ball.velocity = vec(pull.x, Math.min(pull.y, 0) - 430);
+    const pull = scale(normalizeOrZero(sub(player.position, ball.position)), 480);
+    ball.velocity = vec(pull.x, Math.min(pull.y, 0) - 560);
     player.hookedTo = undefined;
     player.hook.phase = 'retracting';
     touch(round, player.seat, false);
@@ -181,7 +181,7 @@ function land(round: State): void {
   // It bounces on after the last point.
   ball!.position.y -= 0.01;
   ball!.velocity.y *= -0.7;
-  const loser: Team = position.x < 640 ? 0 : 1;
+  const loser: Team = position.x < WIDTH / 2 ? 0 : 1;
   const team: Team = loser ? 0 : 1;
   const { last } = round.rally;
   round.score[team] += 1;

@@ -6,6 +6,7 @@ import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { aimAt, createRound, step } from '.';
 import { GRENADE, HITS } from './tuning';
 import type { State } from './state';
+import { WIDTH } from './types';
 import { equip } from './weapons';
 
 const right = { ...shoot, aim: vec(1, -0.05) };
@@ -56,20 +57,21 @@ describe('wobble', () => {
 
 /** Hits from a rival at the given distance until the victim, who recovers as best they can, is out. */
 function hitsToKnockOut(start: number, distance: number): number {
-  const round = room([vec(start - distance, 496), vec(start, 496), vec(200, 100)], [
-    block('solid', 136, 510, 1008), anchor(70, 330), anchor(370, 150), anchor(640, 120), anchor(910, 150), anchor(1210, 330),
-    block('solid', 150, 114, 100),
+  const anchors = [vec(150, 560), vec(660, 380), vec(960, 200), vec(1260, 380), vec(1770, 560)];
+  const round = room([vec(start - distance, 786), vec(start, 786), vec(200, 100)], [
+    block('solid', 408, 800, 1104), block('solid', 96, 900, 144), block('solid', 1680, 900, 144), ...anchors.map(({ x, y }) => anchor(x, y)), block('solid', 150, 114, 100),
   ]);
+  round.water = 1010;
   const [shooter, victim] = round.players;
   let hits = 0;
   while (!victim.out && hits < 30) {
-    shooter.position = vec(victim.position.x - distance, 496);
+    shooter.position = vec(victim.position.x - distance, 786);
     shooter.velocity = vec();
     const { x, y } = victim.position;
     const ready = victim.grounded && Math.abs(x - start) < 60;
-    if (ready) shooter.position = vec(x - distance, 496);
-    const lost = x < 136 || x > 1144;
-    const hold = [vec(70, 330), vec(370, 150), vec(640, 120), vec(910, 150), vec(1210, 330)]
+    if (ready) shooter.position = vec(x - distance, 786);
+    const lost = x < 408 || x > 1512;
+    const hold = [...anchors]
       .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     const recover = {
       ...idle, move: Math.sign(start - x), jump: lost && victim.velocity.y > 100 && !victim.previousJump,
@@ -82,7 +84,7 @@ function hitsToKnockOut(start: number, distance: number): number {
 }
 
 describe('knockouts', () => {
-  it.each([[640, 200], [800, 150], [900, 250]])('take 3 to 8 clean hits from x=%i at %i px', (start, distance) => {
+  it.each([[960, 200], [1150, 150], [1080, 250]])('take 3 to 8 clean hits from x=%i at %i px', (start, distance) => {
     const hits = hitsToKnockOut(start, distance);
     expect(hits).toBeGreaterThanOrEqual(3);
     expect(hits).toBeLessThanOrEqual(8);
@@ -220,7 +222,7 @@ describe('floor', () => {
 
 describe('after the round is decided', () => {
   it('plays on without changing the result, even if the winner lands in the water', () => {
-    for (const x of [500, 1270]) {
+    for (const x of [500, WIDTH - 10]) {
       const round = room([vec(300, 660), vec(x, 400)], []);
       round.players[1].velocity.x = 300;
       round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(700, 200), velocity: vec(0, 0), age: 0 });
@@ -234,7 +236,7 @@ describe('after the round is decided', () => {
       expect(round.players.map(({ out }) => out)).toEqual(places);
       expect(winners).toEqual([1]);
       const { position } = round.players[1];
-      expect(position.x).toBeLessThanOrEqual(1266);
+      expect(position.x).toBeLessThanOrEqual(WIDTH - 14);
       expect(position.y).toBeLessThanOrEqual(Math.max(0, round.water! - 14) + 1e-6);
     }
   });

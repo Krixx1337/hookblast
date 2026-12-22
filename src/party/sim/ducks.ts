@@ -3,7 +3,7 @@ import { blastFalloff, influence } from './combat';
 import { stagger } from './motion';
 import { addShot, alive, emit, type State } from './state';
 import { BALLOON, DT } from './tuning';
-import type { Input, Shot } from './types';
+import { WIDTH, type Input, type Shot } from './types';
 
 const DUCK = { speed: 330, acceleration: 900 };
 
@@ -14,7 +14,7 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     const { move, fire } = inputs[player.seat];
     const change = clamp(move, -1, 1) * DUCK.speed - player.velocity.x;
     player.velocity = { x: player.velocity.x + clamp(change, -DUCK.acceleration * DT, DUCK.acceleration * DT), y: 0 };
-    const x = clamp(player.position.x + player.velocity.x * DT, 40, 1240);
+    const x = clamp(player.position.x + player.velocity.x * DT, 40, WIDTH - 40);
     if (x !== player.position.x + player.velocity.x * DT) player.velocity.x = 0;
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };

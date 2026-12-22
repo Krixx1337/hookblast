@@ -1,5 +1,5 @@
 import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
-import type { Driver, Player, Round, RoundEvent, Seat, Shot, WeaponId } from './types';
+import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from './types';
 
 /** Something a rival did that could end up knocking this player out. */
 export interface Influence {
@@ -58,7 +58,7 @@ export interface State extends Round {
 
 export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
   return {
-    ...createCharacterState(position), seat, driver, aim: vec(position.x < 640 ? 1 : -1, 0),
+    ...createCharacterState(position), seat, driver, aim: vec(position.x < WIDTH / 2 ? 1 : -1, 0),
     wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
     coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, influences: [], footing: 0, danger: false,
   };

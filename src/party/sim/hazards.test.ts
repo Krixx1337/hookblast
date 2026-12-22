@@ -148,7 +148,7 @@ describe('crate weapons', () => {
 
   it('come from crates that float down and sink when missed', () => {
     const round = createRound(setup('dry', 'raft', 3)) as State;
-    round.players.forEach(player => { player.position.x = 160 + player.seat * 30; });
+    round.players.forEach(player => { player.position = vec(420 + player.seat * 30, 786); });
     const events = run(round, 700);
     const id = only(events, 'crate')[0].id;
     expect(only(events, 'crate').filter(crate => crate.id === id).map(({ action }) => action)).toEqual(['drop', 'land']);

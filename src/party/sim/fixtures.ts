@@ -2,13 +2,13 @@ import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
 import { createRound, step } from '.';
 import { block, type Place } from './arenas/arena';
 import type { State } from './state';
-import type { ArenaId, EventId, Input, RoundEvent, RoundSetup } from './types';
+import { WIDTH, type ArenaId, type EventId, type Input, type RoundEvent, type RoundSetup } from './types';
 
 /** Helpers for tests. */
 
 export const idle: Input = { move: 0, aim: vec(1, 0), jump: false, hook: false, fire: false };
 export const shoot: Input = { ...idle, fire: true };
-export const FLOOR = block('solid', 0, 620, 1280, 50);
+export const FLOOR = block('solid', 0, 620, WIDTH, 50);
 
 export function setup(event: EventId, arena: ArenaId, seed = 1, seats = 4): RoundSetup {
   return { event, arena, seed, difficulty: 'normal', drivers: Array.from({ length: seats }, () => ({ kind: 'human' })) };
@@ -20,6 +20,7 @@ export function room(positions: readonly Vec2[], places: readonly Place[] = [FLO
   const round = createRound(setup(event, arena[event], 1, positions.length)) as State;
   round.tick = round.startsAt;
   round.nextCrate = Infinity;
+  if (round.water !== undefined) round.water = 672;
   round.nextId = 1;
   round.pendulums = [];
   round.geysers = [];

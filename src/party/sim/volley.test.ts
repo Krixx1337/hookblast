@@ -4,6 +4,12 @@ import { createRound, step } from '.';
 import { idle, only, run, setup, shoot } from './fixtures';
 import type { State } from './state';
 import { VOLLEY } from './tuning';
+import { WIDTH } from './types';
+
+const MIDDLE = WIDTH / 2;
+/** Where the ball's middle is when it touches the floor, and a player's when standing. */
+const LANDED = 950 - VOLLEY.radius;
+const STANDING = 936;
 
 function rally(seed = 1): State {
   const round = createRound(setup('volley', 'court', seed)) as State;
@@ -14,19 +20,19 @@ function rally(seed = 1): State {
 
 function drop(round: State, x: number) {
   round.ball!.servedAt = 0;
-  round.ball!.position = vec(x, 595);
+  round.ball!.position = vec(x, LANDED - 1);
   round.ball!.velocity = vec(0, 200);
   step(round, []);
   return round.events;
 }
 
 describe('Sky Volley', () => {
-  it.each([[443, true], [436, false]])('orders a running save at x=%i against the floor within one tick', (x, scores) => {
+  it.each([[449, true], [445, false]])('orders a running save at x=%i against the floor within one tick', (x, scores) => {
     const round = rally();
     run(round, 1);
-    round.ball!.position = vec(400, 595);
+    round.ball!.position = vec(400, LANDED - 1);
     round.ball!.velocity = vec(0, 600);
-    round.players[0].position = vec(x, 606);
+    round.players[0].position = vec(x, STANDING);
     round.players[0].velocity.x = -500;
     const events = run(round, 1, [{ ...idle, move: -1 }]);
     expect(only(events, 'point')).toHaveLength(Number(scores));
@@ -42,10 +48,10 @@ describe('Sky Volley', () => {
     expect(round.ball!.position).toEqual(held);
     run(round, 2);
     expect(round.ball!.position).not.toEqual(held);
-    drop(round, 1000);
+    drop(round, 1500);
     expect(round.ball!.velocity.x).toBeGreaterThan(0);
-    drop(round, 1000);
-    drop(round, 1000);
+    drop(round, 1500);
+    drop(round, 1500);
     expect(round).toMatchObject({ over: true, score: [3, 1], winners: [0, 1] });
   });
 
@@ -60,14 +66,14 @@ describe('Sky Volley', () => {
     behind.clock = 0;
     drop(behind, 100);
     expect(behind.over).toBe(false);
-    drop(behind, 1000);
+    drop(behind, 1500);
     expect(behind).toMatchObject({ over: true, winners: [0, 1] });
   });
 
   it('lets the ball bounce on after the last point, without scoring again', () => {
     const round = rally();
     round.score = [2, 0];
-    round.ball!.position = vec(1000, 400);
+    round.ball!.position = vec(1500, 700);
     round.ball!.velocity = vec(0, 500);
     while (!round.over) step(round, []);
     const events = run(round, 300, [shoot]);
@@ -80,7 +86,7 @@ describe('Sky Volley', () => {
     const round = rally();
     round.clock = 0;
     for (let tick = 0; tick < VOLLEY.overtime * 60; tick++) {
-      round.ball!.position = vec(640 + tick % 300, 200);
+      round.ball!.position = vec(MIDDLE + tick % 300, 200);
       round.ball!.velocity = vec();
       step(round, []);
     }
@@ -89,54 +95,54 @@ describe('Sky Volley', () => {
 
   it('serves again when the ball gets stuck on the net', () => {
     const round = rally();
-    round.ball!.position = vec(640, 425.99);
+    round.ball!.position = vec(MIDDLE, 690 - VOLLEY.radius - 0.01);
     round.ball!.velocity = vec();
     round.rally.stillAt = { ...round.ball!.position };
     run(round, 119);
-    expect(round.ball!.position.y).toBeGreaterThan(420);
+    expect(round.ball!.position.y).toBeGreaterThan(640);
     expect(only(run(round, 1), 'serve')).toHaveLength(1);
     expect(round.score).toEqual([0, 0]);
   });
 
   it('smashes the ball far faster than a bump, and credits the shooter', () => {
     const round = rally();
-    round.players[0].position = vec(300, 606);
-    round.ball!.position = vec(380, 480);
+    round.players[0].position = vec(560, STANDING);
+    round.ball!.position = vec(650, 800);
     round.ball!.velocity = vec(-200, 300);
     const events = run(round, 8, [{ ...shoot, aim: vec(0.6, -1) }]);
     const [touch] = only(events, 'touch');
     expect(touch).toMatchObject({ seat: 0, smash: true });
-    expect(touch.power).toBeGreaterThan(1000);
+    expect(touch.power).toBeGreaterThan(1200);
     expect(round.ball!.velocity.x).toBeGreaterThan(300);
     for (let i = 0; i < 400 && !round.score[0]; i++) step(round, []);
     expect(round.score).toEqual([1, 0]);
   });
 
   it('lets a hook yank the ball back into play, on your own half only', () => {
-    for (const x of [450, 760]) {
+    for (const x of [770, 1080]) {
       const round = rally();
-      round.players[0].position = vec(300, 500);
-      round.ball!.position = vec(x, 500);
+      round.players[0].position = vec(620, 700);
+      round.ball!.position = vec(x, 700);
       round.ball!.velocity = vec(0, 300);
       const events = run(round, 9, [{ ...idle, hook: true, aim: vec(1, 0.1) }]);
-      expect(only(events, 'touch')).toHaveLength(x < 640 ? 1 : 0);
-      if (x < 640) expect(round.ball!.velocity).toMatchObject({ x: expect.closeTo(-420, -2) });
-      expect(round.ball!.velocity.y < 0).toBe(x < 640);
+      expect(only(events, 'touch')).toHaveLength(x < MIDDLE ? 1 : 0);
+      if (x < MIDDLE) expect(round.ball!.velocity).toMatchObject({ x: expect.closeTo(-480, -2) });
+      expect(round.ball!.velocity.y < 0).toBe(x < MIDDLE);
     }
   });
 
   it('spikes the ball for a player landing on top, and a smash stings who receives it', () => {
     const round = rally();
-    round.players[0].position = vec(500, 330);
+    round.players[0].position = vec(500, 600);
     round.players[0].velocity = vec(0, 300);
-    round.ball!.position = vec(505, 375);
+    round.ball!.position = vec(505, 655);
     round.ball!.velocity = vec(0, 0);
     expect(only(run(round, 2), 'touch')).toMatchObject([{ seat: 0, smash: true }]);
     expect(round.ball!.velocity.x).toBeGreaterThan(600);
 
-    round.ball!.position = vec(800, 590);
+    round.ball!.position = vec(1400, LANDED - 5);
     round.ball!.velocity = vec(1200, 0);
-    round.players[2].position = vec(860, 606);
+    round.players[2].position = vec(1460, STANDING);
     run(round, 3);
     expect(round.players[2].velocity.x).toBeGreaterThan(200);
     expect(round.ball!.velocity.y).toBeLessThan(0);
@@ -144,24 +150,24 @@ describe('Sky Volley', () => {
 
   it('stops shots at the net and never pushes other players', () => {
     const round = rally();
-    round.ball!.position = vec(1100, 200);
+    round.ball!.position = vec(1700, 200);
     round.ball!.velocity = vec();
-    round.players[2].position = vec(670, 300);
-    round.players[0].position = vec(560, 300);
+    round.players[2].position = vec(990, 800);
+    round.players[0].position = vec(880, 800);
     const before = structuredClone(round.players[2].velocity);
     const events = run(round, 8, [shoot]);
-    expect(only(events, 'blast')[0].position.x).toBeLessThan(660);
+    expect(only(events, 'blast')[0].position.x).toBeLessThan(980);
     expect(only(events, 'hit').filter(({ seat }) => seat !== 0)).toHaveLength(0);
     expect(round.players[2].velocity.x).toBe(before.x);
   });
 
   it('keeps everybody on their half, in the air too', () => {
     const round = rally();
-    round.players[0].position = vec(600, 300);
+    round.players[0].position = vec(920, 800);
     round.players[0].velocity = vec(900, -300);
     for (let i = 0; i < 40; i++) {
       run(round, 1, [{ ...idle, move: 1 }]);
-      expect(round.players[0].position.x).toBeLessThanOrEqual(616);
+      expect(round.players[0].position.x).toBeLessThanOrEqual(934);
     }
   });
 });

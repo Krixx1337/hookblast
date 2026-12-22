@@ -5,7 +5,7 @@ import { bounceSpeed } from './hazards/bumpers';
 import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
 import { BALLOON, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
-import type { Shot } from './types';
+import { WIDTH, type Shot } from './types';
 import { openVortex } from './weapons/vortex';
 
 export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON };
@@ -38,7 +38,7 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
     return true;
   }
   // Volley: nobody reaches over the net.
-  if (round.ball && (shot.position.x - 640) * (shot.owner < 2 ? 1 : -1) > 0) return true;
+  if (round.ball && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return true;
   return expired;
 }
 

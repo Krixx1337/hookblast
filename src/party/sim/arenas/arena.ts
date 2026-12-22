@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { State } from '../state';
-import type { ArenaId, Block, EventId } from '../types';
+import { WIDTH, type ArenaId, type Block, type EventId } from '../types';
 
 /** A block before it gets its id. */
 export type Place = Omit<Block, 'id' | 'broken'>;
@@ -44,10 +44,12 @@ export const anchor = (x: number, y: number): Place => block('anchor', x - 15, y
 /** The same layout seen in a mirror. */
 export function mirror(layout: Layout): Layout {
   return {
-    blocks: layout.blocks.map(place => ({ ...place, x: 1280 - place.x - place.width })),
-    spawns: layout.spawns.map(({ x, y }) => ({ x: 1280 - x, y })),
-    crates: layout.crates?.map(x => 1280 - x),
-    geysers: layout.geysers?.map(geyser => ({ ...geyser, x: 1280 - geyser.x })),
-    weights: layout.weights?.map(weight => ({ ...weight, pivot: { x: 1280 - weight.pivot.x, y: weight.pivot.y }, angle: -weight.angle })),
+    blocks: layout.blocks.map(place => ({
+      ...place, x: WIDTH - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
+    })),
+    spawns: layout.spawns.map(({ x, y }) => ({ x: WIDTH - x, y })),
+    crates: layout.crates?.map(x => WIDTH - x),
+    geysers: layout.geysers?.map(geyser => ({ ...geyser, x: WIDTH - geyser.x })),
+    weights: layout.weights?.map(weight => ({ ...weight, pivot: { x: WIDTH - weight.pivot.x, y: weight.pivot.y }, angle: -weight.angle })),
   };
 }

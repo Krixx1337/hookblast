@@ -6,6 +6,7 @@ import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, SIDE_MARGIN, TICK_RATE } from '../tuning';
+import { WIDTH } from '../types';
 import type { GameEvent } from '.';
 
 const TIDE_WARNING = 3 * TICK_RATE;
@@ -23,7 +24,7 @@ export const dry: GameEvent = {
     const credits = fallen.map(player => creditFor(round, player));
     fallen.forEach((player, i) => {
       const { x, y } = player.position;
-      const position = { x: clamp(x, 0, 1280), y: Math.min(y, round.water!) };
+      const position = { x: clamp(x, 0, WIDTH), y: Math.min(y, round.water!) };
       emit(round, {
         type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'), position,
       });
@@ -57,7 +58,7 @@ function rise(round: State): void {
 /** The winner has won: the water and the sides hold them from here on. */
 function float(round: State, winner: Body): void {
   const { position, velocity } = winner;
-  const x = clamp(position.x, BODY_RADIUS, 1280 - BODY_RADIUS);
+  const x = clamp(position.x, BODY_RADIUS, WIDTH - BODY_RADIUS);
   if (x !== position.x) velocity.x = 0;
   position.x = x;
   const surface = Math.max(0, round.water! - BODY_RADIUS);
@@ -69,7 +70,7 @@ function float(round: State, winner: Body): void {
 }
 
 export function isOut(round: State, { position: { x, y } }: Body): boolean {
-  return x < -SIDE_MARGIN || x > 1280 + SIDE_MARGIN || y + BODY_RADIUS > (round.water ?? Infinity);
+  return x < -SIDE_MARGIN || x > WIDTH + SIDE_MARGIN || y + BODY_RADIUS > (round.water ?? Infinity);
 }
 
 /** Rising water took them, rather than a fall: they were barely dropping. */
@@ -80,7 +81,7 @@ function tideTook(round: State, player: Body): boolean {
 function eliminate(round: State, player: Body, place: number): void {
   detach(round, player);
   player.out = { tick: round.tick, place };
-  player.position = { x: clamp(player.position.x, 40, 1240), y: round.water! };
+  player.position = { x: clamp(player.position.x, 40, WIDTH - 40), y: round.water! };
   player.velocity = { x: 0, y: 0 };
   player.grounded = false;
   player.tumble = 0;

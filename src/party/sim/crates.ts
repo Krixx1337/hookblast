@@ -5,7 +5,7 @@ import { floorBelow } from './queries';
 import { alive, emit, random, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
 import { CRATE, DT, SIDE_MARGIN } from './tuning';
-import type { Crate } from './types';
+import { WIDTH, type Crate } from './types';
 import { equip } from './weapons';
 
 const KINDS: Crate['weapon'][] = ['scatter', 'vortex'];
@@ -26,7 +26,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       return false;
     }
     const { x, y } = crate.position;
-    if (y <= (round.water ?? Infinity) && x > -SIDE_MARGIN && x < 1280 + SIDE_MARGIN) return true;
+    if (y <= (round.water ?? Infinity) && x > -SIDE_MARGIN && x < WIDTH + SIDE_MARGIN) return true;
     emit(round, { type: 'crate', id: crate.id, action: 'lost', position: { ...crate.position } });
     return false;
   });

@@ -54,11 +54,11 @@ export const DEFLECT_SPEED = 1000;
 export const HOOK_GRAB_RADIUS = 30;
 
 export const VOLLEY = {
-  seconds: 60, overtime: 15, points: 3, radius: 24, gravity: 800, fastest: 1500, sting: 950, smash: 1250, pause: 55,
-  serve: { x: 640, y: 215 },
+  seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 800, fastest: 1750, sting: 1100, smash: 1500, pause: 55,
+  serve: { x: 960, y: 330 },
 };
 
-export const CRATE = { fallSpeed: 130, reelSpeed: 900, radius: 20, reach: 36 };
+export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 
 /** Players past this margin at the sides are out. */
 export const SIDE_MARGIN = 30;

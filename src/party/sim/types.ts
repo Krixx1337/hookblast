@@ -2,11 +2,11 @@ import type { CharacterState, Rect, Vec2 } from '@hookblast/physics';
 
 /**
  * What the simulation, bots, renderer, shell and sound share. Positions are world pixels in a fixed
- * 1280 × 720 arena, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
+ * 1920 × 1080 arena, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
  */
 
-export const WIDTH = 1280;
-export const HEIGHT = 720;
+export const WIDTH = 1920;
+export const HEIGHT = 1080;
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'playground';
