@@ -1,0 +1,191 @@
+import type { CharacterState, Rect, Vec2 } from '@hookblast/physics';
+
+/**
+ * What the simulation, bots, renderer, shell and sound share. Positions are world pixels in a fixed
+ * 1280 × 720 arena, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
+ */
+
+export const WIDTH = 1280;
+export const HEIGHT = 720;
+export const SEATS = 4;
+
+export type EventId = 'dry' | 'volley' | 'playground';
+export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'court' | 'playground';
+export type WeaponId = 'grenade' | 'scatter' | 'vortex';
+export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
+export type Difficulty = 'easy' | 'normal' | 'hard';
+/** An index into Round.players, 0–3. */
+export type Seat = number;
+
+export interface Input {
+  /** −1 to 1. */
+  move: number;
+  aim: Vec2;
+  jump: boolean;
+  fire: boolean;
+  hook: boolean;
+}
+
+/** Who sits where. Humans send inputs; bots think for themselves. */
+export type Driver = { kind: 'human' } | { kind: 'bot'; bot: BotId };
+
+export interface RoundSetup {
+  event: EventId;
+  arena: ArenaId;
+  seed: number;
+  /** One per seat. The playground may have fewer. */
+  drivers: readonly Driver[];
+  difficulty: Difficulty;
+  /** Match points per seat, so bots know who is winning. */
+  standings?: readonly number[];
+}
+
+export interface Player extends CharacterState {
+  seat: Seat;
+  driver: Driver;
+  aim: Vec2;
+  /** 0 when fresh, 1 when any hit sends you flying. May pass 1. */
+  wobble: number;
+  weapon: WeaponId;
+  /** Shots left in a crate weapon. Infinity for the grenade. */
+  ammo: number;
+  cooldown: number;
+  /** The cooldown the last shot started from. */
+  reload: number;
+  /** Who this player's hook holds, and who holds this player. */
+  holding?: Seat;
+  heldBy?: Seat;
+  /** Tick of the last enemy hit taken. */
+  hitAt: number;
+  /** Set once out of the round. The player then rides a duck at `position`, on the waterline. */
+  out?: { tick: number; place: number };
+}
+
+/** `anchor` and `weight` can be hooked. Nobody can stand on an anchor for long: it is small or out of the way. */
+export type BlockKind = 'solid' | 'brittle' | 'anchor' | 'bumper' | 'raft' | 'weight' | 'net';
+
+export interface Block extends Rect {
+  /** Stable for the whole round. */
+  id: number;
+  kind: BlockKind;
+  /** Brittle blocks disappear for collision once broken. They stay in the list. */
+  broken: boolean;
+  /** Movement this second, for blocks that move. */
+  velocity?: Vec2;
+  /** Where a weight hangs from. */
+  pivot?: Vec2;
+}
+
+export interface Shot {
+  id: number;
+  kind: 'grenade' | 'vortex' | 'balloon';
+  owner: Seat;
+  position: Vec2;
+  velocity: Vec2;
+  age: number;
+}
+
+/** An open vortex: pulls until `until`, then pops. */
+export interface Vortex {
+  id: number;
+  owner: Seat;
+  position: Vec2;
+  radius: number;
+  openedAt: number;
+  until: number;
+}
+
+export interface Crate {
+  id: number;
+  weapon: Exclude<WeaponId, 'grenade'>;
+  position: Vec2;
+  /** Hanging from its parachute, or resting. */
+  falling: boolean;
+}
+
+export interface Geyser {
+  id: number;
+  x: number;
+  /** Where the jet starts, and how high it reaches when erupting. */
+  y: number;
+  width: number;
+  height: number;
+  phase: 'idle' | 'warning' | 'erupting';
+  /** 0 to 1 through the current phase. */
+  progress: number;
+}
+
+export interface Ball {
+  position: Vec2;
+  velocity: Vec2;
+  radius: number;
+  /** Radians, for looks only. */
+  spin: number;
+  /** Frozen until this tick, before a serve. */
+  servedAt: number;
+}
+
+/** Things that happened during the last step. The renderer, sound, rumble and HUD react to these. */
+export type RoundEvent =
+  | { type: 'jump'; seat: Seat; air: boolean }
+  | { type: 'land'; seat: Seat; speed: number }
+  | { type: 'fire'; seat: Seat; weapon: WeaponId; position: Vec2; aim: Vec2 }
+  | { type: 'hook'; seat: Seat; action: 'launch' | 'attach' | 'release' | 'miss'; position: Vec2 }
+  | { type: 'grab'; seat: Seat; victim: Seat }
+  /** A held player was let go or slipped out. `speed` is how fast they left. */
+  | { type: 'fling'; seat: Seat; victim: Seat; speed: number }
+  | { type: 'blast'; position: Vec2; radius: number; weapon: WeaponId | 'balloon'; owner: Seat }
+  /** `by` equals `seat` when blasting yourself. `power` is the speed added. */
+  | { type: 'hit'; seat: Seat; by: Seat; power: number; wobble: number; weapon: WeaponId | 'balloon' }
+  | { type: 'break'; blocks: readonly number[]; position: Vec2 }
+  | { type: 'bounce'; block: number; position: Vec2; strength: number }
+  | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
+  | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }
+  | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
+  | { type: 'pickup'; seat: Seat; weapon: WeaponId }
+  /** Out of the round. `by` is who gets the credit; `how` is for the callout. */
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide'; position: Vec2 }
+  /** Fell towards the water after a hit and got back to safety. */
+  | { type: 'save'; seat: Seat }
+  | { type: 'tide'; phase: 'warning' | 'rising' }
+  | { type: 'touch'; seat: Seat; position: Vec2; power: number; smash: boolean }
+  | { type: 'ball-bounce'; position: Vec2; power: number }
+  | { type: 'serve'; team: Team }
+  | { type: 'point'; team: Team; seat?: Seat; position: Vec2 }
+  | { type: 'over' };
+
+/** Seats 0 and 1 play left, 2 and 3 right. */
+export type Team = 0 | 1;
+
+export interface Round {
+  readonly setup: RoundSetup;
+  tick: number;
+  /** Nobody can act until this tick: time for the 3-2-1. */
+  startsAt: number;
+  players: Player[];
+  blocks: Block[];
+  shots: Shot[];
+  vortexes: Vortex[];
+  crates: Crate[];
+  geysers: Geyser[];
+  /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */
+  water?: number;
+  ball?: Ball;
+  /** Volley points. */
+  score: [number, number];
+  /** Volley ticks left; 0 means last rally. */
+  clock?: number;
+  /** Everything from the last step. Replaced every step. */
+  events: RoundEvent[];
+  over: boolean;
+  /** Seats that win the round. Several on a tie or a volley win; empty in a drawn volley. */
+  winners: Seat[];
+}
+
+/**
+ * The simulation's whole surface:
+ *   createRound(setup: RoundSetup): Round
+ *   step(round: Round, inputs: readonly (Input | undefined)[]): void   // by seat; ignored for bots
+ * Bots plug in through:
+ *   think(round: Round, seat: Seat): Input                             // in ../bots
+ */
