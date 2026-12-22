@@ -1,5 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js';
-import { TUNING, type Body, type RoomDefinition, type RoomEvent, type RoomWorld, type Vec2 } from '@hookblast/momentum';
+import { TUNING, WEAPONS, type Body, type RoomDefinition, type RoomEvent, type RoomWorld, type Vec2 } from '@hookblast/momentum';
 import {
   addCameraShakeTrauma, createCameraShake, sampleCameraShake, updateCameraShake, type CameraShake,
 } from '../game/viewMath';
@@ -13,9 +13,12 @@ import { lookOf } from './look';
 import { sampleTrack, type MotionTracker } from './interpolation';
 import { CREAM, CYAN, INK, RED, SKY, WHITE, YELLOW } from './palette';
 import { PlayerView } from './playerView';
+import { weaponLook } from './weapons';
 
 const CHARGE_DISTANCE = (TUNING.bruiser.chargeSpeed * TUNING.bruiser.chargeTicks) / 60;
 const PAD_CROSSHAIR_DISTANCE = 170;
+/** Faster weapons are ready again before a cue could be read. */
+const READABLE_RELOAD = 0.2;
 const STILL: Readonly<Vec2> = { x: 0, y: 0 };
 
 export class RoomRenderer {
@@ -40,11 +43,11 @@ export class RoomRenderer {
     squashPlayer: (amount) => this.player.kick(amount),
     pulseBody: (id, amount) => this.bodies.pulse(id, amount),
     restartBody: (id) => this.bodies.restart(id),
-    popCharges: (emphasis) => { this.chargePop = emphasis; },
+    recoil: (kick) => this.player.recoil(kick),
+    showWeapon: () => this.player.showWeapon(),
   });
   private shake: CameraShake = createCameraShake();
   private hurt = 0;
-  private chargePop = 0;
   private time = 0;
   private reducedMotion = false;
   private readonly playerPosition: Vec2 = { x: 0, y: 0 };
@@ -86,7 +89,6 @@ export class RoomRenderer {
     this.effects.clear();
     this.shake = createCameraShake();
     this.hurt = 0;
-    this.chargePop = 0;
   }
 
   handle(event: RoomEvent, context: CueContext, world: RoomWorld): void {
@@ -99,7 +101,6 @@ export class RoomRenderer {
     this.followPixelRatio();
     this.time += dt;
     this.hurt = Math.max(0, this.hurt - dt * 3);
-    this.chargePop -= this.chargePop * (1 - Math.exp(-9 * dt));
     this.shake = updateCameraShake(this.shake, dt, !this.reducedMotion);
     const position = sampleTrack(tracker.player, alpha, this.playerPosition);
     sampleTrack(tracker.hook, alpha, this.hookPosition);
@@ -125,13 +126,14 @@ export class RoomRenderer {
     if (player.alive) {
       this.drawAim(world, tracker, source, alpha);
       this.drawRope(world);
-      this.drawCharges(world);
     }
     this.bodies.update(world.bodies, tracker, alpha, dt, this.time);
+    this.drawVortices(world);
     this.drawShells(world, tracker, alpha);
     this.effects.update(dt);
+    this.effects.drawShots(this.over, position);
     this.effects.draw(this.over);
-    if (player.alive) this.drawCrosshair(source, shake);
+    if (player.alive) this.drawCrosshair(world, source, shake);
     if (this.hurt > 0 && !this.reducedMotion) {
       this.ui.rect(0, 0, width, height).stroke({ width: 26, color: RED, alpha: this.hurt * 0.7, alignment: 1 });
     }
@@ -250,30 +252,25 @@ export class RoomRenderer {
     this.over.circle(to.x, to.y, hook.phase === 'attached' ? 8 : 6).fill(CREAM).stroke({ width: 3, color: INK });
   }
 
-  /** Yellow pips over the player's head; the next one fills up as it recharges. */
-  private drawCharges(world: RoomWorld): void {
-    const { charges, refillProgress, grounded, velocity } = world.player;
-    const refilling = grounded && Math.abs(velocity.x) <= TUNING.blast.refillMaxSpeed;
-    const { x, y } = this.playerPosition;
-    for (let index = 0; index < TUNING.blast.charges; index += 1) {
-      const cx = x + (index - (TUNING.blast.charges - 1) / 2) * 17;
-      const cy = y - 34;
-      const radius = 5.5 * (1 + Math.max(0, this.chargePop) * 0.7);
-      if (index < charges) {
-        this.over.circle(cx, cy, radius).fill(YELLOW).stroke({ width: 2, color: INK });
-        continue;
+  /** Swirls inwards to its true reach. The bright inner arc fills up until it pops. */
+  private drawVortices(world: RoomWorld): void {
+    for (const { position: { x, y }, radius, progress } of world.vortices) {
+      this.under.circle(x, y, radius).fill({ color: YELLOW, alpha: 0.1 }).stroke({ width: 4, color: YELLOW, alpha: 0.9 });
+      for (let arm = 0; arm < 5; arm += 1) {
+        for (let step = 0; step < 16; step += 1) {
+          const angle = arm * (Math.PI * 0.4) + step * 0.17 - this.time * 7;
+          const distance = radius * (0.95 - step * 0.052);
+          if (step === 0) this.under.moveTo(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance);
+          else this.under.lineTo(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance);
+        }
+        this.under.stroke({ width: 5, color: YELLOW, alpha: 0.45, cap: 'round', join: 'round' });
       }
-      const empty = this.chargePop < -0.1;
-      this.over.circle(cx, cy, 5.5).fill({ color: INK, alpha: 0.7 }).stroke({ width: 2, color: empty ? RED : INK });
-      if (index !== charges) continue;
-      if (refillProgress > 0) {
-        this.over.moveTo(cx, cy).arc(cx, cy, 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, refillProgress))
-          .closePath().fill({ color: YELLOW, alpha: refilling ? 0.9 : 0.35 });
+      for (const phase of [0, 0.5]) {
+        const inwards = 1 - ((this.time * 2.5 + phase) % 1);
+        this.under.circle(x, y, radius * inwards).stroke({ width: 3, color: YELLOW, alpha: 0.5 * (1 - inwards) });
       }
-      // On the ground but too fast to refill: pause bars say "slow down".
-      if (grounded && !refilling) {
-        this.over.rect(cx - 3.5, cy - 3.5, 2.5, 7).rect(cx + 1, cy - 3.5, 2.5, 7).fill(WHITE);
-      }
+      this.over.circle(x, y, 18).fill(INK);
+      this.over.moveTo(x, y - 18).arc(x, y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress).stroke({ width: 5, color: YELLOW });
     }
   }
 
@@ -282,16 +279,11 @@ export class RoomRenderer {
       const track = tracker.shells.get(shell.id);
       if (!track) continue;
       const { x, y } = sampleTrack(track, alpha, this.scratch);
-      const { velocity } = shell;
-      this.over.moveTo(x - velocity.x * 0.045, y - velocity.y * 0.045).lineTo(x, y)
-        .stroke({ width: 7, color: YELLOW, alpha: 0.45, cap: 'round' });
-      this.over.circle(x, y, 8).fill(YELLOW).stroke({ width: 3, color: INK });
-      this.over.moveTo(x + 5, y - 6).lineTo(x + 10, y - 12).stroke({ width: 3, color: INK });
-      this.over.star(x + 11, y - 13, 5, 6, 2.5, this.time * 20).fill(WHITE);
+      weaponLook(shell.weapon).projectile(this.over, x, y, shell.velocity.x, shell.velocity.y, this.time);
     }
   }
 
-  private drawCrosshair(source: InputSource, shake: Readonly<Vec2>): void {
+  private drawCrosshair(world: RoomWorld, source: InputSource, shake: Readonly<Vec2>): void {
     let { x, y } = source.aim;
     let sway = shake;
     if (source instanceof KeyboardMouseSource) {
@@ -310,6 +302,11 @@ export class RoomRenderer {
     this.ui.circle(x, y, 11).stroke({ width: 6, color: INK, alpha: 0.6 });
     this.ui.circle(x, y, 11).stroke({ width: 2.5, color: WHITE });
     this.ui.circle(x, y, 2.5).fill(WHITE);
+    const { weapon, reload } = world.player;
+    const progress = reload[weapon];
+    if (progress >= 1 || (WEAPONS.find(({ id }) => id === weapon)?.reload ?? 1) < READABLE_RELOAD) return;
+    this.ui.circle(x, y, 18).stroke({ width: 5, color: INK, alpha: 0.6 });
+    this.ui.moveTo(x, y - 18).arc(x, y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress).stroke({ width: 3, color: YELLOW });
   }
 }
 

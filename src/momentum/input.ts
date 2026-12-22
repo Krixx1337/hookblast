@@ -1,4 +1,5 @@
-import { TUNING, type PlayerInput, type Vec2 } from '@hookblast/momentum';
+import { TUNING, type PlayerInput, type Vec2, type WeaponId } from '@hookblast/momentum';
+import { WeaponSelector } from './weaponSelect';
 
 /**
  * One action's presses and releases, in order. Each tick takes at most one
@@ -9,6 +10,13 @@ export class ButtonQueue {
   private readonly holders = new Set<string>();
   private readonly pending: boolean[] = [];
   private level = false;
+  private taken = 0;
+
+  /** Changes delivered so far. */
+  get delivered(): number { return this.taken; }
+
+  /** Changes delivered or still waiting. */
+  get recorded(): number { return this.taken + this.pending.length; }
 
   get held(): boolean { return this.holders.size > 0; }
 
@@ -19,7 +27,7 @@ export class ButtonQueue {
     if (this.pending.at(-1) ?? this.level) this.pending.push(false);
     this.pending.push(true);
     // Drop whole press/release pairs, so mashing can't build up input lag.
-    while (this.pending.length > 4) this.pending.splice(0, 2);
+    while (this.pending.length > 4) this.taken += this.pending.splice(0, 2).length;
   }
 
   release(holder: string): void {
@@ -27,12 +35,16 @@ export class ButtonQueue {
   }
 
   next(): boolean {
-    if (this.pending.length > 0) this.level = this.pending.shift()!;
+    if (this.pending.length > 0) {
+      this.level = this.pending.shift()!;
+      this.taken += 1;
+    }
     return this.level;
   }
 
   /** Forgets queued changes but keeps what is physically held. */
   settle(): void {
+    this.taken += this.pending.length;
     this.pending.length = 0;
     this.level = this.held;
   }
@@ -174,6 +186,19 @@ const WAKE_STICK_CHANGE = 0.2;
 /** A held stick or button this long without any change is a stuck one, not a player. */
 const STUCK_SECONDS = 5;
 const START_BUTTON = 9;
+const NEXT_WEAPON_BUTTON = 5;
+const LAST_WEAPON_BUTTON = 3;
+/** D-pad up, right, down, left: clockwise from slot 1. */
+const SLOT_BUTTONS = [12, 15, 13, 14];
+
+/** What a pad can ask for besides moving and aiming. */
+export interface PadActions {
+  activate(): void;
+  restart(): void;
+  nextWeapon(): void;
+  swapBack(): void;
+  pickSlot(slot: number): void;
+}
 
 export class GamepadSource extends InputSource {
   readonly kind = 'gamepad';
@@ -188,10 +213,10 @@ export class GamepadSource extends InputSource {
   engaged(now: number): boolean { return this.busy && now - this.lastChange < STUCK_SECONDS; }
 
   /** Reads one poll. `wake` is called before any press, so it can activate this source. */
-  update(pad: PadState, now: number, activate: () => void, restart: () => void): void {
+  update(pad: PadState, now: number, actions: PadActions): void {
     const wake = () => {
       this.lastChange = this.lastUsed = now;
-      activate();
+      actions.activate();
     };
     const axes = [0, 1, 2, 3].map((index) => pad.axes[index] ?? 0);
     if (this.sticksMoved(axes)) wake();
@@ -206,19 +231,26 @@ export class GamepadSource extends InputSource {
     this.updateButton(pad, 4, this.jump, wake);
     this.updateButton(pad, 6, this.hook, wake);
     this.updateButton(pad, 7, this.fire, wake);
-    const start = pad.buttons[START_BUTTON]?.pressed ?? false;
-    if (start && !this.down.has(START_BUTTON)) {
-      this.down.add(START_BUTTON);
-      wake();
-      restart();
-    } else if (!start) {
-      this.down.delete(START_BUTTON);
-    }
+    this.onPress(pad, START_BUTTON, wake, () => actions.restart());
+    this.onPress(pad, NEXT_WEAPON_BUTTON, wake, () => actions.nextWeapon());
+    this.onPress(pad, LAST_WEAPON_BUTTON, wake, () => actions.swapBack());
+    SLOT_BUTTONS.forEach((button, slot) => this.onPress(pad, button, wake, () => actions.pickSlot(slot)));
     if (this.engaged(now)) this.lastUsed = now;
   }
 
   override adoptAim(aim: Readonly<Vec2>): void {
     if (!this.aiming) super.adoptAim(aim);
+  }
+
+  private onPress(pad: PadState, index: number, wake: () => void, action: () => void): void {
+    const isDown = pad.buttons[index]?.pressed ?? false;
+    if (!isDown) {
+      this.down.delete(index);
+    } else if (!this.down.has(index)) {
+      this.down.add(index);
+      wake();
+      action();
+    }
   }
 
   private updateButton(pad: PadState, index: number, queue: ButtonQueue, wake: () => void): void {
@@ -272,6 +304,9 @@ export class InputHub {
   /** A pad with an unknown button layout is plugged in. */
   unsupportedPad = false;
   private restartRequested = false;
+  private readonly weapons = new WeaponSelector();
+  /** The trigger the weapon choices were counted against. */
+  private weaponTrigger: ButtonQueue = this.keyboard.fire;
 
   activate(source: InputSource): void {
     if (source === this.active) return;
@@ -280,6 +315,12 @@ export class InputHub {
     source.settle();
     source.adoptAim(aim);
   }
+
+  pickSlot(slot: number): void { this.weapons.pickSlot(slot, this.triggerCount()); }
+
+  cycleWeapon(step: number): void { this.weapons.cycle(step, this.triggerCount()); }
+
+  swapBack(): void { this.weapons.swapBack(this.triggerCount()); }
 
   requestRestart(): void { this.restartRequested = true; }
 
@@ -322,6 +363,11 @@ export class InputHub {
     this.pads.delete(index);
   }
 
+  private triggerCount(): number {
+    this.weaponTrigger = this.active.fire;
+    return this.active.fire.recorded;
+  }
+
   private updatePad(index: number, pad: PadState, now: number): void {
     let source = this.pads.get(index);
     if (!source) {
@@ -329,13 +375,23 @@ export class InputHub {
       this.pads.set(index, source);
     }
     const target = source;
-    target.update(pad, now, () => this.activate(target), () => this.requestRestart());
+    target.update(pad, now, {
+      activate: () => this.activate(target),
+      restart: () => this.requestRestart(),
+      nextWeapon: () => this.cycleWeapon(1),
+      swapBack: () => this.swapBack(),
+      pickSlot: (slot) => this.pickSlot(slot),
+    });
     const { active } = this;
     if (active !== target && target.engaged(now) && !active.busy && now - active.lastUsed > WIN_BACK_SECONDS) this.activate(target);
   }
 
-  nextTick(): PlayerInput {
+  /** `weapon` is what the world has in hand. */
+  nextTick(weapon: WeaponId): PlayerInput {
     const { active } = this;
+    // After a device change the old trigger's count means nothing, so nothing waits for it.
+    const trigger = this.weaponTrigger === active.fire ? active.fire.delivered : Infinity;
+    const selectWeapon = this.weapons.next(weapon, trigger);
     return {
       moveX: active.moveX,
       aim: { x: active.aim.x, y: active.aim.y },
@@ -343,6 +399,7 @@ export class InputHub {
       fire: active.fire.next(),
       hook: active.hook.next(),
       aimAssist: active.kind === 'gamepad',
+      selectWeapon,
     };
   }
 

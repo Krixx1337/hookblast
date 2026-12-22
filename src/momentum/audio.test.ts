@@ -1,3 +1,4 @@
+import { WEAPONS, type WeaponId } from '@hookblast/momentum';
 import { describe, expect, it } from 'vitest';
 import { cuesFor, voiceToDrop } from './audio';
 
@@ -29,5 +30,23 @@ describe('voiceToDrop', () => {
     const newer = { volume: 0.3, kill: false };
     expect(voiceToDrop([kill, loud, older, newer])).toBe(older);
     expect(voiceToDrop([kill])).toBeUndefined();
+  });
+});
+
+describe('weapon sounds', () => {
+  const fire = (weapon: string) => cuesFor({ type: 'fire', position: at, weapon: weapon as WeaponId, direction: at }, context);
+
+  it('gives every weapon its own sound, and an unknown one a fallback', () => {
+    const sounds = WEAPONS.map(({ id }) => JSON.stringify(fire(id)));
+    expect(new Set(sounds).size).toBe(WEAPONS.length);
+    expect(fire('made-up').length).toBeGreaterThan(0);
+    expect(fire('constructor').length).toBeGreaterThan(0);
+  });
+
+  it('keeps rapid fire to a few voices at once', () => {
+    for (const { id, reload } of WEAPONS) {
+      const voices = fire(id).reduce((sum, cue) => sum + (cue.length === undefined ? 1 : (cue.length * 1.4) / reload), 0);
+      if (reload < 0.2) expect(voices).toBeLessThan(3);
+    }
   });
 });

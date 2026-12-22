@@ -1,5 +1,6 @@
 import type { RoomEvent, Vec2 } from '@hookblast/momentum';
 import { calculateSpatialMix } from '../game/AudioSystem';
+import { weaponLook } from './weapons';
 
 const SAMPLES = {
   launcher: ['launcher-fire', 3],
@@ -21,6 +22,12 @@ export interface Cue {
   rate: number;
   /** Follows the event's position. Off for anything that is about the player. */
   spatial?: boolean;
+  /** Fades out after this many seconds, so rapid sounds don't pile up. */
+  length?: number;
+  /** Starts this many seconds late. */
+  delay?: number;
+  /** Fewest seconds between two of these. */
+  gap?: number;
 }
 
 export interface CueContext {
@@ -38,8 +45,20 @@ const strength = (speed: number, low: number, high: number): number => Math.max(
 /** Each event's sounds. Every verb has its own pitch, as many share a recording. */
 export function cuesFor(event: RoomEvent, context: CueContext): readonly Cue[] {
   switch (event.type) {
-    case 'fire': return [{ sample: 'launcher', volume: 0.55, rate: 1 }];
-    case 'dry-fire': return [{ sample: 'hook', volume: 0.22, rate: 2.1 }];
+    case 'fire': return weaponLook(event.weapon).sounds;
+    case 'weapon-switch': return [{ sample: 'hook', volume: 0.2, rate: 1.7, length: 0.12 }];
+    // Quiet ticks, for hits only: one shot can send many traces.
+    case 'trace': return event.bodyId === undefined ? [] : [{ sample: 'hit', volume: 0.16, rate: 1.9, length: 0.08, gap: 0.05, spatial: true }];
+    case 'vortex-open': return [{ sample: 'respawn', volume: 0.55, rate: 0.42, spatial: true }];
+    case 'vortex-pop': return [
+      { sample: 'explosion', volume: 0.5, rate: 0.75, spatial: true }, { sample: 'airJump', volume: 0.5, rate: 0.5, spatial: true },
+    ];
+    // A clack and two rising notes: everything is ready again.
+    case 'weapons-reloaded': return [
+      { sample: 'hook', volume: 0.35, rate: 1.4, length: 0.15 },
+      { sample: 'confirm', volume: 0.24, rate: 1.5, delay: 0.05 },
+      { sample: 'confirm', volume: 0.26, rate: 2, delay: 0.12 },
+    ];
     case 'jump': return [{ sample: 'groundJump', volume: 0.4, rate: 1 }];
     case 'air-jump': return [{ sample: 'airJump', volume: 0.42, rate: 1.05 }];
     case 'land': {
@@ -47,7 +66,6 @@ export function cuesFor(event: RoomEvent, context: CueContext): readonly Cue[] {
       return force > 0 ? [{ sample: 'groundJump', volume: 0.12 + force * 0.45, rate: 0.8 - force * 0.25 }] : [];
     }
     case 'respawn': return [{ sample: 'respawn', volume: 0.5, rate: 1 }];
-    case 'charge-gained': return [{ sample: 'confirm', volume: 0.16, rate: 1.7 }];
     case 'hook-launch': return [{ sample: 'launcher', volume: 0.14, rate: 2 }];
     case 'hook-miss': return [{ sample: 'hook', volume: 0.14, rate: 0.6 }];
     case 'hook-release': return [{ sample: 'airJump', volume: 0.1, rate: 1.7 }];
@@ -57,7 +75,7 @@ export function cuesFor(event: RoomEvent, context: CueContext): readonly Cue[] {
     case 'explosion': return [{ sample: 'explosion', volume: 0.65, rate: 1, spatial: true }];
     case 'impact': {
       const force = strength(event.speed, 300, 2200);
-      return [{ sample: 'hit', volume: 0.15 + force * 0.6, rate: 1.25 - force * 0.45, spatial: true }];
+      return [{ sample: 'hit', volume: 0.15 + force * 0.6, rate: 1.25 - force * 0.45, gap: 0.03, spatial: true }];
     }
     case 'kill': {
       const force = strength(event.speed, 700, 2400);
@@ -99,6 +117,7 @@ export class RoomAudio {
   private context?: AudioContext;
   private output?: GainNode;
   private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly lastPlayed = new Map<string, number>();
   /** Oldest first. */
   private readonly voices: (Voice & { source: AudioBufferSourceNode })[] = [];
 
@@ -114,6 +133,11 @@ export class RoomAudio {
 
   play(event: RoomEvent, context: CueContext, listener: Readonly<Vec2>): void {
     for (const cue of cuesFor(event, context)) {
+      if (cue.gap !== undefined) {
+        const now = performance.now() / 1000;
+        if (now - (this.lastPlayed.get(event.type) ?? -Infinity) < cue.gap) continue;
+        this.lastPlayed.set(event.type, now);
+      }
       const mix = cue.spatial ? calculateSpatialMix(event.position, listener) : { pan: 0, gain: 1 };
       this.playCue(cue, mix.pan, mix.gain, event.type === 'kill');
     }
@@ -149,7 +173,12 @@ export class RoomAudio {
       if (index >= 0) this.voices.splice(index, 1);
       panner.disconnect();
     };
-    source.start();
+    const start = context.currentTime + (cue.delay ?? 0);
+    source.start(start);
+    if (cue.length !== undefined) {
+      volume.gain.setTargetAtTime(0, start + cue.length * 0.6, cue.length * 0.15);
+      source.stop(start + cue.length * 1.4);
+    }
   }
 
   private create(): AudioContext | undefined {

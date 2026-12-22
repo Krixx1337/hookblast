@@ -1,6 +1,7 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { TUNING, type PlayerState, type Vec2 } from '@hookblast/momentum';
-import { CYAN, INK, WHITE } from './palette';
+import { CYAN, INK, WHITE, YELLOW } from './palette';
+import { weaponLook } from './weapons';
 
 const HALF = TUNING.player.halfSize;
 const TRAIL_POINTS = 32;
@@ -18,6 +19,10 @@ export class PlayerView extends Container {
   private readonly hot: GraphicsContext;
   private readonly shape: Graphics;
   private readonly eyes = new Graphics();
+  private readonly weapon = new Graphics();
+  private readonly weaponShapes = new Map<string, GraphicsContext>();
+  private recoilLeft = 0;
+  private weaponPop = 0;
   private readonly trail: TrailPoint[] = Array.from({ length: TRAIL_POINTS }, () => ({ x: 0, y: 0, time: -1, hot: false }));
   private trailHead = 0;
   /** Positive is flat and wide, negative is tall and thin. */
@@ -35,12 +40,12 @@ export class PlayerView extends Container {
     this.eyes.roundRect(-5.5, -4, 4, 8, 2).roundRect(1.5, -4, 4, 8, 2).fill(WHITE);
     this.upright.addChild(this.shape, this.eyes);
     this.stretch.addChild(this.upright);
-    this.addChild(this.glow, this.stretch);
+    this.addChild(this.glow, this.stretch, this.weapon);
   }
 
   reset(): void {
     for (const point of this.trail) point.time = -1;
-    this.squash = this.squashVelocity = this.heat = 0;
+    this.squash = this.squashVelocity = this.heat = this.recoilLeft = this.weaponPop = 0;
   }
 
   /** Kicks the squash spring: positive for landings, negative for jumps. */
@@ -48,6 +53,14 @@ export class PlayerView extends Container {
     this.squash = Math.max(-0.35, Math.min(0.45, this.squash + amount));
     this.squashVelocity = 0;
   }
+
+  /** Knocks the weapon back, 0..1, and squashes the player with it. */
+  recoil(kick: number): void {
+    this.recoilLeft = Math.max(this.recoilLeft, kick);
+    if (kick > 0.2) this.kick(kick * 0.35);
+  }
+
+  showWeapon(): void { this.weaponPop = 1; }
 
   update(player: Readonly<PlayerState>, position: Readonly<Vec2>, dt: number, time: number): void {
     this.visible = player.alive;
@@ -83,6 +96,13 @@ export class PlayerView extends Container {
     const aim = Math.hypot(player.aim.x, player.aim.y) || 1;
     this.eyes.position.set((player.aim.x / aim) * 5, (player.aim.y / aim) * 5);
 
+    this.recoilLeft *= Math.exp(-14 * dt);
+    this.weaponPop *= Math.exp(-12 * dt);
+    this.weapon.context = this.weaponShape(player.weapon);
+    this.weapon.rotation = Math.atan2(player.aim.y, player.aim.x);
+    this.weapon.position.set((-player.aim.x / aim) * 12 * this.recoilLeft, (-player.aim.y / aim) * 12 * this.recoilLeft);
+    this.weapon.scale.set(1 + this.weaponPop * 0.4);
+
     const newest = this.trail[(this.trailHead + TRAIL_POINTS - 1) % TRAIL_POINTS];
     if (newest.time >= 0 && time - newest.time < TRAIL_SPACING) return;
     const point = this.trail[this.trailHead];
@@ -91,6 +111,18 @@ export class PlayerView extends Container {
     point.time = time;
     point.hot = player.slamming;
     this.trailHead = (this.trailHead + 1) % TRAIL_POINTS;
+  }
+
+  private weaponShape(weapon: string): GraphicsContext {
+    let shape = this.weaponShapes.get(weapon);
+    if (!shape) {
+      shape = new GraphicsContext();
+      const { shape: polygons } = weaponLook(weapon);
+      for (const polygon of polygons) shape.poly([...polygon]).stroke({ width: 5, color: INK, join: 'round' });
+      for (const polygon of polygons) shape.poly([...polygon]).fill(YELLOW);
+      this.weaponShapes.set(weapon, shape);
+    }
+    return shape;
   }
 
   drawTrail(g: Graphics, time: number): void {

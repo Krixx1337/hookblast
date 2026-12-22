@@ -56,7 +56,7 @@ async function start(host: HTMLElement): Promise<void> {
     const speed = Math.hypot(velocity.x, velocity.y);
     const fallSpeed = velocity.y;
     let chain = world.stats.chain;
-    const events = world.step(hub.nextTick());
+    const events = world.step(hub.nextTick(world.player.weapon));
     tracker.afterTick(world, events);
     playtest.tick(world, events, hub.active.kind, hub.active.busy, DT);
     for (const event of events) {
@@ -66,6 +66,7 @@ async function start(host: HTMLElement): Promise<void> {
       else if (event.type === 'chain-lost') chain = 0;
       if (chainKill) loop.freeze(HIT_STOP_SECONDS);
       const context: CueContext = { speed, fallSpeed, chainKill };
+      if (event.type === 'weapons-reloaded') hud.flashWeapons();
       renderer.handle(event, context, world);
       audio.play(event, context, world.player.position);
     }

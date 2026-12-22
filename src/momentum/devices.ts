@@ -1,5 +1,6 @@
 import type { Vec2 } from '@hookblast/momentum';
 import type { InputHub } from './input';
+import { WheelStepper } from './weaponSelect';
 
 /** Some browsers report one huge jump in captured mode; no real flick is this far in one event. */
 const MAX_MOUSE_STEP = 600;
@@ -34,12 +35,18 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
       if (!event.repeat) onTogglePanel();
       return;
     }
-    if (event.code === 'Space') event.preventDefault();
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const slot = /^Digit[1-9]$/.test(event.code) ? Number(event.code.slice(5)) - 1 : -1;
+    if (event.code === 'Space' || event.code === 'KeyQ' || slot >= 0) event.preventDefault();
+    if (event.repeat) return;
     onGesture();
     if (event.code === 'KeyR') {
       hub.useKeyboard(seconds());
       hub.requestRestart();
+    } else if (slot >= 0 || event.code === 'KeyQ') {
+      hub.useKeyboard(seconds());
+      if (slot >= 0) hub.pickSlot(slot);
+      else hub.swapBack();
     } else if (['KeyA', 'KeyD', 'Space'].includes(event.code)) {
       hub.useKeyboard(seconds());
       setKey(event.code, true);
@@ -57,6 +64,16 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
     keyboard.setCursor(event.clientX, event.clientY);
     if (hub.useMouse(distance, seconds())) keyboard.followCursor(playerScreen);
   });
+
+  const wheel = new WheelStepper();
+  window.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    // Shift turns the wheel sideways in some browsers.
+    const step = wheel.push(event.deltaY || event.deltaX, event.deltaMode, event.timeStamp);
+    if (step === 0) return;
+    hub.useKeyboard(seconds());
+    hub.cycleWeapon(step);
+  }, { passive: false });
 
   // Side buttons would leave the page.
   for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {

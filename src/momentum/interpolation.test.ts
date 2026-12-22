@@ -49,7 +49,7 @@ describe('MotionTracker', () => {
   it('launches shells from the player, then follows them', () => {
     const world = createTestWorld();
     const tracker = new MotionTracker(world);
-    const shell = { id: 1, position: { x: 30, y: 0 }, velocity: { x: 1000, y: 0 } };
+    const shell = { id: 1, weapon: 'grenade' as const, position: { x: 30, y: 0 }, velocity: { x: 1000, y: 0 } };
     world.shells.push(shell);
     tracker.afterTick(world, []);
     expect(at(tracker.shells.get(1)!, 0)).toEqual({ x: 0, y: 0 });

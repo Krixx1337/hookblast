@@ -21,11 +21,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
 .room-speed-bar { height: 100%; background: #fff; transform-origin: left; }
 .room-speed-bar.is-slamming { background: #2ff3ff; }
 .room-speed-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #2ff3ff; }
-.room-charges { display: flex; gap: 6px; }
-.room-charge { width: 14px; height: 14px; border: 2px solid #ffd21f; border-radius: 50%; box-sizing: border-box; }
-.room-charge.is-full { background: #ffd21f; }
+.room-weapons { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.room-weapon {
+  position: relative; width: 84px; height: 62px; overflow: hidden; border-radius: 8px; background: #140a2e;
+  text-align: center; box-shadow: inset 0 0 0 2px rgb(255 210 31 / 0.35);
+}
+/* Fills from the bottom as the weapon reloads. */
+.room-weapon-fill { position: absolute; inset: 0; background: rgb(255 210 31 / 0.28); transform-origin: bottom; }
+.room-weapon svg { position: relative; width: 44px; height: 34px; margin-top: 6px; fill: #ffd21f; opacity: 0.5; }
+.room-weapon-number { position: absolute; top: 3px; left: 7px; }
+.room-weapon-name { position: relative; font-size: 12px; line-height: 1; }
+.room-weapon.is-ready svg { opacity: 1; }
+.room-weapon.is-current { color: #140a2e; background: #8a7440; box-shadow: 0 0 0 3px #fff; }
+.room-weapon.is-current .room-weapon-fill { background: #ffd21f; }
+.room-weapon.is-current svg { fill: #140a2e; }
+.room-weapons.is-reloaded .room-weapon { animation: room-reloaded 0.3s ease-out; }
+@keyframes room-reloaded { from { transform: translateY(-9px); filter: brightness(1.9); } to { transform: none; filter: none; } }
 
-.room-controls { position: absolute; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 300px); transition: opacity 0.6s; }
+.room-controls { position: absolute; left: 20px; top: 20px; display: grid; gap: 4px; transition: opacity 0.6s; }
 .room-controls.is-quiet { opacity: 0.3; }
 .room-control { display: flex; gap: 6px; }
 .room-action { opacity: 0.75; font-weight: 400; }
@@ -40,5 +53,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
 .room-panel[hidden], .room-notice[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .room-chain-count.is-bumped { animation: none; }
+  .room-chain-count.is-bumped, .room-weapons.is-reloaded .room-weapon { animation: none; }
 }

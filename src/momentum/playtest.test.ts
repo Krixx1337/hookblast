@@ -1,3 +1,4 @@
+import { WEAPONS, type WeaponId } from '@hookblast/momentum';
 import { describe, expect, it } from 'vitest';
 import { median, PlaytestRecorder } from './playtest';
 import { createTestWorld } from './testWorld';
@@ -33,6 +34,26 @@ describe('PlaytestRecorder', () => {
     expect(keyboard).toMatchObject({ bestChain: 7, longestAirTime: 4, restarts: 1, minutes: 1, kills: { slam: 1, throw: 0 } });
     expect(gamepad).toMatchObject({ bestChain: 2, longestAirTime: 1, restarts: 0, minutes: 0.5, kills: { slam: 0, throw: 1 } });
     expect(recorder.bestChain).toBe(7);
+  });
+
+  it('counts shots, kills and swaps per weapon', () => {
+    const recorder = new PlaytestRecorder();
+    const world = { ...createTestWorld(), tick: 50 };
+    const [first, second] = WEAPONS.map(({ id }) => id);
+    const at = { x: 0, y: 0 };
+    const fire = (weapon: WeaponId) => ({ type: 'fire', position: at, weapon, direction: at }) as const;
+    const swap = { type: 'weapon-switch', position: at, weapon: second } as const;
+    recorder.tick(world, [fire(first)], 'keyboard', true, 1);
+    recorder.tick(world, [swap, fire(second)], 'keyboard', true, 1);
+    recorder.tick(world, [kill('throw', 900)], 'keyboard', true, 1);
+    recorder.tick(world, [kill('slam', 900)], 'keyboard', true, 1);
+    recorder.tick({ ...world, tick: 1 }, [swap], 'keyboard', true, 1);
+    const { keyboard, gamepad } = recorder.stats();
+    expect(keyboard.weapons[first]).toEqual({ shots: 1, kills: 0 });
+    expect(keyboard.weapons[second]).toEqual({ shots: 1, kills: 1 });
+    expect(keyboard.swaps).toBe(1);
+    expect(keyboard.swapsPerMinute).toBeCloseTo(12);
+    expect(gamepad.weapons[second]).toEqual({ shots: 0, kills: 0 });
   });
 
   it('leaves out idle time', () => {

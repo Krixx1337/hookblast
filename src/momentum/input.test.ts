@@ -46,10 +46,10 @@ describe('InputHub', () => {
     const hub = new InputHub();
     hub.updatePads([pad([0, 0, 0, 0], { 0: 1 })], 0);
     expect(hub.active.kind).toBe('gamepad');
-    expect(hub.nextTick()).toMatchObject({ jump: true, aimAssist: true });
+    expect(hub.nextTick('grenade')).toMatchObject({ jump: true, aimAssist: true });
     hub.useKeyboard(0);
     hub.keyboard.fire.press('mouse');
-    expect(hub.nextTick()).toMatchObject({ fire: true, jump: false, aimAssist: false });
+    expect(hub.nextTick('grenade')).toMatchObject({ fire: true, jump: false, aimAssist: false });
   });
 
   it('ignores an idle, drifting or permanently deflected pad', () => {
@@ -66,23 +66,23 @@ describe('InputHub', () => {
     const hub = new InputHub();
     hub.updatePads([pad()], 0);
     hub.updatePads([{ ...pad([0, 0, 0, -1], { 7: 1 }), index: 1 }], 0);
-    expect(hub.nextTick()).toMatchObject({ fire: true, aim: { x: 0, y: -1 } });
+    expect(hub.nextTick('grenade')).toMatchObject({ fire: true, aim: { x: 0, y: -1 } });
   });
 
   it('keeps the last aim while the right stick rests', () => {
     const hub = new InputHub();
     hub.updatePads([pad([0, 0, 0, -1])], 0);
     hub.updatePads([pad([0, 0, 0.05, 0.1])], 0);
-    expect(hub.nextTick().aim).toEqual({ x: 0, y: -1 });
+    expect(hub.nextTick('grenade').aim).toEqual({ x: 0, y: -1 });
   });
 
   it('jumps on both A and LB, and hooks and fires on the triggers', () => {
     const hub = new InputHub();
     hub.updatePads([pad(undefined, { 4: 1, 6: 0.5, 7: 0.5 })], 0);
-    expect(hub.nextTick()).toMatchObject({ jump: true, hook: true, fire: true });
+    expect(hub.nextTick('grenade')).toMatchObject({ jump: true, hook: true, fire: true });
     hub.updatePads([pad(undefined, { 0: 1, 4: 1, 6: 0.25, 7: 0 })], 0);
-    expect(hub.nextTick()).toMatchObject({ jump: false, hook: true, fire: false });
-    expect(hub.nextTick().jump).toBe(true);
+    expect(hub.nextTick('grenade')).toMatchObject({ jump: false, hook: true, fire: false });
+    expect(hub.nextTick('grenade').jump).toBe(true);
   });
 
   it('restarts once per Start press', () => {
@@ -140,7 +140,7 @@ describe('InputHub', () => {
     hub.updatePads([held], 0.3);
     expect(hub.active.kind).toBe('keyboard');
     hub.updatePads([held], 0.7);
-    expect(hub.nextTick()).toMatchObject({ moveX: 1, aimAssist: true });
+    expect(hub.nextTick('grenade')).toMatchObject({ moveX: 1, aimAssist: true });
     hub.useKeyboard(10);
     hub.updatePads([held], 20);
     expect(hub.active.kind).toBe('keyboard');
@@ -171,9 +171,9 @@ describe('InputHub', () => {
     const hub = new InputHub();
     hub.keyboard.setDirection(1, true);
     hub.keyboard.hook.press('mouse');
-    hub.nextTick();
+    hub.nextTick('grenade');
     hub.releaseAll();
-    expect(hub.nextTick()).toMatchObject({ moveX: 0, hook: false });
+    expect(hub.nextTick('grenade')).toMatchObject({ moveX: 0, hook: false });
   });
 });
 

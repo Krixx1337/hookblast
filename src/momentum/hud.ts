@@ -1,16 +1,30 @@
-import { TUNING, type RoomWorld } from '@hookblast/momentum';
+import { TUNING, WEAPONS, type RoomWorld } from '@hookblast/momentum';
 import type { DeviceKind } from './input';
 import type { DeviceStats, PlaytestStats } from './playtest';
+import { weaponLook } from './weapons';
 
 const CONTROLS: Record<DeviceKind, readonly (readonly [key: string, action: string])[]> = {
   keyboard: [
-    ['A D', 'move'], ['Space', 'jump'], ['Left click', 'blast'], ['Right click', 'hook, let go to throw'], ['R', 'restart'],
+    ['A D', 'move'], ['Space', 'jump'], ['Left click', 'fire, hold to keep firing'], ['Right click', 'hook, let go to throw'], [`1-${WEAPONS.length} / wheel`, 'weapon'], ['Q', 'last weapon'], ['R', 'restart'],
   ],
   gamepad: [
-    ['Left stick', 'move'], ['Right stick', 'aim'], ['LB / A', 'jump'], ['RT', 'blast'],
-    ['LT', 'hook, let go to throw'], ['Start', 'restart'],
+    ['Left stick', 'move'], ['Right stick', 'aim'], ['LB / A', 'jump'], ['RT', 'fire, hold to keep firing'],
+    ['LT', 'hook, let go to throw'], ['RB / D-pad', 'weapon'], ['Y', 'last weapon'], ['Start', 'restart'],
   ],
 };
+
+/** The weapon's in-hand shape, as an icon. */
+function weaponIcon(weapon: string): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '6 -13 34 26');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const polygon of weaponLook(weapon).shape) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    node.setAttribute('points', polygon.join(' '));
+    svg.appendChild(node);
+  }
+  return svg;
+}
 
 function element(parent: HTMLElement, className: string, text = ''): HTMLElement {
   const node = document.createElement('div');
@@ -29,7 +43,8 @@ export class RoomHud {
   private readonly best: HTMLElement;
   private readonly speed: HTMLElement;
   private readonly speedBar: HTMLElement;
-  private readonly charges: HTMLElement[];
+  private readonly weaponBar: HTMLElement;
+  private readonly weapons: { slot: HTMLElement; fill: HTMLElement }[];
   private readonly controls: HTMLElement;
   private readonly panel: HTMLElement;
   private device?: DeviceKind;
@@ -47,18 +62,28 @@ export class RoomHud {
     const speedBox = element(root, 'room-speed');
     const row = element(speedBox, 'room-speed-row');
     this.speed = element(row, 'room-speed-value', '0');
-    const charges = element(row, 'room-charges');
-    this.charges = Array.from({ length: TUNING.blast.charges }, () => element(charges, 'room-charge'));
     const track = element(speedBox, 'room-speed-track');
     this.speedBar = element(track, 'room-speed-bar');
     // The mark is where touching a drone starts to kill it.
     element(track, 'room-speed-mark').style.left = `${(TUNING.slam.playerSpeed / TUNING.player.maxSpeed) * 100}%`;
+    this.weaponBar = element(root, 'room-weapons');
+    this.weapons = WEAPONS.map(({ id, name }, index) => {
+      const slot = element(this.weaponBar, 'room-weapon');
+      const fill = element(slot, 'room-weapon-fill');
+      element(slot, 'room-weapon-number', String(index + 1));
+      slot.appendChild(weaponIcon(id));
+      element(slot, 'room-weapon-name', name);
+      return { slot, fill };
+    });
     this.controls = element(root, 'room-controls');
     this.notice = element(root, 'room-notice', "This controller isn't supported. Try its Xbox mode, or another one.");
     this.notice.hidden = true;
     this.panel = element(root, 'room-panel');
     this.panel.hidden = true;
   }
+
+  /** Every weapon is ready at once. */
+  flashWeapons(): void { replay(this.weaponBar, 'is-reloaded'); }
 
   togglePanel(): void {
     this.panel.hidden = !this.panel.hidden;
@@ -80,7 +105,13 @@ export class RoomHud {
     this.speedBar.style.transform = `scaleX(${Math.min(1, speed / TUNING.player.maxSpeed).toFixed(3)})`;
     this.speedBar.classList.toggle('is-slamming', player.slamming);
     this.speed.classList.toggle('is-slamming', player.slamming);
-    this.charges.forEach((pip, index) => pip.classList.toggle('is-full', index < player.charges));
+    WEAPONS.forEach(({ id }, index) => {
+      const { slot, fill } = this.weapons[index];
+      const reload = player.reload[id];
+      slot.classList.toggle('is-current', id === player.weapon);
+      slot.classList.toggle('is-ready', reload >= 1);
+      fill.style.transform = `scaleY(${reload.toFixed(2)})`;
+    });
     if (device !== this.device) {
       this.device = device;
       this.controlsAge = 0;
@@ -115,10 +146,15 @@ function describe({ keyboard, gamepad }: PlaytestStats): string {
     line('throw kills', (stats) => stats.kills.throw),
     line('terrain kills', (stats) => stats.kills.terrain),
     line('blast kills', (stats) => stats.kills.blast),
+    line('shot kills', (stats) => stats.kills.shot),
     line('median slam speed', (stats) => Math.round(stats.medianSlamSpeed)),
     line('best chain', (stats) => stats.bestChain),
     line('longest air (s)', (stats) => stats.longestAirTime.toFixed(1)),
     line('restarts', (stats) => stats.restarts),
+    line('swaps per minute', (stats) => stats.swapsPerMinute.toFixed(1)),
+    '',
+    'shots / kills after',
+    ...WEAPONS.map(({ id, name }) => line(name.toLowerCase(), ({ weapons }) => `${weapons[id].shots} / ${weapons[id].kills}`)),
   ].join('\n');
 }
 
