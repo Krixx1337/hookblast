@@ -195,8 +195,16 @@ describe('floor', () => {
     const events = run(round, 2, [{ ...shoot, aim: vec(0, 1) }]);
     const broken = round.blocks.filter(({ broken }) => broken).map(({ id }) => id);
     expect(broken.length).toBeGreaterThan(0);
-    expect(only(events, 'break')[0].blocks).toEqual(broken);
+    expect([...only(events, 'break')[0].blocks].sort((a, b) => a - b)).toEqual(broken);
     expect(createRound(setup('dry', 'raft')).blocks.every(({ broken }) => !broken)).toBe(true);
+  });
+
+  it('drops a piece that has lost its last neighbour, along with whoever stands on it', () => {
+    const round = room([vec(500, 586), vec(324, 386)], [FLOOR, ...deck(204, 400, 144)]);
+    round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(252, 380), velocity: vec(0, 1200), age: 0 });
+    const events = run(round, 2);
+    expect(only(events, 'break')[0].blocks).toHaveLength(3);
+    expect(round.players[1].influences.map(({ how }) => how)).toContain('floor');
   });
 
   it('grows back in the playground, but never around a player', () => {

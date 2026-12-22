@@ -3,7 +3,7 @@ import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { alive, emit, type Body, type Influence, type State } from './state';
-import { blockDistance, breakBlocks, supportOf } from './terrain';
+import { blockDistance, breakBlocks, strandedBy, supportOf } from './terrain';
 import {
   BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
 } from './tuning';
@@ -125,9 +125,10 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
 
   const broken = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < BREAK_REACH);
   if (!broken.length) return;
+  broken.push(...strandedBy(round.blocks, broken));
   const standing = alive(round).filter(player => broken.includes(supportOf(round, player.position, 6)!));
   breakBlocks(round, broken, position);
   for (const player of standing) {
-    if (!supportOf(round, player.position, 6)) influence(round, player, owner, 'floor', 420);
+    if (!supportOf(round, player.position, 6)) influence(round, player, owner, 'floor', 620);
   }
 }

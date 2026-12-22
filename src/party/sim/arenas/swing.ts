@@ -11,7 +11,7 @@ export const swing: Arena = {
     const wide = roll() < 0.5;
     return {
       blocks: [
-        ...deck(130, 490, 192), ...deck(958, 490, 192), ...deck(520, 540, 240),
+        ...deck(130, 490, 192), ...deck(958, 490, 192), ...deck(496, 540, 288),
         ...(wide ? deck(568, 270, 144) : [...deck(370, 330, 96), ...deck(814, 330, 96)]),
         anchor(110, 230), anchor(1170, 230),
       ],

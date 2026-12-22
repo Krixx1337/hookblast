@@ -92,6 +92,14 @@ export function supportOf(round: Round, position: Vec2, reach = 3): Block | unde
   return best;
 }
 
+/** Brittle pieces that lose their last neighbour drop too: cut a deck in two places and the middle goes. */
+export function strandedBy(blocks: readonly Block[], broken: readonly Block[]): Block[] {
+  const whole = blocks.filter(block => !block.broken && !broken.includes(block) && SOLID.has(block.kind));
+  const touching = (a: Block, b: Block) => a !== b && a.y === b.y && (Math.abs(a.x + a.width - b.x) < 1 || Math.abs(b.x + b.width - a.x) < 1);
+  return whole.filter(block => block.kind === 'brittle'
+    && broken.some(gone => touching(block, gone)) && !whole.some(other => touching(block, other)));
+}
+
 /** Break brittle blocks. Hooks stuck in them come loose. */
 export function breakBlocks(round: State, blocks: readonly Block[], position: Vec2): void {
   if (!blocks.length) return;
