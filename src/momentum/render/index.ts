@@ -29,7 +29,7 @@ export class GameRenderer {
 
   private constructor(readonly canvas: HTMLCanvasElement) {}
 
-  /** Both are 0xRRGGBB colours. */
+  /** `color` is 0xRRGGBB, `trail` an index into PLAYER_TRAILS. */
   setPlayerStyle(_style: { color: number; trail: number }): void {}
   setQuality(_options: { shake: number; flashes: boolean; reducedMotion: boolean }): void {}
   /** Drops everything from the last level and builds this one. */
