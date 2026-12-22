@@ -1,23 +1,22 @@
-import { WIDTH } from '../types';
-import { anchor, block, deck, type Arena } from './arena';
+import type { Arena } from './arena';
+import { box, mass, hold, line, on, over } from './grid';
 
 /** One of everything, over a bridge that grows back. */
 export const playground: Arena = {
   id: 'playground',
   name: 'Playground',
   event: 'playground',
-  water: 1020,
+  water: 1040,
   build: () => ({
     blocks: [
-      block('solid', -40, -200, 40, 1280), block('solid', WIDTH, -200, 40, 1280),
-      block('solid', 0, 880, 576, 200), block('solid', 1344, 880, 576, 200), ...deck(576, 880, 768),
-      block('solid', 220, 640, 240), ...deck(768, 560, 384), block('solid', 1460, 640, 240),
-      ...deck(480, 340, 192), ...deck(1248, 340, 192),
-      block('bumper', 1640, 846, 110, 34), anchor(330, 300), anchor(760, 200), anchor(1160, 200), anchor(1590, 300),
+      box('solid', -1, -6, 1, 40), box('solid', 60, -6, 1, 40),
+      box('solid', 0, 27, 18, 7), box('solid', 42, 27, 18, 7), ...mass(18, 27, 24), ...mass(24, 28, 12),
+      box('solid', 7, 20, 7, 1), ...mass(24, 17, 12), box('solid', 46, 20, 7, 1), ...mass(15, 10, 6), ...mass(39, 10, 6),
+      box('bumper', 54, 26, 4, 1), hold(10, 9), hold(24, 6), hold(35, 6), hold(49, 9),
     ],
-    spawns: [{ x: 460, y: 865 }, { x: 1460, y: 865 }, { x: 340, y: 625 }, { x: 1580, y: 625 }],
-    crates: [520, 1400],
-    geysers: [{ x: 90, y: 880, height: 620 }],
-    weights: [{ pivot: { x: 1240, y: -10 }, length: 560, angle: 0.45, size: 80 }],
+    spawns: [on(14, 27), on(45, 27), on(10, 20), on(49, 20)],
+    crates: over(16, 43),
+    geysers: [{ x: line(3), y: 864, height: 640, width: 64 }],
+    weights: [{ pivot: { x: line(30), y: 0 }, length: 400, angle: 0.5, size: 64 }],
   }),
 };

@@ -1,36 +1,56 @@
-import { anchor, block, deck, mirror, type Arena } from './arena';
+import type { Arena, Layout, Place } from './arena';
+import { both, box, hold, mass, on, over, pick } from './grid';
 
-const pin = (x: number, y: number, size = 92) => block('bumper', x - size / 2, y - size / 2, size, size);
+const pin = (col: number, row: number, cols = 3, rows = 3): Place => box('bumper', col, row, cols, rows);
+/** Tall bouncy walls with a way out above and below, and pads at the waterline as a second chance. */
+const RAILS = both([pin(1, 11, 1, 14), pin(3, 30, 4, 1)]);
 
-/**
- * A pinball table. Two flippers with a drain between them, pins above to ricochet through, and tall
- * bouncy walls with a way out above and below. The pads at the waterline are the second chance.
- */
+const TABLES: (() => Layout)[] = [
+  // The classic: wedges down to the drain, three pins and a big arch over them.
+  () => ({
+    blocks: [
+      ...RAILS, pin(28, 30, 4, 1),
+      ...both([
+        ...mass(7, 21, 6, 6), ...mass(13, 23, 6, 4), ...mass(19, 25, 6, 2),
+        ...mass(18, 5, 12, 2), ...mass(17, 6, 3, 5), ...mass(8, 13, 6), ...mass(8, 9, 2, 4), hold(14, 6),
+      ]),
+      pin(28, 17, 4), pin(23, 11), pin(34, 11),
+    ],
+    spawns: [on(16, 23), on(22, 25), on(37, 25), on(43, 23), on(10, 21), on(49, 21)],
+    crates: over(16, 22, 37, 43),
+  }),
+  // The mushroom: an island with a bouncy cap, and a drain on either side.
+  () => ({
+    blocks: [
+      ...RAILS,
+      ...mass(24, 24, 12, 4), ...mass(28, 15, 4, 5), pin(23, 13, 14, 2), pin(28, 5, 4),
+      ...both([
+        ...mass(6, 23, 11, 2), ...mass(6, 25, 7, 3), ...mass(9, 14, 9, 2), ...mass(16, 10, 2, 4), pin(8, 7), pin(18, 30, 4, 1),
+        ...mass(21, 6, 4), hold(20, 18),
+      ]),
+    ],
+    spawns: [on(25, 24), on(34, 24), on(15, 23), on(44, 23), on(29, 24)],
+    crates: over(13, 25, 34, 46),
+  }),
+  // The chute: ledges back and forth all the way down, with a pin at every turn.
+  () => ({
+    blocks: [
+      ...RAILS, pin(28, 30, 4, 1),
+      ...mass(6, 7, 17, 2), ...mass(30, 12, 23, 2), ...mass(7, 17, 24, 2), ...mass(31, 24, 21, 3), ...mass(8, 25, 11, 2),
+      ...mass(6, 5, 2, 2), ...mass(51, 10, 2, 2), ...mass(7, 15, 2, 2), ...mass(50, 22, 2, 2), ...mass(24, 19, 2, 2),
+      pin(26, 7), pin(35, 18), pin(22, 24), hold(41, 6), hold(56, 8), hold(39, 20), hold(4, 22),
+    ],
+    spawns: [on(35, 24), on(41, 24), on(47, 24), on(15, 25), on(21, 17), on(28, 17)],
+    crates: over(14, 34, 40, 46),
+  }),
+];
+
+/** A pinball table: bodies and grenades keep coming back at you. */
 export const bumper: Arena = {
   id: 'bumper',
   name: 'Bumper Pool',
   event: 'dry',
-  water: 1010,
+  water: 1008,
   tideAfter: 18,
-  build(roll) {
-    const table = [
-      // The classic triangle under a high shelf.
-      [pin(960, 560), pin(740, 400), pin(1180, 400), ...deck(816, 270, 288), ...deck(252, 520, 192), ...deck(1476, 520, 192)],
-      // A mushroom over the drain, with shelves level to it.
-      [block('bumper', 860, 600, 200, 56), pin(960, 300), pin(480, 330), pin(1440, 330), ...deck(528, 480, 240), ...deck(1152, 480, 240)],
-      // A diagonal chute.
-      [pin(560, 330), pin(800, 460), pin(1040, 590), ...deck(1200, 420, 288), ...deck(240, 560, 192), ...deck(890, 250, 144)],
-    ][Math.floor(roll() * 3)];
-    const layout = {
-      blocks: [
-        ...deck(300, 800, 528), ...deck(1092, 800, 528), ...table,
-        block('bumper', 40, 380, 40, 420), block('bumper', 1840, 380, 40, 420),
-        block('bumper', 120, 960, 130, 34), block('bumper', 895, 960, 130, 34), block('bumper', 1670, 960, 130, 34),
-        anchor(300, 230), anchor(1620, 230), anchor(960, 130),
-      ],
-      spawns: [430, 700, 1220, 1490].map(x => ({ x, y: 785 })),
-      crates: [420, 720, 1200, 1500],
-    };
-    return roll() < 0.5 ? layout : mirror(layout);
-  },
+  build: roll => pick(TABLES, roll),
 };

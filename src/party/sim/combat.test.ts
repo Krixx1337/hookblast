@@ -201,12 +201,26 @@ describe('floor', () => {
     expect(createRound(setup('dry', 'raft')).blocks.every(({ broken }) => !broken)).toBe(true);
   });
 
-  it('drops a piece that has lost its last neighbour, along with whoever stands on it', () => {
-    const round = room([vec(500, 586), vec(324, 386)], [FLOOR, ...deck(204, 400, 144)]);
-    round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(252, 380), velocity: vec(0, 1200), age: 0 });
+  it('drops a crumb left hanging by a hole, along with whoever stands on it', () => {
+    const round = room([vec(700, 586), vec(216, 386)], [FLOOR, ...deck(200, 400, 224)]);
+    round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(280, 380), velocity: vec(0, 1200), age: 0 });
     const events = run(round, 2);
-    expect(only(events, 'break')[0].blocks).toHaveLength(3);
+    // Three tiles of hole, one crumb; the three tiles on the other side hold.
+    expect(only(events, 'break')[0].blocks).toEqual([3, 4, 5, 2]);
     expect(round.players[1].influences.map(({ how }) => how)).toContain('floor');
+  });
+
+  it('takes two blasts to get through a mass of four tiles', () => {
+    const round = room([vec(900, 606), vec(1200, 606)], [FLOOR, ...[0, 1, 2, 3].flatMap(row => deck(200, 400 + row * 32, 320))]);
+    const holes = [0, 1].map(() => {
+      round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(360, 380), velocity: vec(0, 1200), age: 0 });
+      return only(run(round, 12), 'break').flatMap(({ blocks }) => blocks).map(id => round.blocks.find(block => block.id === id)!.y);
+    });
+    expect(Math.max(...holes[0])).toBe(432);
+    expect(Math.max(...holes[1])).toBe(496);
+    round.players[0].position = vec(360, 300);
+    run(round, 60);
+    expect(round.players[0].position.y).toBeCloseTo(606);
   });
 
   it('grows back in the playground, but never around a player', () => {

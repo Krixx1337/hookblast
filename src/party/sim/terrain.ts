@@ -1,9 +1,27 @@
 import {
-  RectCollisionWorld, type AabbHalfSize, type CollisionWorld, type MoveBoxResult, type SegmentHit, type Vec2,
+  RectCollisionWorld, type AabbHalfSize, type CollisionWorld, type MoveBoxResult, type Rect, type SegmentHit, type Vec2,
 } from '@hookblast/physics';
 import { emit, type Body, type State } from './state';
 import { BODY_RADIUS, DT, TUNING } from './tuning';
 import type { Block, Round, Seat } from './types';
+
+/** Whole tiles as few big rectangles, so mass costs little however many tiles it has. */
+function joined(blocks: readonly Block[]): Rect[] {
+  const rows: Rect[] = [];
+  for (const { x, y, width, height } of blocks) {
+    const last = rows.at(-1);
+    if (last && last.y === y && last.height === height && Math.abs(last.x + last.width - x) < 0.01) last.width = x + width - last.x;
+    else rows.push({ x, y, width, height });
+  }
+  const joints = new Map<string, Rect>();
+  return rows.filter(row => {
+    const above = joints.get(`${row.x},${row.width},${row.y}`);
+    if (above) above.height += row.height;
+    const whole = above ?? row;
+    joints.set(`${row.x},${row.width},${row.y + row.height}`, whole);
+    return !above;
+  });
+}
 
 const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net']);
 
@@ -18,9 +36,11 @@ export class Terrain implements CollisionWorld {
 
   constructor(blocks: readonly Block[]) {
     const whole = blocks.filter(block => !block.broken);
-    this.bodies = new RectCollisionWorld(whole.filter(block => SOLID.has(block.kind)));
-    this.shots = new RectCollisionWorld(whole.filter(block => block.kind !== 'anchor'));
-    this.hooks = new RectCollisionWorld(whole);
+    const floors = joined(whole.filter(block => SOLID.has(block.kind)));
+    const weights = whole.filter(block => block.kind === 'weight');
+    this.bodies = new RectCollisionWorld(floors);
+    this.shots = new RectCollisionWorld([...floors, ...weights]);
+    this.hooks = new RectCollisionWorld([...floors, ...weights, ...whole.filter(block => block.kind === 'anchor')]);
   }
 
   overlapsBox(position: Vec2, halfSize: AabbHalfSize): boolean {
@@ -92,12 +112,29 @@ export function supportOf(round: Round, position: Vec2, reach = 3): Block | unde
   return best;
 }
 
-/** Brittle pieces that lose their last neighbour drop too: cut a deck in two places and the middle goes. */
+/** Fewer connected tiles than this cannot hold on by themselves. */
+const CRUMBS = 3;
+
+/** Bits of floor that a break leaves hanging alone drop too, so nobody hides on a crumb. */
 export function strandedBy(blocks: readonly Block[], broken: readonly Block[]): Block[] {
   const whole = blocks.filter(block => !block.broken && !broken.includes(block) && SOLID.has(block.kind));
-  const touching = (a: Block, b: Block) => a !== b && a.y === b.y && (Math.abs(a.x + a.width - b.x) < 1 || Math.abs(b.x + b.width - a.x) < 1);
-  return whole.filter(block => block.kind === 'brittle'
-    && broken.some(gone => touching(block, gone)) && !whole.some(other => touching(block, other)));
+  const stranded = new Set<Block>();
+  for (const start of whole) {
+    if (stranded.has(start) || start.kind !== 'brittle' || !broken.some(gone => touching(start, gone))) continue;
+    const piece = [start];
+    for (let i = 0; i < piece.length && piece.length < CRUMBS; i++) {
+      piece.push(...whole.filter(other => !piece.includes(other) && touching(piece[i], other)));
+    }
+    if (piece.length < CRUMBS && piece.every(({ kind }) => kind === 'brittle')) piece.forEach(block => stranded.add(block));
+  }
+  return [...stranded];
+}
+
+/** Side by side or one on top of the other, sharing an edge. */
+function touching(a: Block, b: Block): boolean {
+  const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.abs(across) < 1 && down > 1 || Math.abs(down) < 1 && across > 1;
 }
 
 /** Break brittle blocks. Hooks stuck in them come loose. */

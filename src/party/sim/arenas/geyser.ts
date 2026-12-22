@@ -1,50 +1,59 @@
-import { anchor, deck, mirror, type Arena, type Layout } from './arena';
+import { TILE } from '../tuning';
+import type { Arena, Layout } from './arena';
+import { both, dig, hold, line, mass, on, over, pick } from './grid';
 
-const FOOT = 1010;
-const jet = (x: number, top: number, width?: number) => ({ x, y: FOOT, height: FOOT - top, width });
+const WATER = 1008;
+/** A jet around a line between columns, reaching up to a row. */
+const jet = (col: number, top: number, tiles = 2) => ({ x: line(col), y: WATER, height: WATER - top * TILE, width: tiles * TILE });
 
 const FIELDS: (() => Layout)[] = [
-  // Three islands, and a penthouse that is a long climb or one jet away.
+  // The volcano: a jet straight up the middle, and a tunnel that leads into it.
   () => ({
     blocks: [
-      ...deck(168, 810, 384), ...deck(744, 850, 432), ...deck(1368, 810, 384), ...deck(768, 420, 384),
-      ...deck(264, 540, 192), ...deck(1464, 540, 192), anchor(110, 420), anchor(640, 250), anchor(1280, 250), anchor(1810, 420),
+      ...both([
+        ...dig([
+          ...mass(25, 13, 4, 3), ...mass(23, 16, 6, 3), ...mass(20, 19, 9, 3), ...mass(17, 22, 12, 4), ...mass(19, 26, 10, 2),
+        ], 17, 23, 12, 2),
+        ...mass(2, 24, 10, 2), ...mass(3, 26, 6, 2), ...mass(3, 15, 9, 2), ...mass(3, 17, 2, 3), ...mass(16, 10, 4), hold(8, 8), hold(22, 6),
+      ]),
     ],
-    spawns: [{ x: 480, y: 795 }, { x: 820, y: 835 }, { x: 1100, y: 835 }, { x: 1440, y: 795 }],
-    crates: [340, 860, 1060, 1580],
-    geysers: [jet(648, 330), jet(1272, 330), jet(84, 450), jet(1836, 450), jet(960, 560, 100)],
+    spawns: [on(18, 22), on(21, 19), on(38, 19), on(41, 22), on(10, 24), on(49, 24)],
+    crates: over(8, 21, 38, 51),
+    geysers: [jet(30, 5), jet(14, 9), jet(46, 9)],
   }),
-  // A crater: two shores, a rock in the middle and jets all around it.
+  // The caves: a cliff to either side with a mouth to fight in, a needle between them.
   () => ({
     blocks: [
-      ...deck(120, 800, 480), ...deck(1320, 800, 480), ...deck(864, 860, 192), ...deck(360, 480, 240), ...deck(1320, 480, 240),
-      ...deck(864, 560, 192), anchor(180, 380), anchor(740, 270), anchor(1180, 270), anchor(1740, 380),
+      ...both([
+        ...mass(3, 11, 13, 2), ...mass(3, 13, 7, 2), ...mass(3, 15, 4, 7), ...mass(3, 22, 15, 3), ...mass(3, 25, 9, 3), ...mass(9, 7, 3, 4),
+        hold(21, 9), hold(19, 16),
+      ]),
+      ...mass(25, 26, 10, 3), ...mass(28, 15, 4, 7), ...mass(26, 15, 8, 2),
     ],
-    spawns: [{ x: 330, y: 785 }, { x: 550, y: 785 }, { x: 1370, y: 785 }, { x: 1590, y: 785 }, { x: 960, y: 845 }],
-    crates: [480, 960, 1440],
-    geysers: [jet(732, 300, 88), jet(1188, 300, 88), jet(56, 420), jet(1864, 420)],
+    spawns: [on(12, 22), on(16, 22), on(43, 22), on(47, 22), on(27, 26), on(32, 26)],
+    crates: over(12, 29, 47),
+    geysers: [jet(22, 7), jet(38, 7), jet(1, 12), jet(59, 12)],
   }),
-  // Terraces: every step up is a jet or a scramble.
+  // The terraces: every step up is a jet or a scramble.
   () => ({
     blocks: [
-      ...deck(144, 860, 432), ...deck(768, 700, 384), ...deck(1344, 540, 384), ...deck(1296, 870, 288), ...deck(312, 440, 288),
-      anchor(110, 560), anchor(720, 270), anchor(1060, 340), anchor(1500, 230), anchor(1830, 560),
+      ...mass(3, 25, 15, 3), ...mass(3, 23, 4, 2), ...mass(22, 20, 14, 2), ...mass(26, 22, 6, 4),
+      ...mass(42, 14, 13, 2), ...mass(45, 16, 7, 2), ...mass(47, 18, 3, 3), ...mass(41, 26, 12, 2),
+      ...mass(8, 13, 10, 2), ...mass(8, 10, 2, 3), ...mass(27, 9, 7),
+      hold(5, 18), hold(22, 9), hold(39, 7), hold(57, 21), hold(48, 7),
     ],
-    spawns: [{ x: 500, y: 845 }, { x: 830, y: 685 }, { x: 1090, y: 685 }, { x: 1380, y: 855 }],
-    crates: [380, 900, 1050, 1520],
-    geysers: [jet(672, 300, 88), jet(1230, 260, 88), jet(1810, 380), jet(240, 600), jet(960, 420, 96)],
+    spawns: [on(15, 25), on(24, 20), on(29, 20), on(34, 20), on(43, 26), on(9, 25)],
+    crates: over(12, 25, 33, 47),
+    geysers: [jet(20, 8), jet(39, 7), jet(57, 11), jet(8, 17), jet(1, 14)],
   }),
 ];
 
-/** Islands with jets between, beside and under them. A jet is a lift, a rescue or a trap. */
+/** Rock and spray. A jet is a lift, a rescue or a trap, and goes straight through breakable floor. */
 export const geyser: Arena = {
   id: 'geyser',
   name: 'Geyser Grounds',
   event: 'dry',
-  water: FOOT,
+  water: WATER,
   tideAfter: 18,
-  build(roll) {
-    const layout = FIELDS[Math.floor(roll() * FIELDS.length)]();
-    return roll() < 0.5 ? layout : mirror(layout);
-  },
+  build: roll => pick(FIELDS, roll),
 };

@@ -1,46 +1,54 @@
-import { anchor, deck, mirror, type Arena, type Layout } from './arena';
+import type { Arena, Layout } from './arena';
+import { both, dig, hold, mass, on, over, pick } from './grid';
 
 const HULLS: (() => Layout)[] = [
-  // One big hull with a crow's nest, and a dinghy off each end.
+  // The galleon: a deep hull with a cargo hold, a castle at each end and a mast to climb.
   () => ({
     blocks: [
-      ...deck(408, 800, 1104), ...deck(816, 430, 288), ...deck(276, 580, 192), ...deck(1452, 580, 192),
-      ...deck(96, 900, 144), ...deck(1680, 900, 144),
-      anchor(330, 330), anchor(150, 640), anchor(660, 380), anchor(960, 200), anchor(1260, 380), anchor(1590, 330), anchor(1770, 640),
+      ...dig(
+        [...mass(9, 24, 42), ...mass(10, 25, 40), ...mass(12, 26, 36), ...mass(15, 27, 30), ...mass(19, 28, 22)],
+        22, 25, 16, 2,
+      ).filter(({ x, y }) => y !== 24 * 32 || x < 28 * 32 || x >= 32 * 32),
+      // Castles: a roof on legs, with the deck running through underneath.
+      ...mass(7, 19, 9, 2), ...mass(8, 21, 2, 3), ...mass(45, 20, 7, 2), ...mass(49, 22, 2, 2),
+      ...mass(29, 5, 2, 14), ...mass(22, 8, 16), ...mass(19, 14, 22),
+      ...mass(2, 28, 4), ...mass(54, 28, 4),
+      hold(4, 20), hold(13, 10), hold(46, 10), hold(55, 20),
     ],
-    spawns: [560, 830, 1090, 1360].map(x => ({ x, y: 785 })),
-    crates: [372, 640, 960, 1280, 1548],
+    spawns: [on(18, 24), on(24, 24), on(35, 24), on(42, 24), on(21, 14), on(38, 14)],
+    crates: over(12, 25, 34, 47),
   }),
-  // Cut in half: two hulls, and a bridge over the drop between them.
+  // The wreck: a hull snapped in two, its ends in the air and the mast lying across the gap.
   () => ({
     blocks: [
-      ...deck(216, 800, 576), ...deck(1128, 800, 576), ...deck(768, 590, 384), ...deck(312, 420, 192), ...deck(1416, 420, 192),
-      ...deck(888, 910, 144),
-      anchor(110, 520), anchor(660, 330), anchor(960, 250), anchor(1260, 330), anchor(1810, 520),
+      ...both([
+        ...mass(4, 17, 6, 3), ...mass(6, 20, 7, 3), ...mass(9, 23, 8, 3), ...mass(13, 25, 9, 3),
+        ...mass(8, 9, 8), ...mass(11, 10, 2, 3), ...mass(2, 28, 4), hold(20, 11), hold(2, 12),
+      ]),
+      ...mass(21, 18, 18), ...mass(21, 17, 2), ...mass(37, 17, 2), ...mass(28, 12, 4, 6), ...mass(27, 28, 6, 2), hold(29, 6), hold(30, 6),
     ],
-    spawns: [{ x: 420, y: 785 }, { x: 690, y: 785 }, { x: 1230, y: 785 }, { x: 1500, y: 785 }, { x: 960, y: 575 }],
-    crates: [408, 700, 960, 1220, 1512],
+    spawns: [on(15, 23), on(19, 25), on(40, 25), on(44, 23), on(25, 18), on(34, 18)],
+    crates: over(17, 25, 34, 42),
   }),
-  // Going down by the bow: three broad steps, with a lookout over the low end.
+  // The barge: containers stacked at one end, a crane reaching over to the other.
   () => ({
     blocks: [
-      ...deck(144, 880, 528), ...deck(720, 730, 480), ...deck(1272, 580, 432), ...deck(336, 500, 240), ...deck(1392, 860, 240),
-      anchor(110, 560), anchor(690, 330), anchor(1100, 270), anchor(1520, 240), anchor(1810, 640),
+      ...mass(6, 25, 30, 2), ...mass(9, 27, 24), ...mass(7, 21, 6, 4), ...mass(8, 17, 5, 4), ...mass(15, 22, 5, 3),
+      ...mass(41, 26, 13, 2), ...mass(43, 28, 9),
+      ...dig(mass(30, 8, 4, 17), 30, 20, 4, 5), ...mass(21, 8, 28, 2), ...mass(44, 15, 10, 2), ...mass(48, 17, 2, 3),
+      hold(17, 14), hold(24, 14), hold(39, 15), hold(57, 18), hold(3, 14),
     ],
-    spawns: [{ x: 460, y: 865 }, { x: 800, y: 715 }, { x: 1100, y: 715 }, { x: 1400, y: 565 }],
-    crates: [456, 830, 1090, 1480],
+    spawns: [on(22, 25), on(27, 25), on(33, 25), on(43, 26), on(17, 22), on(50, 26)],
+    crates: over(17, 24, 45, 50),
   }),
 ];
 
-/** Broad breakable decks and nothing clever. How the raft floats changes from round to round. */
+/** Ships: one broad deck to fight on, a deep hull to dig into and rigging overhead. */
 export const raft: Arena = {
   id: 'raft',
   name: 'The Raft',
   event: 'dry',
-  water: 1010,
+  water: 1008,
   tideAfter: 18,
-  build(roll) {
-    const layout = HULLS[Math.floor(roll() * HULLS.length)]();
-    return roll() < 0.5 ? layout : mirror(layout);
-  },
+  build: roll => pick(HULLS, roll),
 };

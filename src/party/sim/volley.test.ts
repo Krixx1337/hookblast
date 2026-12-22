@@ -8,8 +8,8 @@ import { WIDTH } from './types';
 
 const MIDDLE = WIDTH / 2;
 /** Where the ball's middle is when it touches the floor, and a player's when standing. */
-const LANDED = 950 - VOLLEY.radius;
-const STANDING = 936;
+const LANDED = 960 - VOLLEY.radius;
+const STANDING = 946;
 
 function rally(seed = 1): State {
   const round = createRound(setup('volley', 'court', seed)) as State;
@@ -95,7 +95,7 @@ describe('Sky Volley', () => {
 
   it('serves again when the ball gets stuck on the net', () => {
     const round = rally();
-    round.ball!.position = vec(MIDDLE, 690 - VOLLEY.radius - 0.01);
+    round.ball!.position = vec(MIDDLE, 704 - VOLLEY.radius - 0.01);
     round.ball!.velocity = vec();
     round.rally.stillAt = { ...round.ball!.position };
     run(round, 119);
@@ -141,7 +141,7 @@ describe('Sky Volley', () => {
     expect(round.ball!.velocity.x).toBeGreaterThan(600);
 
     round.ball!.position = vec(1400, LANDED - 5);
-    round.ball!.velocity = vec(1200, 0);
+    round.ball!.velocity = vec(1400, 0);
     round.players[2].position = vec(1460, STANDING);
     run(round, 3);
     expect(round.players[2].velocity.x).toBeGreaterThan(200);
@@ -152,8 +152,8 @@ describe('Sky Volley', () => {
     const round = rally();
     round.ball!.position = vec(1700, 200);
     round.ball!.velocity = vec();
-    round.players[2].position = vec(990, 800);
-    round.players[0].position = vec(880, 800);
+    round.players[2].position = vec(1010, 800);
+    round.players[0].position = vec(860, 800);
     const before = structuredClone(round.players[2].velocity);
     const events = run(round, 8, [shoot]);
     expect(only(events, 'blast')[0].position.x).toBeLessThan(980);
@@ -163,11 +163,11 @@ describe('Sky Volley', () => {
 
   it('keeps everybody on their half, in the air too', () => {
     const round = rally();
-    round.players[0].position = vec(920, 800);
+    round.players[0].position = vec(900, 800);
     round.players[0].velocity = vec(900, -300);
     for (let i = 0; i < 40; i++) {
       run(round, 1, [{ ...idle, move: 1 }]);
-      expect(round.players[0].position.x).toBeLessThanOrEqual(934);
+      expect(round.players[0].position.x).toBeLessThanOrEqual(914);
     }
   });
 });

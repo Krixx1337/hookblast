@@ -1,5 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { State } from '../state';
+import { TILE } from '../tuning';
 import { WIDTH, type ArenaId, type Block, type EventId } from '../types';
 
 /** A block before it gets its id. */
@@ -30,16 +31,16 @@ export interface Arena {
   update?(round: State): void;
 }
 
-export const block = (kind: Block['kind'], x: number, y: number, width: number, height = 30): Place => ({ kind, x, y, width, height });
+export const block = (kind: Block['kind'], x: number, y: number, width: number, height = TILE): Place => ({ kind, x, y, width, height });
 
-/** Breakable floor in pieces of about 48 px. */
-export function deck(x: number, y: number, width: number, height = 30): Place[] {
-  const count = Math.max(1, Math.round(width / 48));
+/** Breakable floor in pieces of about one tile, for test rooms. Arenas use the grid. */
+export function deck(x: number, y: number, width: number, height = TILE): Place[] {
+  const count = Math.max(1, Math.round(width / TILE));
   return Array.from({ length: count }, (_, i) => block('brittle', x + i * width / count, y, width / count, height));
 }
 
 /** Something to hook in open air, given by its middle. */
-export const anchor = (x: number, y: number): Place => block('anchor', x - 15, y - 15, 30);
+export const anchor = (x: number, y: number): Place => block('anchor', x - TILE / 2, y - TILE / 2, TILE);
 
 /** The same layout seen in a mirror. */
 export function mirror(layout: Layout): Layout {

@@ -1,5 +1,5 @@
-import { WIDTH } from '../types';
-import { anchor, block, type Arena } from './arena';
+import type { Arena } from './arena';
+import { box, hold, on } from './grid';
 
 /** Two halves and a tall net. The anchors swing you up to where the ball is; it flies straight past them. */
 export const court: Arena = {
@@ -9,10 +9,10 @@ export const court: Arena = {
   build: () => ({
     // The floor comes first: that is where points land.
     blocks: [
-      block('solid', 0, 950, WIDTH, 130), block('net', 948, 690, 24, 260),
-      block('solid', 0, -40, WIDTH, 40), block('solid', -40, -40, 40, 1120), block('solid', WIDTH, -40, 40, 1120),
-      anchor(330, 480), anchor(720, 400), anchor(1200, 400), anchor(1590, 480),
+      box('solid', 0, 30, 60, 4), box('net', 29, 22, 2, 8),
+      box('solid', 0, -1, 60, 1), box('solid', -1, -1, 1, 35), box('solid', 60, -1, 1, 35),
+      hold(10, 15), hold(22, 12), hold(37, 12), hold(49, 15),
     ],
-    spawns: [680, 330, 1240, 1590].map(x => ({ x, y: 936 })),
+    spawns: [on(21, 30), on(10, 30), on(38, 30), on(49, 30)],
   }),
 };

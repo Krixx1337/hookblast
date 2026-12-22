@@ -1,50 +1,59 @@
 import { loosenHooks } from '../terrain';
-import { DT, TICK_RATE } from '../tuning';
+import { DT, TICK_RATE, TILE } from '../tuning';
 import { WIDTH } from '../types';
-import { anchor, block, deck, mirror, type Arena, type Layout, type Place } from './arena';
+import type { Arena, Layout, Place } from './arena';
+import { both, box, dig, hold, mass, on, over, pick } from './grid';
 
 const RAFTS = 5;
-const SPACING = 480;
+/** Tiles from one raft to the next: nine of raft and six of water. */
+const SPACING = 15;
 /** A lap from off screen to off screen. */
-const LAP = RAFTS * SPACING;
+const LAP = RAFTS * SPACING * TILE;
 /** Added to every lane's own speed as the round goes on. */
 const RUSH = { gain: 3, most: 80 };
 
-/** Rafts with a sturdy middle and breakable ends, evenly spaced along one lane. A minus flows left. */
-function lane(y: number, offset: number, speed: number): Place[] {
-  return Array.from({ length: RAFTS }, (_, i) => offset + i * SPACING - 380).flatMap(x => [
-    block('brittle', x, y, 48), block('brittle', x + 48, y, 48), block('raft', x + 96, y, 96),
-    block('brittle', x + 192, y, 48), block('brittle', x + 240, y, 48),
+/** Rafts with a sturdy middle, a keel and some cargo to hide behind, evenly spaced. A minus flows left. */
+function lane(row: number, offset: number, speed: number): Place[] {
+  return Array.from({ length: RAFTS }, (_, i) => ({ i, col: offset + (i - 1) * SPACING })).flatMap(({ i, col }) => [
+    ...mass(col, row, 3), box('raft', col + 3, row, 3, 1), ...mass(col + 6, row, 3), ...mass(col + 2, row + 1, 5),
+    ...(i % 2 ? mass(col + 1, row - 1, 2) : mass(col + 7, row - 2, 1, 2)),
   ]).map(place => ({ ...place, velocity: { x: speed, y: 0 } }));
 }
 
 const STREAMS: (() => Layout)[] = [
-  // Three lanes, every one against the next.
+  // The aqueduct: a long bridge on stumps over two lanes.
   () => ({
     blocks: [
-      ...lane(850, 240, 65), ...lane(630, 0, -80), ...lane(410, 240, 95),
-      anchor(300, 230), anchor(960, 200), anchor(1620, 230),
+      ...lane(27, 10, 70), ...lane(19, 3, -85),
+      ...both([
+        ...mass(12, 9, 18, 2), ...mass(14, 11, 3, 3), ...mass(27, 11, 3, 3), ...mass(17, 5, 4, 4), ...mass(12, 8, 1),
+        ...mass(3, 11, 5, 2), ...mass(20, 23, 3), hold(9, 5), hold(24, 4), hold(4, 22),
+      ]),
     ],
-    spawns: [{ x: 484, y: 835 }, { x: 964, y: 835 }, { x: 724, y: 615 }, { x: 1204, y: 615 }],
-    crates: [760, 960, 1160],
+    spawns: [on(14, 27), on(29, 27), on(22, 19), on(37, 19), on(23, 9), on(36, 9)],
+    crates: over(23, 29, 36),
   }),
-  // Two lanes around a moored island that stays put until somebody breaks it.
+  // The rock: an island with a cave right through it, and a lane above and below.
   () => ({
     blocks: [
-      ...lane(850, 0, 75), ...lane(400, 240, -75), ...deck(768, 630, 384),
-      ...deck(192, 640, 192), ...deck(1536, 640, 192), anchor(540, 220), anchor(960, 180), anchor(1380, 220),
+      ...lane(28, 3, 80), ...lane(9, 10, -80),
+      ...dig([...mass(21, 15, 18, 3), ...mass(19, 18, 22, 4), ...mass(22, 22, 16, 2)], 19, 18, 22, 3), ...mass(29, 18, 2),
+      ...mass(28, 14, 4), ...both([...mass(4, 17, 8, 2), ...mass(4, 19, 4, 4), ...mass(14, 14, 3), hold(15, 21), hold(24, 4)]),
     ],
-    spawns: [{ x: 850, y: 615 }, { x: 1070, y: 615 }, { x: 724, y: 835 }, { x: 1204, y: 835 }],
-    crates: [820, 960, 1100],
+    spawns: [on(23, 15), on(36, 15), on(22, 21), on(37, 21), on(10, 17), on(49, 17)],
+    crates: over(23, 27, 32, 36),
   }),
-  // Two fast lanes below, and a high ledge at each bank to land on.
+  // The locks: two fast lanes between tall banks.
   () => ({
     blocks: [
-      ...lane(860, 120, 90), ...lane(650, 360, -110), ...deck(168, 430, 288), ...deck(1464, 430, 288), ...deck(864, 400, 192),
-      anchor(660, 260), anchor(1260, 260), anchor(100, 260), anchor(1820, 260),
+      ...lane(27, 7, 95), ...lane(20, 11, -110),
+      ...both([
+        ...mass(4, 12, 12, 2), ...mass(4, 6, 3, 6), ...mass(4, 5, 8), ...mass(13, 14, 3), hold(19, 8), hold(2, 17),
+      ]),
+      ...mass(26, 11, 8, 3), ...mass(28, 7, 4, 4), ...mass(24, 7, 12),
     ],
-    spawns: [{ x: 604, y: 845 }, { x: 1084, y: 845 }, { x: 844, y: 635 }, { x: 1324, y: 635 }],
-    crates: [700, 960, 1220],
+    spawns: [on(26, 27), on(41, 27), on(15, 20), on(30, 20), on(14, 12), on(45, 12)],
+    crates: over(12, 25, 34, 47),
   }),
 ];
 
@@ -56,12 +65,9 @@ export const river: Arena = {
   id: 'river',
   name: 'Lazy River',
   event: 'dry',
-  water: 1010,
+  water: 1008,
   tideAfter: 18,
-  build(roll) {
-    const layout = STREAMS[Math.floor(roll() * STREAMS.length)]();
-    return roll() < 0.5 ? layout : mirror(layout);
-  },
+  build: roll => pick(STREAMS, roll),
   update(round) {
     // The stream picks up as the round goes on, never in jumps.
     const played = Math.max(0, round.tick - round.startsAt) / TICK_RATE;

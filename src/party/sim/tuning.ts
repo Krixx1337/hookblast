@@ -10,6 +10,9 @@ export const TUNING: Readonly<PhysicsTuning> = {
 };
 export const BODY_RADIUS = TUNING.bodyHalfSize.x;
 
+/** Arenas are built from tiles about the size of a body, as in Teeworlds. */
+export const TILE = 32;
+
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
@@ -21,8 +24,8 @@ export const BLAST_CORE = 36;
 export const BLAST_TICKS = 16;
 /** Blasting yourself always adds the same speed, so rocket jumps can be learned. */
 export const SELF_BLAST = 640;
-/** A brittle block breaks when a blast lands this close to it. */
-export const BREAK_REACH = 26;
+/** A blast breaks brittle tiles this close to it: a bite three or four wide and two deep. */
+export const BREAK_REACH = 48;
 
 export const SCATTER = { reload: 40, shots: 2, range: 250, halfAngle: 0.42, recoil: 760 };
 export const VORTEX = {
@@ -53,8 +56,9 @@ export const DEFLECT_SPEED = 1000;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */
 export const HOOK_GRAB_RADIUS = 30;
 
+/** The ball may fly at `fastest`, but loses whatever it has over `cruise`. */
 export const VOLLEY = {
-  seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 800, fastest: 1750, sting: 1100, smash: 1500, pause: 55,
+  seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, fastest: 2000, cruise: 1300, sting: 1250, smash: 1750, pause: 55,
   serve: { x: 960, y: 330 },
 };
 

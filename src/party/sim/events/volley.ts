@@ -76,7 +76,7 @@ function playBall(round: State): void {
   const gravity = VOLLEY.gravity * DT;
   const speed = length(ball.velocity);
   // Smashes start fast and lose the excess, so there is a chance to answer.
-  ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, 1050))));
+  ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, VOLLEY.cruise))));
   const move = scale(add(ball.velocity, vec(0, gravity / 2)), DT);
   const path = { start: ball.position, end: add(ball.position, move) };
   const wall = court.castSegment(path.start, path.end);
@@ -125,15 +125,15 @@ function bump(round: State, player: Body, fraction: number): void {
   }
   // Coming down on top of the ball spikes it.
   if (normal.y > 0.35) {
-    ball.velocity = vec(forward(team) * 950 + player.velocity.x * 0.4, 420);
+    ball.velocity = vec(forward(team) * 1200 + player.velocity.x * 0.4, 520);
     return touch(round, player.seat, true);
   }
   // Long rallies speed up until somebody misses.
-  const heat = 1 + clamp((round.rally.touches - 5) * 0.03, 0, 0.35);
+  const heat = 1 + clamp((round.rally.touches - 2) * 0.05, 0, 0.6);
   ball.velocity = vec(
     // Where you stand and run decides whether it is a pass or a return.
-    (forward(team) * 300 + normal.x * 320 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
-    clamp(-900 + player.velocity.y * 0.35, -1080, -700),
+    (forward(team) * 330 + normal.x * 340 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
+    clamp(-1000 + player.velocity.y * 0.35, -1180, -800),
   );
   touch(round, player.seat, false);
 }
