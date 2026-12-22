@@ -9,8 +9,10 @@ export const DOWN: Vec2 = { x: 0, y: 1 };
 export const RIGHT: Vec2 = { x: 1, y: 0 };
 export const FLOOR = 3000;
 
+export type RoomChanges = Partial<RoomDefinition> & { blocks?: Rect[] };
+
 /** A huge flat floor with its top at FLOOR and the player standing at x 0. */
-export function flatRoom(extra: Partial<RoomDefinition> & { blocks?: Rect[] } = {}): RoomDefinition {
+export function flatRoom(extra: RoomChanges = {}): RoomDefinition {
   const { blocks = [], ...rest } = extra;
   return {
     name: 'test',
@@ -55,8 +57,8 @@ export function count(events: RoomEvent[], type: RoomEvent['type']): number {
   return events.filter((event) => event.type === type).length;
 }
 
-export function find<T extends RoomEvent['type']>(events: RoomEvent[], type: T): Extract<RoomEvent, { type: T }> | undefined {
-  return events.find((event): event is Extract<RoomEvent, { type: T }> => event.type === type);
+export function find<T extends RoomEvent['type']>(events: RoomEvent[], type: T): (RoomEvent & { type: T }) | undefined {
+  return events.find((event): event is RoomEvent & { type: T } => event.type === type);
 }
 
 export function insideSolid(room: RoomDefinition, position: Vec2, halfSize: number): boolean {

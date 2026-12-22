@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  count, DOWN, find, FLOOR, flatRoom, gap, IDLE, launch, ofKind, RIGHT, run, settled, speed, UP,
+  count, DOWN, find, FLOOR, flatRoom, gap, IDLE, launch, ofKind, RIGHT, run, settled, speed, UP, type RoomChanges,
 } from './test-support';
-import type { Body, RoomDefinition, RoomEvent, Vec2 } from './types';
+import type { Body, RoomEvent, Vec2 } from './types';
 import { World } from './world';
 
 const GROUND = FLOOR - 14;
 
-function still(room: Partial<RoomDefinition>): World {
+function still(room: RoomChanges): World {
   return new World(flatRoom({ playerSpawn: { x: 0, y: 1000 }, ...room }));
 }
 
@@ -76,7 +76,7 @@ describe('slam', () => {
 });
 
 /** Player in mid-air; hooks the body to the right, then throws it along `aim`. */
-function catchAndThrow(room: Partial<RoomDefinition>, aim: Vec2, ticks = 60): { world: World; events: RoomEvent[]; id: number } {
+function catchAndThrow(room: RoomChanges, aim: Vec2, ticks = 60): { world: World; events: RoomEvent[]; id: number } {
   const world = settled(flatRoom(room));
   const events: RoomEvent[] = [];
   let tick = 0;
@@ -236,7 +236,7 @@ describe('blasts and bodies', () => {
 });
 
 describe('bruiser', () => {
-  const pen = (extra: Partial<RoomDefinition> = {}): World => settled(flatRoom({
+  const pen = (extra: RoomChanges = {}): World => settled(flatRoom({
     bruiserSpawns: [{ x: 350, y: FLOOR - 26 }],
     blocks: [{ x: -300, y: FLOOR - 500, width: 64, height: 500 }],
     ...extra,
@@ -282,7 +282,7 @@ describe('bruiser', () => {
 });
 
 describe('falling and the chain', () => {
-  function chained(room: Partial<RoomDefinition> = {}): World {
+  function chained(room: RoomChanges = {}): World {
     const world = still({ droneSpawns: [{ x: 200, y: 1000 }], ...room });
     launch(world, { x: 1200, y: 0 }, { x: 100, y: world.bodies[0].position.y });
     run(world, 6, () => ({ moveX: 1 }));
