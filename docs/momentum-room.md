@@ -21,10 +21,14 @@ All numbers are starting guesses, kept together in one tuning file.
 - With no direction held in the air: speed above 300 is almost kept (0.995 per 1/50 s); below it, 0.95 for precise landings.
 
 ### Hook
-- Range 520. Attaches to terrain and to bodies (generous body radius). Pull acceleration 7500.
-- Pull can build speed to 900. Above that it **turns** you and keeps your speed. Loss while hooked is at most about 50% per second while faster than 600; below 600 it brakes normally so you can hang.
-- Never drifts further than the range: outward speed becomes sideways speed.
-- Pull on a body splits by mass. The player gets `m/(1+m)`, the body `1/(1+m)`. Terrain counts as infinite mass.
+**On terrain it must feel exactly like Teeworlds** (playtest feedback: Teeworlds players should feel at home at once). The rules and numbers come from `updateHook` in `packages/physics/src/character.ts` and `TEE_PHYSICS_TUNING`:
+- Range 380, flies at 4000, pull 7500. A miss retracts, and you press again to retry.
+- Pull works beyond 46 from the anchor. Downward pull is x0.3. Sideways pull is x0.95 when holding that way, otherwise x0.75.
+- A pull that would raise speed above 750 is ignored; one that lowers speed always applies. No speed-keeping turns, no hang damping, no rope-length limit.
+- Speed above that comes from weapons, not from the hook.
+
+Beyond Teeworlds, for grabbing things:
+- Attaches to bodies too (generous body radius). Pull on a body splits by mass: the player gets `m/(1+m)`, the body `1/(1+m)`.
 - A light body (mass < 1.5) reaching the player is caught and held. Releasing the hook throws it at player velocity + 900 along aim, and never slower than 900 along the aim, with slight recoil on the player.
 - Controller only (`aimAssist`): a launch bends up to 10 degrees to a visible body in range, or to terrain if the straight ray would miss.
 
@@ -36,7 +40,7 @@ No ammo and no charges (playtest feedback: limits killed the chaos). **Every wea
 | 1 | Grenade | Arcing shell, blast radius 135 (full inside 48), bodies take 900 / mass and about 30 damage | Self-blast 768: the big launch, needs a surface | 0.35 s |
 | 2 | Shotgun | 7 instant pellets, about 24 degree cone, range 300. Point blank throws a drone at about 1300 and nearly kills it | 600 kick opposite the aim, works in mid-air. First removes 70% of the speed going against the kick, so it is a sharp change of direction | 0.75 s |
 | 3 | Gatling | 15 instant bullets a second, range 700, 7 damage each, small push | Steady thrust opposite the aim, weaker than gravity: glide, steer and slow a fall. Builds sideways speed up to 900, never beyond | 0.067 s |
-| 4 | Vortex | Orb at 900 that opens on contact or after 0.45 s and pulls everything within 320 for 0.45 s, then pops with a 500 push. Bodies it gathers crash into each other | Pulls the player too: a slingshot you can place anywhere. It turns fast players instead of braking them, like the hook | 1.4 s |
+| 4 | Vortex | Orb at 900 that opens on contact or after 0.45 s and pulls everything within 320 for 0.45 s, then pops with a 500 push. Bodies it gathers crash into each other | Pulls the player too: a slingshot you can place anywhere. It turns fast players instead of braking them, unlike the hook | 1.4 s |
 
 - **No single weapon can climb forever in open air.** Aimed any way you like and held down, it loses height over 5 s. Combining weapons and the hook may climb: that is the reward for swapping.
 - Shell speed gains the player's speed along the aim (only if positive). Grenades have gravity 1400, explode on contact, 2 s fuse.
