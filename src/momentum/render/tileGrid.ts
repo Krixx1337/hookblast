@@ -19,6 +19,71 @@ export const isSolid = (grid: Grid, column: number, row: number): boolean => til
 export const solidAtPoint = (grid: Grid, x: number, y: number): boolean =>
   isSolid(grid, Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
 
+/**
+ * Distance along a ray to the first blocking tile, or `range` if none is hit.
+ * Tiles for which `passThrough` returns true (e.g. brittle walls for a charge lane) are ignored.
+ */
+export function rayTiles(
+  grid: Grid,
+  origin: Readonly<Vec2>,
+  dx: number,
+  dy: number,
+  range: number,
+  passThrough?: (tile: number) => boolean,
+): number {
+  if (range <= 0) return 0;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-9) return 0;
+  const ux = dx / length;
+  const uy = dy / length;
+
+  let column = Math.floor(origin.x / TILE_SIZE);
+  let row = Math.floor(origin.y / TILE_SIZE);
+  const blocks = (c: number, r: number) => {
+    const tile = tileAt(grid, c, r);
+    return tile !== TILE.empty && !(passThrough?.(tile) ?? false);
+  };
+  if (blocks(column, row)) return 0;
+
+  const stepX = ux > 0 ? 1 : ux < 0 ? -1 : 0;
+  const stepY = uy > 0 ? 1 : uy < 0 ? -1 : 0;
+  const tDeltaX = stepX !== 0 ? Math.abs(TILE_SIZE / ux) : Infinity;
+  const tDeltaY = stepY !== 0 ? Math.abs(TILE_SIZE / uy) : Infinity;
+
+  let tMaxX = stepX > 0
+    ? ((column + 1) * TILE_SIZE - origin.x) / ux
+    : stepX < 0
+      ? (column * TILE_SIZE - origin.x) / ux
+      : Infinity;
+  let tMaxY = stepY > 0
+    ? ((row + 1) * TILE_SIZE - origin.y) / uy
+    : stepY < 0
+      ? (row * TILE_SIZE - origin.y) / uy
+      : Infinity;
+
+  let distance = 0;
+  while (distance < range) {
+    if (tMaxX < tMaxY) {
+      distance = tMaxX;
+      tMaxX += tDeltaX;
+      column += stepX;
+    } else if (tMaxY < tMaxX) {
+      distance = tMaxY;
+      tMaxY += tDeltaY;
+      row += stepY;
+    } else {
+      distance = tMaxX;
+      tMaxX += tDeltaX;
+      tMaxY += tDeltaY;
+      column += stepX;
+      row += stepY;
+    }
+    if (distance >= range) return range;
+    if (blocks(column, row)) return distance;
+  }
+  return range;
+}
+
 /** A straight piece of the silhouette's edge, in tiles. `side` is where the open space is. */
 export interface EdgeRun {
   readonly side: 'top' | 'bottom' | 'left' | 'right';

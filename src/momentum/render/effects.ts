@@ -239,7 +239,7 @@ export class Effects {
         particles.burst(at, { sprites: ['puff'], colors: [WHITE], count: 4, size: [26, 40], speed: [30, 110], life: [0.2, 0.4], alpha: [0.6, 0], scatter: 16 });
         break;
       case 'tiles-broken':
-        this.tilesBroken(event, away, shakeFrom, world);
+        this.tilesBroken(event, away, shakeFrom, world, context.speed);
         break;
       case 'tnt-lit':
         targets.lightTnt(event.tile);
@@ -349,14 +349,22 @@ export class Effects {
   }
 
   /** The heart of it: weight, dust and a shake that match how much came down. */
-  private tilesBroken(event: Extract<HeistEvent, { type: 'tiles-broken' }>, away: number, shakeFrom: (amount: number, near: number) => void, world: HeistWorld): void {
+  private tilesBroken(
+    event: Extract<HeistEvent, { type: 'tiles-broken' }>,
+    away: number,
+    shakeFrom: (amount: number, near: number) => void,
+    world: HeistWorld,
+    playerSpeed: number,
+  ): void {
     const { particles, theme } = this;
     const { columns } = world.level;
     const { tiles, was, direction, cause } = event;
     const collapse = cause === 'collapse';
     const { position: eye } = world.player;
-    const size = Math.hypot(direction.x, direction.y) || 1;
-    const angle = Math.atan2(direction.y, direction.x);
+    const dirSize = Math.hypot(direction.x, direction.y) || 1;
+    const baseDirX = direction.x / dirSize;
+    const baseDirY = direction.y / dirSize;
+    const baseAngle = Math.atan2(baseDirY, baseDirX);
     // A big blast shares its debris between tiles, so it costs no more than a small one.
     const share = Math.max(0.25, Math.min(1, 9 / tiles.length));
     tiles.forEach((tile, index) => {
@@ -367,24 +375,31 @@ export class Effects {
         // Torn off whole and dragged in.
         particles.burst(at, {
           sprites: [kind === TILE.steel || kind === TILE.spikes ? 'block' : 'brick'], colors: [WHITE], count: 1, size: [38, 9],
-          speed: [160, 420], angle, spread: 1.1, life: [0.5, 0.95], alpha: [1, 0.2], gravity: 260, spin: 7,
+          speed: [160, 420], angle: baseAngle, spread: 1.1, life: [0.5, 0.95], alpha: [1, 0.2], gravity: 260, spin: 7,
         });
         if (Math.random() < 0.4) this.sparks(at, RED, 1, [80, 300]);
         return;
       }
+      const outX = at.x - event.position.x;
+      const outY = at.y - event.position.y;
+      const outLength = Math.hypot(outX, outY);
+      const tileAngle = outLength > 1
+        ? Math.atan2(baseDirY + (outY / outLength) * 0.85, baseDirX + (outX / outLength) * 0.85)
+        : baseAngle;
       const pieces = Math.max(1, Math.round((kind === TILE.brittle ? 6 : 5) * share));
       const colors = kind === TILE.brittle ? SAND : kind === TILE.safe ? [0x6d7fa8, 0x9fb2d9, INK] : kind === TILE.tnt ? [YELLOW, INK] : [theme?.steelLine ?? INK, CREAM];
-      const throwSpeed = 260 + Math.min(620, size > 1 ? size * 0.5 : 420);
+      const speedScale = cause === 'hit' ? Math.max(180, playerSpeed * 0.5) : 420;
+      const throwSpeed = 260 + Math.min(680, speedScale);
       particles.burst(at, {
-        sprites: SHARDS, colors, count: pieces, size: [25, 13], speed: [throwSpeed * 0.3, throwSpeed], angle, spread: 1.9,
+        sprites: SHARDS, colors, count: pieces, size: [25, 13], speed: [throwSpeed * 0.3, throwSpeed], angle: tileAngle, spread: 1.9,
         carry: { x: 0, y: -150 }, life: [0.8, 1.7], alpha: [1, 0.9], gravity: 1500, spin: 13, scatter: 22, solid: true,
       });
       // A few fly wide, past the camera.
       if (Math.random() < 0.3) {
-        particles.burst(at, { sprites: SHARDS, colors, count: 1, size: [38, 60], speed: [500, 900], angle, spread: 1.4, life: [0.5, 0.8], alpha: [1, 0.6], gravity: 900, spin: 9 });
+        particles.burst(at, { sprites: SHARDS, colors, count: 1, size: [38, 60], speed: [500, 900], angle: tileAngle, spread: 1.4, life: [0.5, 0.8], alpha: [1, 0.6], gravity: 900, spin: 9 });
       }
       particles.burst(at, {
-        sprites: ['puff'], colors: [WHITE, kind === TILE.brittle ? 0xffe6c4 : 0xe8e4f4], count: Math.max(1, Math.round(2 * share)), size: [24, 58], speed: [20, 190], angle, spread: 2.6,
+        sprites: ['puff'], colors: [WHITE, kind === TILE.brittle ? 0xffe6c4 : 0xe8e4f4], count: Math.max(1, Math.round(2 * share)), size: [24, 58], speed: [20, 190], angle: tileAngle, spread: 2.6,
         life: [0.3, 0.75], alpha: [0.75, 0], drag: 3.5, scatter: 20,
       });
       if (kind === TILE.safe) this.gold(at);
