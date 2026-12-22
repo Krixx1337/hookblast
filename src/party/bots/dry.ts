@@ -1,0 +1,168 @@
+import { TUNING } from '../sim/tuning';
+import { floorUnder } from '../sim/queries';
+import type { Body } from '../sim/state';
+import { WIDTH, type Input, type Player, type Round } from '../sim/types';
+import { chooseTarget, drag, fight, harass, struggle } from './fight';
+import { roll, type Mind } from './mind';
+import { begin, perform, rehearse, steer } from './moves';
+import { crossing, rescue } from './plans';
+import { chooseSpot } from './spots';
+import { floorAt, floorsOf, inside, wayTo, type Floor } from './survey';
+import { threatTo } from './threats';
+
+/** Last One Dry, for one tick. */
+export function stayDry(round: Round, mind: Mind): Input {
+  const self = round.players[mind.seat];
+  chooseTarget(round, mind);
+  if (self.out) return harass(round, mind);
+  // Still taking in the hit: fingers stay where they were.
+  if (round.tick < mind.startledUntil) return { ...mind.last, jump: false, fire: false, hook: mind.last.hook && self.holding === undefined };
+  if (self.holding !== undefined && (self.grounded || floorUnder(round, self.position))) return drag(round, mind);
+
+  if (!mind.run && !self.grounded && round.tick >= mind.planAt && falling(round, mind)) rescue(round, mind);
+  if (!mind.run && self.grounded && round.tick >= mind.planAt && round.water! - self.position.y < 65) rescue(round, mind);
+  if (mind.run) {
+    const input = follow(round, mind, self);
+    if (input) return input;
+  }
+  if (self.heldBy !== undefined) return struggle(round, mind, self.grounded ? 0 : steer(self, homeward(round, self)));
+  const arms = fight(round, mind, true);
+  return { ...roam(round, mind, self), ...arms, hook: arms.hook || throwing(round, mind, self) };
+}
+
+/** Keep the button down until a thrown hook has had time to bite, or the crate is here. */
+const throwing = (round: Round, mind: Mind, self: Player): boolean =>
+  round.tick < mind.grabUntil && self.hook.phase === 'flying' || (self as Body).reeling !== undefined;
+
+/** Carry on with the jump, swing or save in progress. Undefined once it is over. */
+function follow(round: Round, mind: Mind, self: Player): Input | undefined {
+  const run = mind.run!;
+  const done = run.age > (run.move.jumps.at(-1) ?? 0) + 2 && self.grounded && run.rope !== 'out' && run.fired;
+  if (done || run.age > (run.rope === 'out' ? 600 : 110)) {
+    mind.run = undefined;
+    mind.saving = false;
+    return undefined;
+  }
+  if (round.tick >= mind.planAt && !self.grounded) {
+    // Is this still going to work? Floors break, rivals push.
+    mind.planAt = round.tick + 6 + mind.skill.reaction;
+    if (!mind.hopeful || rehearse(round, mind.seat, run, mind.skill.turn).end !== 'landed') {
+      rescue(round, mind, run.rope === 'out' && self.hook.phase === 'attached');
+    }
+  }
+  const current = mind.run!;
+  const busy = current.rope === 'ready' || !current.fired;
+  if (busy) current.angle = mind.angle;
+  const input = perform(round, self, current, mind.skill.turn);
+  if (busy) {
+    mind.angle = current.angle;
+    return input;
+  }
+  const free = current.rope === 'done' && !mind.saving;
+  const { aim, fire, hook } = fight(round, mind, free);
+  // Fighting in mid-save is for the steady-handed.
+  return { ...input, aim, hook: input.hook || hook || free && throwing(round, mind, self), fire: fire && (!mind.saving || mind.skill.tricks > 0.4) };
+}
+
+/** The middle of the nearest floor, seen from the air. */
+function homeward(round: Round, { position }: Player): number {
+  let best = WIDTH / 2;
+  let cost = Infinity;
+  for (const floor of floorsOf(round)) {
+    const x = inside(floor, position.x);
+    const far = Math.abs(x - position.x) + Math.max(0, position.y - floor.y) * 2;
+    if (far < cost) [best, cost] = [x, far];
+  }
+  return best;
+}
+
+/** Whether steering alone no longer brings this body back to a floor. */
+function falling(round: Round, mind: Mind): boolean {
+  const { position, velocity } = round.players[mind.seat];
+  const under = floorUnder(round, position);
+  if (under) {
+    const fall = (Math.sqrt(Math.max(0, velocity.y ** 2 + 2 * TUNING.gravity * under.gap)) - velocity.y) / TUNING.gravity;
+    const x = position.x + (velocity.x - (under.block.velocity?.x ?? 0)) * fall * 0.7;
+    if (x > 0 && x < WIDTH && floorUnder(round, { x, y: position.y })) return false;
+  }
+  mind.planAt = round.tick + 4;
+  const run = begin({ to: homeward(round, round.players[mind.seat]), jumps: [] }, mind);
+  if (rehearse(round, mind.seat, run, mind.skill.turn).end !== 'landed') return true;
+  mind.run = run;
+  mind.hopeful = true;
+  mind.saving = false;
+  return false;
+}
+
+/** Walking, hopping and changing floors. */
+function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jump'> {
+  const { skill } = mind;
+  const here = floorAt(round, self.position);
+  if (mind.spot && here?.velocity) mind.spot.x += here.velocity.x / 60;
+  if (!here || !self.grounded) {
+    const under = floorUnder(round, self.position);
+    const floor = under && floorsOf(round).find(({ y, left, right }) => y === under.y && self.position.x > left - 14 && self.position.x < right + 14);
+    return { move: steer(self, floor ? inside(floor, mind.spot?.x ?? self.position.x, 40) : homeward(round, self)), jump: false };
+  }
+
+  const threat = threatTo(round, mind);
+  if (threat) {
+    mind.dodgeWay = threat.way;
+    mind.dodgeUntil = round.tick + 14;
+  }
+  if (round.tick < mind.dodgeUntil) {
+    return { move: guard(round, self, here, mind.dodgeWay), jump: !!threat?.jump && !self.previousJump };
+  }
+
+  if (!mind.spot || round.tick >= mind.spotUntil) {
+    mind.spot = chooseSpot(round, mind);
+    mind.spotUntil = round.tick + skill.think * (0.7 + roll(mind) * 0.8);
+  }
+  if (!mind.spot) return { move: 0, jump: false };
+  const { spot } = mind;
+  const goal = floorsOf(round).find(({ left, right, y }) => Math.abs(y - 14 - spot.y) < 4 && spot.x >= left - 1 && spot.x <= right + 1);
+  if (!goal) mind.spotUntil = 0;
+  if (!goal || goal === here) {
+    // On a small island, straight up is still safe.
+    const hop = round.tick >= mind.hopAt
+      && (here.right - here.left < 200 ? Math.abs(self.velocity.x) < 40 : Math.min(self.position.x - here.left, here.right - self.position.x) > 90);
+    if (hop) mind.hopAt = round.tick + 50 + roll(mind) * 200;
+    return { move: guard(round, self, here, steer(self, goal ? inside(here, spot.x, 26) : self.position.x)), jump: hop && !self.previousJump };
+  }
+
+  const next = wayTo(round, here, goal);
+  const takeoff = takeoffFor(here, next, self.position.x);
+  const far = Math.abs(takeoff - self.position.x);
+  if (round.tick >= mind.planAt && far < 150 && !self.previousJump) {
+    mind.planAt = round.tick + 10;
+    const move = crossing(round, mind, next, spot.x);
+    if (move) {
+      mind.run = begin(move, mind);
+      mind.hopeful = true;
+      mind.saving = false;
+      // Whatever it lands on, it stays a while.
+      mind.spotUntil = Math.max(mind.spotUntil, round.tick + 60);
+    } else if (far < 30) {
+      // No way over from here: forget that side for a while.
+      mind.shunned = { x: (next.left + next.right) / 2, y: next.y, until: round.tick + 180 };
+      mind.spotUntil = 0;
+    }
+  }
+  return { move: guard(round, self, here, steer(self, takeoff)), jump: false };
+}
+
+/** Where to jump from: the near edge, or beside a floor overhead so as not to bump into it. */
+function takeoffFor(here: Floor, goal: Floor, x: number): number {
+  if (goal.y >= here.y || goal.left > here.right || goal.right < here.left) return inside(here, inside(goal, x), 18);
+  const sides = [goal.left - 34, goal.right + 34].filter(side => side > here.left + 14 && side < here.right - 14);
+  return sides.sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0] ?? inside(here, x, 18);
+}
+
+/** Do not walk off this floor, unless there is another one underneath. */
+function guard(round: Round, { position, velocity }: Player, here: Floor, move: number): number {
+  const way = Math.sign(move);
+  const ahead = position.x + way * (6 + Math.max(0, velocity.x * way) * 0.045);
+  if (!way || (ahead > here.left && ahead < here.right)) return move;
+  const below = floorUnder(round, { x: position.x + way * 45, y: position.y });
+  return below && below.y - here.y < 300 ? move : 0;
+}

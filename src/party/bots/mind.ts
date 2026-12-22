@@ -1,0 +1,140 @@
+import type { Vec2 } from '@hookblast/physics';
+import type { BotId, Input, Round, Seat } from '../sim/types';
+import type { Body } from '../sim/state';
+import type { Hand } from './hand';
+import type { Run } from './moves';
+import { PERSONALITIES, type Personality } from './personalities';
+import { SKILLS, type Skill } from './skill';
+
+/** A rival as last noticed. */
+export interface Sight {
+  position: Vec2;
+  velocity: Vec2;
+  grounded: boolean;
+  /** Swinging from a hook. */
+  hanging: boolean;
+}
+
+/** Everything a bot remembers during a round. */
+export interface Mind extends Hand {
+  seat: Seat;
+  skill: Skill;
+  style: Personality;
+  random: number;
+  /** What everyone looked like over the last few ticks, newest last. */
+  sights: Sight[][];
+  target?: Seat;
+  targetUntil: number;
+  /** By seat: how much I want to get back at them, and how much trouble they are already in. */
+  grudge: number[];
+  heat: number[];
+  /** Who held whom a tick ago. */
+  heldBy: (Seat | undefined)[];
+  /** The jump, swing or save in progress. */
+  run?: Run;
+  /** A run meant to rescue it, rather than to get somewhere. */
+  saving: boolean;
+  /** Whether the run is expected to end on a floor. */
+  hopeful: boolean;
+  spot?: Vec2;
+  spotUntil: number;
+  /** The middle of a floor it just failed to reach. */
+  shunned?: Vec2 & { until: number };
+  /** No new jump plans before this tick. */
+  planAt: number;
+  /** Frozen until this tick, still taking in a hit. */
+  startledUntil: number;
+  wasHitAt: number;
+  hadFooting: boolean;
+  hopAt: number;
+  /** This shot's aim error, and how wrong it guesses speeds. */
+  miss: number;
+  lead: number;
+  fireAt: number;
+  atFloor: boolean;
+  grabAt: number;
+  grabUntil: number;
+  /** No reeling in crates before this tick. */
+  crateAt: number;
+  /** Shots it has already decided about. */
+  judged: Map<number, boolean>;
+  dodgeUntil: number;
+  dodgeWay: number;
+  /** Volley: how far off it thinks the ball comes down, and whether it goes for the spike. */
+  misread: number;
+  smashing: boolean;
+  /** Volley: whether it runs through the ball to hit it further. */
+  runUp: boolean;
+  /** The flight it has read last: touches so far, and the serve. */
+  read: string;
+  last: Input;
+}
+
+const minds = new WeakMap<Round, Mind[]>();
+
+export function mindOf(round: Round, seat: Seat): Mind {
+  let all = minds.get(round);
+  if (!all) minds.set(round, all = []);
+  return all[seat] ??= createMind(round, seat);
+}
+
+/** Put a chosen skill and style in a seat, for measuring how imitations of people do. */
+export function coach(round: Round, seat: Seat, skill: Skill, style: Personality): void {
+  Object.assign(mindOf(round, seat), { skill, style });
+}
+
+function createMind(round: Round, seat: Seat): Mind {
+  const { driver, aim } = round.players[seat];
+  const bot: BotId = driver.kind === 'bot' ? driver.bot : 'pip';
+  const nobody = round.players.map(() => 0);
+  return {
+    seat, skill: SKILLS[round.setup.difficulty], style: PERSONALITIES[bot],
+    random: Math.imul(round.setup.seed + 1, 0x9e3779b1) ^ Math.imul(seat + 1, 0x85ebca6b),
+    angle: Math.atan2(aim.y, aim.x), sights: [], targetUntil: 0, grudge: nobody, heat: [...nobody], heldBy: [],
+    saving: false, hopeful: false, spotUntil: 0, planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,
+    miss: 0, lead: 1, fireAt: 0, atFloor: false, grabAt: 0, grabUntil: 0, crateAt: 0, judged: new Map(), dodgeUntil: 0, dodgeWay: 0,
+    misread: 0, smashing: false, runUp: false, read: '',
+    last: { move: 0, aim, jump: false, fire: false, hook: false },
+  };
+}
+
+/** The next number in [0, 1) from the bot's own generator (mulberry32). */
+export function roll(mind: Mind): number {
+  mind.random = (mind.random + 0x6d2b79f5) | 0;
+  let t = Math.imul(mind.random ^ (mind.random >>> 15), 1 | mind.random);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Bell-shaped around 0, mostly within ±1. */
+export const wander = (mind: Mind): number => (roll(mind) + roll(mind) + roll(mind) - 1.5) * 1.6;
+
+/** Take in what happened, as late as this bot notices things. */
+export function notice(round: Round, mind: Mind): void {
+  const { seat, skill, sights, grudge, heat } = mind;
+  sights.push(round.players.map(({ position, velocity, grounded, hook, holding }) => ({
+    position: { ...position }, velocity: { ...velocity }, grounded, hanging: hook.phase === 'attached' && holding === undefined,
+  })));
+  if (sights.length > skill.reaction + 1) sights.shift();
+  for (let rival = 0; rival < grudge.length; rival++) {
+    grudge[rival] *= 0.997;
+    heat[rival] *= 0.993;
+  }
+  // The events of the last step are already cleared, but the marks they left are there to see.
+  for (const { seat: victim, hitAt, heldBy, influences } of round.players as Body[]) {
+    const last = influences.at(-1);
+    const by = hitAt === round.tick - 1 && last?.tick === hitAt ? last.by : heldBy !== mind.heldBy[victim] ? heldBy : undefined;
+    mind.heldBy[victim] = heldBy;
+    if (by === undefined) continue;
+    if (victim === seat) grudge[by] = Math.min(1.5, grudge[by] + 0.5);
+    else if (by !== seat) heat[victim] = Math.min(2, heat[victim] + 0.6);
+  }
+  if (round.ball) return;
+  const { hitAt, grounded } = round.players[seat];
+  if (hitAt > mind.wasHitAt) {
+    mind.wasHitAt = hitAt;
+    mind.startledUntil = round.tick + skill.reaction;
+    mind.run = undefined;
+  } else if (mind.hadFooting && !grounded && !mind.run && !mind.last.jump) mind.startledUntil = round.tick + Math.ceil(skill.reaction / 2);
+  mind.hadFooting = grounded;
+}

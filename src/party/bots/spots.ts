@@ -1,0 +1,70 @@
+import { distance, type Vec2 } from '@hookblast/physics';
+import { floorUnder } from '../sim/queries';
+import { BODY_RADIUS } from '../sim/tuning';
+import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
+import { roll, type Mind } from './mind';
+import { floorAt, floorsOf, inside, type Floor } from './survey';
+
+const STRIDE = 75;
+
+/** Somewhere worth standing next: the right distance from the target, on floor that will last. */
+export function chooseSpot(round: Round, mind: Mind): Vec2 | undefined {
+  const self = round.players[mind.seat];
+  let best = -Infinity;
+  let spot: Vec2 | undefined;
+  for (const floor of floorsOf(round)) {
+    const y = floor.y - BODY_RADIUS;
+    const places: number[] = [];
+    for (let x = inside(floor, floor.left); x <= inside(floor, floor.right); x += STRIDE) places.push(x);
+    for (const crate of round.crates) if (floorUnder(round, crate.position)?.y === floor.y) places.push(inside(floor, crate.position.x));
+    for (const x of places) {
+      const score = appeal(round, mind, self, floor, { x, y }) + roll(mind) * 0.6;
+      if (score > best) [best, spot] = [score, { x, y }];
+    }
+  }
+  return spot;
+}
+
+function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2): number {
+  const { style, target } = mind;
+  const { x, y } = spot;
+  const width = floor.right - floor.left;
+  let score = Math.min(x - floor.left, floor.right - x, 160) / 160 * (0.4 + style.caution) + Math.min(width, 500) / 1000 * style.caution;
+  // The tide does not care how good the view is.
+  const dry = (round.water ?? HEIGHT) - floor.y;
+  score -= Math.max(0, 150 - dry) / 50;
+  // Drifting out of the picture.
+  const soon = x + (floor.velocity?.x ?? 0) * 1.5;
+  if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;
+
+  if (target !== undefined) {
+    const rival = round.players[target].position;
+    const range = { grenade: style.range, scatter: 100, vortex: 380 }[self.weapon];
+    score -= Math.abs(distance(rival, spot) - range) / 260;
+    // Keen hookers stand between their prey and the drop.
+    const under = floorUnder(round, rival);
+    if (under) {
+      const home = floorAt(round, { x: rival.x, y: under.y - BODY_RADIUS });
+      if (home && Math.sign(x - rival.x) === Math.sign(rival.x * 2 - home.left - home.right)) score += style.grabs * 0.5;
+    }
+  }
+  for (const player of round.players) {
+    if (player !== self && !player.out && player.seat !== target && distance(player.position, spot) < 120) score -= 0.3;
+  }
+  for (const crate of round.crates) {
+    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && self.weapon === 'grenade') {
+      score += 0.3 + style.crates * 1.8 - Math.max(0, y - crate.position.y) / 500;
+    }
+  }
+  for (const { x: jet, y: foot, width: wide, height, phase } of round.geysers) {
+    if (Math.abs(jet - x) < wide / 2 + 25 && y > foot - height) score -= phase === 'idle' ? 0.3 : 2;
+  }
+  for (const vortex of round.vortexes) if (distance(vortex.position, spot) < vortex.radius + 50) score -= 2;
+  for (const block of round.blocks) {
+    if (block.kind === 'weight' && distance({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, spot) < 130) score -= 0.5;
+  }
+  const { shunned } = mind;
+  if (shunned && round.tick < shunned.until && Math.abs(shunned.y - floor.y) < 4 && shunned.x > floor.left && shunned.x < floor.right) score -= 2;
+  const change = Math.abs(floor.y - BODY_RADIUS - self.position.y) > 10 || self.position.x < floor.left - 14 || self.position.x > floor.right + 14;
+  return score - Math.abs(x - self.position.x) / 800 - (change ? 0.35 : 0);
+}
