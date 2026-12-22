@@ -25,7 +25,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #6a35f2; }
 .room-charge { width: 14px; height: 14px; border: 2px solid #ffd21f; border-radius: 50%; box-sizing: border-box; }
 .room-charge.is-full { background: #ffd21f; }
 
-.room-controls { position: absolute; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 300px); }
+.room-controls { position: absolute; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 300px); transition: opacity 0.6s; }
+.room-controls.is-quiet { opacity: 0.3; }
 .room-control { display: flex; gap: 6px; }
 .room-action { opacity: 0.75; font-weight: 400; }
 .room-panel {

@@ -28,7 +28,7 @@ export class RoomRenderer {
   private readonly creditedKills = new Set<number>();
   private readonly bodies = new BodyViews((id, position) => {
     // Kills already had their burst; this covers bodies that die on their own.
-    if (!this.creditedKills.delete(id) && !this.resetting) this.effects.puff(position);
+    if (!this.creditedKills.delete(id)) this.effects.puff(position);
   });
   private readonly player = new PlayerView();
   private readonly over = new Graphics();
@@ -42,7 +42,6 @@ export class RoomRenderer {
     popCharges: (emphasis) => { this.chargePop = emphasis; },
   });
   private shake: CameraShake = createCameraShake();
-  private resetting = false;
   private hurt = 0;
   private chargePop = 0;
   private time = 0;
@@ -80,7 +79,8 @@ export class RoomRenderer {
   }
 
   reset(): void {
-    this.resetting = true;
+    this.bodies.reset();
+    this.creditedKills.clear();
     this.camera.reset();
     this.player.reset();
     this.effects.clear();
@@ -125,7 +125,6 @@ export class RoomRenderer {
       this.drawCharges(world);
     }
     this.bodies.update(world.bodies, tracker, alpha, dt, this.time);
-    this.resetting = false;
     this.drawShells(world, tracker, alpha);
     this.effects.update(dt);
     this.effects.draw(this.over);
@@ -230,7 +229,8 @@ export class RoomRenderer {
 
   /** Yellow pips over the player's head; the next one fills up as it recharges. */
   private drawCharges(world: RoomWorld): void {
-    const { charges, refillProgress } = world.player;
+    const { charges, refillProgress, grounded, velocity } = world.player;
+    const refilling = grounded && Math.abs(velocity.x) <= TUNING.blast.refillMaxSpeed;
     const { x, y } = this.playerPosition;
     for (let index = 0; index < TUNING.blast.charges; index += 1) {
       const cx = x + (index - (TUNING.blast.charges - 1) / 2) * 17;
@@ -242,9 +242,14 @@ export class RoomRenderer {
       }
       const empty = this.chargePop < -0.1;
       this.over.circle(cx, cy, 5.5).fill({ color: INK, alpha: 0.7 }).stroke({ width: 2, color: empty ? RED : INK });
-      if (index === charges && refillProgress > 0) {
+      if (index !== charges) continue;
+      if (refillProgress > 0) {
         this.over.moveTo(cx, cy).arc(cx, cy, 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, refillProgress))
-          .closePath().fill({ color: YELLOW, alpha: 0.8 });
+          .closePath().fill({ color: YELLOW, alpha: refilling ? 0.9 : 0.35 });
+      }
+      // On the ground but too fast to refill: pause bars say "slow down".
+      if (grounded && !refilling) {
+        this.over.rect(cx - 3.5, cy - 3.5, 2.5, 7).rect(cx + 1, cy - 3.5, 2.5, 7).fill(WHITE);
       }
     }
   }
@@ -272,8 +277,10 @@ export class RoomRenderer {
       x *= PAD_CROSSHAIR_DISTANCE / size;
       y *= PAD_CROSSHAIR_DISTANCE / size;
     }
-    x += this.playerScreen.x + shake.x;
-    y += this.playerScreen.y + shake.y;
+    // A free cursor can be left behind while the camera moves; keep its mark in view.
+    const { width, height } = this.app.screen;
+    x = Math.max(14, Math.min(width - 14, x + this.playerScreen.x + shake.x));
+    y = Math.max(14, Math.min(height - 14, y + this.playerScreen.y + shake.y));
     this.ui.circle(x, y, 11).stroke({ width: 6, color: INK, alpha: 0.6 });
     this.ui.circle(x, y, 11).stroke({ width: 2.5, color: WHITE });
     this.ui.circle(x, y, 2.5).fill(WHITE);

@@ -20,6 +20,9 @@ function element(parent: HTMLElement, className: string, text = ''): HTMLElement
   return node;
 }
 
+/** Then the control list steps back, until the device changes. */
+const CONTROLS_SECONDS = 25;
+
 export class RoomHud {
   private readonly chain: HTMLElement;
   private readonly best: HTMLElement;
@@ -31,6 +34,7 @@ export class RoomHud {
   private device?: DeviceKind;
   private lastChain = 0;
   private panelAge = Infinity;
+  private controlsAge = 0;
 
   constructor(host: HTMLElement) {
     const root = element(host, 'room-hud');
@@ -74,6 +78,7 @@ export class RoomHud {
     this.charges.forEach((pip, index) => pip.classList.toggle('is-full', index < player.charges));
     if (device !== this.device) {
       this.device = device;
+      this.controlsAge = 0;
       this.controls.replaceChildren();
       for (const [key, action] of CONTROLS[device]) {
         const item = element(this.controls, 'room-control');
@@ -81,6 +86,8 @@ export class RoomHud {
         element(item, 'room-action', action);
       }
     }
+    this.controlsAge += dt;
+    this.controls.classList.toggle('is-quiet', this.controlsAge > CONTROLS_SECONDS);
     this.panelAge += dt;
     if (!this.panel.hidden && this.panelAge > 0.25) {
       this.panelAge = 0;

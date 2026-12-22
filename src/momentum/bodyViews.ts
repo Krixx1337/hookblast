@@ -64,8 +64,6 @@ export class BodyViews extends Container {
   /** Told about every view that goes away, with its last position. */
   constructor(private readonly onGone: (id: number, position: Vec2) => void) { super(); }
 
-  get activeCount(): number { return this.active.size; }
-
   pulse(bodyId: number, amount: number): void {
     const view = this.active.get(bodyId);
     if (view) view.pulse = Math.max(view.pulse, amount);
@@ -103,6 +101,11 @@ export class BodyViews extends Container {
         view.rotation *= Math.exp(-14 * dt);
       } else {
         view.rotation += body.velocity.x * dt * (body.kind === 'crate' || body.owned > 0 ? 0.02 : 0);
+        if (body.kind === 'crate' && Math.hypot(body.velocity.x, body.velocity.y) < 60) {
+          // Come to rest on a flat side.
+          const flat = Math.round(view.rotation / (Math.PI / 2)) * (Math.PI / 2);
+          view.rotation += (flat - view.rotation) * (1 - Math.exp(-16 * dt));
+        }
         if (body.kind === 'drone' && body.owned <= 0) {
           view.rotation *= Math.exp(-6 * dt);
           view.y += Math.sin(time * 3 + body.id) * 3;
@@ -115,12 +118,21 @@ export class BodyViews extends Container {
     }
     for (const [id, view] of this.active) {
       if (view.seen === this.frame) continue;
-      view.visible = false;
       this.onGone(id, { x: view.x, y: view.y });
-      this.pools[this.kinds.get(id)!].push(view);
-      this.active.delete(id);
-      this.kinds.delete(id);
+      this.retire(id, view);
     }
+  }
+
+  /** A new world counts its ids from the start again, so no view may carry over. */
+  reset(): void {
+    for (const [id, view] of this.active) this.retire(id, view);
+  }
+
+  private retire(id: number, view: BodyView): void {
+    view.visible = false;
+    this.pools[this.kinds.get(id)!].push(view);
+    this.active.delete(id);
+    this.kinds.delete(id);
   }
 
   private take(body: Readonly<Body>): BodyView {
