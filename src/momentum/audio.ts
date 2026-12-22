@@ -77,6 +77,20 @@ export function cuesFor(event: RoomEvent, context: CueContext): readonly Cue[] {
 }
 
 const MAX_VOICES = 24;
+
+export interface Voice {
+  volume: number;
+  /** Kill sounds are never cut short or skipped. */
+  kill: boolean;
+}
+
+/** The quietest voice that isn't a kill, and the oldest of equals. Undefined if there is none. */
+export function voiceToDrop<T extends Voice>(voices: readonly T[]): T | undefined {
+  let quietest: T | undefined;
+  for (const voice of voices) if (!voice.kill && (!quietest || voice.volume < quietest.volume)) quietest = voice;
+  return quietest;
+}
+
 const RATE_VARIANCE = 0.05;
 const VOLUME_VARIANCE = 0.12;
 
@@ -85,7 +99,8 @@ export class RoomAudio {
   private context?: AudioContext;
   private output?: GainNode;
   private readonly buffers = new Map<string, AudioBuffer>();
-  private voices = 0;
+  /** Oldest first. */
+  private readonly voices: (Voice & { source: AudioBufferSourceNode })[] = [];
 
   /** Call from an input event: browsers only allow sound after one. */
   unlock(): void {
@@ -100,16 +115,25 @@ export class RoomAudio {
   play(event: RoomEvent, context: CueContext, listener: Readonly<Vec2>): void {
     for (const cue of cuesFor(event, context)) {
       const mix = cue.spatial ? calculateSpatialMix(event.position, listener) : { pan: 0, gain: 1 };
-      this.playCue(cue, mix.pan, mix.gain);
+      this.playCue(cue, mix.pan, mix.gain, event.type === 'kill');
     }
   }
 
-  private playCue(cue: Cue, pan: number, gain: number): void {
+  private playCue(cue: Cue, pan: number, gain: number, kill: boolean): void {
     const { context, output } = this;
-    if (!context || !output || context.state !== 'running' || this.voices >= MAX_VOICES || gain <= 0.01) return;
+    if (!context || !output || context.state !== 'running' || gain <= 0.01) return;
     const [name, count] = SAMPLES[cue.sample];
     const buffer = this.buffers.get(`${name}-${1 + Math.floor(Math.random() * count)}`);
     if (!buffer) return;
+    if (this.voices.length >= MAX_VOICES) {
+      const dropped = voiceToDrop(this.voices);
+      if (dropped) {
+        this.voices.splice(this.voices.indexOf(dropped), 1);
+        dropped.source.stop();
+      } else if (!kill) {
+        return;
+      }
+    }
     const source = context.createBufferSource();
     const volume = context.createGain();
     const panner = context.createStereoPanner();
@@ -118,9 +142,11 @@ export class RoomAudio {
     volume.gain.value = cue.volume * gain * (1 - Math.random() * VOLUME_VARIANCE);
     panner.pan.value = pan * 0.7;
     source.connect(volume).connect(panner).connect(output);
-    this.voices += 1;
+    const voice = { source, volume: volume.gain.value, kill };
+    this.voices.push(voice);
     source.onended = () => {
-      this.voices -= 1;
+      const index = this.voices.indexOf(voice);
+      if (index >= 0) this.voices.splice(index, 1);
       panner.disconnect();
     };
     source.start();

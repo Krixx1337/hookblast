@@ -7,8 +7,9 @@ import type { CueContext } from './audio';
 import { BodyViews } from './bodyViews';
 import { RoomCamera } from './camera';
 import { RoomEffects } from './effects';
-import { edgePoint, rayCircle, raySolids } from './geometry';
-import type { InputSource, KeyboardMouseSource } from './input';
+import { edgePoint, raySolids } from './geometry';
+import { KeyboardMouseSource, type InputSource } from './input';
+import { lookOf } from './look';
 import { sampleTrack, type MotionTracker } from './interpolation';
 import { CREAM, CYAN, INK, RED, SKY, WHITE, YELLOW } from './palette';
 import { PlayerView } from './playerView';
@@ -96,6 +97,7 @@ export class RoomRenderer {
 
   render(world: RoomWorld, tracker: MotionTracker, source: InputSource, alpha: number, dt: number): void {
     const { player } = world;
+    this.followPixelRatio();
     this.time += dt;
     this.hurt = Math.max(0, this.hurt - dt * 3);
     this.chargePop -= this.chargePop * (1 - Math.exp(-9 * dt));
@@ -113,6 +115,8 @@ export class RoomRenderer {
     this.playerScreen.x = width / 2 + (position.x - center.x) * scale;
     this.playerScreen.y = height / 2 + (position.y - center.y) * scale;
 
+    if (source instanceof KeyboardMouseSource) source.followCursor(this.playerScreen);
+
     this.under.clear();
     this.over.clear();
     this.ui.clear();
@@ -120,7 +124,7 @@ export class RoomRenderer {
     this.player.update(player, position, dt, this.time);
     this.player.drawTrail(this.under, this.time);
     if (player.alive) {
-      this.drawAim(world, source);
+      this.drawAim(world, tracker, source, alpha);
       this.drawRope(world);
       this.drawCharges(world);
     }
@@ -135,12 +139,20 @@ export class RoomRenderer {
     this.app.render();
   }
 
+  /** Changes with browser zoom, or when the window moves to another monitor. */
+  private followPixelRatio(): void {
+    const resolution = Math.min(window.devicePixelRatio, 2);
+    if (this.app.renderer.resolution === resolution) return;
+    this.app.renderer.resolution = resolution;
+    this.app.resize();
+  }
+
   private drawBodyExtras(body: Readonly<Body>, world: RoomWorld, tracker: MotionTracker, alpha: number): void {
     const track = tracker.bodies.get(body.id);
     if (!track) return;
     const at = sampleTrack(track, alpha, this.scratch);
     const { radius, velocity } = body;
-    if (body.owned > 0 && !body.held) {
+    if (lookOf(body) === 'mine' && !body.held) {
       // Streak behind it, plus a ring that runs out with the ownership.
       const back = 0.07;
       this.under.moveTo(at.x - velocity.x * back, at.y - velocity.y * back).lineTo(at.x, at.y)
@@ -193,27 +205,39 @@ export class RoomRenderer {
     ]).fill(RED).stroke({ width: 4, color: INK, join: 'round' });
   }
 
-  private drawAim(world: RoomWorld, source: InputSource): void {
+  private drawAim(world: RoomWorld, tracker: MotionTracker, source: InputSource, alpha: number): void {
     const { hook } = world.player;
     const from = this.playerPosition;
     const size = Math.hypot(source.aim.x, source.aim.y) || 1;
-    const dx = source.aim.x / size;
-    const dy = source.aim.y / size;
-    const line = (distance: number, color: number, alpha: number) => this.under
-      .moveTo(from.x + dx * 24, from.y + dy * 24).lineTo(from.x + dx * distance, from.y + dy * distance)
-      .stroke({ width: 2.5, color, alpha });
+    const line = (x: number, y: number, color: number, opacity: number) => {
+      const distance = Math.hypot(x - from.x, y - from.y);
+      if (distance <= 24) return;
+      const start = 24 / distance;
+      this.under.moveTo(from.x + (x - from.x) * start, from.y + (y - from.y) * start).lineTo(x, y)
+        .stroke({ width: 2.5, color, alpha: opacity });
+    };
+    const reach = hook.phase === 'holding' ? 260 : TUNING.hook.range;
+    const endX = from.x + (source.aim.x / size) * reach;
+    const endY = from.y + (source.aim.y / size) * reach;
     if (hook.phase === 'holding') {
-      line(260, CYAN, 0.7);
+      line(endX, endY, CYAN, 0.7);
       return;
     }
-    const { range, bodyPadding } = TUNING.hook;
-    let hit = raySolids(from, dx, dy, range, world.room.solids);
-    for (const body of world.bodies) hit = Math.min(hit, rayCircle(from, dx, dy, body.position, body.radius + bodyPadding));
-    const busy = hook.phase !== 'idle';
-    line(Math.max(24, hit), WHITE, busy ? 0.15 : 0.35);
-    // A ring means the hook would catch something there.
-    if (hit < range && !busy) {
-      this.over.circle(from.x + dx * hit, from.y + dy * hit, 8).stroke({ width: 3, color: CREAM });
+    if (hook.phase !== 'idle') {
+      line(endX, endY, WHITE, 0.15);
+      return;
+    }
+    // Only the simulation knows where a hook lands, as it bends controller launches.
+    const target = world.previewHook(source.aim, source.kind === 'gamepad');
+    line(target?.position.x ?? endX, target?.position.y ?? endY, WHITE, 0.35);
+    if (!target) return;
+    const body = target.bodyId === undefined ? undefined : world.bodies.find(({ id }) => id === target.bodyId);
+    const track = body && tracker.bodies.get(body.id);
+    if (body && track) {
+      const at = sampleTrack(track, alpha, this.scratch);
+      this.over.circle(at.x, at.y, body.radius * 1.7).stroke({ width: 3, color: CREAM });
+    } else {
+      this.over.circle(target.position.x, target.position.y, 8).stroke({ width: 3, color: CREAM });
     }
   }
 
@@ -270,17 +294,20 @@ export class RoomRenderer {
 
   private drawCrosshair(source: InputSource, shake: Readonly<Vec2>): void {
     let { x, y } = source.aim;
-    if (source.kind === 'keyboard') {
-      ({ x, y } = (source as KeyboardMouseSource).aimOffset);
+    let sway = shake;
+    if (source instanceof KeyboardMouseSource) {
+      ({ x, y } = source.aimOffset);
+      // A free cursor doesn't shake with the world.
+      if (source.cursorFree) sway = STILL;
     } else {
       const size = Math.hypot(x, y) || 1;
       x *= PAD_CROSSHAIR_DISTANCE / size;
       y *= PAD_CROSSHAIR_DISTANCE / size;
     }
-    // A free cursor can be left behind while the camera moves; keep its mark in view.
+    // Near a screen edge the full distance may not fit.
     const { width, height } = this.app.screen;
-    x = Math.max(14, Math.min(width - 14, x + this.playerScreen.x + shake.x));
-    y = Math.max(14, Math.min(height - 14, y + this.playerScreen.y + shake.y));
+    x = Math.max(14, Math.min(width - 14, x + this.playerScreen.x + sway.x));
+    y = Math.max(14, Math.min(height - 14, y + this.playerScreen.y + sway.y));
     this.ui.circle(x, y, 11).stroke({ width: 6, color: INK, alpha: 0.6 });
     this.ui.circle(x, y, 11).stroke({ width: 2.5, color: WHITE });
     this.ui.circle(x, y, 2.5).fill(WHITE);

@@ -24,17 +24,6 @@ export function raySolids(origin: Readonly<Vec2>, dx: number, dy: number, range:
   return nearest;
 }
 
-/** Distance along a unit ray to a circle, or Infinity. */
-export function rayCircle(origin: Readonly<Vec2>, dx: number, dy: number, center: Readonly<Vec2>, radius: number): number {
-  const x = center.x - origin.x;
-  const y = center.y - origin.y;
-  const along = x * dx + y * dy;
-  const missSquared = x * x + y * y - along * along;
-  if (missSquared > radius * radius) return Infinity;
-  const distance = along - Math.sqrt(radius * radius - missSquared);
-  return along <= 0 ? Infinity : Math.max(0, distance);
-}
-
 export interface EdgePoint { x: number; y: number; angle: number }
 
 /** Where an off-screen point meets the screen's inset border, or undefined if it's on screen. */

@@ -1,6 +1,6 @@
 import { TUNING, type RoomWorld } from '@hookblast/momentum';
 import type { DeviceKind } from './input';
-import type { PlaytestStats } from './playtest';
+import type { DeviceStats, PlaytestStats } from './playtest';
 
 const CONTROLS: Record<DeviceKind, readonly (readonly [key: string, action: string])[]> = {
   keyboard: [
@@ -22,6 +22,7 @@ function element(parent: HTMLElement, className: string, text = ''): HTMLElement
 
 /** Then the control list steps back, until the device changes. */
 const CONTROLS_SECONDS = 25;
+const NOTICE_SECONDS = 8;
 
 export class RoomHud {
   private readonly chain: HTMLElement;
@@ -35,6 +36,8 @@ export class RoomHud {
   private lastChain = 0;
   private panelAge = Infinity;
   private controlsAge = 0;
+  private readonly notice: HTMLElement;
+  private noticeAge = 0;
 
   constructor(host: HTMLElement) {
     const root = element(host, 'room-hud');
@@ -51,6 +54,8 @@ export class RoomHud {
     // The mark is where touching a drone starts to kill it.
     element(track, 'room-speed-mark').style.left = `${(TUNING.slam.playerSpeed / TUNING.player.maxSpeed) * 100}%`;
     this.controls = element(root, 'room-controls');
+    this.notice = element(root, 'room-notice', "This controller isn't supported. Try its Xbox mode, or another one.");
+    this.notice.hidden = true;
     this.panel = element(root, 'room-panel');
     this.panel.hidden = true;
   }
@@ -60,7 +65,7 @@ export class RoomHud {
     this.panelAge = Infinity;
   }
 
-  update(world: RoomWorld, bestChain: number, device: DeviceKind, stats: () => PlaytestStats, dt: number): void {
+  update(world: RoomWorld, bestChain: number, device: DeviceKind, unsupportedPad: boolean, stats: () => PlaytestStats, dt: number): void {
     const { player } = world;
     const { chain } = world.stats;
     if (chain !== this.lastChain) {
@@ -86,6 +91,8 @@ export class RoomHud {
         element(item, 'room-action', action);
       }
     }
+    this.noticeAge = unsupportedPad ? this.noticeAge + dt : 0;
+    this.notice.hidden = !unsupportedPad || this.noticeAge > NOTICE_SECONDS;
     this.controlsAge += dt;
     this.controls.classList.toggle('is-quiet', this.controlsAge > CONTROLS_SECONDS);
     this.panelAge += dt;
@@ -96,19 +103,22 @@ export class RoomHud {
   }
 }
 
-function describe(stats: PlaytestStats): string {
-  const { kills, minutes } = stats;
+const row = (label: string, keyboard: string | number, gamepad: string | number): string =>
+  label.padEnd(20) + String(keyboard).padStart(9) + String(gamepad).padStart(12);
+
+function describe({ keyboard, gamepad }: PlaytestStats): string {
+  const line = (label: string, pick: (stats: DeviceStats) => string | number) => row(label, pick(keyboard), pick(gamepad));
   return [
-    `slam kills      ${kills.slam}`,
-    `throw kills     ${kills.throw}`,
-    `terrain kills   ${kills.terrain}`,
-    `blast kills     ${kills.blast}`,
-    `median speed    ${Math.round(stats.medianKillSpeed)}`,
-    `best chain      ${stats.bestChain}`,
-    `longest air     ${stats.longestAirTime.toFixed(1)} s`,
-    `restarts        ${stats.restarts}`,
-    `keyboard/mouse  ${minutes.keyboard.toFixed(1)} min`,
-    `controller      ${minutes.gamepad.toFixed(1)} min`,
+    row('', 'keyboard', 'controller'),
+    line('minutes played', (stats) => stats.minutes.toFixed(1)),
+    line('slam kills', (stats) => stats.kills.slam),
+    line('throw kills', (stats) => stats.kills.throw),
+    line('terrain kills', (stats) => stats.kills.terrain),
+    line('blast kills', (stats) => stats.kills.blast),
+    line('median slam speed', (stats) => Math.round(stats.medianSlamSpeed)),
+    line('best chain', (stats) => stats.bestChain),
+    line('longest air (s)', (stats) => stats.longestAirTime.toFixed(1)),
+    line('restarts', (stats) => stats.restarts),
   ].join('\n');
 }
 

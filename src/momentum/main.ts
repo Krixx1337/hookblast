@@ -18,13 +18,22 @@ declare global {
   }
 }
 
+/** Just reading this property throws when the browser blocks storage. */
+function sessionStore(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 async function start(host: HTMLElement): Promise<void> {
   let world = new World();
   const tracker = new MotionTracker(world);
   const loop = new FixedLoop();
   const hub = new InputHub();
   const audio = new RoomAudio();
-  const playtest = new PlaytestRecorder();
+  const playtest = new PlaytestRecorder(sessionStore());
   const renderer = new RoomRenderer();
   await renderer.init(host, world.room);
   const hud = new RoomHud(host);
@@ -39,7 +48,7 @@ async function start(host: HTMLElement): Promise<void> {
     tracker.reset(world);
     renderer.reset();
     loop.reset();
-    playtest.restart();
+    playtest.restart(hub.active.kind);
   };
 
   const tick = () => {
@@ -73,13 +82,14 @@ async function start(host: HTMLElement): Promise<void> {
     const alpha = loop.advance(elapsed, tick);
     const dt = Math.min(elapsed, 0.1);
     renderer.render(world, tracker, hub.active, alpha, dt);
-    hud.update(world, playtest.sessionBestChain, hub.active.kind, () => playtest.stats(), dt);
+    hud.update(world, playtest.bestChain, hub.active.kind, hub.unsupportedPad, () => playtest.stats(), dt);
   };
   document.addEventListener('visibilitychange', () => {
     // Coming back starts a fresh frame, so hidden time never reaches the simulation.
     last = undefined;
     hub.releaseAll();
   });
+  window.addEventListener('pagehide', () => playtest.save());
   window.__room = { stats: () => playtest.stats() };
   requestAnimationFrame(frame);
 }

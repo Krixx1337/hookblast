@@ -1,4 +1,4 @@
-import type { PlayerInput, Vec2 } from '@hookblast/momentum';
+import { TUNING, type PlayerInput, type Vec2 } from '@hookblast/momentum';
 
 /**
  * One action's presses and releases, in order. Each tick takes at most one
@@ -52,6 +52,8 @@ export abstract class InputSource {
   readonly hook = new ButtonQueue();
   readonly aim: Vec2 = { x: 1, y: 0 };
   moveX = 0;
+  /** When it was last used on purpose, in seconds. */
+  lastUsed = -Infinity;
 
   get busy(): boolean {
     return this.moveX !== 0 || this.jump.held || this.fire.held || this.hook.held;
@@ -84,14 +86,13 @@ const WAKE_MOUSE_WINDOW = 0.3;
 
 export class KeyboardMouseSource extends InputSource {
   readonly kind = 'keyboard';
-  /**
-   * Player-to-crosshair offset in screen pixels. Only mouse movement changes
-   * it, so camera movement can't.
-   */
+  /** Player-to-crosshair offset in screen pixels. While captured, only mouse movement changes it. */
   readonly aimOffset: Vec2 = { x: 160, y: 0 };
   private readonly directions: number[] = [];
   private wakeDistance = 0;
-  private wakeAt = -Infinity;
+  private wakeStart = -Infinity;
+  /** Where the free cursor is on screen. Unset while captured. */
+  private cursor?: Vec2;
 
   setDirection(direction: -1 | 1, down: boolean): void {
     const index = this.directions.indexOf(direction);
@@ -110,7 +111,6 @@ export class KeyboardMouseSource extends InputSource {
     this.pointAimAt(x * fit, y * fit);
   }
 
-  /** Free mouse: the crosshair sits under the cursor. */
   pointAimAt(x: number, y: number): void {
     this.aimOffset.x = x;
     this.aimOffset.y = y;
@@ -119,13 +119,29 @@ export class KeyboardMouseSource extends InputSource {
     this.aim.y = y;
   }
 
-  /** True once the mouse has clearly been moved on purpose, not nudged. */
+  setCursor(x: number, y: number): void { this.cursor = { x, y }; }
+
+  clearCursor(): void { this.cursor = undefined; }
+
+  get cursorFree(): boolean { return this.cursor !== undefined; }
+
+  /** Free mouse: the player moves under a still cursor, so this runs every frame. */
+  followCursor(playerScreen: Readonly<Vec2>): void {
+    if (this.cursor) this.pointAimAt(this.cursor.x - playerScreen.x, this.cursor.y - playerScreen.y);
+  }
+
+  /** True once the mouse has clearly been moved on purpose, not jittered. */
   noticeMovement(distance: number, now: number): boolean {
-    if (now - this.wakeAt > WAKE_MOUSE_WINDOW) this.wakeDistance = 0;
-    this.wakeAt = now;
+    // The window is fixed: steady jitter must not add up forever.
+    if (now - this.wakeStart > WAKE_MOUSE_WINDOW) {
+      this.wakeStart = now;
+      this.wakeDistance = 0;
+    }
     this.wakeDistance += distance;
     return this.wakeDistance >= WAKE_MOUSE_PIXELS;
   }
+
+  ignoreMovement(): void { this.wakeStart = -Infinity; }
 
   override adoptAim(aim: Readonly<Vec2>): void {
     const distance = Math.hypot(aim.x, aim.y) || 1;
@@ -140,16 +156,23 @@ export class KeyboardMouseSource extends InputSource {
 
 /** The parts of the browser's Gamepad that are used. */
 export interface PadState {
+  /** Only 'standard' pads have a known button layout. */
+  readonly mapping: string;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
 }
 
 const MOVE_DEADZONE = 0.2;
+const MOVE_FULL_TILT = 0.7;
+/** Starts above the simulation's own deadzone, so this one is the only one felt. */
+const MOVE_MINIMUM = TUNING.player.moveDeadzone + 0.05;
 /** High enough that a released stick springing back can't flip the aim. */
 const AIM_DEADZONE = 0.35;
 const TRIGGER_PRESS = 0.3;
 const TRIGGER_RELEASE = 0.2;
 const WAKE_STICK_CHANGE = 0.2;
+/** A held stick or button this long without any change is a stuck one, not a player. */
+const STUCK_SECONDS = 5;
 const START_BUTTON = 9;
 
 export class GamepadSource extends InputSource {
@@ -157,15 +180,23 @@ export class GamepadSource extends InputSource {
   private readonly down = new Set<number>();
   private readonly restingSticks = [0, 0, 0, 0];
   private aiming = false;
+  private lastChange = -Infinity;
+
+  override get busy(): boolean { return super.busy || this.aiming; }
+
+  /** Held right now by someone who is really playing. */
+  engaged(now: number): boolean { return this.busy && now - this.lastChange < STUCK_SECONDS; }
 
   /** Reads one poll. `wake` is called before any press, so it can activate this source. */
-  update(pad: PadState, wake: () => void, restart: () => void): void {
+  update(pad: PadState, now: number, activate: () => void, restart: () => void): void {
+    const wake = () => {
+      this.lastChange = this.lastUsed = now;
+      activate();
+    };
     const axes = [0, 1, 2, 3].map((index) => pad.axes[index] ?? 0);
     if (this.sticksMoved(axes)) wake();
     const move = axes[0];
-    this.moveX = Math.abs(move) <= MOVE_DEADZONE
-      ? 0
-      : Math.sign(move) * Math.min(1, (Math.abs(move) - MOVE_DEADZONE) / (0.9 - MOVE_DEADZONE));
+    this.moveX = shapeMove(move);
     this.aiming = Math.hypot(axes[2], axes[3]) > AIM_DEADZONE;
     if (this.aiming) {
       this.aim.x = axes[2];
@@ -183,6 +214,7 @@ export class GamepadSource extends InputSource {
     } else if (!start) {
       this.down.delete(START_BUTTON);
     }
+    if (this.engaged(now)) this.lastUsed = now;
   }
 
   override adoptAim(aim: Readonly<Vec2>): void {
@@ -221,11 +253,24 @@ export class GamepadSource extends InputSource {
   }
 }
 
+/** One deadzone, then a ramp that reaches full run speed well before full tilt. */
+export function shapeMove(tilt: number): number {
+  const amount = (Math.abs(tilt) - MOVE_DEADZONE) / (MOVE_FULL_TILT - MOVE_DEADZONE);
+  return amount <= 0 ? 0 : Math.sign(tilt) * Math.min(1, MOVE_MINIMUM + (1 - MOVE_MINIMUM) * amount);
+}
+
+/** Mouse movement can't take over this soon after the pad was used. */
+const PAD_GRACE_SECONDS = 1;
+/** A held pad takes over again once the other device has been quiet this long. */
+const WIN_BACK_SECONDS = 0.5;
+
 /** Only the source used last drives the player, so an idle device can't interfere. */
 export class InputHub {
   readonly keyboard = new KeyboardMouseSource();
   private readonly pads = new Map<number, GamepadSource>();
   active: InputSource = this.keyboard;
+  /** A pad with an unknown button layout is plugged in. */
+  unsupportedPad = false;
   private restartRequested = false;
 
   activate(source: InputSource): void {
@@ -244,19 +289,49 @@ export class InputHub {
     return requested;
   }
 
-  updatePad(index: number, pad: PadState): void {
+  /** Keys and clicks: always takes over at once. */
+  useKeyboard(now: number): void {
+    this.keyboard.lastUsed = now;
+    this.activate(this.keyboard);
+  }
+
+  /** Mouse movement. Returns whether it may aim, taking over from a pad only when that's clearly meant. */
+  useMouse(distance: number, now: number): boolean {
+    if (this.active !== this.keyboard) {
+      if (now - this.active.lastUsed < PAD_GRACE_SECONDS) {
+        this.keyboard.ignoreMovement();
+        return false;
+      }
+      if (!this.keyboard.noticeMovement(distance, now)) return false;
+    }
+    this.useKeyboard(now);
+    return true;
+  }
+
+  updatePads(pads: Iterable<(PadState & { readonly index: number; readonly connected: boolean }) | null>, now: number): void {
+    this.unsupportedPad = false;
+    for (const pad of pads) {
+      if (!pad?.connected) continue;
+      if (pad.mapping === 'standard') this.updatePad(pad.index, pad, now);
+      else this.unsupportedPad = true;
+    }
+  }
+
+  removePad(index: number): void {
+    this.pads.get(index)?.releaseAll();
+    this.pads.delete(index);
+  }
+
+  private updatePad(index: number, pad: PadState, now: number): void {
     let source = this.pads.get(index);
     if (!source) {
       source = new GamepadSource();
       this.pads.set(index, source);
     }
     const target = source;
-    target.update(pad, () => this.activate(target), () => this.requestRestart());
-  }
-
-  removePad(index: number): void {
-    this.pads.get(index)?.releaseAll();
-    this.pads.delete(index);
+    target.update(pad, now, () => this.activate(target), () => this.requestRestart());
+    const { active } = this;
+    if (active !== target && target.engaged(now) && !active.busy && now - active.lastUsed > WIN_BACK_SECONDS) this.activate(target);
   }
 
   nextTick(): PlayerInput {

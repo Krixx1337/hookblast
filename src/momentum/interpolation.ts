@@ -93,6 +93,14 @@ export class MotionTracker {
     }
     this.hookActive = hookActive;
     this.syncAll(this.bodies, world.bodies);
+    for (const { id, position } of world.shells) {
+      if (this.shells.has(id)) continue;
+      // A new shell leaves from the player, not from where its first tick ended.
+      const track = createTrack(position, this.capture);
+      track.previousX = track.x = this.player.previousX;
+      track.previousY = track.y = this.player.previousY;
+      this.shells.set(id, track);
+    }
     this.syncAll(this.shells, world.shells);
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgePoint, rayCircle, raySolids } from './geometry';
+import { edgePoint, raySolids } from './geometry';
 
 describe('raySolids', () => {
   const wall = { x: 100, y: -50, width: 20, height: 100 };
@@ -8,14 +8,6 @@ describe('raySolids', () => {
     expect(raySolids({ x: 0, y: 0 }, 1, 0, 80, [wall])).toBe(80);
     expect(raySolids({ x: 0, y: 0 }, -1, 0, 500, [wall])).toBe(500);
     expect(raySolids({ x: 0, y: 60 }, 1, 0, 500, [wall])).toBe(500);
-  });
-});
-
-describe('rayCircle', () => {
-  it('hits in front only', () => {
-    expect(rayCircle({ x: 0, y: 0 }, 1, 0, { x: 50, y: 0 }, 10)).toBe(40);
-    expect(rayCircle({ x: 0, y: 0 }, -1, 0, { x: 50, y: 0 }, 10)).toBe(Infinity);
-    expect(rayCircle({ x: 0, y: 0 }, 1, 0, { x: 50, y: 11 }, 10)).toBe(Infinity);
   });
 });
 

@@ -46,6 +46,19 @@ describe('MotionTracker', () => {
     expect(tracker.bodies.size).toBe(0);
   });
 
+  it('launches shells from the player, then follows them', () => {
+    const world = createTestWorld();
+    const tracker = new MotionTracker(world);
+    const shell = { id: 1, position: { x: 30, y: 0 }, velocity: { x: 1000, y: 0 } };
+    world.shells.push(shell);
+    tracker.afterTick(world, []);
+    expect(at(tracker.shells.get(1)!, 0)).toEqual({ x: 0, y: 0 });
+    expect(at(tracker.shells.get(1)!, 1)).toEqual({ x: 30, y: 0 });
+    shell.position.x = 50;
+    tracker.afterTick(world, []);
+    expect(at(tracker.shells.get(1)!, 0)).toEqual({ x: 30, y: 0 });
+  });
+
   it('launches the hook from the player rather than the previous hook position', () => {
     const world = createTestWorld();
     const { player } = world;

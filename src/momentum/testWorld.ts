@@ -18,6 +18,7 @@ export function createTestWorld(): Omit<RoomWorld, 'player' | 'bodies' | 'shells
     bodies: [],
     shells: [],
     stats: { chain: 0, bestChain: 0, kills: 0, topSpeed: 0, longestAirTime: 0 },
+    previewHook: () => undefined,
     step: () => [],
   };
 }

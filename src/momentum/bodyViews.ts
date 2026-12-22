@@ -1,15 +1,8 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { Body, BodyKind, Vec2 } from '@hookblast/momentum';
+import { lookOf, type Look } from './look';
 import { sampleTrack, type MotionTracker } from './interpolation';
 import { CREAM, CYAN, INK, RED, WHITE } from './palette';
-
-type Look = 'neutral' | 'mine' | 'danger' | 'stunned';
-
-function lookOf(body: Readonly<Body>): Look {
-  if (body.held || body.owned > 0) return 'mine';
-  if (body.phase === 'windup' || body.phase === 'charge') return 'danger';
-  return body.phase === 'stunned' ? 'stunned' : 'neutral';
-}
 
 /** Drawn for a radius of 1 and facing right; views scale it. */
 function drawLook(kind: BodyKind, look: Look): GraphicsContext {

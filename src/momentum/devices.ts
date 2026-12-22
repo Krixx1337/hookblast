@@ -4,6 +4,8 @@ import type { InputHub } from './input';
 /** Some browsers report one huge jump in captured mode; no real flick is this far in one event. */
 const MAX_MOUSE_STEP = 600;
 
+const seconds = (): number => performance.now() / 1000;
+
 interface DeviceOptions {
   hub: InputHub;
   canvas: HTMLCanvasElement;
@@ -36,10 +38,10 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     onGesture();
     if (event.code === 'KeyR') {
-      hub.activate(keyboard);
+      hub.useKeyboard(seconds());
       hub.requestRestart();
     } else if (['KeyA', 'KeyD', 'Space'].includes(event.code)) {
-      hub.activate(keyboard);
+      hub.useKeyboard(seconds());
       setKey(event.code, true);
     }
   });
@@ -48,30 +50,32 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
   window.addEventListener('mousemove', (event) => {
     const { movementX, movementY } = event;
     const distance = Math.hypot(movementX, movementY);
-    if (distance > MAX_MOUSE_STEP && captured()) return;
-    const awake = keyboard.noticeMovement(distance, performance.now() / 1000);
-    if (hub.active !== keyboard) {
-      if (!awake) return;
-      hub.activate(keyboard);
+    if (captured()) {
+      if (distance <= MAX_MOUSE_STEP && hub.useMouse(distance, seconds())) keyboard.moveAimBy(movementX, movementY);
+      return;
     }
-    if (captured()) keyboard.moveAimBy(movementX, movementY);
-    else keyboard.pointAimAt(event.clientX - playerScreen.x, event.clientY - playerScreen.y);
+    keyboard.setCursor(event.clientX, event.clientY);
+    if (hub.useMouse(distance, seconds())) keyboard.followCursor(playerScreen);
   });
 
+  // Side buttons would leave the page.
+  for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
+    window.addEventListener(type, (event) => { if (event.button >= 3) event.preventDefault(); });
+  }
   canvas.addEventListener('mousedown', (event) => {
     onGesture();
     const queue = event.button === 0 ? keyboard.fire : event.button === 2 ? keyboard.hook : undefined;
     if (!queue) return;
     event.preventDefault();
+    hub.useKeyboard(seconds());
     if (!captured()) {
-      hub.activate(keyboard);
-      keyboard.pointAimAt(event.clientX - playerScreen.x, event.clientY - playerScreen.y);
+      keyboard.setCursor(event.clientX, event.clientY);
+      keyboard.followCursor(playerScreen);
       // Without capture the free cursor still works, so failing here is fine.
       try {
         void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
       } catch { /* not supported */ }
     }
-    hub.activate(keyboard);
     queue.press('mouse');
   });
   window.addEventListener('mouseup', (event) => {
@@ -80,6 +84,8 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
   });
   window.addEventListener('contextmenu', (event) => event.preventDefault());
   document.addEventListener('pointerlockchange', () => {
+    // Capture hides the real cursor, and leaving it doesn't say where the cursor is.
+    keyboard.clearCursor();
     if (captured()) return;
     keyboard.fire.release('mouse');
     keyboard.hook.release('mouse');
@@ -89,9 +95,6 @@ export function bindKeyboardMouse({ hub, canvas, playerScreen, onGesture, onTogg
 }
 
 export function pollGamepads(hub: InputHub, onGesture: () => void): void {
-  for (const pad of navigator.getGamepads?.() ?? []) {
-    if (!pad?.connected) continue;
-    hub.updatePad(pad.index, pad);
-    if (hub.active.kind === 'gamepad' && hub.active.busy) onGesture();
-  }
+  hub.updatePads(navigator.getGamepads?.() ?? [], seconds());
+  if (hub.active.kind === 'gamepad' && hub.active.busy) onGesture();
 }
