@@ -2,7 +2,7 @@ import { TILE, TILE_SIZE, type LevelDefinition, type LevelKind } from '../heist-
 import type { Vec2 } from '../types';
 import { isNear, tiles } from './geometry';
 import { BODY_ROOM, SAFE_START } from './placer';
-import { JUMP_LIMIT, jumpReach, passableTiles, RouteMap, type Route } from './routes';
+import { canJumpReach, dropsOntoSpikes, JUMP_LIMIT, passableTiles, RouteMap } from './routes';
 import { TileGrid } from './tile-grid';
 
 const PLAYER_HALF = 14;
@@ -100,42 +100,26 @@ function checkRoutes(level: LevelDefinition, grid: TileGrid): string[] {
   const door = standingTile(grid, { x: exit.x + exit.width / 2, y: exit.y + exit.height });
   const core = grid.indexAt(level.core);
   const passable = passableTiles(grid);
-  const wayIn = new RouteMap(grid, start, passable).to(core);
-  const wayOut = new RouteMap(grid, core, passable).to(door);
+  const wayIn = new RouteMap(grid, start, passable, core).to(core);
+  const wayOut = new RouteMap(grid, core, passable, door).to(door);
   if (!wayIn || !wayOut) return ['no open route between door and core'];
 
   const isTraining = level.kind === 'training';
   const limit = isTraining ? TRAINING_LIMIT : JUMP_LIMIT;
-  if (jumpReach(grid, start, passable, limit)[core] === Infinity) problems.push('core needs a climb nothing helps with');
-  if (jumpReach(grid, core, passable, limit)[door] === Infinity) problems.push('way out needs a climb nothing helps with');
+  if (!canJumpReach(grid, start, passable, core, limit)) problems.push('core needs a climb nothing helps with');
+  if (!canJumpReach(grid, core, passable, door, limit)) problems.push('way out needs a climb nothing helps with');
   if (dropsOntoSpikes(grid, wayIn) || dropsOntoSpikes(grid, wayOut)) problems.push('a drop on the route ends in spikes');
 
-  const smashing = new RouteMap(grid, core, passableTiles(grid, true)).to(door);
+  const smashing = new RouteMap(grid, core, passableTiles(grid, true), door).to(door);
   if (!smashing || smashing.length > wayOut.length * SHORTCUT_SHARE[isTraining ? 'training' : 'vault']) problems.push('no shortcut worth smashing');
   return problems;
-}
-
-/** Longest straight fall that still leaves time to steer away. */
-const BLIND_DROP = 6;
-
-function dropsOntoSpikes(grid: TileGrid, { path }: Route): boolean {
-  let fall = 0;
-  for (let index = 1; index < path.length; index++) {
-    const isFall = path[index] - path[index - 1] === grid.columns;
-    fall = isFall ? fall + 1 : 0;
-    if (fall < BLIND_DROP) continue;
-    let below = path[index];
-    while (grid.tiles[below] === TILE.empty) below += grid.columns;
-    if (grid.tiles[below] === TILE.spikes) return true;
-  }
-  return false;
 }
 
 function checkBoss(level: LevelDefinition, grid: TileGrid): string[] {
   if (!level.core || !level.exit) return [];
   const start = grid.indexAt(level.core);
   const door = standingTile(grid, { x: level.exit.x + level.exit.width / 2, y: level.exit.y + level.exit.height });
-  if (new RouteMap(grid, start, passableTiles(grid)).to(door)) return ['the way out is not closed'];
-  const smashing = new RouteMap(grid, start, passableTiles(grid, true)).to(door);
+  if (new RouteMap(grid, start, passableTiles(grid), door).to(door)) return ['the way out is not closed'];
+  const smashing = new RouteMap(grid, start, passableTiles(grid, true), door).to(door);
   return !smashing || smashing.length < BOSS_STRETCH ? ['the way out is missing or too short'] : [];
 }

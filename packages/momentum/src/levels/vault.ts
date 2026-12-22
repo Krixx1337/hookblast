@@ -10,7 +10,7 @@ import { planLayout, type LayoutSize } from './layout';
 import { growMasonry, sweepSlivers } from './masonry';
 import { shuffle } from './pick';
 import { crossingLasers, Placer, spreadPoints } from './placer';
-import { isFooting, passableTiles, RouteMap, type Route } from './routes';
+import { canJumpReach, dropsOntoSpikes, isFooting, JUMP_LIMIT, passableTiles, RouteMap, type Route } from './routes';
 import { addRungs } from './rungs';
 import type { TileGrid } from './tile-grid';
 
@@ -127,17 +127,35 @@ function build(random: Random, plan: DepthPlan, seed: number, depth: number): St
   const spawnMark = { x: 4 * BLOCK, y: floor * BLOCK - PLAYER_HALF };
   const cores = canvas.find('x');
   const core = { x: cores.reduce((sum, { x }) => sum + x, 0) / cores.length, y: cores[0].y };
-  const toGrid = (): TileGrid => canvas.toTiles(plan.swap);
+  const grid = canvas.toTiles(plan.swap);
+  const passable = passableTiles(grid);
   // Routes are measured from one tile up, where a 3x3 box stands.
   const standing = { x: spawnMark.x, y: floor * BLOCK - tiles(1.5) };
-  if (!addRungs(canvas, toGrid, standing, core) || !addRungs(canvas, toGrid, core, standing)) return undefined;
+  const startIndex = grid.indexAt(standing);
+  const coreIndex = grid.indexAt(core);
 
-  const grid = toGrid();
-  const fromSpawn = new RouteMap(grid, grid.indexAt(standing), passableTiles(grid));
-  const route = fromSpawn.to(grid.indexAt(core));
+  // Check route length and shortcut before spending time placing rungs.
+  const initialRoute = new RouteMap(grid, startIndex, passable, coreIndex).to(coreIndex);
+  if (initialRoute === undefined || initialRoute.length < ROUTE_LENGTH[0] - 400 || initialRoute.length > ROUTE_LENGTH[1]) return undefined;
+  const initialEscape = new RouteMap(grid, coreIndex, passableTiles(grid, true), startIndex).to(startIndex);
+  if (initialEscape === undefined || initialEscape.length > initialRoute.length * SHORTCUT_SHARE + 200) return undefined;
+
+  if (!addRungs(canvas, grid, passable, standing, core, initialRoute.path)
+    || !addRungs(canvas, grid, passable, core, standing)) return undefined;
+  // A rung placed for the way out can occasionally block the climb on the way in.
+  if (!canJumpReach(grid, startIndex, passable, coreIndex, JUMP_LIMIT)) return undefined;
+
+  const fromSpawn = new RouteMap(grid, startIndex, passable);
+  const route = fromSpawn.to(coreIndex);
   if (route === undefined || route.length < ROUTE_LENGTH[0] || route.length > ROUTE_LENGTH[1]) return undefined;
-  const escape = new RouteMap(grid, grid.indexAt(core), passableTiles(grid, true)).to(grid.indexAt(standing));
+  const escape = new RouteMap(grid, coreIndex, passableTiles(grid, true), startIndex).to(startIndex);
   if (escape === undefined || escape.length > route.length * SHORTCUT_SHARE) return undefined;
+  if (plan.swap['^'] === undefined) {
+    if (dropsOntoSpikes(grid, route)) return undefined;
+    const doorIndex = grid.indexAt({ x: BLOCK + tiles(1.5), y: floor * BLOCK - tiles(1.5) });
+    const wayOut = new RouteMap(grid, coreIndex, passable, doorIndex).to(doorIndex);
+    if (wayOut === undefined || dropsOntoSpikes(grid, wayOut)) return undefined;
+  }
   return { canvas, shortcuts, grid, spawn: spawnMark, core, route, fromSpawn, escapeLength: escape.length };
 }
 

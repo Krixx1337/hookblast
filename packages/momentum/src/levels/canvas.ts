@@ -76,14 +76,21 @@ export class Canvas {
   /** `swap` replaces what a depth hasn't introduced yet. */
   toTiles(swap: Readonly<Record<string, string>> = {}): TileGrid {
     const grid = new TileGrid(this.columns * 2, this.rows * 2);
-    this.cells.forEach((original, index) => {
-      const char = swap[original] ?? original;
-      const column = (index % this.columns) * 2;
-      const row = Math.floor(index / this.columns) * 2;
-      const [top, bottom] = halves(char);
-      grid.fill(column, row, 2, 1, top);
-      grid.fill(column, row + 1, 2, 1, bottom);
-    });
+    for (let row = 0; row < this.rows; row++) {
+      for (let column = 0; column < this.columns; column++) {
+        const original = this.cells[row * this.columns + column];
+        const char = swap[original] ?? original;
+        let [top, bottom] = halves(char);
+        // A thin ledge directly over something solid leaves a one-tile gap under it; thicken it.
+        if (bottom === TILE.empty && top !== TILE.empty) {
+          const below = row + 1 < this.rows ? this.cells[(row + 1) * this.columns + column] : '#';
+          const [belowTop] = halves(swap[below] ?? below);
+          if (belowTop !== TILE.empty) bottom = top;
+        }
+        grid.fill(column * 2, row * 2, 2, 1, top);
+        grid.fill(column * 2, row * 2 + 1, 2, 1, bottom);
+      }
+    }
     return grid;
   }
 }

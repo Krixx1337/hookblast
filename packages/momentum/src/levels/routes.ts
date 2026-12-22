@@ -21,14 +21,39 @@ const isBreakable = (tile: Tile): boolean => tile === TILE.brittle || tile === T
 export function passableTiles(grid: TileGrid, smashing = false): Passable {
   const { columns, rows, tiles } = grid;
   const passable = new Uint8Array(tiles.length).fill(1);
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const tile = tiles[row * columns + column] as Tile;
-      const isBorder = row === 0 || column === 0 || row === rows - 1 || column === columns - 1;
-      if (!isBorder && (tile === TILE.empty || smashing && isBreakable(tile))) continue;
-      const reach = tile === TILE.spikes ? 2 : 1;
-      for (let y = Math.max(0, row - reach); y <= Math.min(rows - 1, row + reach); y++) {
-        passable.fill(0, y * columns + Math.max(0, column - reach), y * columns + Math.min(columns - 1, column + reach) + 1);
+  const topRows = Math.min(rows, 2);
+  passable.fill(0, 0, topRows * columns);
+  passable.fill(0, Math.max(0, rows - 2) * columns, rows * columns);
+  for (let row = 2; row < rows - 2; row++) {
+    const rowStart = row * columns;
+    passable[rowStart] = 0;
+    if (columns > 1) {
+      passable[rowStart + 1] = 0;
+      passable[rowStart + columns - 2] = 0;
+      passable[rowStart + columns - 1] = 0;
+    }
+  }
+  for (let row = 1; row < rows - 1; row++) {
+    const rowStart = row * columns;
+    for (let column = 1; column < columns - 1; column++) {
+      const tile = tiles[rowStart + column] as Tile;
+      if (tile === TILE.empty || (smashing && isBreakable(tile))) continue;
+      if (tile !== TILE.spikes) {
+        const up = rowStart - columns + column;
+        const mid = rowStart + column;
+        const down = rowStart + columns + column;
+        passable[up - 1] = 0; passable[up] = 0; passable[up + 1] = 0;
+        passable[mid - 1] = 0; passable[mid] = 0; passable[mid + 1] = 0;
+        passable[down - 1] = 0; passable[down] = 0; passable[down + 1] = 0;
+      } else {
+        const y0 = Math.max(0, row - 2);
+        const y1 = Math.min(rows - 1, row + 2);
+        const x0 = Math.max(0, column - 2);
+        const x1 = Math.min(columns - 1, column + 2);
+        for (let y = y0; y <= y1; y++) {
+          const base = y * columns;
+          for (let x = x0; x <= x1; x++) passable[base + x] = 0;
+        }
       }
     }
   }
@@ -40,32 +65,39 @@ export class RouteMap {
   readonly distance: Float64Array;
   private readonly previous: Int32Array;
 
-  constructor(grid: TileGrid, start: number, passable: Passable) {
-    this.distance = new Float64Array(passable.length).fill(Infinity);
-    this.previous = new Int32Array(passable.length).fill(-1);
+  constructor(grid: TileGrid, start: number, passable: Passable, stopAt?: number) {
+    const distance = new Float64Array(passable.length).fill(Infinity);
+    const previous = new Int32Array(passable.length).fill(-1);
+    this.distance = distance;
+    this.previous = previous;
     const { columns } = grid;
     const straight = TILE_SIZE;
     const diagonal = TILE_SIZE * Math.SQRT2;
-    const steps = [
-      [1, straight], [-1, straight], [columns, straight], [-columns, straight],
-      [columns + 1, diagonal], [columns - 1, diagonal], [1 - columns, diagonal], [-1 - columns, diagonal],
-    ] as const;
+    const invStraight = 1 / straight;
+    const offsets = [1, -1, columns, -columns, columns + 1, columns - 1, 1 - columns, -1 - columns];
+    const costs = [straight, straight, straight, straight, diagonal, diagonal, diagonal, diagonal];
     // Steps differ by less than two widths, so a ring of buckets one straight step wide stays sorted enough:
     // a tile improved within its own bucket is simply looked at again.
     const buckets: number[][] = [[start]];
-    this.distance[start] = 0;
-    for (let level = 0; level < buckets.length; level++) {
-      const bucket = buckets[level] ?? [];
+    distance[start] = 0;
+    let stopLevel = Infinity;
+    for (let level = 0; level < buckets.length && level <= stopLevel; level++) {
+      const bucket = buckets[level];
+      if (bucket === undefined) continue;
       for (let next = 0; next < bucket.length; next++) {
         const from = bucket[next];
-        const reached = this.distance[from];
-        if (Math.floor(reached / straight) !== level) continue;
-        for (const [offset, cost] of steps) {
-          const to = from + offset;
-          if (!passable[to] || reached + cost >= this.distance[to] - 1e-6) continue;
-          this.distance[to] = reached + cost;
-          this.previous[to] = from;
-          (buckets[Math.floor((reached + cost) / straight)] ??= []).push(to);
+        const reached = distance[from];
+        if (Math.floor(reached * invStraight) !== level) continue;
+        for (let dir = 0; dir < 8; dir++) {
+          const to = from + offsets[dir];
+          if (!passable[to]) continue;
+          const candidate = reached + costs[dir];
+          if (candidate >= distance[to] - 1e-6) continue;
+          distance[to] = candidate;
+          previous[to] = from;
+          const targetLevel = Math.floor(candidate * invStraight);
+          if (to === stopAt && targetLevel < stopLevel) stopLevel = targetLevel;
+          (buckets[targetLevel] ??= []).push(to);
         }
       }
     }
@@ -81,8 +113,8 @@ export class RouteMap {
 
 /** Height in tiles a double jump covers from standing, a little under the real 9.9. */
 export const JUMP_LIMIT = 9.7;
-/** Moving sideways uses up the jump too. */
-const SIDEWAYS_COST = 0.3;
+const JUMP_SCALE = 10;
+const UNREACHED = 32767;
 
 /** Tiles where the box stands on something harmless. */
 export function isFooting(grid: TileGrid, tile: number): boolean {
@@ -99,24 +131,85 @@ export function isFooting(grid: TileGrid, tile: number): boolean {
  * How much of a double jump is used up on reaching each tile, Infinity where jumping alone can't
  * go. Hook and weapons are ignored, so a level that passes can't strand anyone.
  */
-export function jumpReach(grid: TileGrid, start: number, passable: Passable, limit = JUMP_LIMIT): Float64Array {
-  const used = new Float64Array(passable.length).fill(Infinity);
+export function jumpReach(grid: TileGrid, start: number, passable: Passable, limit = JUMP_LIMIT, goal?: number): Float64Array {
+  const count = passable.length;
+  const used = jumpReachRaw(grid, start, passable, limit, goal);
+  const result = new Float64Array(count).fill(Infinity);
+  for (let index = 0; index < count; index++) {
+    if (used[index] !== UNREACHED) result[index] = used[index] / JUMP_SCALE;
+  }
+  return result;
+}
+
+/** Fast boolean check for whether `goal` is reachable by double jump alone. */
+export function canJumpReach(grid: TileGrid, start: number, passable: Passable, goal: number, limit = JUMP_LIMIT): boolean {
+  return jumpReachRaw(grid, start, passable, limit, goal)[goal] !== UNREACHED;
+}
+
+/** Internal scaled Int16Array reach map (UNREACHED where unreachable). */
+export function jumpReachRaw(grid: TileGrid, start: number, passable: Passable, limit = JUMP_LIMIT, goal?: number): Int16Array {
+  const count = passable.length;
+  const maxCost = Math.floor(limit * JUMP_SCALE + 1e-6);
+  const used = new Int16Array(count).fill(UNREACHED);
+  const { columns, tiles } = grid;
+  const twoRows = columns * 2;
+  const offsets = [-columns, 1, -1, columns];
+  const costs = [10, 3, 3, 0];
+
+  const buckets: number[][] = new Array<number[]>(maxCost + 1);
+  for (let i = 0; i <= maxCost; i++) buckets[i] = [];
   used[start] = 0;
-  const queue = [start];
-  const { columns } = grid;
-  const steps = [[-columns, 1], [1, SIDEWAYS_COST], [-1, SIDEWAYS_COST], [columns, 0]] as const;
-  for (let next = 0; next < queue.length; next++) {
-    const from = queue[next];
-    for (const [offset, cost] of steps) {
-      const to = from + offset;
+  buckets[0].push(start);
+  let level = 0;
+
+  while (level <= maxCost) {
+    const bucket = buckets[level];
+    if (bucket.length === 0) {
+      level++;
+      continue;
+    }
+    const from = bucket.pop()!;
+    if (used[from] !== level) continue;
+    if (goal !== undefined && from === goal) break;
+
+    for (let dir = 0; dir < 4; dir++) {
+      const to = from + offsets[dir];
       if (!passable[to] || used[to] === 0) continue;
-      let after = used[from] + cost;
-      if (after > limit) continue;
-      if (isFooting(grid, to)) after = 0;
-      if (after >= used[to] - 1e-6) continue;
+      let after = level + costs[dir];
+      if (after > maxCost) continue;
+      const below = to + twoRows;
+      const t0 = tiles[below - 1];
+      const t1 = tiles[below];
+      const t2 = tiles[below + 1];
+      if ((t0 !== TILE.empty && t0 !== TILE.spikes)
+        || (t1 !== TILE.empty && t1 !== TILE.spikes)
+        || (t2 !== TILE.empty && t2 !== TILE.spikes)) {
+        after = 0;
+      }
+      if (after >= used[to]) continue;
       used[to] = after;
-      queue.push(to);
+      buckets[after].push(to);
+      if (after < level) level = after;
     }
   }
+
   return used;
+}
+
+export const JUMP_UNREACHED = UNREACHED;
+
+/** Longest straight fall that still leaves time to steer away. */
+const BLIND_DROP = 6;
+
+export function dropsOntoSpikes(grid: TileGrid, { path }: Route): boolean {
+  let fall = 0;
+  for (let index = 1; index < path.length; index++) {
+    const isFall = path[index] - path[index - 1] === grid.columns;
+    fall = isFall ? fall + 1 : 0;
+    if (fall < BLIND_DROP) continue;
+    let below = path[index];
+    while (grid.tiles[below] === TILE.empty) below += grid.columns;
+    if (grid.tiles[below] === TILE.spikes) return true;
+  }
+  return false;
 }
