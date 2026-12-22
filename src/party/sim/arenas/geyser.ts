@@ -19,7 +19,7 @@ export const geyser: Arena = {
         anchor(150, 230), anchor(1130, 230), ...(high ? [anchor(380, 130), anchor(900, 130)] : [anchor(640, 130)]),
       ],
       spawns: [{ x: 200, y: 485 }, { x: 560, y: high ? 525 : 485 }, { x: 720, y: high ? 525 : 485 }, { x: 1080, y: 485 }],
-      crates: high ? [640] : [360, 920, 640],
+      crates: high ? [600, 250, 1030] : [360, 920, 560, 720],
       geysers: [
         { x: 457, y: 672, height: 520 }, { x: 823, y: 672, height: 520 },
         { x: 70, y: 672, height: 440 }, { x: 1210, y: 672, height: 440 },

@@ -1,4 +1,5 @@
 import { distance } from '@hookblast/physics';
+import { floorBelow } from './queries';
 import { alive, emit, random, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
 import { CRATE, DT, SIDE_MARGIN } from './tuning';
@@ -34,9 +35,11 @@ function drop(round: State, spots: readonly number[]): void {
   const weapon = random(round) < 0.75 && round.lastCrate
     ? KINDS.find(kind => kind !== round.lastCrate)! : KINDS[Math.floor(random(round) * KINDS.length)];
   round.lastCrate = weapon;
+  const floored = spots.filter(x => floorBelow(round, { x, y: 0 }));
+  const choice = floored.length ? floored : spots;
   const crate: Crate = {
     id: round.nextId++, weapon, falling: true,
-    position: { x: spots[Math.floor(random(round) * spots.length)], y: -CRATE.radius },
+    position: { x: choice[Math.floor(random(round) * choice.length)], y: -CRATE.radius },
   };
   round.crates.push(crate);
   emit(round, { type: 'crate', id: crate.id, action: 'drop', position: { ...crate.position } });

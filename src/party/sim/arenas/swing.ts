@@ -16,7 +16,7 @@ export const swing: Arena = {
         anchor(110, 230), anchor(1170, 230),
       ],
       spawns: [{ x: 190, y: 475 }, { x: 1090, y: 475 }, { x: 580, y: 525 }, { x: 700, y: 525 }],
-      crates: [600, 640, 680],
+      crates: [230, 570, 710, 1050],
       weights: [
         { pivot: { x: 415, y: -10 }, length: 400, angle: 0.45, size: 64 },
         { pivot: { x: 865, y: -10 }, length: 400, angle: 0.45, size: 64 },

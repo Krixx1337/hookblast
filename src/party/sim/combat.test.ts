@@ -4,7 +4,7 @@ import { anchor, block, deck } from './arenas/arena';
 import { creditFor, hitPower } from './combat';
 import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { aimAt, createRound, step } from '.';
-import { GRENADE } from './tuning';
+import { GRENADE, HITS } from './tuning';
 import type { State } from './state';
 
 const right = { ...shoot, aim: vec(1, -0.05) };
@@ -24,7 +24,7 @@ describe('wobble', () => {
       powers.push(hits[0].power);
     }
     expect(powers[0]).toBeCloseTo(hitPower('grenade', 0));
-    for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(1000 * victim.wobble / 4);
+    for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(HITS.grenade.gain * victim.wobble / 4);
   });
 
   it('moves a rival who steers against the hit, more so when wobbly', () => {

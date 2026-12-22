@@ -33,9 +33,9 @@ export const BALLOON = { speed: 980, gravity: 900, radius: 10, life: 240, reload
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
-  grenade: { base: 520, gain: 1000, wobble: 0.22 },
-  scatter: { base: 700, gain: 1000, wobble: 0.24 },
-  vortex: { base: 560, gain: 1000, wobble: 0.2 },
+  grenade: { base: 520, gain: 1120, wobble: 0.22 },
+  scatter: { base: 700, gain: 1120, wobble: 0.24 },
+  vortex: { base: 560, gain: 1120, wobble: 0.2 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;

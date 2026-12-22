@@ -24,7 +24,7 @@ export const bumper: Arena = {
         anchor(190, 170), anchor(1090, 170), anchor(640, 80),
       ],
       spawns: [310, 530, 750, 970].map(x => ({ x, y: 485 })),
-      crates: [500, 780],
+      crates: [500, 640, 780],
     };
     return roll() < 0.5 ? layout : mirror(layout);
   },

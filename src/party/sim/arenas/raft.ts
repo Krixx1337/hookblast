@@ -20,7 +20,7 @@ export const raft: Arena = {
         anchor(70, 330), anchor(370, 150), anchor(640, 120), anchor(910, 150), anchor(1210, 330),
       ],
       spawns: [230, 500, 780, 1050].map(x => ({ x, y: 495 })),
-      crates: [440, 640, 840],
+      crates: [290, 460, 640, 820, 990],
     };
   },
 };
