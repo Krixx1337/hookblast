@@ -8,6 +8,8 @@ import { zest } from './zest';
 export interface Personality {
   /** Distance it likes to fight from. */
   range: number;
+  /** How hard it presses on until it is that close, 1 being normal. */
+  drive: number;
   /** Pull of broad, high, quiet ground, 0–1. */
   caution: number;
   /** Pull of weapon crates, 0–1. */

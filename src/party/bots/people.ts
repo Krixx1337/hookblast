@@ -11,7 +11,7 @@ export type Person = 'idle' | 'weak' | 'decent';
 
 /** No taste of its own: fights whoever is close, with a bit of everything. */
 const PLAIN: Personality = {
-  range: 260, caution: 0.5, crates: 0.6, grabs: 0.4, floorShots: 0.2, rest: 1, blasts: 0.4,
+  range: 260, drive: 1, caution: 0.5, crates: 0.6, grabs: 0.4, floorShots: 0.2, rest: 1, blasts: 0.4,
   prey: (_round, self, rival) => Math.max(0, 1 - distance(self.position, rival.position) / 600),
 };
 const DECENT: Skill = { ...SKILLS.normal, reaction: 13, error: 0.05, rest: 55, misjudge: 0.35 };

@@ -59,16 +59,20 @@ export const inside = ({ left, right }: Floor, x: number, margin = 30): number =
 
 /** The point of a block closest to a body, slightly inside so a hook surely bites. */
 export function gripOn({ x, y, width, height }: Block, from: Vec2): Vec2 {
-  const inset = Math.min(8, width / 2, height / 2);
+  const inset = Math.min(12, width / 2, height / 2);
   return { x: clamp(from.x, x + inset, x + width - inset), y: clamp(from.y, y + inset, y + height - inset) };
 }
 
 /** Roughly what one jump, or a jump and a swing, can cover. */
 const LEAP = { across: 330, up: 300 };
 
-/** The next floor on the way from one to another, in hops a jumper can make. */
-export function wayTo(round: Round, from: Floor, goal: Floor): Floor {
-  const floors = floorsOf(round);
+/** A name for a floor that lasts until it moves or breaks. */
+export const nameOf = ({ left, y }: Floor): string => `${Math.round(left)},${Math.round(y)}`;
+
+/** The next floor on the way from one to another, in hops a jumper can make, avoiding `barred` ones. */
+export function wayTo(round: Round, from: Floor, goal: Floor, barred: ReadonlySet<string>): Floor | undefined {
+  const floors = floorsOf(round).filter(floor => floor === from || !barred.has(nameOf(floor)));
+  if (!floors.includes(goal)) return undefined;
   const cost = new Map<Floor, number>([[goal, 0]]);
   // Outwards from the goal, cheapest first, until it reaches the bot's own floor.
   const open = [goal];
@@ -89,7 +93,7 @@ export function wayTo(round: Round, from: Floor, goal: Floor): Floor {
     const across = Math.max(0, floor.left - from.right, from.left - floor.right);
     return across > LEAP.across || from.y - floor.y > LEAP.up ? Infinity : cost.get(floor)! + across + Math.abs(from.y - floor.y) * 0.5;
   };
-  let best = goal;
-  for (const floor of cost.keys()) if (floor !== from && step(floor) < step(best)) best = floor;
+  let best: Floor | undefined;
+  for (const floor of cost.keys()) if (floor !== from && step(floor) < (best ? step(best) : Infinity)) best = floor;
   return best;
 }

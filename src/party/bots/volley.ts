@@ -26,7 +26,7 @@ export function flight(round: Round, position: Vec2, velocity: Vec2, longest = 2
   let speed = velocity;
   while (spots.length < longest) {
     const fast = Math.hypot(speed.x, speed.y);
-    speed = clampLength(speed, Math.min(VOLLEY.fastest, Math.max(fast * 0.992, Math.min(fast, 1050))));
+    speed = clampLength(speed, Math.min(VOLLEY.fastest, Math.max(fast * 0.992, Math.min(fast, VOLLEY.cruise))));
     const move = scale(add(speed, vec(0, VOLLEY.gravity * DT / 2)), DT);
     const wall = court.castSegment(at, add(at, move));
     at = add(at, scale(move, wall?.fraction ?? 1));
@@ -92,7 +92,7 @@ export function isMine(round: Round, seat: Seat, drop: Drop): boolean {
     const there = Math.abs(gap) < 28;
     const going = mate.velocity.x * gap > 0 && Math.abs(mate.velocity.x) > 60;
     // Wait and see while there is still time to step in.
-    return !(there || reaches(round, mate, drop) && (going || drop.ticks > 34));
+    return !(there || reaches(round, mate, drop) && (going || drop.ticks > need(round, self, drop.x) + 14));
   }
   const mine = need(round, self, drop.x);
   const theirs = need(round, mate, drop.x);
@@ -112,7 +112,8 @@ export function playVolley(round: Round, mind: Mind): Input {
   if (ballNow !== mind.read) {
     mind.read = ballNow;
     mind.startledUntil = round.tick + skill.reaction;
-    mind.misread = wander(mind) * skill.misread;
+    // Nobody reads a smash as well as a lob.
+    mind.misread = wander(mind) * skill.misread * Math.max(0.6, Math.hypot(ball.velocity.x, ball.velocity.y) / 900) ** 2;
     mind.miss = wander(mind) * skill.error;
     mind.smashing = roll(mind) < skill.tricks * (0.35 + style.blasts * 0.6);
     mind.runUp = roll(mind) < 0.45 + skill.tricks * 0.5;

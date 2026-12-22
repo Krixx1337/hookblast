@@ -1,7 +1,7 @@
 import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
-import { strandedBy } from '../sim/terrain';
+import { blockDistance, strandedBy } from '../sim/terrain';
 import { BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -84,7 +84,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   let spot = expect(round, sight, late + (weapon === 'scatter' ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
-    spot = mind.atFloor ? undermine(round, floor.block, spot, self.position) : { x: spot.x, y: spot.y - 5 };
+    spot = mind.atFloor ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
   const wanted = weapon === 'scatter' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
@@ -105,20 +105,22 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   return { hook: false, fire: true, aim };
 }
 
-/** Where to hit a deck to take away the most floor, best of all the plank somebody is about to stand on. */
-function undermine(round: Round, { y }: Block, victim: Vec2, from: Vec2): Vec2 {
-  const deck = tilesOf(round).filter(block => block.kind === 'brittle' && !block.broken && block.y === y && Math.abs(middle(block) - victim.x) < 170);
+/** Where to hit the ground to take away the most floor, best of all the piece somebody is about to stand on. */
+function undermine(round: Round, y: number, victim: Vec2, from: Vec2): Vec2 {
+  const ground = tilesOf(round).filter(tile => tile.kind === 'brittle' && !tile.broken
+    && Math.abs(middle(tile) - victim.x) < 200 && tile.y >= y - 1 && tile.y < y + 100);
   let best = { x: victim.x, y: y + 2 };
   let most = 0;
-  for (const block of deck) {
-    const x = middle(block);
-    if (Math.abs(x - victim.x) > 85) continue;
-    const gone = deck.filter(other => Math.abs(middle(other) - x) - other.width / 2 < BREAK_REACH);
-    gone.push(...strandedBy(deck, gone));
-    const support = gone.some(other => Math.abs(middle(other) - victim.x) < other.width / 2 + 6);
+  for (const { x: left, y: top, width } of ground) {
+    const point = { x: left + width / 2, y: top + 2 };
+    if (top > y + 1 || Math.abs(point.x - victim.x) > 85) continue;
+    const gone = ground.filter(tile => blockDistance(tile, point) < BREAK_REACH);
+    gone.push(...strandedBy(ground, gone));
+    const support = ground.some(tile => Math.abs(middle(tile) - victim.x) < tile.width / 2 && !gone.includes(tile)) ? 0 : 3;
     // From the near side, and not right under them: that would toss them clear of the hole.
-    const value = gone.length + (support ? 3 : 0) + (Math.abs(x - victim.x) > 30 ? 0.5 : 0) + ((from.x - victim.x) * (x - victim.x) > 0 ? 0.3 : 0);
-    if (value > most) [most, best] = [value, { x, y: y + 2 }];
+    const value = gone.length * 0.5 + support + (Math.abs(point.x - victim.x) > 30 ? 0.5 : 0)
+      + ((from.x - victim.x) * (point.x - victim.x) > 0 ? 0.3 : 0);
+    if (value > most) [most, best] = [value, point];
   }
   return best;
 }
@@ -167,6 +169,8 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
   if (reach > 470 || reach < 90 || round.players[target!].heldBy !== undefined) return false;
+  // Nothing beats grabbing somebody in the middle of their rescue.
+  if (style.grabs > 0.5 && !sight.grounded && !floorBelow(round, sight.position)) return true;
   if (roll(mind) < 0.12 && roll(mind) > style.grabs * (0.4 + skill.tricks)) {
     // Thought about it, shot instead.
     mind.grabAt = round.tick + 60;
@@ -181,7 +185,7 @@ function throwSide(round: Round, self: Player, from: Vec2): number {
   return [90, 180, 270].some(dx => !floorBelow(round, { x: self.position.x + side * dx, y: self.position.y })) ? side : 0;
 }
 
-/** Holding a rival: drag them past, towards a drop, and let go when they will fall. */
+/** Holding a rival: run for the nearest drop with them in tow, and let go as they fly past. */
 export function drag(round: Round, mind: Mind): Input {
   const self = round.players[mind.seat];
   const victim = round.players[self.holding!];
@@ -189,11 +193,11 @@ export function drag(round: Round, mind: Mind): Input {
   const away = Math.sign(self.position.x - victim.position.x) || 1;
   const floor = floorAt(round, self.position);
   const room = floor ? (away > 0 ? floor.right - self.position.x : self.position.x - floor.left) : 0;
-  const there = coast(victim, 22);
   const held = round.tick - (self as Body).grabbedAt;
-  // Best as they fly past, into the water or into somebody else. Too long, and they slip out by themselves.
-  const passing = distance(self.position, victim.position) < 95 && held > 8;
-  const thrown = length(victim.velocity) > 330 && (passing || !floorBelow(round, there)) || held > 55;
+  const passing = held > 8 && distance(self.position, victim.position) < 105;
+  const doomed = !floorBelow(round, coast(victim, 24));
+  // Too long, and they slip out by themselves without the throw.
+  const thrown = length(victim.velocity) > 330 && passing && (doomed || room > 420) || held > 62;
   // Swing the free gun around for the follow-up.
   turnTo(mind, sub(victim.position, self.position), mind.skill.turn);
   const point = self.weapon === 'scatter' && !self.cooldown && distance(self.position, victim.position) < 130;

@@ -22,8 +22,8 @@ export interface Move {
   wait?: number;
   /** Ticks to press jump on. */
   jumps: readonly number[];
-  /** Hook a spot. On a moving block, `from` is where that was at the time. */
-  hook?: { spot: Vec2; block?: number; from?: Vec2; hang?: boolean };
+  /** Hook a spot. On a moving block, `from` is where that was at the time. Below `over` it stays with the rope, not to end up under a floor. */
+  hook?: { spot: Vec2; block?: number; from?: Vec2; hang?: boolean; over?: number };
   /** Fire this way once the ground or water is this near below. Infinity means right away. */
   blast?: { aim: Vec2; below: number };
 }
@@ -54,6 +54,7 @@ export function perform(round: Round, body: Player, run: Run, turn: number): Inp
     move: age < (move.wait ?? 0) ? 0 : steer(body, to), jump: move.jumps.includes(age), hook: false, fire: false, aim: body.aim,
   };
   const { position } = body;
+  if (run.rope !== 'done' && position.y + BODY_RADIUS > (move.hook?.over ?? Infinity)) input.move = steer(body, move.hook!.spot.x);
   if (!run.fired && move.blast) {
     const off = turnTo(run, move.blast.aim, turn);
     const depth = Math.min(floorUnder(round, position)?.y ?? Infinity, round.water ?? Infinity) - position.y;
@@ -68,7 +69,7 @@ export function perform(round: Round, body: Player, run: Run, turn: number): Inp
       const carrier = from && round.blocks.find(block => block.id === id);
       const now = carrier ? { x: spot.x + carrier.x - from.x, y: spot.y + carrier.y - from.y } : spot;
       const off = turnTo(run, sub(now, position), turn);
-      if (off < 0.05 && body.hook.phase === 'idle' && !body.previousHook) {
+      if (off < 0.02 && body.hook.phase === 'idle' && !body.previousHook) {
         input.hook = true;
         run.rope = 'out';
       }

@@ -3,7 +3,7 @@ import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
-import { floorAt, floorsOf, inside, type Floor } from './survey';
+import { floorAt, floorsOf, inside, nameOf, type Floor } from './survey';
 
 const STRIDE = 75;
 
@@ -40,7 +40,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   if (target !== undefined) {
     const rival = round.players[target].position;
     const range = { grenade: style.range, scatter: 100, vortex: 380 }[self.weapon];
-    score -= Math.abs(distance(rival, spot) - range) / 260;
+    score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
     // Keen hookers stand between their prey and the drop.
     const under = floorUnder(round, rival);
     if (under) {
@@ -63,8 +63,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   for (const block of round.blocks) {
     if (block.kind === 'weight' && distance({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, spot) < 130) score -= 0.5;
   }
-  const { shunned } = mind;
-  if (shunned && round.tick < shunned.until && Math.abs(shunned.y - floor.y) < 4 && shunned.x > floor.left && shunned.x < floor.right) score -= 2;
+  if (mind.barred.has(nameOf(floor))) score -= 2;
   const change = Math.abs(floor.y - BODY_RADIUS - self.position.y) > 10 || self.position.x < floor.left - 14 || self.position.x > floor.right + 14;
   return score - Math.abs(x - self.position.x) / 800 - (change ? 0.35 : 0);
 }

@@ -7,7 +7,7 @@ import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { crossing, rescue } from './plans';
 import { chooseSpot } from './spots';
-import { floorAt, floorsOf, inside, wayTo, type Floor } from './survey';
+import { floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
 import { threatTo } from './threats';
 
 /** Last One Dry, for one tick. */
@@ -114,6 +114,11 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
     return { move: guard(round, self, here, mind.dodgeWay), jump: !!threat?.jump && !self.previousJump };
   }
 
+  const name = nameOf(here);
+  if (name !== mind.barredFrom) {
+    mind.barredFrom = name;
+    mind.barred.clear();
+  }
   if (!mind.spot || round.tick >= mind.spotUntil) {
     mind.spot = chooseSpot(round, mind);
     mind.spotUntil = round.tick + skill.think * (0.7 + roll(mind) * 0.8);
@@ -130,12 +135,18 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
     return { move: guard(round, self, here, steer(self, goal ? inside(here, spot.x, 26) : self.position.x)), jump: hop && !self.previousJump };
   }
 
-  const next = wayTo(round, here, goal);
+  const next = wayTo(round, here, goal, mind.barred);
+  if (!next) {
+    mind.barred.add(nameOf(goal));
+    mind.spotUntil = 0;
+    return { move: 0, jump: false };
+  }
   const takeoff = takeoffFor(here, next, self.position.x);
   const far = Math.abs(takeoff - self.position.x);
   if (round.tick >= mind.planAt && far < 150 && !self.previousJump) {
     mind.planAt = round.tick + 10;
-    const move = crossing(round, mind, next, spot.x);
+    // Right at the edge with no way over: any other floor is a new start.
+    const move = crossing(round, mind, here, next, spot.x, far < 30);
     if (move) {
       mind.run = begin(move, mind);
       mind.hopeful = true;
@@ -143,8 +154,7 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
       // Whatever it lands on, it stays a while.
       mind.spotUntil = Math.max(mind.spotUntil, round.tick + 60);
     } else if (far < 30) {
-      // No way over from here: forget that side for a while.
-      mind.shunned = { x: (next.left + next.right) / 2, y: next.y, until: round.tick + 180 };
+      mind.barred.add(nameOf(next));
       mind.spotUntil = 0;
     }
   }

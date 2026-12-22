@@ -10,8 +10,9 @@ export function strength(round: Round, { seat, wobble, weapon }: Player): number
 
 /** Hunts whoever is winning, up close and at full speed. */
 export const pip: Personality = {
-  range: 150,
-  caution: 0.25,
+  range: 190,
+  drive: 2.2,
+  caution: 0.35,
   crates: 0.5,
   grabs: 0.25,
   floorShots: 0.1,

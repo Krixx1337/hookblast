@@ -38,8 +38,9 @@ export interface Mind extends Hand {
   hopeful: boolean;
   spot?: Vec2;
   spotUntil: number;
-  /** The middle of a floor it just failed to reach. */
-  shunned?: Vec2 & { until: number };
+  /** Floors it found no way to from where it stands, by name, and where that was. */
+  barred: Set<string>;
+  barredFrom: string;
   /** No new jump plans before this tick. */
   planAt: number;
   /** Frozen until this tick, still taking in a hit. */
@@ -91,7 +92,7 @@ function createMind(round: Round, seat: Seat): Mind {
     seat, skill: SKILLS[round.setup.difficulty], style: PERSONALITIES[bot],
     random: Math.imul(round.setup.seed + 1, 0x9e3779b1) ^ Math.imul(seat + 1, 0x85ebca6b),
     angle: Math.atan2(aim.y, aim.x), sights: [], targetUntil: 0, grudge: nobody, heat: [...nobody], heldBy: [],
-    saving: false, hopeful: false, spotUntil: 0, planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,
+    saving: false, hopeful: false, spotUntil: 0, barred: new Set(), barredFrom: '', planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,
     miss: 0, lead: 1, fireAt: 0, atFloor: false, grabAt: 0, grabUntil: 0, crateAt: 0, judged: new Map(), dodgeUntil: 0, dodgeWay: 0,
     misread: 0, smashing: false, runUp: false, read: '',
     last: { move: 0, aim, jump: false, fire: false, hook: false },

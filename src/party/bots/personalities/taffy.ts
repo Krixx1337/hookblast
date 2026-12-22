@@ -3,6 +3,7 @@ import type { Personality } from '.';
 /** Keeps to safe ground and finishes whoever is already wobbly. */
 export const taffy: Personality = {
   range: 400,
+  drive: 1,
   caution: 1,
   crates: 0.7,
   grabs: 0.15,
