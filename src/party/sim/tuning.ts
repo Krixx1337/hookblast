@@ -43,7 +43,8 @@ export const HITS = {
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
 /** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
-export const HOOK_BREAK = 700;
+export const HOOK_BREAK = 450;
+export const HOOK_LOCK_TICKS = 24;
 
 /** Extra speed of a throw per point of the victim's wobble. */
 export const FLING_GAIN = 0.6;

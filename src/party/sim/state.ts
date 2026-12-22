@@ -1,5 +1,5 @@
 import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
-import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from './types';
+import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type Team, type WeaponId } from './types';
 
 /** Something a rival did that could end up knocking this player out. */
 export interface Influence {
@@ -17,6 +17,8 @@ export interface Body extends Player {
   tumble: number;
   /** The block this player's hook is stuck in. */
   hookedTo?: number;
+  /** No new hook before this tick, after a hit knocked them off one. */
+  hookLockedUntil: number;
   /** The crate this player's hook is pulling in. */
   reeling?: number;
   grabbedAt: number;
@@ -53,14 +55,14 @@ export interface State extends Round {
   /** Tick a broken block grows back, in the playground. */
   regrow: { block: number; at: number }[];
   /** Volley: this rally, and where players stood before this tick. */
-  rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
+  rally: { touches: number; last?: Seat; /** Who has used their one yank, until the ball changes sides. */ tugged?: Team; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
 }
 
 export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
   return {
     ...createCharacterState(position), seat, driver, aim: vec(position.x < WIDTH / 2 ? 1 : -1, 0),
     wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
-    coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, influences: [], footing: 0, danger: false,
+    coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, hookLockedUntil: 0, influences: [], footing: 0, danger: false,
   };
 }
 

@@ -171,3 +171,26 @@ describe('Sky Volley', () => {
     }
   });
 });
+
+describe('yanking the ball', () => {
+  /** Hold the ball above a player on the left and hook it. */
+  function yank(round: State): number {
+    const [player] = round.players;
+    player.position = vec(400, STANDING);
+    player.velocity = vec();
+    player.hook.phase = 'idle';
+    run(round, 1);
+    round.ball!.position = vec(400, STANDING - 200);
+    round.ball!.velocity = vec();
+    return only(run(round, 12, [{ ...idle, aim: vec(0, -1), hook: true }]), 'touch').length;
+  }
+
+  it('works once per side until the ball crosses the net', () => {
+    const round = rally();
+    expect(yank(round)).toBe(1);
+    expect(yank(round)).toBe(0);
+    round.ball!.position = vec(MIDDLE + 300, 300);
+    run(round, 1, [{ ...idle, hook: true }]);
+    expect(yank(round)).toBe(1);
+  });
+});

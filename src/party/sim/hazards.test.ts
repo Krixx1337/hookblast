@@ -5,6 +5,7 @@ import { block, deck } from './arenas/arena';
 import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { createGeyser } from './hazards/geysers';
 import { weightRect } from './hazards/weights';
+import { flyShot } from './shots';
 import type { State } from './state';
 import { SCATTER, VORTEX } from './tuning';
 import { equip } from './weapons';
@@ -47,6 +48,14 @@ describe('geysers', () => {
   });
 });
 
+it('a geyser leaves no crumbs of floor hanging', () => {
+  const tile = (x: number) => block('brittle', x, 500, 32, 32);
+  const round = room([vec(900, 606)], [FLOOR, tile(268), tile(300), tile(332), tile(364)]);
+  round.geysers = [createGeyser(round, 300, 620, 420)];
+  while (round.geysers[0].phase !== 'erupting') run(round, 1);
+  expect(round.blocks.filter(({ kind, broken }) => kind === 'brittle' && !broken)).toEqual([]);
+});
+
 describe('weights', () => {
   function swinging() {
     const round = room([vec(640, 400), vec(900, 606)]);
@@ -73,6 +82,15 @@ describe('weights', () => {
     expect(widest(300)).toBeGreaterThan(0.7);
     widest(600);
     expect(widest(300)).toBeCloseTo(0.5, 1);
+  });
+
+  it('stop a grenade they swing over in flight', () => {
+    const round = room([vec(100, 606), vec(900, 606)], [FLOOR, block('weight', 500, 300, 64, 64)]);
+    round.pendulums = [{ block: round.blocks[1].id, length: 1, angle: 0, spin: 0, swing: 0 }];
+    const targets: never[] = [];
+    const shot = (age: number) => ({ id: 99, kind: 'grenade' as const, owner: 0, position: vec(505, 332), velocity: vec(300, 0), age });
+    expect(flyShot(round, shot(30), targets)).toBe(true);
+    expect(flyShot(round, shot(0), targets)).toBe(false);
   });
 
   it('knock a player away and credit whoever sent the weight flying', () => {

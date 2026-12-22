@@ -76,7 +76,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const from = wasFlying ? { ...player.hook.position } : { ...player.position };
     const falling = player.velocity.y;
     const events = stepCharacter(
-      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player), DT,
+      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook && round.tick >= player.hookLockedUntil }, terrain, tuningFor(player), DT,
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));

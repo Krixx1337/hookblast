@@ -10,14 +10,18 @@ import { openVortex } from './weapons/vortex';
 
 export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON };
 
+/** Enough for the slowest shot to leave the biggest weight. */
+const ESCAPE_TICKS = 6;
+
 /** Balloons rise through the floor, so a duck under the deck still has a shot. */
 const OPEN = new RectCollisionWorld([]);
 
 /** Move one shot by a tick. Returns true once it goes off, with the shot at that spot. */
 export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircleCollider[]): boolean {
   const { gravity, radius, life } = SHOTS[shot.kind];
-  // Bodies pass through weights, so a shot fired from inside one has to get out.
-  const inside = round.pendulums.length && blockAt(round, shot.position, 'weight');
+  // Bodies pass through weights, so a shot fired from inside one has to get out. A weight that swings
+  // over a shot in flight is a hit.
+  const inside = shot.age < ESCAPE_TICKS && round.pendulums.length && blockAt(round, shot.position, 'weight');
   const terrain = terrainOf(round)[inside ? 'bodies' : 'shots'];
   const world = shot.kind === 'balloon' && shot.velocity.y < 0 ? OPEN : terrain;
   const body = { position: shot.position, velocity: shot.velocity, age: shot.age * DT, lifetime: life * DT - DT / 2 };

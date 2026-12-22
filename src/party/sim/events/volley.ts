@@ -42,7 +42,7 @@ function serve(round: State, team: Team, at: number): void {
     position: { x, y }, radius: VOLLEY.radius, spin: 0, servedAt: at,
     velocity: vec(-forward(team) * (200 + random(round) * 130), -300 - random(round) * 80),
   };
-  round.rally = { ...round.rally, touches: 0, last: undefined, stillAt: { x, y }, stillTicks: 0 };
+  round.rally = { ...round.rally, touches: 0, last: undefined, tugged: undefined, stillAt: { x, y }, stillTicks: 0 };
   round.shots = [];
   emit(round, { type: 'serve', team });
 }
@@ -145,18 +145,25 @@ function touch(round: State, seat: number, smash: boolean): void {
   emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash });
 }
 
-/** Hook the ball on your own side to yank it back towards you: the last-second save. */
+/**
+ * Hook the ball on your own side to yank it back towards you: the last-second save. Each side gets one
+ * until the ball crosses the net, or a lead could be kept by yanking the ball forever.
+ */
 export function tugBall(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
   if (!ball || round.over || round.tick < ball.servedAt) return;
+  const { rally } = round;
+  if (rally.tugged !== undefined && (ball.position.x - WIDTH / 2) * forward(rally.tugged) > 0) rally.tugged = undefined;
   for (const { player, from, to } of sweeps) {
-    if ((ball.position.x - WIDTH / 2) * forward(teamOf(player.seat)) > 0) continue;
+    const team = teamOf(player.seat);
+    if (rally.tugged === team || (ball.position.x - WIDTH / 2) * forward(team) > 0) continue;
     const still = { start: ball.position, end: ball.position };
     if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
     const pull = scale(normalizeOrZero(sub(player.position, ball.position)), 480);
     ball.velocity = vec(pull.x, Math.min(pull.y, 0) - 560);
     player.hookedTo = undefined;
     player.hook.phase = 'retracting';
+    rally.tugged = team;
     touch(round, player.seat, false);
   }
 }

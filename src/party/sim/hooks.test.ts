@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { block, deck } from './arenas/arena';
 import { createRound } from '.';
 import { FLOOR, idle, only, room, run, setup } from './fixtures';
+import { hit } from './combat';
 import type { State } from './state';
-import { FLING_GAIN, GRAB_GRACE_TICKS, HOLD_TICKS, HOOK_IMMUNITY_TICKS } from './tuning';
+import { FLING_GAIN, GRAB_GRACE_TICKS, HOLD_TICKS, HOOK_IMMUNITY_TICKS, HOOK_LOCK_TICKS } from './tuning';
 
 const hookRight = { ...idle, hook: true };
 const hookLeft = { ...idle, hook: true, aim: vec(-1, 0) };
@@ -161,4 +162,18 @@ describe('moving blocks', () => {
     }
     expect(round.players[0].position.y).toBeLessThan(590);
   });
+});
+
+it('a direct hit knocks someone off an anchor, and they cannot grab it again at once', () => {
+  const round = room([vec(400, 400), vec(900, 606)], [FLOOR, block('solid', 300, 100, 200, 40)]);
+  const up = [{ ...idle, aim: vec(0, -1), hook: true }];
+  run(round, 20, up);
+  expect(round.players[0].hook.phase).toBe('attached');
+  hit(round, round.players[0], 1, 'grenade', vec(1, 0), 1);
+  run(round, 1);
+  const launches = () => only(run(round, 1, up), 'hook').filter(({ action }) => action === 'launch').length;
+  for (let i = 0; i < HOOK_LOCK_TICKS - 2; i++) expect(launches()).toBe(0);
+  let later = 0;
+  for (let i = 0; i < 6; i++) later += launches();
+  expect(later).toBe(1);
 });

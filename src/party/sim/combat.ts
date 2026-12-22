@@ -5,7 +5,7 @@ import { stagger } from './motion';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, breakBlocks, strandedBy, supportOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
+  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, HOOK_LOCK_TICKS, SELF_BLAST, TUNING,
 } from './tuning';
 import type { Seat, Shot, WeaponId } from './types';
 
@@ -65,7 +65,11 @@ export function knock(
   victim.hitAt = round.tick;
   victim.footing = 0;
   stagger(victim, power);
-  if (power >= HOOK_BREAK) dropHook(round, victim);
+  if (power >= HOOK_BREAK) {
+    // Otherwise someone hanging on an anchor just hooks it again and can't be shot down.
+    if (victim.hook.phase !== 'idle') victim.hookLockedUntil = round.tick + HOOK_LOCK_TICKS;
+    dropHook(round, victim);
+  }
   influence(round, victim, by, 'blast', power);
   emit(round, { type: 'hit', seat: victim.seat, by, power, wobble: victim.wobble, weapon });
 }
