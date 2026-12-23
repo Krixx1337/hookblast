@@ -1,6 +1,6 @@
 import { buttonName, type PadStyle } from '../../momentum/shell/bindings';
 import type { Mood } from '../render/feelings';
-import type { Difficulty } from '../sim/types';
+import { isTeamEvent, type Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
 import type { Human } from './couch';
@@ -135,7 +135,7 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
 export function intro({ event, arena, seats, decider, twist }: Fixture, cast: readonly Contender[], points: readonly number[], first: boolean): string {
   const face = (id: Contestant) => `<span class="mini" style="${tint(cast[id].look)}">${portrait(cast[id].look, 'scheming')}<small>${cast[id].look.name}</small></span>`;
   const versus = '<em>vs</em>';
-  const teamEvent = event === 'volley';
+  const teamEvent = isTeamEvent(event);
   const close = points.flatMap((value, id) => (value === POINTS_TO_WIN - 1 ? [id] : []));
   let faces = close.length > 0 ? `<em class="alert">Match point</em>${close.map(face).join('')}` : '';
   if (decider) faces = decider.map(face).join(versus);

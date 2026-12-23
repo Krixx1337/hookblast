@@ -14,6 +14,8 @@ import type { GameEvent } from '.';
 const TOUCHING = FOOTBALL.radius + BODY_RADIUS;
 /** A thrown ball passes its thrower for this long, or it would bounce straight off them. */
 const PASS_TICKS = 14;
+/** A ball this fast is worth a shout. */
+const SMASH = 1050;
 /** How long a shot still counts for whoever took it when a defender gets a toe on it. */
 const CREDIT_TICKS = 4 * TICK_RATE;
 
@@ -152,7 +154,7 @@ export function blastBall(round: State, center: Vec2, owner: number): void {
   const { velocity, strength } = blasted(ball, center);
   if (!strength) return;
   ball.velocity = velocity;
-  touch(round, owner, length(velocity), strength > 0.7);
+  touch(round, owner, length(velocity), strength > 0.7 && length(velocity) > SMASH);
 }
 
 /** Hook the ball to reel it in and let go to throw it, like a rival. Rival hooks can fight over it. */
@@ -178,7 +180,7 @@ export function hookBall(round: State, sweeps: readonly Sweep[]): void {
       dropBall(round, player);
       ball.velocity = clampLength(scale(ball.velocity, FOOTBALL.fling), FOOTBALL.fastest);
       const speed = length(ball.velocity);
-      touch(round, player.seat, speed, speed > 900);
+      touch(round, player.seat, speed, speed > SMASH);
     } else if (!live || round.tick - player.hauling >= HOLD_TICKS || reach > TUNING.hookLength + 60) {
       dropHook(round, player);
       emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...ball.position } });

@@ -71,7 +71,7 @@ export const VOLLEY = {
 
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts up towards the raised goals. */
 export const FOOTBALL = {
-  seconds: 90, golden: 20, goals: 3, radius: 40, gravity: 900, fastest: 1500, blast: 1050, lift: 0.4, bump: 1.35, bounce: 0.74,
+  seconds: 90, golden: 20, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, lift: 0.35, bump: 1.35, bounce: 0.68,
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300, serve: { x: 960, y: 300 },
   /** The mouths, as distance from the sides and height. */
   goal: { depth: 160, top: 608, bottom: 864 },

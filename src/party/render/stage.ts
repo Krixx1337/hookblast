@@ -9,6 +9,7 @@ import { Blocks } from './blocks';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
 import { ZOOM, type Frame } from './frame';
+import { drawGoals } from './goals';
 import { Gummy } from './gummy';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
@@ -71,7 +72,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.water.behind, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
