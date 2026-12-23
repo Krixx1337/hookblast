@@ -108,7 +108,8 @@ export class App {
     });
     this.inputs = new PlayerInputs({
       canvas, settings: () => this.settings, playing: () => this.playing && !this.justClosed,
-      onPause: () => this.pause(), onLost: () => this.loseController(),
+      inMatch: () => this.game !== undefined && !this.screen && this.phase !== 'over',
+      onPause: () => this.pause(), onMouseLost: () => this.pauseMatch(), onLost: () => this.loseController(),
     });
     canvas.addEventListener('webglcontextlost', () => this.pauseMatch());
     this.applySettings();
@@ -128,6 +129,7 @@ export class App {
     const seconds = Math.min(0.1, Math.max(0, (now - this.previous) / 1000));
     this.previous = now;
     this.justClosed = false;
+    this.inputs.holdMouse();
     this.pollPads(now / 1000);
     const paused = this.screen !== undefined && this.phase !== 'demo' && this.phase !== 'over';
     if (!paused) this.advance(seconds);

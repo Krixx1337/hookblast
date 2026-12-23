@@ -17,6 +17,8 @@ interface DeviceOptions {
   settings(): Readonly<Settings>;
   /** False while a menu is open: menus read the keyboard themselves. */
   playing(): boolean;
+  /** Whether the mouse may stay captured. Only while playing, unless told otherwise. */
+  mayCapture?(): boolean;
   /** Escape, or losing the mouse, the window or the controller in use. */
   onPause(): void;
 }
@@ -31,7 +33,7 @@ export interface MouseCapture {
 const RESUMED: readonly KeyAction[] = ['left', 'right'];
 
 export function bindKeyboardMouse(options: DeviceOptions): MouseCapture & { resume(): void } {
-  const { hub, canvas, playerScreen, settings, playing, onPause } = options;
+  const { hub, canvas, playerScreen, settings, playing, mayCapture = playing, onPause } = options;
   const { keyboard } = hub;
   const captured = () => document.pointerLockElement === canvas;
   const heldKeys = new Set<string>();
@@ -140,7 +142,7 @@ export function bindKeyboardMouse(options: DeviceOptions): MouseCapture & { resu
     // Capture hides the real cursor, and leaving it doesn't say where the cursor is.
     keyboard.clearCursor();
     if (captured()) {
-      if (!playing()) capture.release();
+      if (!mayCapture()) capture.release();
       return;
     }
     const expected = releasing;

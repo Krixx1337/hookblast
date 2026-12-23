@@ -6,6 +6,7 @@ import type { Vec2 } from '@hookblast/physics';
 import type { CameraView } from '../render';
 import { frameFor } from '../render/frame';
 import { HEIGHT, WIDTH, type Input } from '../sim/types';
+import { MouseLock } from './mouseLock';
 import { heistButtons, heistKeys, type Settings } from './settings';
 
 /** What a player plays with. `any` is for one human alone, who may switch between everything. */
@@ -16,7 +17,11 @@ interface InputOptions {
   canvas: HTMLCanvasElement;
   settings(): Readonly<Settings>;
   playing(): boolean;
+  /** From the first intro to the podium, except on the pause screen. */
+  inMatch(): boolean;
   onPause(): void;
+  /** Escape while the mouse is locked, or the browser let go of it. */
+  onMouseLost(): void;
   /** A controller someone is playing with is gone, whether or not they are playing right now. */
   onLost(): void;
 }
@@ -30,19 +35,18 @@ export class PlayerInputs {
   private devices: readonly Device[] = ['any'];
   private readonly mouse: { resume(): void };
   private readonly screen: Vec2 = { x: 0, y: 0 };
-  private cursor?: Vec2;
+  private readonly lock: MouseLock;
 
   constructor(private readonly options: InputOptions) {
-    const { settings, playing, onPause, canvas } = options;
+    const { settings, playing, inMatch, onPause, onMouseLost, canvas } = options;
     window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
       const inUse = this.devices.some((device) =>
         (typeof device === 'object' ? device.pad === index : device === 'any' && this.main.removePad(index)));
       if (inUse) options.onLost();
     });
-    // Heist only follows the cursor while playing, and it often starts under the button just clicked.
-    window.addEventListener('mousemove', ({ clientX, clientY }) => { this.cursor = { x: clientX, y: clientY }; });
+    this.lock = new MouseLock(canvas, onMouseLost);
     this.mouse = bindKeyboardMouse({
-      hub: this.main, canvas, playerScreen: this.screen, playing, onPause,
+      hub: this.main, canvas, playerScreen: this.screen, playing, mayCapture: inMatch, onPause,
       settings: () => ({ ...HEIST_SETTINGS, aimMode: 'free', keys: heistKeys(settings().keys) }),
     });
   }
@@ -73,8 +77,13 @@ export class PlayerInputs {
       hub.padConfig.bindings = heistButtons(this.options.settings().buttons);
       hub.start(['grenade'], 'grenade', this.padsOf(human));
     });
-    if (this.cursor) this.main.keyboard.setCursor(this.cursor.x, this.cursor.y);
     this.mouse.resume();
+  }
+
+  /** Once per frame, menus included. Someone on a controller keeps their mouse. */
+  holdMouse(): void {
+    if (!this.options.inMatch()) this.lock.release();
+    else if (this.hubs.includes(this.main) && this.main.active.kind === 'keyboard') this.lock.hold(performance.now());
   }
 
   /** Once per frame. Returns whether someone pressed pause. */
@@ -102,6 +111,8 @@ export class PlayerInputs {
       const sy = HEIGHT / 2 + oy + (player.y - fy) * zoom;
       this.screen.x = left + (sx - frame.left) * frame.scale;
       this.screen.y = top + (sy - frame.top) * frame.scale;
+      const { cursor } = this.lock;
+      if (cursor) hub.keyboard.setCursor(cursor.x, cursor.y);
       hub.keyboard.followCursor(this.screen);
     }
     const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');
@@ -120,12 +131,12 @@ export class PlayerInputs {
   /** World position of the mouse cursor for a keyboard+mouse player, or undefined for gamepad players. */
   cursorWorld(human: number, camera?: CameraView): Vec2 | undefined {
     const hub = this.hubs[human];
-    if (!hub || hub !== this.main || hub.active.kind !== 'keyboard' || !this.cursor) return undefined;
+    if (!hub || hub !== this.main || hub.active.kind !== 'keyboard' || !this.lock.cursor) return undefined;
     const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
     if (!width || !height) return undefined;
     const frame = frameFor(width, height);
-    const sx = frame.left + (this.cursor.x - left) / frame.scale;
-    const sy = frame.top + (this.cursor.y - top) / frame.scale;
+    const sx = frame.left + (this.lock.cursor.x - left) / frame.scale;
+    const sy = frame.top + (this.lock.cursor.y - top) / frame.scale;
     const zoom = camera?.zoom ?? 1;
     const fx = camera?.focus.x ?? WIDTH / 2;
     const fy = camera?.focus.y ?? HEIGHT / 2;
