@@ -43,7 +43,7 @@ export interface Settings {
 export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: false,
+  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true,
   mouseSens: 200, mouseDistance: 400, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
