@@ -22,6 +22,8 @@ export interface Personality {
   rest: number;
   /** How keen it is on blast jumps, 0–1. */
   blasts: number;
+  /** How keen it is on what a boomerang can do, 1 being normal. */
+  likes: Readonly<Record<'throw' | 'slash' | 'parry' | 'curve' | 'orbit', number>>;
   /** How much it wants to go after a rival, about 0–1. */
   prey(round: Round, self: Player, rival: Player): number;
 }

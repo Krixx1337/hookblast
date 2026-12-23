@@ -1,15 +1,20 @@
+import { distance } from '@hookblast/physics';
+import { discOf } from '../sim/boomerangs';
 import { TUNING } from '../sim/tuning';
 import { floorUnder } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round } from '../sim/types';
+import { footwork } from './blade';
+import { poleAhead } from './carve';
 import { chooseTarget, drag, fight, struggle } from './fight';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { wayDown } from './paint';
-import { crossing, rescue } from './plans';
+import { crossing, rescue, swingBy } from './plans';
 import { chooseSpot } from './spots';
 import { adrift, floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
-import { discAt, threatTo } from './threats';
+import { evade, threatTo } from './threats';
+import { restless, tossOf } from './toss';
 
 /** Last One Dry, for one tick. */
 export function stayDry(round: Round, mind: Mind): Input {
@@ -17,15 +22,18 @@ export function stayDry(round: Round, mind: Mind): Input {
   // Ducks may throw balloons, but only people do: those still in have enough to dodge.
   if (self.out) return { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
   chooseTarget(round, mind);
+  if (self.weapon === 'boomerang') restless(round, mind);
   // Still taking in the hit: fingers stay where they were.
   if (round.tick < mind.startledUntil) return { ...mind.last, jump: false, fire: false, hook: mind.last.hook && self.holding === undefined };
   if (self.holding !== undefined && (self.grounded || floorUnder(round, self.position))) return drag(round, mind);
 
+  evade(round, mind);
   if (!mind.run && !self.grounded && round.tick >= mind.planAt && falling(round, mind)) rescue(round, mind);
   if (!mind.run && self.grounded && round.tick >= mind.planAt) {
     const here = floorAt(round, self.position);
     if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
   }
+  if (!mind.run) swoop(round, mind);
   if (mind.run) {
     const input = follow(round, mind, self);
     if (input) return input;
@@ -38,6 +46,24 @@ export function stayDry(round: Round, mind: Mind): Input {
 /** Keep the button down until a thrown hook has had time to bite, or the crate is here. */
 const throwing = (round: Round, mind: Mind, self: Player): boolean =>
   round.tick < mind.grabUntil && self.hook.phase === 'flying' || (self as Body).reeling !== undefined;
+
+/** With a boomerang circling: up a rope and right through somebody, once for each time it circles. */
+function swoop(round: Round, mind: Mind): void {
+  const { seat, target, skill, style, sights } = mind;
+  const disc = mind.toss?.spinning ? discOf(round, seat) : undefined;
+  if (!disc?.orbiting || mind.toss!.swooped === disc.turnAt || target === undefined || !round.players[seat].grounded) return;
+  mind.toss!.swooped = disc.turnAt;
+  const goal = sights[0][target].position;
+  const reach = distance(goal, round.players[seat].position);
+  if (reach < 180 || reach > 560 || roll(mind) > skill.tricks * style.likes.orbit) return;
+  const move = swingBy(round, mind, goal);
+  if (!move) return;
+  mind.run = begin(move, mind);
+  mind.hopeful = true;
+  mind.saving = false;
+  // It is in the middle of something: no second thoughts before it is through.
+  mind.planAt = round.tick + 40;
+}
 
 /** Carry on with the jump, swing or save in progress. Undefined once it is over. */
 function follow(round: Round, mind: Mind, self: Player): Input | undefined {
@@ -107,9 +133,7 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   if (!here || !self.grounded) {
     const under = floorUnder(round, self.position);
     const floor = under && floorsOf(round).find(({ y, left, right }) => y === under.y && self.position.x > left - 14 && self.position.x < right + 14);
-    // Only a boomerang is quick enough to be worth an air jump.
-    const dodge = self.airJumpsUsed < TUNING.allowedAirJumps && !self.previousJump ? discAt(round, mind) : undefined;
-    return { move: steer(self, floor ? inside(floor, mind.spot?.x ?? self.position.x, 40) : homeward(round, self)), jump: !!dodge?.jump };
+    return { move: steer(self, floor ? inside(floor, mind.spot?.x ?? self.position.x, 40) : homeward(round, self)), jump: false };
   }
 
   const threat = threatTo(round, mind);
@@ -120,6 +144,9 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   if (round.tick < mind.dodgeUntil) {
     return { move: guard(round, self, here, mind.dodgeWay), jump: !!threat?.jump && !self.previousJump };
   }
+
+  const step = footwork(round, mind);
+  if (step) return { move: guard(round, self, here, step.move), jump: step.jump };
 
   const name = nameOf(here);
   if (name !== mind.barredFrom) {
@@ -146,6 +173,14 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   const { spot } = mind;
   const goal = floorsOf(round).find(({ left, right, y }) => Math.abs(y - 14 - spot.y) < 4 && spot.x >= left - 1 && spot.x <= right + 1);
   if (!goal) mind.spotUntil = 0;
+  if (self.weapon === 'boomerang' && goal && self.hand) {
+    // Bamboo in the way is no wall.
+    const pole = poleAhead(round, self, Math.sign(spot.x - self.position.x));
+    if (pole) {
+      tossOf(mind).carve = pole;
+      return { move: 0, jump: false };
+    }
+  }
   if (!goal || goal === here) {
     // On a small island, straight up is still safe.
     const hop = round.tick >= mind.hopAt

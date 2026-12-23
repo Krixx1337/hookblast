@@ -8,6 +8,7 @@ import { WIDTH, type Input, type Player, type Round, type Seat, type Shot } from
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
+import { toss } from './toss';
 
 const REACH = FOOTBALL.radius + BODY_RADIUS;
 /** Pixels a runner covers in a tick. */
@@ -180,6 +181,10 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     }
   }
 
+  if (self.weapon === 'boomerang') {
+    mind.target = markOf(round, self);
+    return toss(round, mind);
+  }
   const ready = !self.cooldown && round.tick >= mind.fireAt;
   const aim = ready ? carrier(round, self) ?? shotAt(round, self, path, way, danger, skill.tricks) : undefined;
   if (!aim) {
@@ -198,6 +203,12 @@ const turned = (aim: Vec2, by: number): Vec2 => {
   const angle = Math.atan2(aim.y, aim.x) + by;
   return vec(Math.cos(angle), Math.sin(angle));
 };
+
+/** Whoever has the ball on a rope, or else the nearest rival. */
+function markOf(round: Round, self: Player): Seat {
+  const cost = ({ position, hauling }: Body) => distance(position, self.position) - (hauling === undefined ? 0 : 1000);
+  return (round.players as Body[]).filter(({ seat }) => seat >> 1 !== self.seat >> 1).sort((a, b) => cost(a) - cost(b))[0].seat;
+}
 
 /** A hit makes a rival drop the ball. */
 function carrier(round: Round, self: Player): Vec2 | undefined {

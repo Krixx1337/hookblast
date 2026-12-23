@@ -34,6 +34,9 @@ export function viewOf(round: Round): State {
   return view;
 }
 
+/** The round behind a view, tiles and all. A round is its own. */
+export const originalOf = (view: Round): Round => originals.get(view) ?? view;
+
 /** Which picture of the floor this is: it changes whenever something breaks or grows back. */
 export const versionOf = (view: Round): number => scenes.get(originals.get(view)!)!.broken;
 

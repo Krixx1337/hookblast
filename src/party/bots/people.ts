@@ -7,13 +7,16 @@ import type { Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
 
 /** Rough imitations of people in a human seat, for measuring. */
-export type Person = 'idle' | 'weak' | 'decent';
+export type Person = 'idle' | 'weak' | 'decent' | 'thrower' | 'slasher';
 
 /** No taste of its own: fights whoever is close, with a bit of everything. */
 const PLAIN: Personality = {
-  range: 260, drive: 1, caution: 0.5, crates: 0.6, grabs: 0.4, floorShots: 0.2, rest: 1, blasts: 0.4,
+  range: 260, drive: 1, caution: 0.5, crates: 0.6, grabs: 0.4, floorShots: 0.2, rest: 1, blasts: 0.4, likes: { throw: 1, slash: 1, parry: 1, curve: 1, orbit: 1 },
   prey: (_round, self, rival) => Math.max(0, 1 - distance(self.position, rival.position) / 600),
 };
+/** Know one move of the boomerang and nothing else. */
+const THROWER: Personality = { ...PLAIN, likes: { throw: 1, slash: 0, parry: 0, curve: 0, orbit: 0 } };
+const SLASHER: Personality = { ...PLAIN, likes: { throw: 0, slash: 1, parry: 0, curve: 0, orbit: 0 } };
 const DECENT: Skill = { ...SKILLS.normal, reaction: 13, error: 0.05, rest: 55, misjudge: 0.35 };
 
 /**
@@ -62,6 +65,6 @@ function weak(round: Round, seat: Seat): Input {
 export function imitate(person: Person, round: Round, seat: Seat): Input | undefined {
   if (person === 'idle') return undefined;
   if (person === 'weak') return weak(round, seat);
-  if (round.tick === round.startsAt + 1) coach(round, seat, DECENT, PLAIN);
+  if (round.tick === round.startsAt + 1) coach(round, seat, DECENT, { thrower: THROWER, slasher: SLASHER, decent: PLAIN }[person]);
   return think(round, seat);
 }

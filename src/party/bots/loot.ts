@@ -1,0 +1,19 @@
+import type { Vec2 } from '@hookblast/physics';
+import { mayTake, type Disc } from '../sim/boomerangs';
+import type { Body, State } from '../sim/state';
+import type { Player, Round } from '../sim/types';
+
+/** Something lying about, or on its way down. */
+export interface Loot {
+  position: Vec2;
+  falling?: boolean;
+}
+
+/** What this player would like to have: crates for whoever has the usual weapon, and boomerangs that others left lying. */
+export function lootFor(round: Round, self: Player): readonly Loot[] {
+  const { weapon, power, seat } = self;
+  if (weapon !== 'grenade' && weapon !== 'boomerang') return [];
+  const crates = weapon === 'grenade' ? round.crates : power ? [] : round.crates.filter(crate => crate.power);
+  const strays = round.shots.filter(shot => shot.stray && shot.owner !== seat && mayTake(round as State, self as Body, shot as Disc));
+  return strays.length ? [...crates, ...strays] : crates;
+}

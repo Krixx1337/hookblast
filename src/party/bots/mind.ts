@@ -1,10 +1,12 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { BotId, Input, Round, Seat } from '../sim/types';
 import type { Body } from '../sim/state';
+import { BOOMERANG, SLASH } from '../sim/tuning';
 import type { Hand } from './hand';
 import type { Run } from './moves';
 import { PERSONALITIES, type Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
+import { watch, type Read } from './reads';
 import type { Snipe } from './snipe';
 import type { Toss } from './toss';
 
@@ -15,6 +17,10 @@ export interface Sight {
   grounded: boolean;
   /** Swinging from a hook. */
   hanging: boolean;
+  /** Not with an empty hand, waiting for their boomerang. */
+  armed: boolean;
+  /** Far enough into a wind-up to throw, and which way it points. */
+  winding?: Vec2;
 }
 
 /** Everything a bot remembers during a round. */
@@ -79,6 +85,8 @@ export interface Mind extends Hand {
   /** Its boomerang, and until when it gets out of the way of another by hook. */
   toss?: Toss;
   ropeUntil?: number;
+  /** What it makes of every boomerang out there, by id. */
+  reads?: Map<number, Read>;
   /** Football: whether it goes for the ball or stays back. */
   chasing?: boolean;
   last: Input;
@@ -130,9 +138,10 @@ export const wander = (mind: Mind): number => (roll(mind) + roll(mind) + roll(mi
 /** Take in what happened, as late as this bot notices things. */
 export function notice(round: Round, mind: Mind): void {
   const { seat, skill, sights, grudge, heat } = mind;
-  sights.push(round.players.map(({ position, velocity, grounded, hook, holding }) => ({
-    position: { ...position }, velocity: { ...velocity }, grounded, hanging: hook.phase === 'attached' && holding === undefined,
+  sights.push(round.players.map(({ position, velocity, grounded, hook, holding, hand, charge = 0, aim }) => ({
+    position: { ...position }, velocity: { ...velocity }, grounded, hanging: hook.phase === 'attached' && holding === undefined, armed: hand !== 0, ...(charge * BOOMERANG.windUp > SLASH.tap && { winding: { ...aim } }),
   })));
+  watch(round, mind);
   if (sights.length > skill.reaction + 1) sights.shift();
   for (let rival = 0; rival < grudge.length; rival++) {
     grudge[rival] *= 0.997;

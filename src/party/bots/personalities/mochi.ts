@@ -12,6 +12,7 @@ export const mochi: Personality = {
   floorShots: 0.1,
   rest: 1.2,
   blasts: 0.3,
+  likes: { throw: 1, slash: 0.9, parry: 0.6, curve: 0.5, orbit: 1.7 },
   // Whoever is in reach, best of all already in the air.
   prey: (round, self, { position }) =>
     Math.max(0, 1 - distance(self.position, position) / 700) + (floorUnder(round, position) ? 0 : 0.4),

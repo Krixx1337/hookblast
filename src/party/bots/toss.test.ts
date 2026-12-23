@@ -1,11 +1,13 @@
-import { vec, type Vec2 } from '@hookblast/physics';
+import { createCharacterState, distance, vec, type Vec2 } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, type Place } from '../sim/arenas/arena';
 import { discOf, type Disc } from '../sim/boomerangs';
-import { FLOOR, only, room, run } from '../sim/fixtures';
+import { bamboo, hanging, hung, mass } from '../sim/arenas/grid';
+import { FLOOR, idle, only, room, run } from '../sim/fixtures';
 import { rulesOf, type Rules } from '../sim/rules';
 import type { State } from '../sim/state';
+import { damageBlocks } from '../sim/terrain';
 import type { BotId, Difficulty } from '../sim/types';
 import { arm, equip } from '../sim/weapons';
 import { mindOf } from './mind';
@@ -14,6 +16,7 @@ import { tossOf } from './toss';
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined };
 const SEEDS = Array.from({ length: 24 }, (_, i) => i);
+const MANY = Array.from({ length: 48 }, (_, i) => i);
 const share = (yes: (seed: number) => boolean) => SEEDS.filter(yes).length / SEEDS.length;
 
 /** Seat 0 is a bot with a boomerang. Everybody else does nothing. */
@@ -28,6 +31,12 @@ function alone(seed: number, positions: readonly Vec2[], difficulty: Difficulty 
 
 const dropped = (round: State, position: Vec2): Disc =>
   ({ id: round.nextId++, kind: 'boomerang' as const, owner: 0, position, velocity: vec(), age: 60, charge: 0.5, turnAt: 40, bounces: 0, struck: [], resting: true });
+
+/** It is out there, so not in the hand of whoever owns it. */
+function leave(round: State, disc: Disc): void {
+  round.shots.push(disc);
+  round.players[disc.owner].hand = 0;
+}
 
 it('bots cut down somebody who just stands there', () => {
   expect(share(seed => {
@@ -51,7 +60,7 @@ describe('a dropped boomerang', () => {
   it('gets called when the way is clear', () => {
     for (const seed of SEEDS) {
       const round = alone(seed, [vec(500, 606), vec(1700, 606)]);
-      round.shots.push(dropped(round, vec(1000, 606)));
+      leave(round, dropped(round, vec(1000, 606)));
       const actions = only(run(round, 120), 'boomerang').map(({ action }) => action);
       expect(actions[0]).toBe('recall');
       expect(actions).toContain('catch');
@@ -61,7 +70,7 @@ describe('a dropped boomerang', () => {
   it('gets fetched from behind something', () => {
     expect(share(seed => {
       const round = alone(seed, [vec(500, 606), vec(1850, 606)], 'normal', [FLOOR, block('solid', 700, 500, 64, 120)]);
-      round.shots.push(dropped(round, vec(790, 606)));
+      leave(round, dropped(round, vec(790, 606)));
       run(round, 180);
       return !discOf(round, 0)?.resting;
     })).toBeGreaterThan(0.7);
@@ -73,7 +82,7 @@ it('bots see one coming, the better ones more often', () => {
     const round = alone(seed, [vec(500, 606), vec(1700, 606), vec(1800, 606)], difficulty);
     // Nothing in hand, so that dodging is all it has.
     const gone: Disc = { ...dropped(round, vec(60, 300)), resting: false, turnAt: Infinity };
-    round.shots.push(gone);
+    leave(round, gone);
     // Past the first hop everybody makes.
     run(round, 70);
     round.players[1].aim = vec(-1, 0);
@@ -111,4 +120,162 @@ it.each(['easy', 'normal', 'hard'] as const)('bots on %s finish a round in Bambo
     expect(a.over).toBe(true);
     expect(b).toEqual(a);
   }
+});
+
+describe('up close and on the way in', () => {
+  /** Seat 1 throws at the bot from the side, once everybody has found their feet. What the bot made of it. */
+  function thrownAt(seed: number, difficulty: Difficulty, away: number): { alive: boolean; parried: boolean } {
+    const round = alone(seed, [vec(700, 606), vec(700 + away, 606)], difficulty);
+    run(round, 70);
+    Object.assign(round.players[0], createCharacterState(vec(700, 606)));
+    Object.assign(round.players[1], createCharacterState(vec(700 + away, 606)), { aim: vec(-1, 0), charge: undefined });
+    leave(round, { ...dropped(round, vec(700 + away, 606)), owner: 1, charge: 1, velocity: vec(-1420, 0), age: 0, turnAt: 54, resting: false });
+    const events = run(round, 50, [undefined, { ...idle, aim: vec(-1, 0) }]);
+    return { alive: !round.players[0].out, parried: only(events, 'boomerang').some(({ seat, action }) => seat === 0 && action === 'parry') };
+  }
+
+  it('the better they are, the more often they parry, and never always', () => {
+    const [easy, normal, hard] = (['easy', 'normal', 'hard'] as const).map(level => MANY.filter(seed => thrownAt(seed, level, 750).parried).length / MANY.length);
+    expect(easy).toBeLessThan(0.12);
+    expect(normal).toBeGreaterThan(easy);
+    expect(normal).toBeLessThan(0.6);
+    expect(hard).toBeGreaterThan(normal);
+    expect(hard).toBeLessThan(0.95);
+  });
+
+  it('a throw from mid-range at a normal bot can go either way', () => {
+    const lives = MANY.filter(seed => thrownAt(seed, 'normal', 600).alive).length / MANY.length;
+    expect(lives).toBeGreaterThan(0.3);
+    expect(lives).toBeLessThan(0.95);
+  });
+
+  it('nobody dodges what they had no time to see', () => {
+    // Four ticks away.
+    expect(MANY.filter(seed => thrownAt(seed, 'normal', 150).parried)).toEqual([]);
+  });
+
+  it('they slash whoever comes too close', () => {
+    expect(share(seed => {
+      const round = alone(seed, [vec(500, 606), vec(1700, 606)]);
+      // Long past the start, where nobody goes for anybody yet.
+      round.tick += 600;
+      run(round, 40);
+      const [bot, rival] = round.players;
+      // Both on the floor: in the middle of a jump it would sail past.
+      Object.assign(bot, createCharacterState(vec(700, 606)), { charge: undefined, trigger: 'up' });
+      Object.assign(rival, createCharacterState(vec(770, 606)));
+      return only(run(round, 90), 'splash').some(({ seat, trick }) => seat === 1 && trick === 'slash');
+    })).toBeGreaterThan(0.7);
+  });
+
+  it('they step in on an empty hand, and back off with one', () => {
+    const gap = (mine: number, theirs: number) => MANY.reduce((sum, seed) => {
+      const round = alone(seed, [vec(900, 606), vec(1080, 606)]);
+      round.tick += 600;
+      // Time to think about it.
+      tossOf(mindOf(round, 0)).rushAt = round.tick;
+      // Both lie where nobody can call them.
+      if (!mine) leave(round, { ...dropped(round, vec(60, 300)), resting: false, turnAt: Infinity, velocity: vec(0, -1) });
+      if (!theirs) leave(round, { ...dropped(round, vec(1860, 300)), owner: 1, resting: false, turnAt: Infinity, velocity: vec(0, -1) });
+      run(round, 40);
+      return sum + (round.players[1].out ? 0 : distance(round.players[0].position, round.players[1].position)) / MANY.length;
+    }, 0);
+    expect(gap(1, 0)).toBeLessThan(gap(0, 1) - 60);
+  });
+});
+
+it('bots keep it circling when somebody is close, the keen ones more often', () => {
+  const circles = (bot: BotId) => MANY.filter(seed => {
+    const round = alone(seed, [vec(900, 606), vec(1100, 606)]);
+    round.players[0].driver = { kind: 'bot', bot };
+    round.tick += 400;
+    leave(round, { ...dropped(round, vec(500, 560)), resting: false, returning: true, turnAt: 60, velocity: vec(1200, 0) });
+    return only(run(round, 60), 'boomerang').some(({ action }) => action === 'orbit');
+  }).length / MANY.length;
+  expect(circles('mochi')).toBeGreaterThan(0.5);
+  expect(circles('taffy')).toBeLessThan(circles('mochi'));
+});
+
+it('bots throw curves on purpose, those who like them and are quick enough', () => {
+  const curves = (bot: BotId, difficulty: Difficulty) => share(seed => {
+    const round = alone(seed, [vec(500, 606), vec(1000, 606)], difficulty, [FLOOR, block('solid', 740, 520, 40, 100)]);
+    round.players[0].driver = { kind: 'bot', bot };
+    for (let i = 0; i < 700 && !round.over; i++) {
+      run(round, 1);
+      if (round.shots.some(({ curve }) => curve && Math.abs(curve) > 0.2)) return true;
+    }
+    return false;
+  });
+  expect(curves('zest', 'hard')).toBeGreaterThan(0.4);
+  expect(curves('pip', 'hard')).toBeLessThan(curves('zest', 'hard'));
+  // Too slow a wrist, and never by accident either.
+  expect(curves('zest', 'easy')).toBeLessThan(0.1);
+});
+
+it('bots set off a bomb next to somebody, not next to nobody', () => {
+  const lit = (x: number, y: number) => share(seed => {
+    const round = alone(seed, [vec(300, 606), vec(x, y)]);
+    round.tick += 400;
+    leave(round, { ...dropped(round, vec(500, 500)), resting: false, power: 'bomb', turnAt: 54, age: 10, velocity: vec(1300, 0) });
+    const blast = only(run(round, 40), 'blast')[0];
+    return !!blast && distance(blast.position, vec(x, y)) < 230;
+  });
+  expect(lit(900, 606)).toBeGreaterThan(0.7);
+  expect(lit(900, 100)).toBe(0);
+});
+
+describe('things lying about', () => {
+  it('a boomerang nobody fetches gets stolen', () => {
+    expect(share(seed => {
+      const round = alone(seed, [vec(500, 606), vec(1800, 606)]);
+      round.tick += 400;
+      leave(round, { ...dropped(round, vec(800, 606)), owner: 1, stray: true });
+      return only(run(round, 400), 'boomerang').some(({ seat, action }) => seat === 0 && action === 'steal');
+    })).toBeGreaterThan(0.5);
+  });
+
+  it('so does a crate with a power in it', () => {
+    expect(share(seed => {
+      const round = alone(seed, [vec(500, 606), vec(1800, 606)]);
+      round.crates.push({ id: round.nextId++, weapon: 'boomerang', power: 'giant', position: vec(850, 600), falling: false });
+      return only(run(round, 500), 'pickup').some(({ seat, power }) => seat === 0 && power === 'giant');
+    })).toBeGreaterThan(0.5);
+  });
+});
+
+describe('bamboo', () => {
+  const pole = (x: number, y: number, rows: number, more: Partial<Place> = {}) => Array.from({ length: rows }, (_, i) => ({ ...block('brittle', x, y + i * 32, 32, 32), ...more }));
+
+  it('gets cut when it is in the way', () => {
+    expect(share(seed => {
+      // From floor to ceiling, with everybody on the other side.
+      const round = alone(seed, [vec(500, 606), vec(1300, 606)], 'normal', [FLOOR, block('solid', 0, 204, 1920, 32), ...pole(700, 236, 12)]);
+      return only(run(round, 600), 'break').some(({ by }) => by === 0);
+    })).toBeGreaterThan(0.8);
+  });
+
+  it('they get out from under what creaks, if they notice in time', () => {
+    const lives = (difficulty: Difficulty) => share(seed => {
+      const round = alone(seed, [vec(960, 606), vec(100, 606)], difficulty, [
+        FLOOR, block('solid', 700, 0, 520, 32), ...pole(960, 32, 4, { stem: 1 }), ...Array.from({ length: 5 }, (_, i) => ({ ...block('brittle', 880 + i * 32, 160, 32, 32), load: 1 })),
+      ]);
+      round.tick += 100;
+      damageBlocks(round, round.blocks.filter(({ stem }) => stem === 1), vec(960, 60), 1);
+      run(round, 120);
+      return !round.players[0].out;
+    });
+    expect(lives('hard')).toBeGreaterThan(0.8);
+    expect(lives('easy')).toBeLessThanOrEqual(lives('hard'));
+  });
+
+  it('they cut it loose on whoever stands under it', () => {
+    let loose = 0;
+    for (const seed of MANY) {
+      const round = alone(seed, [vec(400, 606), vec(960, 606)], 'hard', [
+        FLOOR, block('solid', 700, 0, 520, 32), ...bamboo(hanging(30, 1, 8), 1), ...hung(1, mass(28, 9, 5)),
+      ]);
+      loose += only(run(round, 500), 'timber').filter(({ phase, by }) => phase === 'creak' && by === 0).length;
+    }
+    expect(loose).toBeGreaterThan(MANY.length * 0.2);
+  });
 });
