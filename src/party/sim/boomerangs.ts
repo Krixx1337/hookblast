@@ -134,6 +134,12 @@ function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpac
     emit(round, { type: 'bounce', block: bumper.id, position: { ...position }, strength: length(disc.velocity) });
     return;
   }
+  const owner = disc.returning && ownerOf(round, disc);
+  if (owner && (normal.x || normal.y) && !terrainOf(round).bodies.castSegment(disc.position, owner.position)) {
+    // On its way home, with nothing in between: it slides along instead of tripping over the floor at its owner's feet.
+    disc.velocity = add(disc.velocity, scale(normal, into * speed));
+    return;
+  }
   disc.velocity = scale(away, graze ? 1 : 0.75);
   // Skimming along a floor is not a bounce.
   if (graze && (normal.x || normal.y)) return;

@@ -33,7 +33,7 @@ export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, reco
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after a tap, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
-  reload: 38, shots: 3, radius: 14, windUp: 42, slow: 800, fast: 1550, near: 25, far: 50,
+  reload: 38, shots: 3, radius: 14, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
   /** Radians per second it turns towards the owner's aim. */
   bend: 1.3,
   /** The way back: its speed, how quickly it gets there, and ticks before it gives up. */

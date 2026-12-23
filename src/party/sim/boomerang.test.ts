@@ -101,7 +101,7 @@ describe('in flight', () => {
     expect(606 - position.y).toBeGreaterThan(250);
     const turned = Math.atan2(-velocity.y, velocity.x);
     expect(turned).toBeGreaterThan(0.7);
-    expect(turned).toBeLessThan(1.1);
+    expect(turned).toBeLessThan(1.2);
   });
 
   it('banks off one wall slower, and drops at the second', () => {
