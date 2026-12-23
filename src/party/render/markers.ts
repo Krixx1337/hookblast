@@ -75,7 +75,9 @@ export class Marker {
       this.arrow.rotation = away.angle;
     }
     tag.visible = !away;
-    tag.alpha = look.tag ? 1 : 0.85;
+    // A saw blade comes past up there, and it must not hide behind a name.
+    const spinning = round.shots.some(({ orbiting, owner }) => orbiting && owner === player.seat);
+    tag.alpha = spinning ? 0.3 : look.tag ? 1 : 0.85;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
     const lift = player.out ? 104 * BODY + 14 * ZOOM : this.lift;
     const { left, top, right } = frame;

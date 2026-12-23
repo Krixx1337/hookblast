@@ -112,7 +112,7 @@ export function bambooArt(w: number, long: number, thick: boolean, before: End, 
   if (cracked) {
     // Half way through already: a wedge out of one side.
     const y = long / 2;
-    g.poly([-2, y - 10, w * 0.7, y + 5, -2, y + 9]).fill(PITH).stroke({ color: THICK.edge, width: 3, join: 'round' });
+    g.poly([-2, y - 14, w * 0.72, y + 5, -2, y + 12]).fill(PITH).stroke({ color: THICK.edge, width: 3, join: 'round' });
     g.moveTo(w * 0.7, y + 5).lineTo(w * 0.92, y + 8).stroke({ color: THICK.edge, width: 2.5, cap: 'round' });
   }
   if (before === 'tied') rope(g, 9, w);

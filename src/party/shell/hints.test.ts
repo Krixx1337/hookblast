@@ -131,6 +131,9 @@ it('teaches the slash, then the parry only while something flies at them, and gr
   round.shots = [{ kind: 'boomerang', owner: 2, age: 400, resting: true, stray: true } as Shot];
   expect(run(110)).toBe('steal');
   run(1, { type: 'boomerang', seat: 1, action: 'steal', position: { x: 0, y: 0 } });
+  // One that circles them is not out there to be called back.
+  round.shots = [{ kind: 'boomerang', owner: 1, age: 90, orbiting: true } as Shot];
+  expect(run(110)).toBeUndefined();
   round.shots = [{ kind: 'boomerang', owner: 1, age: 9, returning: true } as Shot];
   expect(run(110)).toBe('orbit');
 });
