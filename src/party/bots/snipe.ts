@@ -55,7 +55,7 @@ export function snipe(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'h
     state.steady = 0;
     state.bank = undefined;
     mind.fireAt = round.tick + LASER.reload + skill.rest * style.rest * roll(mind) * 0.5;
-    mind.miss = wander(mind) * skill.error;
+    mind.miss = wander(mind) * Math.min(skill.error, 0.11);
     mind.lead = 1 + wander(mind) * skill.misjudge * 0.6;
     return { hook: false, fire: true, aim: pointing(mind) };
   }
