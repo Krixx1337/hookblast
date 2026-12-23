@@ -20,7 +20,7 @@ const art: Record<Shot['kind'], { tinted: GraphicsContext; plain: GraphicsContex
     plain: new GraphicsContext().ellipse(0, 1, 10.5, 11).stroke(edge).poly([-4, -14, 4, -14, 0, -8]).stroke({ ...edge, width: 2.2 })
       .ellipse(-4, -3, 2.5, 3.8).fill({ color: WHITE, alpha: 0.9 }),
   },
-  blade: {
+  boomerang: {
     tinted: new GraphicsContext()
       .circle(0, 0, 17).fill({ color: WHITE, alpha: 0.28 })
       .circle(0, 0, 17).stroke({ color: WHITE, width: 3.5 }),
@@ -66,7 +66,7 @@ export class ShotView {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
       this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
-    } else if (kind === 'blade') {
+    } else if (kind === 'boomerang') {
       const spin = shot.returning ? 26 : 18;
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * spin;
       if (shot.returning) {

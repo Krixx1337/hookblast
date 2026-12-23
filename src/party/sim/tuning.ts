@@ -31,7 +31,7 @@ export const CRUMBLE_TICKS = 45;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
-export const BLADE = { reload: 38, shots: 2, speed: 1280, returnSpeed: 1380, turnAt: 22, life: 115, radius: 14, catchRadius: 34 };
+export const BOOMERANG = { reload: 38, shots: 2, speed: 1280, returnSpeed: 1380, turnAt: 22, life: 115, radius: 14, catchRadius: 34 };
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
   reach: 290, openTicks: 80, pull: 4800,
@@ -44,7 +44,7 @@ export const HITS = {
   scatter: { base: 700, gain: 1350, wobble: 0.18 },
   vortex: { base: 540, gain: 1350, wobble: 0.15 },
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
-  blade: { base: 460, gain: 1350, wobble: 0.15 },
+  boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   // Catches instead of pushing in zCatch.
   laser: { base: 520, gain: 1350, wobble: 0.15 },
 };

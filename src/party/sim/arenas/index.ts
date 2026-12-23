@@ -6,6 +6,7 @@ import { canvas } from './canvas';
 import { court } from './court';
 import { dome } from './dome';
 import { geyser } from './geyser';
+import { grove } from './grove';
 import { pier } from './pier';
 import { pitch } from './pitch';
 import { playground } from './playground';
@@ -17,7 +18,7 @@ import { towers } from './towers';
 import { volcano } from './volcano';
 
 /** Every arena. A new one is a file here plus its line. */
-export const ARENAS: readonly Arena[] = [raft, bumper, river, geyser, swing, volcano, pier, towers, cake, court, dome, pitch, range, canvas, playground];
+export const ARENAS: readonly Arena[] = [raft, bumper, river, geyser, swing, volcano, pier, towers, cake, grove, court, dome, pitch, range, canvas, playground];
 
 export function arenaOf(id: ArenaId): Arena {
   const arena = ARENAS.find(candidate => candidate.id === id);

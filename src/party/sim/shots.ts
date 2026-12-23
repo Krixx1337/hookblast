@@ -6,11 +6,11 @@ import { canHurt, mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
-import { BALLOON, BLADE, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
+import { BALLOON, BOOMERANG, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
 import type { Shot } from './types';
 import { openVortex } from './weapons/vortex';
 
-export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON, blade: { ...BLADE, gravity: 0 } };
+export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON, boomerang: { ...BOOMERANG, gravity: 0 } };
 
 /** Enough for the slowest shot to leave the biggest weight. */
 const ESCAPE_TICKS = 6;
@@ -62,7 +62,7 @@ export function shotTargets(round: State): DynamicCircleCollider[] {
 export function stepShots(round: State): void {
   const targets = shotTargets(round);
   round.shots = round.shots.filter(shot => {
-    if (shot.kind === 'blade') return stepBlade(round, shot);
+    if (shot.kind === 'boomerang') return stepBoomerang(round, shot);
     if (!flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))) return true;
     if (shot.kind === 'vortex') openVortex(round, shot.position, shot.owner);
     else if (shot.kind === 'balloon') popBalloon(round, shot);
@@ -71,25 +71,25 @@ export function stepShots(round: State): void {
   });
 }
 
-function stepBlade(round: State, shot: Shot): boolean {
+function stepBoomerang(round: State, shot: Shot): boolean {
   const owner = round.players[shot.owner];
   if (!shot.returning) {
-    if (shot.age >= BLADE.turnAt) {
+    if (shot.age >= BOOMERANG.turnAt) {
       shot.returning = true;
-    } else if (shot.age >= BLADE.turnAt - 6) {
+    } else if (shot.age >= BOOMERANG.turnAt - 6) {
       shot.velocity = scale(shot.velocity, 0.92);
     }
   }
   if (shot.returning && owner && !owner.out) {
-    const desired = scale(normalizeOrZero(sub(owner.position, shot.position)), BLADE.returnSpeed);
+    const desired = scale(normalizeOrZero(sub(owner.position, shot.position)), BOOMERANG.returnSpeed);
     shot.velocity = add(shot.velocity, scale(sub(desired, shot.velocity), 0.22));
   }
 
   const inside = shot.age < ESCAPE_TICKS && round.pendulums.length && blockAt(round, shot.position, 'weight');
   const world = terrainOf(round)[inside ? 'bodies' : 'shots'];
-  const body = { position: shot.position, velocity: shot.velocity, age: shot.age * DT, lifetime: BLADE.life * DT - DT / 2 };
+  const body = { position: shot.position, velocity: shot.velocity, age: shot.age * DT, lifetime: BOOMERANG.life * DT - DT / 2 };
   const { impact } = stepBallistic(
-    body, world, { gravity: 0, dynamicCollisionRadius: BLADE.radius, maxVelocity: TUNING.maxVelocity }, DT, [],
+    body, world, { gravity: 0, dynamicCollisionRadius: BOOMERANG.radius, maxVelocity: TUNING.maxVelocity }, DT, [],
   );
   shot.position = body.position;
   shot.age += 1;
@@ -107,24 +107,24 @@ function stepBlade(round: State, shot: Shot): boolean {
   if (round.water !== undefined && shot.position.y >= round.water) return false;
   if (outOfHalf(round, shot.position.x, shot.owner)) return false;
 
-  const hitReach = BLADE.radius + BODY_RADIUS;
+  const hitReach = BOOMERANG.radius + BODY_RADIUS;
   for (const other of alive(round)) {
     if (!canHurt(round, shot.owner, other.seat)) continue;
     if (distance(shot.position, other.position) > hitReach) continue;
     const direction = length(shot.velocity) > 1
       ? normalizeOrZero(shot.velocity)
       : normalizeOrZero(sub(other.position, shot.position));
-    hit(round, other, shot.owner, 'blade', direction, shot.returning ? 1.85 : 0.9);
+    hit(round, other, shot.owner, 'boomerang', direction, shot.returning ? 1.85 : 0.9);
     if (shot.returning) return false;
     shot.returning = true;
     const back = owner && !owner.out ? normalizeOrZero(sub(owner.position, shot.position)) : scale(direction, -1);
-    shot.velocity = scale(back, BLADE.returnSpeed * 0.7);
+    shot.velocity = scale(back, BOOMERANG.returnSpeed * 0.7);
     shot.position = sub(other.position, scale(direction, hitReach + 2));
     break;
   }
 
-  if (shot.returning && owner && !owner.out && shot.age > 8 && distance(shot.position, owner.position) <= BLADE.catchRadius) {
+  if (shot.returning && owner && !owner.out && shot.age > 8 && distance(shot.position, owner.position) <= BOOMERANG.catchRadius) {
     return false;
   }
-  return shot.age < BLADE.life;
+  return shot.age < BOOMERANG.life;
 }

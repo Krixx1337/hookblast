@@ -16,6 +16,7 @@ interface Recipe {
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
   cake: { event: 'dry', arenas: ['cake'] },
+  boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined } },
 } satisfies Record<string, Recipe>;
 
 export type MatchMode = 'quick' | keyof typeof RECIPES | EventId;

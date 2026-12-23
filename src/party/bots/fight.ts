@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BALLOON, BLADE, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BALLOON, BOOMERANG, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -101,7 +101,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: off < (weapon === 'hammer' ? 0.55 : 0.3), hook: false };
   }
-  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'blade' ? BLADE.speed : GRENADE.speed;
+  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'boomerang' ? BOOMERANG.speed : GRENADE.speed;
   const reach = distance(self.position, sight.position);
   let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
@@ -109,7 +109,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     // From underneath there is only the floor to hit.
     spot = mind.atFloor || self.position.y > floor.y + BODY_RADIUS ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
-  const wanted = melee || weapon === 'blade' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
+  const wanted = melee || weapon === 'boomerang' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
@@ -164,7 +164,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
   if (self.weapon === 'hammer') return reach < HAMMER.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
-  if (self.weapon === 'blade' || self.weapon === 'laser') return reach < 520;
+  if (self.weapon === 'boomerang' || self.weapon === 'laser') return reach < 520;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
     const caught = round.players.filter(player => player !== self && !player.out && distance(player.position, position) < VORTEX.reach * 0.8);

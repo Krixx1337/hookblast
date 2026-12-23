@@ -53,7 +53,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.weapon === 'scatter') return [cue('cannon', 0.75 * near, event.position, { priority: 2 })];
       if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
       if (event.weapon === 'hammer') return [cue('whoosh', 0.62 * near, event.position, { priority: 2, rate: 1.25 })];
-      if (event.weapon === 'blade') return [cue('whoosh', 0.52 * near, event.position, { priority: 2, rate: 1.65 })];
+      if (event.weapon === 'boomerang') return [cue('whoosh', 0.52 * near, event.position, { priority: 2, rate: 1.65 })];
       // The beam has its own.
       if (event.weapon === 'laser') return [];
       return round.players[event.seat].out
@@ -114,6 +114,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       const loud = event.by === undefined ? 0.6 : 1;
       return [cue('crunch', (0.25 + 0.3 * weight) * loud, event.position, { rate: 1.15 - 0.35 * weight, gap: event.by === undefined ? 0.09 : 0.05 })];
     }
+    case 'boomerang': return [];
     case 'crack': {
       const weight = share(event.blocks.length, 0, 8);
       return [cue('crack', 0.3 + 0.2 * weight, event.position, { rate: 1.1 - 0.2 * weight, gap: 0.06 })];

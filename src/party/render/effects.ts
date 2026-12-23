@@ -20,7 +20,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', blade: 'BLADE!', laser: 'LASER!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'LASER!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {

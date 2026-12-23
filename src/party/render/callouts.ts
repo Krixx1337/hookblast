@@ -11,6 +11,7 @@ export const words = {
   floor: ['MIND THE GAP!', 'WHERE FLOOR?', 'TRAPDOOR!', 'NO FLOOR 4 U!'],
   slip: ['OOPS!', 'BUTTERFEET!', 'NOBODY SAW!', 'WHOOPSIE!', 'SELF-OWN!'],
   tide: ['GLUB GLUB!', 'SOGGY!', 'BATH TIME!', 'TIDE TAX!'],
+  cut: ['SLICED!', 'CHOPPED!', 'IT CAME BACK!', 'WHOOSH!'],
   save: ['SAVE!', 'PHEW!', 'NOT TODAY!', 'STILL DRY!'],
   smash: ['SMASH!', 'BOOM!', 'SPIKED!'],
   body: ['STRIKE!', 'BOWLED OVER!', 'DOMINO!', 'BODY SLAM!', 'INCOMING!'],

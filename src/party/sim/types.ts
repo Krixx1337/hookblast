@@ -11,8 +11,8 @@ export const HEIGHT = 1080;
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
-export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade' | 'laser';
+export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
+export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'boomerang' | 'laser';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -58,6 +58,8 @@ export interface Player extends CharacterState {
   cooldown: number;
   /** The cooldown the last shot started from. */
   reload: number;
+  /** 0 to 1 while winding up a boomerang throw. */
+  charge?: number;
   /** Who this player's hook holds, and who holds this player. */
   holding?: Seat;
   heldBy?: Seat;
@@ -93,13 +95,17 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'vortex' | 'balloon' | 'blade';
+  kind: 'grenade' | 'vortex' | 'balloon' | 'boomerang';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
   age: number;
-  /** For returning blades: true once curving back toward the owner. */
+  /** Boomerangs: how hard it was thrown, 0 to 1. */
+  charge?: number;
+  /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
+  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. */
+  resting?: boolean;
 }
 
 /** An open vortex: pulls until `until`, then pops. */
@@ -181,7 +187,9 @@ export interface Paint {
 export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
   | { type: 'land'; seat: Seat; speed: number }
-  | { type: 'fire'; seat: Seat; weapon: WeaponId; position: Vec2; aim: Vec2 }
+  | { type: 'fire'; seat: Seat; weapon: WeaponId; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number }
+  /** What became of a thrown boomerang. `clash` is two of them meeting. */
+  | { type: 'boomerang'; seat: Seat; action: 'catch' | 'pickup' | 'recall' | 'bounce' | 'drop' | 'clash' | 'lost'; position: Vec2 }
   | { type: 'hook'; seat: Seat; action: 'launch' | 'attach' | 'release' | 'miss'; position: Vec2 }
   | { type: 'grab'; seat: Seat; victim: Seat }
   /** A held player was let go or slipped out. `speed` is how fast they left. */
@@ -200,8 +208,8 @@ export type RoundEvent =
   | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
   | { type: 'pickup'; seat: Seat; weapon: WeaponId }
-  /** Out of the round. `by` is who gets the credit; `how` is for the callout. */
-  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide'; position: Vec2 }
+  /** Out of the round. `cut` is a boomerang where one hit is enough, so it can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut'; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }

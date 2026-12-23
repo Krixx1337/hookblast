@@ -32,6 +32,8 @@ export interface Rules {
   carrierOnly: boolean;
   /** Lasers only point somebody out, and the event decides what that means. Otherwise they hit like any weapon. */
   catching: boolean;
+  /** A boomerang takes out whoever it hits. Otherwise it knocks them away. */
+  oneHit: boolean;
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
   crates?: CrateRules;
@@ -50,11 +52,11 @@ export interface CrateRules {
   lasts?: number;
 }
 
-const CRATES: CrateRules = { weapons: ['scatter', 'vortex', 'hammer', 'blade'], most: 2, first: [150, 90], gap: [330, 180], from: -CRATE.radius };
+const CRATES: CrateRules = { weapons: ['scatter', 'vortex', 'hammer', 'boomerang'], most: 2, first: [150, 90], gap: [330, 180], from: -CRATE.radius };
 
 const BASE: Rules = {
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
-  weapon: 'grenade', endless: false, carrierOnly: false, catching: false, deadly: false, crates: CRATES,
+  weapon: 'grenade', endless: false, carrierOnly: false, catching: false, oneHit: false, deadly: false, crates: CRATES,
 };
 
 const MODES: Readonly<Record<EventId, Partial<Rules>>> = {

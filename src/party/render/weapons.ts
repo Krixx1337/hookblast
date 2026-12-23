@@ -31,7 +31,7 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
-  blade: new GraphicsContext()
+  boomerang: new GraphicsContext()
     .moveTo(14, -15)
     .quadraticCurveTo(39, -11, 37, 0)
     .quadraticCurveTo(39, 11, 14, 15)
@@ -56,4 +56,4 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .circle(36, -1.5, 1.5).fill(WHITE),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY, hammer: 52 * BODY, blade: 48 * BODY, laser: 50 * BODY };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, scatter: 50 * BODY, vortex: 50 * BODY, hammer: 52 * BODY, boomerang: 48 * BODY, laser: 50 * BODY };
