@@ -57,7 +57,8 @@ export class Hud {
         <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' ? '<span class="clock"></span>' : '<span class="tide">Water rising</span>';
+    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' ? '<span class="clock"></span>'
+      : event === 'paint' ? `<span class="clock"></span><span class="shares">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
@@ -105,6 +106,7 @@ export class Hud {
         clock.classList.toggle('hurry', !!mine || (left > 0 && left <= 3));
       }
     }
+    if (round.paint) this.updateShares(round);
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
       const player = round.players[seat];
@@ -121,6 +123,27 @@ export class Hud {
     }
     this.skip.classList.toggle('on', skip !== undefined);
     this.skip.style.setProperty('--held', String(skip ?? 0));
+  }
+
+  /** Everyone's part of the whole place, and what is still bare. */
+  private updateShares({ paint, clock = 0 }: Round): void {
+    const { edges, counts } = paint!;
+    const seconds = Math.ceil(clock / 60);
+    const [timer, bar] = this.middle.children as unknown as HTMLElement[];
+    setText(timer, `0:${String(seconds).padStart(2, '0')}`);
+    timer.classList.toggle('hurry', seconds <= 10);
+    const most = Math.max(1, ...counts);
+    counts.forEach((count, seat) => {
+      const part = bar.children[seat] as HTMLElement;
+      const percent = Math.round(count / edges.length * 100);
+      if (part.dataset.count !== String(count)) {
+        part.dataset.count = String(count);
+        part.style.width = `${count / edges.length * 100}%`;
+        setText(part.firstElementChild as HTMLElement, percent < 5 ? '' : `${percent}%`);
+      }
+      part.classList.toggle('leads', count === most);
+      this.badgeOf(this.seats[seat]).classList.toggle('leads', count === most);
+    });
   }
 
   /** Panels turn see-through while something is going on behind them. */

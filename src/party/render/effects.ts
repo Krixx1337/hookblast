@@ -120,6 +120,12 @@ export class Effects {
         this.pop(where(event.seat), 0xffe23d, 10, 300);
         this.say(round, 0, weaponNames[event.weapon], this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 28 : 22, 0.9);
         break;
+      case 'paint':
+        if (event.how !== 'touch') this.pop(event.position, looks[event.seat].color, Math.min(12, 3 + event.edges.length), 420);
+        break;
+      case 'hurry':
+        if (event.seconds > 3) this.say(round, 1, 'Last ten!', { x: WIDTH / 2, y: HEIGHT * 0.3 }, 0xff5aa5, 50, 1.4, 'Bigger splashes!');
+        break;
       case 'splash': return this.splash(event, round);
       case 'save':
         this.say(round, looks[event.seat].tag ? 1 : 0, this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32, 1);

@@ -43,6 +43,10 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'touch' && event.smash && by(event, people),
   },
   {
+    id: 'paint', text: 'Blast <k fire> floors, walls and ceilings. Most colour wins!',
+    when: (moment) => moment.round.paint !== undefined && settled(0.2)(moment),
+  },
+  {
     id: 'jump', text: '<k jump> to jump, again in the air for one more',
     when: settled(0.5),
     done: (event, people) => event.type === 'jump' && event.air && by(event, people),

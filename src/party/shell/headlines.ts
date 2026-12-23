@@ -1,7 +1,7 @@
 import { isTeamEvent } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
-import { NOBODY_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
+import { NOBODY_WINS, PAINT_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
 
 interface Headline { headline: string; line: string }
 
@@ -17,15 +17,16 @@ export function roundHeadline(cast: readonly Contender[], gained: readonly Conte
   const winners = gained.map((id) => cast[id]);
   const alone = cast.filter(({ human }) => human !== undefined).length === 1;
   if (winners.length === 0) return { headline: pick(NOBODY_WINS), line: 'No points for anyone.' };
+  const cheers = event === 'paint' ? PAINT_WINS : YOU_WIN;
   if (alone && gained.includes(0)) {
     const partners = winners.filter(({ human }) => human === undefined);
-    if (partners.length === 0) return { headline: pick(YOU_WIN), line: 'You take the point.' };
+    if (partners.length === 0) return { headline: pick(cheers), line: 'You take the point.' };
     return isTeamEvent(event)
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
-      : { headline: 'Photo finish!', line: `You and ${names(partners)} went down together. A point each.` };
+      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : 'went down together'}. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
-  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(isTeamEvent(event) ? TEAM_WINS : YOU_WIN) };
+  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(isTeamEvent(event) ? TEAM_WINS : cheers) };
   return { headline: `${names(winners)} ${verb} it`, line: taunt(winners) };
 }
 

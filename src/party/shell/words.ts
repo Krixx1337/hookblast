@@ -61,6 +61,7 @@ export const GUMMIES: Readonly<Record<CharacterId, string>> = {
 };
 
 export const YOU_WIN = ['Dry as toast!', 'Still standing!', 'Nice and crispy!', 'Not a drop!', 'Look at you go!'];
+export const PAINT_WINS = ['What a mess!', 'That’ll never wash out!', 'Gallery quality!'];
 export const TEAM_WINS = ['High five!', 'Beach bosses!', 'Sand in their eyes!', 'Told you we had it!'];
 export const NOBODY_WINS = ['Everybody’s soggy!', 'Group bath!', 'Well, that’s awkward.'];
 export const TAUNTS: Readonly<Record<BotId, readonly string[]>> = {

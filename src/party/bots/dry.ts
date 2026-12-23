@@ -5,6 +5,7 @@ import { WIDTH, type Input, type Player, type Round } from '../sim/types';
 import { chooseTarget, drag, fight, harass, struggle } from './fight';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
+import { wayDown } from './paint';
 import { crossing, rescue } from './plans';
 import { chooseSpot } from './spots';
 import { adrift, floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
@@ -156,6 +157,9 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   }
   // Too far for any chain of hops: one big swing may still do it.
   const next = wayTo(round, here, goal, mind.barred) ?? goal;
+  // Nothing to fall into here, so the way down is over the edge.
+  const down = round.paint ? wayDown(here, next, self.position.x) : 0;
+  if (down) return { move: down, jump: false };
   const takeoff = takeoffFor(here, next, self.position.x);
   const far = Math.abs(takeoff - self.position.x);
   if (round.tick >= mind.planAt && far < 150 && !self.previousJump) {

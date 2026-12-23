@@ -13,6 +13,7 @@ import { Gummy } from './gummy';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
 import { Marker } from './markers';
+import { PaintView } from './paint';
 import { Rope } from './ropes';
 import { ShotView } from './shots';
 import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
@@ -36,6 +37,7 @@ export class Stage {
   private readonly shade = new Sprite(vignette());
   private readonly scenery;
   private readonly blocks;
+  private readonly paint;
   private readonly water;
   private readonly hazards = new Hazards();
   private readonly ball = new BallView();
@@ -57,6 +59,7 @@ export class Stage {
     this.look = arenaLook(round.setup.arena);
     this.scenery = this.look.scenery();
     this.blocks = new Blocks(round, this.look);
+    this.paint = new PaintView(round, looks);
     this.water = new Water(this.look.water);
     this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
     const teams = isTeamEvent(round.setup.event);
@@ -71,7 +74,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.water.behind, this.blocks.view, this.paint.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -100,6 +103,7 @@ export class Stage {
     this.backdrop(round);
     this.water.update(round.water, world, this.rising);
     this.blocks.update(round, history, alpha, world);
+    this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
     // Everyone's position first, since a hook may end on somebody drawn later.
     for (const player of round.players) {
@@ -141,6 +145,7 @@ export class Stage {
       rope.destroy();
       aim.destroy();
     }
+    this.paint.destroy();
     this.water.destroy();
     this.hazards.destroy();
     teardown(this.view);
