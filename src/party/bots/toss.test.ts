@@ -157,19 +157,23 @@ describe('up close and on the way in', () => {
   it('they slash whoever comes too close', () => {
     expect(share(seed => {
       const round = alone(seed, [vec(500, 606), vec(1700, 606)]);
-      round.tick += 300;
+      // Long past the start, where nobody goes for anybody yet.
+      round.tick += 600;
       run(round, 40);
       const [bot, rival] = round.players;
-      Object.assign(bot, { charge: undefined, trigger: 'up' });
-      rival.position = vec(bot.position.x + 70, 606);
+      // Both on the floor: in the middle of a jump it would sail past.
+      Object.assign(bot, createCharacterState(vec(700, 606)), { charge: undefined, trigger: 'up' });
+      Object.assign(rival, createCharacterState(vec(770, 606)));
       return only(run(round, 90), 'splash').some(({ seat, trick }) => seat === 1 && trick === 'slash');
-    })).toBeGreaterThan(0.5);
+    })).toBeGreaterThan(0.7);
   });
 
   it('they step in on an empty hand, and back off with one', () => {
     const gap = (mine: number, theirs: number) => MANY.reduce((sum, seed) => {
       const round = alone(seed, [vec(900, 606), vec(1080, 606)]);
-      round.tick += 400;
+      round.tick += 600;
+      // Time to think about it.
+      tossOf(mindOf(round, 0)).rushAt = round.tick;
       // Both lie where nobody can call them.
       if (!mine) leave(round, { ...dropped(round, vec(60, 300)), resting: false, turnAt: Infinity, velocity: vec(0, -1) });
       if (!theirs) leave(round, { ...dropped(round, vec(1860, 300)), owner: 1, resting: false, turnAt: Infinity, velocity: vec(0, -1) });
