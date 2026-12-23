@@ -2,6 +2,7 @@ import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { HEIGHT, isTeamEvent, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import type { Crosshair } from '.';
+import { Veil } from './veil';
 import { AimGuide } from './aim';
 import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
@@ -48,6 +49,7 @@ export class Stage {
   private readonly actors: Actor[];
   private readonly history = new History();
   private readonly lasers;
+  private readonly veil: Veil;
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
   private sinceConfetti = 0;
@@ -76,11 +78,12 @@ export class Stage {
     }, options);
 
     this.lasers = new Lasers(looks);
+    this.veil = new Veil(round);
 
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.water.behind, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.trails.view, this.lasers.strings, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -99,6 +102,7 @@ export class Stage {
     for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
     this.effects.trail(round);
     this.lasers.observe(round);
+    this.veil.observe(round);
   }
 
   draw(round: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void {
@@ -120,6 +124,7 @@ export class Stage {
     }
     this.spread(round, world);
     for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
+    this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);

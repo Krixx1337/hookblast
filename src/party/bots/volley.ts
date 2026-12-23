@@ -1,6 +1,6 @@
-import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
+import { add, clampLength, distance, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
 import { BODY_RADIUS, DT, HAMMER, TUNING, VOLLEY } from '../sim/tuning';
-import { rallyPace } from '../sim/queries';
+import { ballOff, rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -37,7 +37,7 @@ export function flight(round: Round, position: Vec2, velocity: Vec2, longest = 2
     if (!wall) continue;
     if (at.y >= floor - 0.01) break;
     at = add(at, scale(wall.normal, 0.01));
-    speed = sub(speed, scale(wall.normal, 1.8 * dot(wall.normal, speed)));
+    speed = ballOff(round, at, speed, wall.normal).velocity;
   }
   return spots;
 }

@@ -73,6 +73,10 @@ export const VOLLEY = {
   serve: { x: 960, y: 330 },
   /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
   calm: 3, heat: 0.1, hottest: 2.2,
+  /** Bumpers send the ball off at least this fast, and at most. */
+  kick: [650, 1200],
+  /** Players who hit the curtain above the net faster than `least` keep `back` of it, the other way. */
+  curtain: { least: 350, back: 0.7 },
 };
 
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts up towards the raised goals. */

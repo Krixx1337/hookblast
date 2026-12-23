@@ -1,5 +1,5 @@
 import {
-  add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
+  add, clamp, distance, dot, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
 import { shotTargets, flyShot, SHOTS } from './shots';
 import { mates, type State } from './state';
@@ -29,6 +29,14 @@ export const standingOn = (round: Round, seat: Seat): Block | undefined => suppo
 /** zCatch: everyone this player has caught, first one first. */
 export const catchesOf = (round: Round, seat: Seat): Seat[] => round.players
   .filter(({ caught }) => caught?.by === seat).sort((a, b) => a.caught!.tick - b.caught!.tick).map(player => player.seat);
+
+/** Sky Volley: how the ball leaves a wall it touches, and the bumper it hit, if it was one. */
+export function ballOff(round: Round, position: Vec2, velocity: Vec2, normal: Vec2): { velocity: Vec2; bumper?: Block } {
+  const into = -dot(normal, velocity);
+  const bumper = blockAt(round, add(position, scale(normal, -VOLLEY.radius)), 'bumper');
+  const back = bumper ? clamp(into * 1.1, VOLLEY.kick[0], VOLLEY.kick[1]) : into * 0.8;
+  return { velocity: add(velocity, scale(normal, into + back)), bumper };
+}
 
 export interface ShotTrace {
   /** Where it goes off, and after how many ticks. */

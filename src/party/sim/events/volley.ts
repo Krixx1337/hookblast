@@ -3,7 +3,7 @@ import {
   type Vec2,
 } from '@hookblast/physics';
 import { COURT_FLOOR_ROW } from '../arenas/court';
-import { rallyPace } from '../queries';
+import { ballOff, rallyPace } from '../queries';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
@@ -71,13 +71,19 @@ export function finish(round: State): void {
   emit(round, { type: 'over' });
 }
 
+/** Only the ball gets past the net. Whoever flies into the curtain above it bounces off. */
 function keepSides(round: State): void {
   const net = round.blocks.find(({ kind }) => kind === 'net')!;
   for (const { seat, position, velocity } of round.players) {
     const x = teamOf(seat) ? Math.max(position.x, net.x + net.width + BODY_RADIUS) : Math.min(position.x, net.x - BODY_RADIUS);
     if (x === position.x) continue;
+    const into = (position.x - x) * velocity.x > 0 ? Math.abs(velocity.x) : 0;
+    const way = Math.sign(x - position.x);
     position.x = x;
     velocity.x = 0;
+    if (position.y > net.y || into < VOLLEY.curtain.least) continue;
+    velocity.x = way * into * VOLLEY.curtain.back;
+    emit(round, { type: 'bounce', block: net.id, position: { x: x - way * BODY_RADIUS, y: position.y }, strength: into });
   }
 }
 
@@ -115,8 +121,10 @@ function playBall(round: State): void {
     if (!round.over && wall.normal.y < -0.5 && ball.position.y >= floorY - r - 0.01) return land(round);
     const power = Math.abs(dot(wall.normal, ball.velocity));
     ball.position = add(ball.position, scale(wall.normal, 0.01));
-    ball.velocity = sub(ball.velocity, scale(wall.normal, 1.8 * dot(wall.normal, ball.velocity)));
-    if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
+    const off = ballOff(round, ball.position, ball.velocity, wall.normal);
+    ball.velocity = off.velocity;
+    if (off.bumper) emit(round, { type: 'bounce', block: off.bumper.id, position: { ...ball.position }, strength: length(off.velocity) });
+    else if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
   }
 
   if (round.over) return;
@@ -241,11 +249,12 @@ function land(round: State): void {
 /** Replace the court's top floor layers with breakable brittle tiles above a solid safety floor. */
 function makeUnstable(round: State): void {
   const floor = round.blocks[0];
+  const [from, to] = [floor.x / TILE, (floor.x + floor.width) / TILE];
   floor.y = (COURT_FLOOR_ROW + 3) * TILE;
   floor.height = TILE;
   round.blocks.push({ id: round.nextId++, kind: 'solid', broken: false, x: 29 * TILE, y: COURT_FLOOR_ROW * TILE, width: 2 * TILE, height: 3 * TILE });
   for (let row = COURT_FLOOR_ROW; row < COURT_FLOOR_ROW + 3; row += 1) {
-    for (let col = 0; col < 60; col += 1) {
+    for (let col = from; col < to; col += 1) {
       if (col === 29 || col === 30) continue;
       round.blocks.push({ id: round.nextId++, kind: 'brittle', broken: false, x: col * TILE, y: row * TILE, width: TILE, height: TILE });
     }

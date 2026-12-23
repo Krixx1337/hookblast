@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { mix, TEAMS, WHITE } from '../style';
 import type { ArenaLook } from './look';
-import { distant, drift, PAST, rays, sky, sun } from './scenery';
+import { bulbs, distant, drift, palm, PAST, rays, sky, strings, sun } from './scenery';
 
 const fans = [0xff7fae, 0xb2e36a, 0xb795f2, 0xffd75e, 0xff9f6e, 0x7fd6f2];
 
@@ -46,14 +46,18 @@ export const court: ArenaLook = {
       flags.poly([x + 4, 306, x + 60, 306, x + 32, 344]).fill(color);
     }
     flags.rect(-PAST, 302, 1280 + PAST * 2, 5).fill(0xf4fbff);
+    const lights = bulbs([[-20, 250, 640, 210, 46], [640, 210, 1300, 250, 46], ...strings(250)], 0x3f7fc4, [0xffd75e, 0xff7fae, 0xb2e36a, WHITE]);
+    // Palms on both sides, further out ones for wide windows.
+    const palms = [[34, 1.3], [118, 0.95], [-190, 1.4], [-420, 1.5]].flatMap(([x, size]) => [palm(x, 600, size, 0xd9b48c, 0x86d6a0), palm(1280 - x, 600, size, 0xd9b48c, 0x86d6a0)]);
     const view = distant([
-      sky(0x0a8fee, 0x3cbcfa, 0xa8ecff, 0xd6f8ff), sun(1100, 96, 46, 0xfffbd0, 0xfffce0), rays(1100, 96, WHITE), clouds.view, ...stands, flags,
-      new Graphics().rect(-PAST, 572, 1280 + PAST * 2, PAST).fill(0xf3cf8e).rect(-PAST, 572, 1280 + PAST * 2, 8).fill({ color: WHITE, alpha: 0.5 }),
+      sky(0x0a8fee, 0x3cbcfa, 0xa8ecff, 0xd6f8ff), sun(1100, 96, 46, 0xfffbd0, 0xfffce0), rays(1100, 96, WHITE), clouds.view, ...stands, flags, lights.view,
+      new Graphics().rect(-PAST, 572, 1280 + PAST * 2, PAST).fill(0xf3cf8e).rect(-PAST, 572, 1280 + PAST * 2, 8).fill({ color: WHITE, alpha: 0.5 }), ...palms,
     ], 2);
     return {
       view,
       update(time) {
         clouds.update(time);
+        lights.update(time);
         rows.forEach((crowds, row) => crowds.forEach((c, i) => {
           c.y = -Math.max(0, Math.sin(time * 5 + i * 2.1 + row * 1.3)) * 9;
         }));

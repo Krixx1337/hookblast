@@ -55,6 +55,28 @@ describe('Sky Volley', () => {
     expect(round).toMatchObject({ over: true, score: [3, 1], winners: [0, 1] });
   });
 
+  it('bounces players off the curtain above the net, and lets the ball through', () => {
+    const round = rally();
+    round.players[0].position = vec(880, 400);
+    round.players[0].velocity = vec(1200, 0);
+    round.ball!.position = vec(880, 200);
+    round.ball!.velocity = vec(900, 0);
+    const events = run(round, 12, [{ ...idle, move: 1 }]);
+    const net = round.blocks.find(({ kind }) => kind === 'net')!;
+    expect(only(events, 'bounce')).toMatchObject([{ block: net.id }]);
+    expect(round.players[0].position.x).toBeLessThan(net.x);
+    expect(round.ball!.position.x).toBeGreaterThan(MIDDLE);
+  });
+
+  it('kicks the ball back off the bumpers up high, but a trampoline in the corner is still floor', () => {
+    const round = rally();
+    round.ball!.position = vec(23.5 * 32, 150);
+    round.ball!.velocity = vec(0, -600);
+    expect(only(run(round, 6), 'bounce')).toHaveLength(1);
+    expect(round.ball!.velocity.y).toBeGreaterThan(600);
+    expect(only(drop(round, 50), 'point')).toMatchObject([{ team: 1 }]);
+  });
+
   it('plays the last rally out, and one more on a level score', () => {
     const ahead = rally();
     ahead.clock = 0;
