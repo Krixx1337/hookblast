@@ -87,7 +87,7 @@ export function incoming(round: Round, mind: Mind): Incoming | undefined {
     if (!read.answer) {
       if (gap > BODY_RADIUS + reachOf(shot) + 40) continue;
       if (canSwing(round, self, ticks - 5) && parries(mind)) read.answer = 'parry';
-      else read.answer = roll(mind) < 0.35 + skill.tricks * 0.8 ? 'dodge' : 'let';
+      else read.answer = roll(mind) < 0.45 + skill.tricks * 0.8 ? 'dodge' : 'let';
       read.slip = wander(mind) * skill.misjudge * 8;
       if (read.answer === 'let') continue;
     }

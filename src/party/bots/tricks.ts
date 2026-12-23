@@ -11,6 +11,8 @@ export interface Trick {
   /** Where to aim once it flies: always this way, or along with it until it has bounced. */
   steer: Vec2 | 'bank';
   until: number;
+  /** Worth it even with whoever it is after in plain view. */
+  showy?: boolean;
   /** A curveball, and how hard. The aim has to come round to `aim` while letting go. */
   curve?: number;
 }
@@ -54,7 +56,7 @@ export function findCurve(round: Round, mind: Mind, spot: Vec2): Trick | undefin
   for (const side of roll(mind) < 0.5 ? [1, -1] : [-1, 1]) {
     for (const curve of curves) {
       const aim = curveTo(round, mind, spot, curve * side);
-      if (aim) return { aim, steer: aim, curve: curve * side, until: round.tick + 90 };
+      if (aim) return { aim, steer: aim, curve: curve * side, showy: true, until: round.tick + 90 };
     }
   }
   return undefined;

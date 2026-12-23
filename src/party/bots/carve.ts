@@ -1,6 +1,7 @@
 import { add, distance, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { holdersOf, loadOver } from '../sim/queries';
 import { isWeak, terrainOf } from '../sim/terrain';
+import { canHurt } from '../sim/rules';
 import { BODY_RADIUS, BOOMERANG, SLASH, TIMBER } from '../sim/tuning';
 import type { Block, Player, Round } from '../sim/types';
 import { roll, type Mind } from './mind';
@@ -45,7 +46,7 @@ export function throughTo(round: Round, mind: Mind, spot: Vec2): Trick | undefin
 }
 
 /** Something hangs over a rival, and one throw at what holds it would bring it down. */
-export function fellOn(round: Round, mind: Mind, rival: Vec2): Trick | undefined {
+function fellOn(round: Round, mind: Mind, rival: Vec2): Trick | undefined {
   const whole = originalOf(round);
   const over = loadOver(whole, rival);
   if (over?.state !== 'hanging') return undefined;
@@ -60,7 +61,7 @@ export function fellOn(round: Round, mind: Mind, rival: Vec2): Trick | undefined
     const aim = normalizeOrZero(sub(middle, position));
     const wall = terrainOf(round).shots.castSegment(position, add(position, scale(aim, reach)));
     if (!wall || distance(wall.point, middle) > block.width * 0.8 || -(wall.normal.x * aim.x + wall.normal.y * aim.y) < BOOMERANG.graze + 0.1) continue;
-    return { aim, steer: aim, until: round.tick + 60 };
+    return { aim, steer: aim, showy: true, until: round.tick + 90 };
   }
   return undefined;
 }
@@ -92,5 +93,12 @@ export function poleAhead(round: Round, { position }: Player, way: number): Vec2
   return tile && wall.point;
 }
 
-/** Whether it bothers to cut something down this time. */
-export const fells = (mind: Mind): boolean => roll(mind) < 0.15 + mind.skill.tricks * 0.6;
+/** Cut something down on whoever stands under it, when it thinks of that. */
+export function fell(round: Round, mind: Mind): Trick | undefined {
+  if (roll(mind) > 0.2 + mind.skill.tricks * 0.7) return undefined;
+  for (const { seat, out, caught } of round.players) {
+    const trick = !out && !caught && canHurt(round, mind.seat, seat) && fellOn(round, mind, mind.sights[0][seat].position);
+    if (trick) return trick;
+  }
+  return undefined;
+}

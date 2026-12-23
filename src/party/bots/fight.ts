@@ -79,7 +79,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     if (ready) {
       const caught = hookTarget(round, mind.seat, pointing(mind));
       if (caught?.kind === 'player') mind.grabUntil = round.tick + 12;
-      mind.grabAt = round.tick + (caught?.kind === 'player' ? 40 + roll(mind) * 120 / (0.2 + style.grabs) : 15);
+      mind.grabAt = round.tick + (caught?.kind === 'player' ? (40 + roll(mind) * 120 / (0.2 + style.grabs)) * (self.weapon === 'boomerang' ? 2.5 : 1) : 15);
       return { aim: pointing(mind), fire: false, hook: caught?.kind === 'player' };
     }
     return { ...nothing, aim: pointing(mind) };

@@ -5,7 +5,7 @@ import { canHurt } from '../sim/rules';
 import { BODY_RADIUS, BOOMERANG, CURVE, DT, ORBIT, POWERS, SLASH } from '../sim/tuning';
 import type { Input, Player, Round, Seat } from '../sim/types';
 import { swordplay } from './blade';
-import { cutsBetween, fellOn, fells, throughTo } from './carve';
+import { cutsBetween, fell, throughTo } from './carve';
 import { expect } from './fight';
 import { pointing, turnBetween, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
@@ -53,15 +53,19 @@ export interface Toss {
   sly: boolean;
   /** Where it has been hanging about, and since when. */
   camp?: { spot: Vec2; since: number };
+  /** How many were in the round a tick ago. */
+  left: number;
+  /** Taking a breath until then, after a knockout. */
+  calmUntil: number;
   /** When it last had anybody in view. */
   sawAt: number;
 }
 
 /** Everyone finds their feet before the first throw. */
-export const OPENING = 200;
+export const OPENING = 230;
 
 export const tossOf = (mind: Mind): Toss => mind.toss ??= {
-  charge: 0, steady: 0, lookAt: 0, winding: false, tapping: false, nerveAt: 0, rushUntil: 0, rushAt: 0, out: false, wary: false, spinning: false, flingAt: 0, sly: false, sawAt: 0,
+  charge: 0, steady: 0, lookAt: 0, winding: false, tapping: false, nerveAt: 0, rushUntil: 0, rushAt: 0, out: false, wary: false, spinning: false, flingAt: 0, sly: false, left: 0, calmUntil: 0, sawAt: 0,
 };
 
 /** The least wind-up that gets there, and past it a little. */
@@ -72,7 +76,7 @@ function chargeFor(reach: number): number {
 }
 
 /** Closer than this there is no time to wind up. */
-const TIGHT = 190;
+const TIGHT = 240;
 /** The shortest wind-up that throws, with a tick to spare. */
 const THROWS = (SLASH.tap + 2) / BOOMERANG.windUp;
 
@@ -112,10 +116,10 @@ export function toss(round: Round, mind: Mind): Hands {
   const spot = expect(round, sight, sights.length + reach / speedAt(state.charge) / DT, mind.lead);
   const open = inSight(round, self.position, spot);
   if (state.whip) return whip(mind, state);
-  if (open && !state.trick?.curve) state.trick = undefined;
+  if (open && !state.trick?.showy) state.trick = undefined;
   else if (!open && self.charge !== undefined && round.tick >= state.lookAt) {
     state.lookAt = round.tick + 20;
-    state.trick = (fells(mind) ? fellOn(round, mind, sight.position) : undefined) ?? throughTo(round, mind, spot);
+    state.trick = fell(round, mind) ?? throughTo(round, mind, spot);
     if (!state.trick && roll(mind) < 0.1 + skill.tricks * 0.6) state.trick = findTrick(round, mind, spot);
   }
   if (state.carve && self.charge !== undefined && !open) {
@@ -131,7 +135,7 @@ export function toss(round: Round, mind: Mind): Hands {
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
   if (self.charge === undefined) {
-    if (self.cooldown || mind.last.fire || !style.likes.throw || round.tick < Math.max(mind.fireAt, state.rushUntil)) return { ...wait, aim };
+    if (self.cooldown || mind.last.fire || !style.likes.throw || round.tick < Math.max(mind.fireAt, state.rushUntil, state.calmUntil)) return { ...wait, aim };
     const menace = rivalsOf(round, mind.seat).find(({ seat }) => menaces(round, mind, seat))?.seat;
     if (menace === undefined) state.guard = undefined;
     else {
@@ -148,19 +152,20 @@ export function toss(round: Round, mind: Mind): Hands {
     }
     state.trick = undefined;
     if (open && reach > 300 && roll(mind) < style.likes.curve * skill.tricks * 0.5) state.trick = findCurve(round, mind, spot);
-    else if (open && fells(mind)) state.trick = fellOn(round, mind, sight.position);
+    else if (open) state.trick = fell(round, mind);
     state.charge = state.trick?.curve ? 1 : Math.min(1, Math.max(THROWS, chargeFor(reach)) + roll(mind) * 0.3);
     state.steady = 0;
     state.winding = true;
-    mind.miss = wander(mind) * (skill.error * 0.8 + 0.12);
+    mind.miss = wander(mind) * (skill.error * 1.5 + 0.12);
     mind.lead = 1 + wander(mind) * skill.misjudge;
     return { hook: false, fire: true, aim };
   }
   state.steady = off < 0.1 && (open || trick) ? state.steady + 1 : 0;
-  // No time to be picky, and no way to miss.
-  const snap = open && reach < TIGHT && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
+  // No time to be picky, and no way to miss, for those who keep a cool head. Others get flustered.
+  const patience = 4 + skill.reaction * (reach < TIGHT ? 2 : 1);
+  const snap = open && reach < TIGHT && roll(mind) < skill.tricks * 0.1 && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
   // Slower to notice is slower to let go.
-  if (!snap && (self.charge < state.charge || off > 0.05 || state.steady < 4 + skill.reaction || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
+  if (round.tick < state.calmUntil || !snap && (self.charge < state.charge || off > 0.05 || state.steady < patience || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
     // It got further away in the meantime.
     if (self.charge >= state.charge) state.charge = Math.max(state.charge, chargeFor(reach));
     return { hook: false, fire: true, aim };
@@ -325,11 +330,18 @@ export function flick(round: Round, mind: Mind, off: number): boolean {
   return state.winding = !close && (charge < THROWS || off > 0.15);
 }
 
-/** Notice standing about, and seeing nobody. */
+/** Notice standing about, seeing nobody, and somebody going out: that makes everyone stop for a breath. */
 export function restless(round: Round, mind: Mind): void {
   const state = tossOf(mind);
   const { position } = round.players[mind.seat];
   if (!state.camp || distance(state.camp.spot, position) > 90) state.camp = { spot: { ...position }, since: round.tick };
+  const left = rivalsOf(round, mind.seat).length;
+  if (left < state.left) {
+    state.calmUntil = round.tick + 90 + mind.skill.rest * (1 + roll(mind) * 2);
+    state.rushAt = Math.max(state.rushAt, state.calmUntil);
+    state.rushUntil = 0;
+  }
+  state.left = left;
   if (round.tick % 10 === mind.seat && rivalsOf(round, mind.seat).some(rival => inSight(round, position, rival.position))) state.sawAt = round.tick;
 }
 

@@ -143,6 +143,8 @@ function retreat(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | '
   for (const { seat: rival, out, caught } of round.players) {
     if (out || caught || !canHurt(round, rival, seat)) continue;
     const { position, armed } = sights[0][rival];
+    // Within reach of a blade that is ready, it is a fight.
+    if (self.hand && self.charge === undefined && distance(position, self.position) < 130) return undefined;
     if (!armed || Math.abs(position.y - self.position.y) > 130 || distance(position, self.position) > Math.min(room, near ? distance(near, self.position) : Infinity)) continue;
     if (inSight(round, position, self.position)) near = position;
   }

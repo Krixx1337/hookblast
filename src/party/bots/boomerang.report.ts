@@ -58,7 +58,7 @@ function measure(from: number, every: number): Numbers {
         else if (round.tick - since > STILL.ticks) { still = true; if (round.tick - since === STILL.ticks + 1) count(seat, 'still'); }
       });
       for (const event of round.events) {
-        if (event.type === 'fire') { count(event.seat, 'throw'); add(total, 'charge', event.charge); }
+        if (event.type === 'fire') { count(event.seat, 'throw'); if (round.shots.some(({ owner, curve, age }) => owner === event.seat && curve && age <= 1)) count(event.seat, 'curved'); add(total, 'charge', event.charge); }
         if (event.type === 'slash') count(event.seat, 'slash');
         if (event.type === 'boomerang') count(event.seat, event.action);
         if (event.type === 'pickup') count(event.seat, event.power ?? event.weapon);
@@ -108,7 +108,7 @@ function print(parts: Numbers[]): void {
   console.log(`  out by ${list(merge(parts.map(one => one.how)), total.outs)}`);
   console.log(`  cut by ${list(tricks, Object.values(tricks).reduce((sum, one) => sum + one, 0))}`);
   const a = (key: string) => ((total[key] ?? 0) / count).toFixed(1);
-  console.log(`  a round: ${['throw', 'slash', 'parry', 'orbit', 'fling', 'recall', 'catch', 'pickup', 'drop', 'bounce', 'clash', 'lost', 'stray', 'steal', 'triple', 'giant', 'bomb', 'break', 'grab'].map(key => `${key} ${a(key)}`).join('  ')}`);
+  console.log(`  a round: ${['throw', 'curved', 'slash', 'parry', 'orbit', 'fling', 'recall', 'catch', 'pickup', 'drop', 'bounce', 'clash', 'lost', 'stray', 'steal', 'triple', 'giant', 'bomb', 'break', 'grab'].map(key => `${key} ${a(key)}`).join('  ')}`);
   console.log(`  charge ${(total.charge / total.throw).toFixed(2)}  ${(total.thinking / total.ticks).toFixed(3)}ms a step`);
   for (const key of [...new Set(parts.flatMap(one => Object.keys(one.layouts)))].sort()) {
     const all = parts.flatMap(one => one.layouts[key] ?? []);
@@ -116,7 +116,7 @@ function print(parts: Numbers[]): void {
     const cut = all.flatMap(one => one.cut);
     console.log(`  ${key}: ${lengths.length} rounds  ${spread(lengths)}  bamboo cut ${percent(cut.reduce((sum, one) => sum + one, 0), cut.length)}  somebody stood about in ${percent(all.reduce((sum, one) => sum + one.still, 0), lengths.length)}`);
   }
-  const columns = ['still', 'throw', 'slash', 'parry', 'orbit', 'fling', 'steal', 'triple', 'giant', 'bomb', 'cut plain', 'cut slash', 'cut parry', 'cut orbit', 'cut curve', 'cut bank', 'cut back'];
+  const columns = ['still', 'throw', 'curved', 'slash', 'parry', 'orbit', 'fling', 'steal', 'triple', 'giant', 'bomb', 'cut plain', 'cut slash', 'cut parry', 'cut orbit', 'cut curve', 'cut bank', 'cut back'];
   console.log(`  each, a round  ${columns.join(' | ')}`);
   names.forEach((name, i) => console.log(`  ${name.padEnd(13)}  ${columns.map(key => ((by[i][key] ?? 0) / by[i].rounds).toFixed(2).padStart(Math.max(4, key.length))).join(' | ')}`));
 }
