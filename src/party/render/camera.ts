@@ -9,6 +9,9 @@ const REACH = 420;
 /** And how much room it keeps beyond them. */
 const ROOM = 70;
 
+/** Following one player shows a little less than the whole arena. */
+const CLOSE = 1.1;
+
 /** The view is fixed, but opens up for players off the sides. This adds a short kick, and a slight push-in on the last knockout. */
 export class Camera {
   readonly focus = { x: WIDTH / 2, y: HEIGHT / 2 };
@@ -33,7 +36,7 @@ export class Camera {
   advance(dt: number, drama: number, strength: number, { left, top, right, bottom }: Frame, follow?: Vec2, players: readonly Vec2[] = []): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 2.6 * dt);
-    const targetZoom = (follow ? 0.86 : 1) + 0.16 * drama;
+    const targetZoom = (follow ? CLOSE : 1) + 0.16 * drama;
     this.push += (targetZoom - this.push) * (1 - Math.exp(-9 * dt));
     const wide = (past: (x: number) => number) => Math.max(0, ...players.map(({ x }) => Math.min(REACH, past(x) + ROOM)));
     const ease = 1 - Math.exp(-7 * dt);
@@ -44,9 +47,12 @@ export class Camera {
     this.offset.y = shift * Math.sin(this.time * 83 + 1);
     if (follow) {
       this.zoom = this.push;
-      // Lock the player to the exact center of the screen.
-      this.subject.x = this.focus.x = follow.x;
-      this.subject.y = this.focus.y = follow.y;
+      // The player is in the middle, except where that would show what lies behind the walls or under the water.
+      const [halfX, halfY] = [(right - left) / 2 / this.zoom, (bottom - top) / 2 / this.zoom];
+      const inside = (at: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at)));
+      const past = (gap: number) => Math.max(0, ROOM - gap);
+      this.subject.x = this.focus.x = inside(follow.x, left + halfX - past(follow.x - left), right - halfX + past(right - follow.x));
+      this.subject.y = this.focus.y = inside(follow.y, top + halfY - past(follow.y - top), bottom - halfY);
       return;
     }
     // Zoomed in, never show more than the window did before.

@@ -184,14 +184,22 @@ function clash(round: State, discs: readonly Disc[], starts: readonly Vec2[]): v
   }));
 }
 
+/** The point between two others that is nearest to a third. */
+function closest(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
+  const way = sub(to, from);
+  const long = dot(way, way);
+  return long ? add(from, scale(way, Math.max(0, Math.min(1, dot(sub(spot, from), way) / long)))) : from;
+}
+
 function strike(round: State, disc: Disc, from: Vec2): void {
   const { oneHit } = round.rules;
   if (disc.resting || oneHit && round.over) return;
   for (const rival of alive(round)) {
     const { seat, position } = rival;
     if (!canHurt(round, disc.owner, seat) || round.tick - (disc.struck[seat] ?? -Infinity) < BOOMERANG.again || oneHit && rival.immuneUntil > round.tick) continue;
-    const still = { start: position, end: position };
-    if (movingCircleContact({ start: from, end: disc.position }, still, BOOMERANG.radius + BODY_RADIUS) === undefined) continue;
+    const nearest = closest(from, disc.position, position);
+    // Anywhere along its way this tick counts, also for somebody who ran into it from behind. Walls still cover.
+    if (distance(nearest, position) > BOOMERANG.reach + BODY_RADIUS || terrainOf(round).bodies.castSegment(nearest, position)) continue;
     disc.struck[seat] = round.tick;
     if (oneHit) rival.cutBy ??= disc.owner;
     else {

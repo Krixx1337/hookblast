@@ -33,11 +33,13 @@ export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, reco
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after a tap, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
-  reload: 38, shots: 3, radius: 14, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
+  reload: 38, shots: 3, radius: 22, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
   /** Radians per second it turns towards the owner's aim. */
   bend: 1.3,
   /** The way back: its speed, how quickly it gets there, and ticks before it gives up. */
   back: 1250, pull: 0.12, patience: 240, catchRadius: 40,
+  /** How far from its middle it cuts: as far as its spinning edge looks. `radius` is for two that meet. */
+  reach: 31,
   /** How squarely it has to meet a wall to count as a bounce, and to drop on the spot. 1 is head-on. */
   graze: 0.25, headOn: 0.97,
   /** Bounces it survives before it drops. */
