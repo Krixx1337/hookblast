@@ -6,8 +6,8 @@ import { explode, hit } from './combat';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { rulesOf } from './rules';
 import type { State } from './state';
-import { crumbleBlocks } from './terrain';
-import { CRUMBLE_TICKS, TILE } from './tuning';
+import { crumbleBlocks, damageBlocks } from './terrain';
+import { CRUMBLE_TICKS, TILE, TIMBER } from './tuning';
 import type { BotId, EventId } from './types';
 
 /** Everything should work with everything, so a new mode or block gets the rest for free. */
@@ -37,6 +37,23 @@ describe.each(EVENTS)('%s', event => {
     round.blocks.push({ ...loose, id: 99, broken: false });
     crumbleBlocks(round, round.blocks.slice(-1));
     expect(only(run(round, CRUMBLE_TICKS + 1), 'break').some(({ blocks }) => blocks.includes(99))).toBe(true);
+  });
+
+  it('drops timber on whoever stands under it, once nothing holds it', () => {
+    const load = Array.from({ length: 5 }, (_, i) => ({ ...block('brittle', 300 + i * TILE, 260, TILE), load: 1 }));
+    const round = room([{ x: 380, y: 605 }, { x: 700, y: 605 }, { x: 1700, y: 605 }, { x: 1800, y: 605 }], [...floor, { ...block('brittle', 364, 228, TILE), stem: 1 }, ...load], event);
+    damageBlocks(round, [round.blocks[1]], { x: 380, y: 244 }, 2);
+    // Kept in place, whatever this event does with players.
+    const events = [...round.events];
+    for (let i = 0; i < TIMBER.creak + 60; i++) {
+      if (!only(events, 'splash').length) round.players[0].position = { x: 380, y: 606 };
+      events.push(...run(round, 1));
+      check(round);
+    }
+    expect(only(events, 'timber').map(({ phase }) => phase)).toEqual(['creak', 'fall', 'land']);
+    expect(only(events, 'splash')).toMatchObject([{ seat: 0, how: 'crush', by: 2 }]);
+    expect(round.players[0].out !== undefined).toBe(round.rules.deadly);
+    expect(round.blocks.filter(({ load }) => load).every(({ broken }) => broken)).toBe(true);
   });
 });
 

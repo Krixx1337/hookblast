@@ -1,4 +1,5 @@
 import { forgetInfluences } from '../combat';
+import { sendHome } from '../hazards/timber';
 import type { State } from '../state';
 import { mendBlock, refreshTerrain } from '../terrain';
 import { BODY_RADIUS, TICK_RATE } from '../tuning';
@@ -24,6 +25,7 @@ function regrow(round: State): void {
   round.regrow = round.regrow.filter(entry => {
     if (round.tick < entry.at) return true;
     const block = round.blocks.find(({ id }) => id === entry.block)!;
+    sendHome(round, block);
     // Never around somebody.
     if (round.players.some(({ position: { x, y } }) => x > block.x - BODY_RADIUS && x < block.x + block.width + BODY_RADIUS
       && y > block.y - BODY_RADIUS && y < block.y + block.height + BODY_RADIUS)) return true;

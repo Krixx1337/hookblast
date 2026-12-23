@@ -8,6 +8,8 @@ import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
 import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
 
+export { dropOf, holdersOf, loadOver, type Drop, type Overhead } from './hazards/timber';
+
 /** Cheap questions about a round, mainly for bots. None of them change it. */
 
 /** The first floor under a point, and how far down it is from a body there. */

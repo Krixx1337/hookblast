@@ -90,7 +90,7 @@ export interface Block extends Rect {
   /** Stable for the whole round. */
   id: number;
   kind: BlockKind;
-  /** Brittle blocks disappear for collision once broken. They stay in the list. */
+  /** Broken blocks disappear for collision but stay in the list: brittle ones, and any load once it has landed. */
   broken: boolean;
   /** Tough brittle blocks take two hits. `cracked` once they had the first. */
   tough?: boolean;

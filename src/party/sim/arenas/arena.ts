@@ -44,11 +44,12 @@ export function deck(x: number, y: number, width: number, height = TILE): Place[
 /** Something to hook in open air, given by its middle. */
 export const anchor = (x: number, y: number): Place => block('anchor', x - TILE / 2, y - TILE / 2, TILE);
 
-/** The same layout seen in a mirror. */
+/** The same layout seen in a mirror. Stems and loads count from 1, so the mirrored ones get numbers of their own: negative ones. */
 export function mirror(layout: Layout): Layout {
   return {
     blocks: layout.blocks.map(place => ({
       ...place, x: WIDTH - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
+      ...(place.stem && { stem: -place.stem }), ...(place.load && { load: -place.load }),
     })),
     spawns: layout.spawns.map(({ x, y }) => ({ x: WIDTH - x, y })),
     crates: layout.crates?.map(x => WIDTH - x),
