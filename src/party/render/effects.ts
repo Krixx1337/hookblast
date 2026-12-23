@@ -6,7 +6,7 @@ import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
 import { ZOOM, type Frame } from './frame';
 import { Blasts } from './blasts';
-import { Cuttings, isBamboo, THICK, THIN } from './bamboo';
+import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
 import { Camera } from './camera';
@@ -420,14 +420,18 @@ export class Effects {
   }
 
   private timber({ load, phase, blocks: ids, position }: Of<'timber'>, round: Round): void {
-    const parts = round.blocks.filter(block => ids.includes(block.id) || !ids.length && block.load === load);
+    const all = round.blocks.filter(block => ids.includes(block.id) || !ids.length && block.load === load);
+    // It lands on its underside, not on every tile of it.
+    const lowest = Math.max(...all.map(({ y, height }) => y + height));
+    const parts = phase === 'land' ? all.filter(({ y, height }) => y + height > lowest - 2) : all;
+    const heavy = all.some(isLog);
     if (phase === 'creak') {
       this.camera.shake(0.16);
       this.say(round, 0, 'CREAK...', { x: position.x, y: position.y - 60 }, 0xffc27a, 28, 0.8);
     }
     if (phase === 'land') {
-      this.camera.shake(0.7);
-      this.warp.hit(700, 0.55);
+      this.camera.shake(heavy ? 0.7 : 0.2);
+      if (heavy) this.warp.hit(700, 0.55);
     }
     const every = Math.max(1, Math.ceil(parts.length / 10));
     parts.forEach(({ x, y, width, height }, i) => {
@@ -445,8 +449,8 @@ export class Effects {
         } else if (phase === 'creak') this.splinter(at, y + height, 170);
         else this.sparks.add({ look: 'streak', x: at, y, vy: -260, life: 0.3, size: 13, end: 4, long: 3.5, color: WHITE, alpha: 0.7, follow: true });
       }
-      if (phase !== 'land') return;
-      for (const end of [x, x + width]) this.sparks.add({ look: 'ring', x: end, y: y + height, life: 0.3, size: 24, end: 130, color: WHITE });
+      if (phase !== 'land' || i && i !== parts.length - 1) return;
+      for (const end of parts.length === 1 ? [x, x + width] : [i ? x + width : x]) this.sparks.add({ look: 'ring', x: end, y: y + height, life: 0.3, size: 24, end: 130, color: WHITE });
     });
   }
 
