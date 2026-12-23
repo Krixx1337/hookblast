@@ -1,6 +1,7 @@
 import { buttonName, type PadStyle } from '../../momentum/shell/bindings';
 import type { Mood } from '../render/feelings';
-import { isTeamEvent, type Difficulty } from '../sim/types';
+import { isTeamEvent } from '../sim/rules';
+import type { Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
 import type { Human } from './couch';

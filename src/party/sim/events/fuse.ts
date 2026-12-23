@@ -4,15 +4,7 @@ import { detach } from '../hooks';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, SIDE_MARGIN } from '../tuning';
 import { WIDTH } from '../types';
-import { equip } from '../weapons';
 import type { GameEvent } from '.';
-
-const giveHammers = (round: State): void => {
-  for (const player of alive(round)) {
-    if (player.weapon !== 'hammer') equip(player, 'hammer');
-    player.ammo = Infinity;
-  }
-};
 
 function assignBomb(round: State, shrink = 0): void {
   const candidates = alive(round);
@@ -51,10 +43,6 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
 /** Bomb Tag: whoever carries the ticking bomb has a hammer to pass it on, everyone else has a hook and their legs. */
 export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
-  start(round) {
-    round.crateSpots = [];
-    giveHammers(round);
-  },
   epilogue(round) {
     round.bomb = undefined;
     for (const player of alive(round)) {
@@ -66,7 +54,6 @@ export const fuse: GameEvent = {
     }
   },
   judge(round) {
-    giveHammers(round);
     if (round.tick <= round.startsAt) return;
     if (!round.bomb) assignBomb(round, 0);
 

@@ -3,10 +3,11 @@ import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
-import { alive, emit, mates, type Body, type Influence, type State } from './state';
+import { canHurt } from './rules';
+import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, PAINT, SELF_BLAST, TUNING,
+  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
 } from './tuning';
 import type { Seat, Shot, WeaponId } from './types';
 
@@ -19,7 +20,7 @@ export function influence(round: State, victim: Body, by: Seat, how: Influence['
   if (by === victim.seat) return;
   victim.influences.push({ by, how, strength, tick: round.tick });
   // Whoever gets knocked off always has a jump left to come back with.
-  if (how === 'blast' && round.setup.event === 'dry') victim.airJumpsUsed = 0;
+  if (how === 'blast' && round.rules.spareJump) victim.airJumpsUsed = 0;
 }
 
 /** Drop pushes that are too old to matter, or that the victim has clearly shrugged off. */
@@ -56,8 +57,7 @@ export function blastFalloff(distance: number, radius = BLAST_RADIUS): number {
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
 export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
-  const force = round.paint ? PAINT.knock : 1;
-  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength * force, HITS[weapon].wobble * (0.35 + 0.65 * strength));
+  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength * round.rules.knock, HITS[weapon].wobble * (0.35 + 0.65 * strength));
 }
 
 export function knock(
@@ -90,12 +90,12 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
 export function bowl(round: State, before: readonly Vec2[]): void {
-  if (round.setup.event === 'volley' || round.setup.event === 'catch') return;
+  if (!round.rules.bowl) return;
   for (const player of alive(round)) {
     const thrower = player.tumble ? creditFor(round, player)?.by : undefined;
     if (thrower === undefined) continue;
     for (const other of alive(round)) {
-      if (other === player || other.seat === thrower || mates(round, other.seat, thrower)) continue;
+      if (other === player || !canHurt(round, thrower, other.seat)) continue;
       const offset = sub(other.position, player.position);
       const direction = normalizeOrZero(offset);
       const approach = dot(sub(before[player.seat], before[other.seat]), direction);
@@ -116,7 +116,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     if (!strength) continue;
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
-    else if (round.setup.event !== 'volley' && !mates(round, player.seat, owner)) hit(round, player, owner, weapon, direction, strength);
+    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, direction, strength);
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || shot.kind === 'balloon') continue;

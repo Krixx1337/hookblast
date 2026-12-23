@@ -1,4 +1,5 @@
 import { add, dot, movingCircleContact, scale, sub, type Vec2 } from '@hookblast/physics';
+import { canHurt } from './rules';
 import { alive, type State } from './state';
 import { terrainOf } from './terrain';
 import { LASER } from './tuning';
@@ -19,7 +20,7 @@ export const isSafe = (round: Round, seat: Seat): boolean => (round.players[seat
 /** Where a laser fired this way goes. `aim` has length 1. It passes through whoever is protected, and never hits its owner. */
 export function traceBeam(round: Round, seat: Seat, aim: Vec2): Beam {
   const { bodies } = terrainOf(round);
-  const rivals = alive(round as State).filter(rival => rival.seat !== seat && !isSafe(round, rival.seat));
+  const rivals = alive(round as State).filter(rival => canHurt(round, seat, rival.seat) && !isSafe(round, rival.seat));
   const points = [{ ...round.players[seat].position }];
   let direction = aim;
   let left = LASER.reach;

@@ -2,6 +2,7 @@ import { vec } from '@hookblast/physics';
 import { think } from '../bots/index';
 import { ARENAS as arenas, arenaOf } from './arenas';
 import { bowl } from './combat';
+import { bringBack } from './comeback';
 import { reelCrates, stepCrates } from './crates';
 import { stepDucks } from './ducks';
 import { EVENTS } from './events';
@@ -12,15 +13,18 @@ import { createGeyser, stepGeysers } from './hazards/geysers';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
 import { movePlayers } from './motion';
+import { rulesOf } from './rules';
 import { stepShots } from './shots';
+import { keepSides } from './sides';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
-import { isTeamEvent, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
-import { useWeapons } from './weapons';
+import { WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
+import { arm, rearm, useWeapons } from './weapons';
 import { stepVortexes } from './weapons/vortex';
 
 export type * from './types';
 export * from './queries';
+export type { Rules } from './rules';
 export * from './tuning';
 export { hitPower } from './combat';
 
@@ -30,11 +34,12 @@ const eventOf = (round: Round) => EVENTS[round.setup.event];
 
 export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
+  const rules = rulesOf(setup);
   const round: State = {
-    setup, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], vortexes: [], crates: [], geysers: [],
+    setup, rules, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], vortexes: [], crates: [], geysers: [],
     water: arena.water, score: [0, 0], events: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
-    random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
+    random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
     rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
   };
   const layout = arena.build(() => random(round));
@@ -44,19 +49,24 @@ export function createRound(setup: RoundSetup): Round {
     round.blocks.push({ kind: 'weight', id, broken: false, pivot, ...weightRect(pivot, length, angle, size) });
     round.pendulums.push({ block: id, length, angle, spin: 0, swing: Math.abs(angle) });
   }
-  round.crateSpots = layout.crates ?? [];
+  round.crateSpots = rules.crates && layout.crates || [];
   round.geysers = (layout.geysers ?? []).map(({ x, y, height, width }) => createGeyser(round, x, y, height, width));
 
   const spawns = [...layout.spawns];
-  if (!isTeamEvent(setup.event) && setup.event !== 'playground') {
+  if (rules.shuffled) {
     for (let i = spawns.length - 1; i > 0; i--) {
       const j = Math.floor(random(round) * (i + 1));
       [spawns[i], spawns[j]] = [spawns[j], spawns[i]];
     }
   }
-  round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, spawns[seat]));
+  // Not every map was made for teams: two spots on the left first, then the right.
+  const [left, right] = [spawns.filter(({ x }) => x < WIDTH / 2), spawns.filter(({ x }) => x >= WIDTH / 2)];
+  round.spawns = rules.teams ? [...left.slice(0, 2), ...right.slice(0, 2)] : spawns;
+  round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, round.spawns[seat]));
   round.startsAt = eventOf(round).countdown;
-  round.nextCrate = round.startsAt + 150 + Math.floor(random(round) * 90);
+  const [first, more] = rules.crates?.first ?? [0, 0];
+  round.nextCrate = round.startsAt + first + Math.floor(random(round) * more);
+  for (const player of round.players) arm(round, player);
   eventOf(round).start?.(round);
   return round;
 }
@@ -102,7 +112,10 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   stepShots(round);
   if (round.tick > round.startsAt) stepCrates(round, decided ? [] : round.crateSpots);
   stepDucks(round, chosen);
+  if (round.rules.halves) keepSides(round);
+  if (round.rules.endless && !decided) rearm(round);
   const { judge, epilogue } = eventOf(round);
   if (decided) epilogue?.(round);
   else judge(round);
+  if (!round.rules.deadly) bringBack(round);
 }

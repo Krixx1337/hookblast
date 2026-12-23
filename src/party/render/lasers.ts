@@ -31,7 +31,6 @@ export class Lasers {
 
   /** `at` is where a player is drawn. */
   draw(round: Round, at: (seat: Seat) => Vec2, alpha: number, time: number): void {
-    if (round.setup.event !== 'catch') return;
     const { strings, sights, bubbles, beams, looks } = this;
     for (const g of [strings, sights, bubbles, beams]) g.clear();
     for (const { seat, points, at: tick } of this.shown) {
@@ -64,7 +63,7 @@ export class Lasers {
         const pulse = 0.5 + 0.5 * Math.sin(time * 16);
         bubbles.circle(x, y - LIFT, 36 * BODY).fill({ color: WHITE, alpha: 0.16 + 0.14 * pulse }).stroke({ color: mix(color, WHITE, 0.5), width: 5, alpha: 0.6 + 0.4 * pulse });
       }
-      if (round.over || cooldown || round.tick < round.startsAt) continue;
+      if (player.weapon !== 'laser' || player.out || round.over || cooldown || round.tick < round.startsAt) continue;
       // Your sight is bright while it rests on somebody. That is their cue to move.
       const { points, hit } = traceBeam(round, seat, aim);
       points[0] = { x, y };

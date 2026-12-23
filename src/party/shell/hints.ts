@@ -1,4 +1,5 @@
-import { isTeamEvent, type Round, type RoundEvent, type Seat } from '../sim/types';
+import { isTeamEvent } from '../sim/rules';
+import type { Round, RoundEvent, Seat } from '../sim/types';
 
 interface Moment {
   round: Round;

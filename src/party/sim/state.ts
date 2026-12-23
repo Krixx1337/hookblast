@@ -51,6 +51,8 @@ export interface State extends Round {
   players: Body[];
   random: number;
   nextId: number;
+  /** Where everyone starts, by seat. */
+  spawns: Vec2[];
   nextCrate: number;
   /** Where crates may fall, as x. */
   crateSpots: number[];
@@ -67,7 +69,6 @@ export interface State extends Round {
 
 /** What a football round keeps track of. */
 export interface Pitch {
-  spawns: Vec2[];
   /** Where players stood before this tick. */
   starts: Vec2[];
   /** Each team's last touch. */
@@ -94,8 +95,8 @@ export function emit(round: State, event: RoundEvent): void {
   round.events.push(event);
 }
 
-/** Football partners don't hurt or hook each other. The ball counts as nobody. */
-export const mates = (round: Round, a: Seat, b: Seat): boolean => round.setup.event === 'football' && a !== b && a >> 1 === b >> 1;
+/** Seats 0 and 1 play left, 2 and 3 right. */
+export const teamOf = (seat: Seat): Team => seat < 2 ? 0 : 1;
 
 export const alive = (round: State): Body[] => round.players.filter(player => !player.out && !player.caught);
 

@@ -1,6 +1,7 @@
 import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
-import { hasWeapon, isTeamEvent, type Round } from '../sim/types';
+import { hasWeapon, isTeamEvent } from '../sim/rules';
+import type { Round } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { showCatches } from './catches';

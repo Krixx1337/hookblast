@@ -1,5 +1,5 @@
 import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
-import { BODY_RADIUS, DT, HAMMER, TUNING, VOLLEY } from '../sim/tuning';
+import { BODY_RADIUS, DT, HAMMER, TILE, TUNING, VOLLEY } from '../sim/tuning';
 import { rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
@@ -162,7 +162,7 @@ export function playVolley(round: Round, mind: Mind): Input {
 /** Where the ball can be met in the air on this side, high enough to spike it over. */
 function spikeAt(round: Round, seat: Seat): Drop | undefined {
   const path = pathOf(round);
-  const net = round.blocks.find(({ kind }) => kind === 'net')!.y;
+  const net = round.blocks.find(({ kind }) => kind === 'net')?.y ?? 22 * TILE;
   const ticks = path.findIndex(({ x, y }, i) => i > 8 && y > net - 150 && y < net - 40 && y > path[i - 1].y && homeSide(seat, x));
   return ticks < 0 ? undefined : { x: path[ticks].x, ticks };
 }

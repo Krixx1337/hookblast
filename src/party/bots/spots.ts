@@ -44,7 +44,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   const dry = (round.water ?? HEIGHT) - floor.y;
   score -= Math.max(0, 150 - dry) / 50;
   // Floor that can go is as safe as what lies under it.
-  if (round.setup.event === 'dry' && floorUnder(round, spot)?.block.kind === 'brittle') score += below(round, floor, x) * HIGH_GROUND;
+  if (round.water !== undefined && floorUnder(round, spot)?.block.kind === 'brittle') score += below(round, floor, x) * HIGH_GROUND;
   for (const { x: left, y: top, width: wide, crumbleAt } of shaky) {
     if (top === floor.y && Math.abs(left + wide / 2 - x) < 50) score -= crumbleAt === undefined ? 0.1 : 1.5;
   }

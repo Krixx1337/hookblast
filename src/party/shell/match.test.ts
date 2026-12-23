@@ -179,3 +179,8 @@ it('never keeps score in the playground', () => {
   expect(award(match, match.next(), [0])).toEqual([]);
   expect(match.points).toEqual([0, 0, 0, 0]);
 });
+
+it('plays Layer Cake on its own map only, and keeps it out of everything else', () => {
+  expect(play(createMatch('cake', 3), 6).map(({ event, arena }) => `${event} ${arena}`)).toEqual(Array(6).fill('dry cake'));
+  for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena }) => arena === 'cake')).toBe(false);
+});

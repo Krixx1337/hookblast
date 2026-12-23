@@ -1,0 +1,122 @@
+import { vec } from '@hookblast/physics';
+import { describe, expect, it } from 'vitest';
+import { ARENAS, createRound, step } from '.';
+import { block } from './arenas/arena';
+import { explode, hit } from './combat';
+import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
+import { rulesOf } from './rules';
+import type { State } from './state';
+import { crumbleBlocks } from './terrain';
+import { CRUMBLE_TICKS, TILE } from './tuning';
+import type { BotId, EventId } from './types';
+
+/** Everything should work with everything, so a new mode or block gets the rest for free. */
+
+const EVENTS: readonly EventId[] = ['dry', 'volley', 'fuse', 'football', 'catch', 'paint', 'playground'];
+const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
+const floor = [FLOOR];
+
+describe.each(EVENTS)('%s', event => {
+  it.each(ARENAS)('plays on $id', ({ id }) => {
+    const round = createRound({ ...setup(event, id, 5), drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
+    while (!round.over && round.tick < 900) {
+      step(round, []);
+      check(round);
+    }
+  });
+
+  it('has blocks that crack, break and crumble', () => {
+    const tiles = [0, 1, 2, 3].map(i => ({ ...block('brittle', 900 + i * TILE, 200, TILE), tough: true }));
+    const round = room([{ x: 100, y: 605 }, { x: 200, y: 605 }, { x: 1700, y: 605 }, { x: 1800, y: 605 }], [...floor, ...tiles], event);
+    const tile = round.blocks[2];
+    explode(round, { x: tile.x + 16, y: tile.y - 2 }, 0, 'grenade');
+    expect(tile).toMatchObject({ cracked: true, broken: false });
+    explode(round, { x: tile.x + 16, y: tile.y - 2 }, 0, 'grenade');
+    expect(tile.broken).toBe(true);
+    const loose = block('brittle', 300, 200, TILE * 4);
+    round.blocks.push({ ...loose, id: 99, broken: false });
+    crumbleBlocks(round, round.blocks.slice(-1));
+    expect(only(run(round, CRUMBLE_TICKS + 1), 'break').some(({ blocks }) => blocks.includes(99))).toBe(true);
+  });
+});
+
+describe('starts', () => {
+  it.each(ARENAS)('has room for two against two on $id', ({ id }) => {
+    for (let seed = 0; seed < 8; seed++) {
+      const { players } = createRound(setup('volley', id, seed));
+      expect(players.map(({ position }) => position.x < 960)).toEqual([true, true, false, false]);
+    }
+  });
+
+  it('puts whoever falls in back on floor, where water is not deadly', () => {
+    const round = createRound(setup('paint', 'pier')) as State;
+    round.tick = round.startsAt;
+    round.players[1].position = vec(960, 1070);
+    const [splash] = only(run(round, 1), 'splash');
+    expect(splash.seat).toBe(1);
+    expect(round.players[1].out).toBeUndefined();
+    expect(round.players[1].position).toEqual(round.spawns[1]);
+  });
+});
+
+it('plays Bomb Tag on a cake that falls apart, down to one', () => {
+  for (const seed of [1, 2, 3]) {
+    const round = createRound({ ...setup('fuse', 'cake', seed), drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
+    let crumbled = 0;
+    while (!round.over && round.tick < 60 * 60) {
+      step(round, []);
+      crumbled += only(round.events, 'crumble').length;
+    }
+    expect(round.winners).toHaveLength(1);
+    if (round.tick > 1100) expect(crumbled).toBeGreaterThan(0);
+  }
+});
+
+describe('switches', () => {
+  const near = [{ x: 500, y: 605 }, { x: 560, y: 605 }];
+  const turned = (rules: State['setup']['rules'], event: EventId = 'dry'): State => {
+    const round = room(near, floor, event);
+    return Object.assign(round, { rules: { ...rulesOf({ event }), ...rules } });
+  };
+
+  it('come from the event, then the twist, then the setup', () => {
+    expect(rulesOf({ event: 'fuse' })).toMatchObject({ weapon: 'hammer', carrierOnly: true, hook: true });
+    expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ weapon: 'hammer', endless: true, spareJump: true });
+    expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { weapon: 'blade' } }).weapon).toBe('blade');
+    expect(createRound({ ...setup('dry', 'raft'), rules: { weapon: 'scatter' } }).players.every(({ weapon }) => weapon === 'scatter')).toBe(true);
+  });
+
+  it('turn hooking rivals off in any mode', () => {
+    const grabs = (hook: boolean) => only(run(turned({ hook }), 20, [{ ...idle, hook: true }]), 'grab').length;
+    expect(grabs(true)).toBe(1);
+    expect(grabs(false)).toBe(0);
+  });
+
+  it('spare partners from every weapon', () => {
+    for (const weapon of ['grenade', 'scatter', 'hammer', 'blade', 'laser'] as const) {
+      const hits = (teams: boolean) => {
+        const round = turned({ teams });
+        round.players[0].weapon = weapon;
+        return only(run(round, 30, [shoot]), 'hit').filter(({ seat }) => seat === 1).length;
+      };
+      expect(hits(false), weapon).toBeGreaterThan(0);
+      expect(hits(true), weapon).toBe(0);
+    }
+  });
+
+  it('keep everyone on their half without a net', () => {
+    const round = turned({ halves: true });
+    round.players[0].position = vec(955, 605);
+    run(round, 30, [{ ...idle, move: 1 }]);
+    expect(round.players[0].position.x).toBeLessThan(960);
+  });
+
+  it('give the spare jump back only where it is on', () => {
+    for (const spareJump of [true, false]) {
+      const round = turned({ spareJump });
+      round.players[1].airJumpsUsed = 1;
+      hit(round, round.players[1], 0, 'grenade', vec(1, 0), 1);
+      expect(round.players[1].airJumpsUsed).toBe(spareJump ? 0 : 1);
+    }
+  });
+});

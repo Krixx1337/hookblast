@@ -1,7 +1,8 @@
 import { add, distance, length, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
-import { alive, emit, mates, type Body, type State } from './state';
+import { mates } from './rules';
+import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
 import { DT, FLING_DAZE, FLING_GAIN, FLING_REST_TICKS, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
@@ -59,7 +60,7 @@ function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]
 
 /** Teeworlds player hooks: the first rival the hook head passes is pulled in, and pulls back a little. */
 export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
-  const rivals = round.setup.event === 'volley' ? [] : alive(round);
+  const rivals = round.rules.hook ? alive(round) : [];
   // Any number of hooks can hold the same rival. The closest one of a tick counts as their holder.
   const grabs = sweeps.flatMap(sweep => grab(round, sweep, rivals) ?? []).sort((a, b) => b.reach - a.reach);
   for (const { player, victim } of grabs) {

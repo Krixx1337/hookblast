@@ -308,7 +308,7 @@ export class App {
     this.begin(createRound({
       event, arena, seed, difficulty: this.profile.difficulty,
       drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
-      twist: fixture.twist,
+      twist: fixture.twist, rules: fixture.rules,
     }), crew);
     game.tally.startRound();
     this.hints.startRound();

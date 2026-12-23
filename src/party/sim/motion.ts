@@ -96,7 +96,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const launched = events.some(({ type }) => type === 'hook-launch');
     if (launched || wasFlying && player.hook.phase !== 'idle') sweeps.push({ player, from, to: { ...player.hook.position } });
   }
-  if (round.setup.event !== 'volley') collide(movers, starts, terrain);
+  if (round.rules.bump) collide(movers, starts, terrain);
   return sweeps;
 }
 

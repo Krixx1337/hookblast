@@ -26,7 +26,7 @@ it('counts a goal once the whole ball is in, then starts over from the middle', 
   expect(round.score).toEqual([1, 0]);
   run(round, FOOTBALL.celebrate);
   expect(round.ball!.position).toEqual(FOOTBALL.serve);
-  expect(round.players.map(({ position }) => position.x)).toEqual(round.pitch!.spawns.map(({ x }) => x));
+  expect(round.players.map(({ position }) => position.x)).toEqual(round.spawns.map(({ x }) => x));
   expect(round.score).toEqual([1, 0]);
 });
 

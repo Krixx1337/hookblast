@@ -2,6 +2,8 @@ import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
 import { createRound, step } from '.';
 import { block, type Place } from './arenas/arena';
 import type { State } from './state';
+import { terrainOf } from './terrain';
+import { TUNING } from './tuning';
 import { WIDTH, type ArenaId, type EventId, type Input, type RoundEvent, type RoundSetup } from './types';
 
 /** Helpers for tests. */
@@ -41,4 +43,17 @@ export function run(round: State, ticks: number, inputs: readonly (Input | undef
 
 export function only<T extends RoundEvent['type']>(events: readonly RoundEvent[], type: T): Extract<RoundEvent, { type: T }>[] {
   return events.filter((event): event is Extract<RoundEvent, { type: T }> => event.type === type);
+}
+
+/** Throws when a round has got itself into a state that makes no sense. */
+export function check(round: State): void {
+  const terrain = terrainOf(round);
+  for (const { position, velocity, out, wobble, holding, heldBy, seat, caught } of round.players) {
+    const numbers = [position.x, position.y, velocity.x, velocity.y, wobble];
+    if (!numbers.every(Number.isFinite)) throw new Error(`Seat ${seat} is at ${numbers}`);
+    if (!out && !caught && terrain.overlapsBox(position, TUNING.bodyHalfSize)) throw new Error(`Seat ${seat} is inside a block at ${numbers}`);
+    if (holding !== undefined && round.players[holding].heldBy === undefined) throw new Error(`Seat ${seat} holds a rival who is free`);
+    if (heldBy !== undefined && round.players[heldBy].holding !== seat) throw new Error(`Seat ${seat} is held by nobody`);
+  }
+  for (const shot of round.shots) if (!Number.isFinite(shot.position.x + shot.position.y)) throw new Error('Lost a shot');
 }

@@ -45,8 +45,8 @@ export const HITS = {
   vortex: { base: 540, gain: 1350, wobble: 0.15 },
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
   blade: { base: 460, gain: 1350, wobble: 0.15 },
-  // Catches instead of pushing.
-  laser: { base: 0, gain: 0, wobble: 0 },
+  // Catches instead of pushing in zCatch.
+  laser: { base: 520, gain: 1350, wobble: 0.15 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;

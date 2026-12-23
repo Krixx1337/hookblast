@@ -1,11 +1,12 @@
 import { clamp } from '@hookblast/physics';
 import { arenaOf } from '../arenas';
 import { creditFor, forgetInfluences } from '../combat';
+import { isOut } from '../comeback';
 import { detach } from '../hooks';
 import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, CRATE, DT, OFFSTAGE, TICK_RATE } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
 import { WIDTH } from '../types';
 import type { GameEvent } from '.';
 
@@ -17,15 +18,7 @@ export const dry: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
     const { twist, standings } = round.setup;
-    if (twist === 'hammers') {
-      round.crateSpots = [];
-      for (const player of round.players) {
-        player.weapon = 'hammer';
-        player.ammo = Infinity;
-      }
-    } else if (twist === 'crates') {
-      round.nextCrate = round.startsAt + 45;
-    } else if (twist === 'bounty') {
+    if (twist === 'bounty') {
       let best = 0;
       let bestScore = standings?.[0] ?? 0;
       for (let seat = 1; seat < round.players.length; seat += 1) {
@@ -37,17 +30,8 @@ export const dry: GameEvent = {
       }
       round.crown = best;
     }
-    if (twist !== 'crates') round.nextCrate = Math.max(round.nextCrate, round.startsAt + CRATE.calm);
   },
   judge(round) {
-    if (round.setup.twist === 'hammers') {
-      for (const player of alive(round)) {
-        player.weapon = 'hammer';
-        player.ammo = Infinity;
-      }
-    } else if (round.setup.twist === 'crates' && round.nextCrate > round.tick + 130) {
-      round.nextCrate = round.tick + 130;
-    }
     rise(round);
     forgetInfluences(round);
     const fallen = alive(round).filter(player => isOut(round, player));
@@ -101,11 +85,6 @@ function float(round: State, winner: Body): void {
     velocity.y = Math.min(velocity.y, velocity.y * -0.35);
   }
   free(terrainOf(round), winner);
-}
-
-/** Only water knocks anyone out. Off the sides you can still hook, jump or blast your way back. */
-export function isOut(round: State, { position: { y } }: Body): boolean {
-  return y + BODY_RADIUS > (round.water ?? Infinity);
 }
 
 /** Rising water took them, rather than a fall: they were barely dropping. */

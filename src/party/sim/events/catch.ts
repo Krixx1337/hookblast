@@ -1,12 +1,10 @@
 import { add, createCharacterState, distance, normalizeOrZero, scale, sub, vec, type Vec2 } from '@hookblast/physics';
-import { arenaOf } from '../arenas';
 import { inSight } from '../beam';
 import { detach } from '../hooks';
 import { catchesOf } from '../queries';
 import { alive, emit, random, type Body, type State } from '../state';
 import { CATCH, COUNTDOWN_TICKS, TICK_RATE } from '../tuning';
 import type { Seat } from '../types';
-import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
 /** The start furthest from everyone still playing, best of all out of their sight. */
@@ -14,7 +12,7 @@ function quietSpot(round: State): Vec2 {
   const others = alive(round);
   const quiet = (spot: Vec2) => Math.min(...others.map(({ position }) =>
     distance(position, spot) + (inSight(round, position, spot) ? 0 : 500)));
-  return arenaOf(round.setup.arena).build(() => random(round)).spawns.sort((a, b) => quiet(b) - quiet(a))[0];
+  return [...round.spawns].sort((a, b) => quiet(b) - quiet(a))[0];
 }
 
 function free(round: State, player: Body): void {
@@ -54,7 +52,6 @@ function trailBubbles(round: State): void {
 export const catching: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
-    for (const player of round.players) equip(player, 'laser');
     round.clock = CATCH.seconds * TICK_RATE;
   },
   epilogue: trailBubbles,

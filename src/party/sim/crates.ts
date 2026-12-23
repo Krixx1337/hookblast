@@ -2,21 +2,19 @@ import { distance, movingCircleContact, normalizeOrZero, scale, sub } from '@hoo
 import { dropHook } from './hooks';
 import type { Sweep } from './motion';
 import { floorBelow } from './queries';
+import type { CrateRules } from './rules';
 import { alive, emit, random, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
 import { CRATE, DT, SIDE_MARGIN } from './tuning';
 import { WIDTH, type Crate } from './types';
 import { equip } from './weapons';
 
-const KINDS: Crate['weapon'][] = ['scatter', 'vortex', 'hammer', 'blade'];
-
 export function stepCrates(round: State, spots: readonly number[]): void {
-  if (spots.length && round.tick >= round.nextCrate) {
-    const gap = round.setup.event === 'volley' ? 540 : 330;
-    round.nextCrate = round.tick + gap + Math.floor(random(round) * 180);
-    const { event, twist } = round.setup;
-    const single = event === 'volley' || event === 'dry' && twist !== 'crates';
-    if (round.crates.length < (single ? 1 : 2)) drop(round, spots);
+  const rules = round.rules.crates;
+  if (rules && spots.length && round.tick >= round.nextCrate) {
+    const [gap, more] = rules.gap;
+    round.nextCrate = round.tick + gap + Math.floor(random(round) * more);
+    if (round.crates.length < rules.most) drop(round, rules, spots);
   }
   round.crates = round.crates.filter(crate => {
     fall(round, crate);
@@ -25,9 +23,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
     if (taker) {
       equip(taker, crate.weapon);
-      if (round.setup.event === 'volley' && crate.weapon === 'grenade') {
-        taker.powerUntil = round.tick + 360;
-      }
+      if (rules?.lasts) taker.powerUntil = round.tick + rules.lasts;
       emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon });
       return false;
     }
@@ -63,14 +59,11 @@ export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
   }
 }
 
-function drop(round: State, spots: readonly number[]): void {
-  // In Sky Volley, crates drop the timed Rocket powerup; otherwise pick a different crate weapon than last time.
-  let weapon: Crate['weapon'];
-  if (round.setup.event === 'volley') {
-    weapon = 'grenade';
-  } else {
-    const others = round.lastCrate ? KINDS.filter(kind => kind !== round.lastCrate) : KINDS;
-    const pool = random(round) < 0.75 ? others : KINDS;
+function drop(round: State, { weapons, from }: CrateRules, spots: readonly number[]): void {
+  let [weapon] = weapons;
+  if (weapons.length > 1) {
+    // Usually a different one than last time.
+    const pool = random(round) < 0.75 ? weapons.filter(kind => kind !== round.lastCrate) : weapons;
     weapon = pool[Math.floor(random(round) * pool.length)];
   }
   round.lastCrate = weapon;
@@ -78,7 +71,7 @@ function drop(round: State, spots: readonly number[]): void {
   const choice = floored.length ? floored : spots;
   const crate: Crate = {
     id: round.nextId++, weapon, falling: true,
-    position: { x: choice[Math.floor(random(round) * choice.length)], y: round.setup.event === 'volley' ? 36 : -CRATE.radius },
+    position: { x: choice[Math.floor(random(round) * choice.length)], y: from },
   };
   round.crates.push(crate);
   emit(round, { type: 'crate', id: crate.id, action: 'drop', position: { ...crate.position } });

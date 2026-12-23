@@ -2,10 +2,12 @@ import { add, distance, dot, length, normalizeOrZero, RectCollisionWorld, scale,
 import { explode, hit } from './combat';
 import { popBalloon } from './ducks';
 import { bounceSpeed } from './hazards/bumpers';
-import { alive, emit, mates, type State } from './state';
+import { canHurt, mates } from './rules';
+import { outOfHalf } from './sides';
+import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
 import { BALLOON, BLADE, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
-import { WIDTH, type Shot } from './types';
+import type { Shot } from './types';
 import { openVortex } from './weapons/vortex';
 
 export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON, blade: { ...BLADE, gravity: 0 } };
@@ -41,8 +43,7 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
     shot.position.y = round.water;
     return true;
   }
-  // Volley: nobody reaches over the net.
-  if (round.setup.event === 'volley' && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return true;
+  if (outOfHalf(round, shot.position.x, shot.owner)) return true;
   return expired;
 }
 
@@ -54,7 +55,7 @@ function bounce(shot: Shot, normal: Vec2): void {
 
 export function shotTargets(round: State): DynamicCircleCollider[] {
   const ball = round.ball && round.ball.servedAt <= round.tick ? [{ id: -1, ...round.ball }] : [];
-  if (round.setup.event === 'volley') return ball;
+  if (!round.rules.hurt) return ball;
   return [...alive(round).map(({ seat, position }) => ({ id: seat, position, radius: BODY_RADIUS })), ...ball];
 }
 
@@ -104,11 +105,11 @@ function stepBlade(round: State, shot: Shot): boolean {
   }
 
   if (round.water !== undefined && shot.position.y >= round.water) return false;
-  if (round.setup.event === 'volley' && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return false;
+  if (outOfHalf(round, shot.position.x, shot.owner)) return false;
 
   const hitReach = BLADE.radius + BODY_RADIUS;
   for (const other of alive(round)) {
-    if (other.seat === shot.owner) continue;
+    if (!canHurt(round, shot.owner, other.seat)) continue;
     if (distance(shot.position, other.position) > hitReach) continue;
     const direction = length(shot.velocity) > 1
       ? normalizeOrZero(shot.velocity)

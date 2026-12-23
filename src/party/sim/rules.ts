@@ -1,0 +1,92 @@
+import { CRATE, PAINT } from './tuning';
+import type { Crate, EventId, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
+
+/**
+ * The switches a mode is made of. Shared code asks these and never which mode it is, so a new mode gets every
+ * weapon, block and map for free. What wins a round is the only part that lives in `events`.
+ */
+export interface Rules {
+  /** Two against two. Partners can't hurt or hook each other, and start on their own side. */
+  teams: boolean;
+  /** Seats get their starting spots by chance. */
+  shuffled: boolean;
+  /** Weapons work on rivals. */
+  hurt: boolean;
+  /** How hard hits throw. 1 is normal. */
+  knock: number;
+  /** Rivals can be hooked. */
+  hook: boolean;
+  /** Bodies push each other. */
+  bump: boolean;
+  /** Thrown players knock others over. */
+  bowl: boolean;
+  /** Whoever gets hit has an air jump left to come back with. */
+  spareJump: boolean;
+  /** Everyone, and every shot, stays on their team's half. */
+  halves: boolean;
+  /** What everyone holds at the start, and again once a crate weapon is empty. */
+  weapon: WeaponId;
+  /** That weapon never runs out, and nobody keeps another one. */
+  endless: boolean;
+  /** Only whoever has the bomb may use their weapon. */
+  carrierOnly: boolean;
+  /** Lasers only point somebody out, and the event decides what that means. Otherwise they hit like any weapon. */
+  catching: boolean;
+  /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
+  deadly: boolean;
+  crates?: CrateRules;
+}
+
+export interface CrateRules {
+  weapons: readonly Crate['weapon'][];
+  /** How many lie around at once. */
+  most: number;
+  /** Ticks to the first one and between two, each with up to how many more by chance. */
+  first: readonly [number, number];
+  gap: readonly [number, number];
+  /** Height they start from. */
+  from: number;
+  /** Ticks until the weapon is gone again, where the usual one is endless. */
+  lasts?: number;
+}
+
+const CRATES: CrateRules = { weapons: ['scatter', 'vortex', 'hammer', 'blade'], most: 2, first: [150, 90], gap: [330, 180], from: -CRATE.radius };
+
+const BASE: Rules = {
+  teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
+  weapon: 'grenade', endless: false, carrierOnly: false, catching: false, deadly: false, crates: CRATES,
+};
+
+const MODES: Readonly<Record<EventId, Partial<Rules>>> = {
+  dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0] } },
+  volley: {
+    teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, weapon: 'hammer', endless: true,
+    crates: { ...CRATES, weapons: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },
+  },
+  fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: undefined },
+  football: { teams: true, shuffled: false },
+  catch: { bowl: false, weapon: 'laser', catching: true },
+  paint: { knock: PAINT.knock },
+  playground: { shuffled: false },
+};
+
+/** Twists that only turn switches. The rest of them live with their event. */
+const TWISTS: Readonly<Partial<Record<TwistId, Partial<Rules>>>> = {
+  hammers: { weapon: 'hammer', endless: true, crates: undefined },
+  crates: { crates: { ...CRATES, first: [11, 0], gap: [130, 0] } },
+};
+
+export const rulesOf = ({ event, twist, rules }: Pick<RoundSetup, 'event' | 'twist' | 'rules'>): Rules =>
+  ({ ...BASE, ...MODES[event], ...(twist && TWISTS[twist]), ...rules });
+
+/** Events played two against two. */
+export const isTeamEvent = (event: EventId): boolean => rulesOf({ event }).teams;
+
+/** Whether this player may use what they hold. */
+export const hasWeapon = (round: Pick<Round, 'rules' | 'bomb'>, seat: Seat): boolean => !round.rules.carrierOnly || round.bomb?.holder === seat;
+
+/** Partners don't hurt or hook each other. The ball counts as nobody. */
+export const mates = ({ rules }: Pick<Round, 'rules'>, a: Seat, b: Seat): boolean => rules.teams && a !== b && a >> 1 === b >> 1;
+
+/** Whether what `by` does to this player counts. */
+export const canHurt = (round: Pick<Round, 'rules'>, by: Seat, victim: Seat): boolean => round.rules.hurt && by !== victim && !mates(round, by, victim);

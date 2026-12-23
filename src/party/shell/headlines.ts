@@ -1,4 +1,4 @@
-import { isTeamEvent } from '../sim/types';
+import { isTeamEvent } from '../sim/rules';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { NOBODY_WINS, PAINT_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';

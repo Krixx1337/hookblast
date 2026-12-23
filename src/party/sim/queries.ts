@@ -2,7 +2,8 @@ import {
   add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
 import { shotTargets, flyShot, SHOTS } from './shots';
-import { mates, type State } from './state';
+import { mates } from './rules';
+import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
 import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
@@ -91,7 +92,7 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
   const wall = terrainOf(round).hooks.castSegment(from, to);
   let first = wall ? TUNING.hookLaunchOffset + wall.distance : Infinity;
   let caught: Seat | undefined;
-  if (round.setup.event !== 'volley') {
+  if (round.rules.hook) {
     for (const rival of round.players as State['players']) {
       if (rival.seat === seat || mates(round, seat, rival.seat) || rival.out || rival.caught || rival.immuneUntil > round.tick) continue;
       const still = { start: rival.position, end: rival.position };

@@ -4,16 +4,14 @@ import {
 } from '@hookblast/physics';
 import { COURT_FLOOR_ROW } from '../arenas/court';
 import { rallyPace } from '../queries';
-import { emit, random, type Body, type State } from '../state';
+import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
 import { blockDistance, damageBlocks, refreshTerrain } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, TILE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
-import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
-export const teamOf = (seat: number): Team => seat < 2 ? 0 : 1;
 /** Which way a team attacks. */
 const forward = (team: Team): number => team ? -1 : 1;
 
@@ -21,30 +19,14 @@ export const volley: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
     if (round.setup.twist === 'unstable') makeUnstable(round);
-    for (const player of round.players) {
-      equip(player, 'hammer');
-      player.ammo = Infinity;
-    }
     round.clock = VOLLEY.seconds * TICK_RATE;
     serve(round, random(round) < 0.5 ? 0 : 1, round.startsAt + 10);
   },
   prepare(round) {
     round.rally.starts = round.players.map(({ position }) => ({ ...position }));
   },
-  epilogue(round) {
-    keepSides(round);
-    playBall(round);
-  },
+  epilogue: playBall,
   judge(round) {
-    keepSides(round);
-    for (const player of round.players) {
-      const powered = player.powerUntil !== undefined && round.tick < player.powerUntil;
-      if (!powered) {
-        player.powerUntil = undefined;
-        if (player.weapon !== 'hammer') equip(player, 'hammer');
-        player.ammo = Infinity;
-      }
-    }
     if (round.tick <= round.startsAt) return;
     if (round.clock) round.clock -= 1;
     else round.rally.overtime += 1;
@@ -69,22 +51,6 @@ export function finish(round: State): void {
   const lead = round.score[0] - round.score[1];
   round.winners = lead ? round.players.map(({ seat }) => seat).filter(seat => teamOf(seat) === (lead > 0 ? 0 : 1)) : [];
   emit(round, { type: 'over' });
-}
-
-/** Only the ball gets past the net. Whoever flies into the curtain above it bounces off. */
-function keepSides(round: State): void {
-  const net = round.blocks.find(({ kind }) => kind === 'net')!;
-  for (const { seat, position, velocity } of round.players) {
-    const x = teamOf(seat) ? Math.max(position.x, net.x + net.width + BODY_RADIUS) : Math.min(position.x, net.x - BODY_RADIUS);
-    if (x === position.x) continue;
-    const into = (position.x - x) * velocity.x > 0 ? Math.abs(velocity.x) : 0;
-    const way = Math.sign(x - position.x);
-    position.x = x;
-    velocity.x = 0;
-    if (position.y > net.y || into < VOLLEY.curtain.least) continue;
-    velocity.x = way * into * VOLLEY.curtain.back;
-    emit(round, { type: 'bounce', block: net.id, position: { x: x - way * BODY_RADIUS, y: position.y }, strength: into });
-  }
 }
 
 function playBall(round: State): void {
@@ -115,6 +81,7 @@ function playBall(round: State): void {
   ball.velocity.y += gravity * fraction;
   ball.spin += ball.velocity.x / r * time;
 
+  if (!round.over && ball.position.y > (round.water ?? Infinity)) return land(round);
   if (receiver) bump(round, receiver, fraction);
   else if (wall) {
     const floorY = round.setup.twist === 'unstable' ? COURT_FLOOR_ROW * TILE : round.blocks[0].y;

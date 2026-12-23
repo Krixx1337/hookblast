@@ -1,10 +1,9 @@
 import { vec } from '@hookblast/physics';
 import { expect, it } from 'vitest';
 import { ARENAS, createRound, step } from '.';
-import { setup } from './fixtures';
+import { check, setup } from './fixtures';
 import { random, type State } from './state';
-import { terrainOf } from './terrain';
-import { SKY, TUNING } from './tuning';
+import { SKY } from './tuning';
 import { WIDTH, type Input } from './types';
 
 /** Mashes buttons, holding each choice for a random while. */
@@ -23,18 +22,6 @@ function masher(seed: number): () => Input {
     }
     return input;
   };
-}
-
-function check(round: State): void {
-  const terrain = terrainOf(round);
-  for (const { position, velocity, out, wobble, holding, heldBy, seat, caught } of round.players) {
-    const numbers = [position.x, position.y, velocity.x, velocity.y, wobble];
-    if (!numbers.every(Number.isFinite)) throw new Error(`Seat ${seat} is at ${numbers}`);
-    if (!out && !caught && terrain.overlapsBox(position, TUNING.bodyHalfSize)) throw new Error(`Seat ${seat} is inside a block at ${numbers}`);
-    if (holding !== undefined && round.players[holding].heldBy === undefined) throw new Error(`Seat ${seat} holds a rival who is free`);
-    if (heldBy !== undefined && round.players[heldBy].holding !== seat) throw new Error(`Seat ${seat} is held by nobody`);
-  }
-  for (const shot of round.shots) if (!Number.isFinite(shot.position.x + shot.position.y)) throw new Error('Lost a shot');
 }
 
 const LONGEST = { dry: 60 * 60, volley: 85 * 60, fuse: 85 * 60, football: 128 * 60, catch: 100 * 60, paint: 60 * 60, playground: 40 * 60 };

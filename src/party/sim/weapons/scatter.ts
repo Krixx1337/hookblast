@@ -1,5 +1,6 @@
 import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { deflect, hit } from '../combat';
+import { canHurt } from '../rules';
 import { alive } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_RADIUS, SCATTER } from '../tuning';
@@ -14,7 +15,7 @@ export const scatter: Weapon = {
   fire(round, player) {
     const { bodies } = terrainOf(round);
     for (const rival of alive(round)) {
-      if (rival === player) continue;
+      if (!canHurt(round, player.seat, rival.seat)) continue;
       const offset = sub(rival.position, player.position);
       const distance = length(offset);
       const strength = scatterFalloff(distance);

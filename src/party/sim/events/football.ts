@@ -4,11 +4,11 @@ import {
 import { blasted, goalFor, rollBall, wallsOf } from '../beachball';
 import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
-import { emit, type Body, type State } from '../state';
+import { emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE, TUNING } from '../tuning';
 import { WIDTH, type Team } from '../types';
-import { finish, teamOf } from './volley';
+import { finish } from './volley';
 import type { GameEvent } from '.';
 
 const TOUCHING = FOOTBALL.radius + BODY_RADIUS;
@@ -25,7 +25,7 @@ export const football: GameEvent = {
   start(round) {
     round.clock = FOOTBALL.seconds * TICK_RATE;
     round.pitch = {
-      spawns: round.players.map(({ position }) => ({ ...position })), starts: [], touches: [], stillAt: vec(), stillTicks: 0, golden: 0,
+      starts: [], touches: [], stillAt: vec(), stillTicks: 0, golden: 0,
     };
     drop(round, 0, round.startsAt);
   },
@@ -49,6 +49,7 @@ export const football: GameEvent = {
     const ball = round.ball!;
     if (round.tick < ball.servedAt) return;
     play(round);
+    if (ball.position.y > (round.water ?? Infinity)) return drop(round, ball.position.x < WIDTH / 2 ? 0 : 1, round.tick + FOOTBALL.drop);
     const team = goalFor(ball.position, WIDTH);
     if (team !== undefined) return score(round, team);
     if (round.clock) round.clock -= 1;
@@ -75,7 +76,7 @@ function kickOff(round: State): void {
   round.shots = [];
   for (const player of round.players) detach(round, player);
   for (const player of round.players) {
-    Object.assign(player, { position: { ...pitch.spawns[player.seat] }, velocity: vec(), tumble: 0, cooldown: 0, influences: [], haulAgainAt: undefined });
+    Object.assign(player, { position: { ...round.spawns[player.seat] }, velocity: vec(), tumble: 0, cooldown: 0, influences: [], haulAgainAt: undefined });
     player.hook.position = { ...player.position };
   }
   drop(round, teamOf(round.players.length - 1), round.tick + FOOTBALL.drop);

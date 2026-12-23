@@ -1,4 +1,5 @@
 import type { CharacterState, Rect, Vec2 } from '@hookblast/physics';
+import type { Rules } from './rules';
 
 /**
  * What the simulation, bots, renderer, shell and sound share. Positions are world pixels in a fixed
@@ -37,6 +38,8 @@ export interface RoundSetup {
   /** One per seat. The playground may have fewer. */
   drivers: readonly Driver[];
   difficulty: Difficulty;
+  /** Switches to turn, on top of what the event and twist say. */
+  rules?: Partial<Rules>;
   /** Match points per seat, so bots know who is winning. */
   standings?: readonly number[];
   /** Optional round twist modifier. */
@@ -217,17 +220,12 @@ export type RoundEvent =
   | { type: 'freed'; seat: Seat; position: Vec2 }
   | { type: 'over' };
 
-/** Events played two against two. */
-export const isTeamEvent = (event: EventId): boolean => event === 'volley' || event === 'football';
-
-/** Whether this player may use what they hold. In Bomb Tag only the bomb carrier has a hammer; the rest run. */
-export const hasWeapon = (round: Pick<Round, 'setup' | 'bomb'>, seat: Seat): boolean => round.setup.event !== 'fuse' || round.bomb?.holder === seat;
-
 /** Seats 0 and 1 play left, 2 and 3 right. */
 export type Team = 0 | 1;
 
 export interface Round {
   readonly setup: RoundSetup;
+  readonly rules: Rules;
   tick: number;
   /** Nobody can act until this tick: time for the 3-2-1. */
   startsAt: number;

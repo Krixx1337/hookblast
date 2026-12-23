@@ -198,7 +198,7 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
 }
 
 function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
-  if (round.setup.event === 'volley') return false;
+  if (!round.rules.hook) return false;
   const self = round.players[mind.seat];
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);

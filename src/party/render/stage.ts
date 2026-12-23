@@ -1,6 +1,7 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { HEIGHT, isTeamEvent, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { isTeamEvent } from '../sim/rules';
+import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import type { Crosshair } from '.';
 import { Veil } from './veil';
 import { AimGuide } from './aim';

@@ -1,6 +1,7 @@
 import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import { hasWeapon, type Player, type Round } from '../sim/types';
+import { hasWeapon } from '../sim/rules';
+import type { Player, Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import type { Feelings } from './feelings';
