@@ -1,4 +1,5 @@
 import { length, normalizeOrZero } from '@hookblast/physics';
+import { keepHand, noteTurn } from '../boomerangs';
 import { alive, emit, type Body, type State } from '../state';
 import { hasWeapon } from '../rules';
 import type { Input, WeaponId } from '../types';
@@ -24,8 +25,11 @@ export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, v
 export function useWeapons(round: State, inputs: readonly Input[]): void {
   for (const player of round.players) {
     const input = inputs[player.seat];
+    const before = player.aim;
     if (length(input.aim) > 0) player.aim = normalizeOrZero(input.aim);
+    noteTurn(player, before);
     if (player.cooldown > 0) player.cooldown -= 1;
+    keepHand(round, player);
     const pressed = input.fire && player.trigger === 'up';
     player.trigger = !input.fire ? 'up' : pressed ? 'down' : player.trigger;
     if (player.out || player.caught || round.over || !hasWeapon(round, player.seat)) {
@@ -45,7 +49,8 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
 
 export function equip(player: Body, weapon: WeaponId): void {
   if (weapon !== player.weapon) {
-    player.charge = undefined;
+    player.charge = player.power = player.swing = player.turns = undefined;
+    player.hand = weapon === 'boomerang' ? 1 : undefined;
     // Holding fire while the weapon changes is no reason to throw the new one.
     if (player.trigger === 'down') player.trigger = 'spent';
   }

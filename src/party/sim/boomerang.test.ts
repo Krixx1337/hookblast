@@ -7,7 +7,7 @@ import { deflect, explode, hit } from './combat';
 import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { rulesOf, type Rules } from './rules';
 import type { State } from './state';
-import { BOOMERANG, CRATE, TILE } from './tuning';
+import { BOOMERANG, CRATE, SLASH, TILE } from './tuning';
 import type { EventId, Input } from './types';
 import { arm, equip } from './weapons';
 
@@ -28,6 +28,8 @@ function toss(round: State, ticks: number, aim = vec(1, 0), seat = 0) {
   return [...run(round, ticks, inputs(true)), ...run(round, 1, inputs(false))];
 }
 const FULL = BOOMERANG.windUp + 1;
+/** The shortest press that still throws. */
+const LIGHT = SLASH.tap + 1;
 const actions = (events: ReturnType<typeof run>, seat = 0) => only(events, 'boomerang').filter(event => event.seat === seat).map(({ action }) => action);
 const reachOf = (ticks: number) => {
   const round = duel([vec(100, 606), far], [{ ...FLOOR, y: 620 }], 'dry', { ...MODE, hurt: false });
@@ -48,8 +50,8 @@ describe('winding up', () => {
     const [fire] = only(run(round, 1), 'fire');
     expect(fire.charge).toBeCloseTo(19 / BOOMERANG.windUp);
     expect(round.players[0].charge).toBeUndefined();
-    expect(reachOf(1)).toBeGreaterThan(300);
-    expect(reachOf(1)).toBeLessThan(500);
+    expect(reachOf(LIGHT)).toBeGreaterThan(300);
+    expect(reachOf(LIGHT)).toBeLessThan(650);
     expect(reachOf(FULL)).toBeGreaterThan(1200);
   });
 
@@ -87,10 +89,10 @@ describe('winding up', () => {
 describe('in flight', () => {
   it('comes back by itself and is ready again quickly', () => {
     const round = duel([vec(300, 606), far]);
-    toss(round, 1);
+    toss(round, LIGHT);
     const events = run(round, 80);
     expect(actions(events)).toEqual(['catch']);
-    expect(only([...run(round, 2, [shoot]), ...run(round, 1)], 'fire')).toHaveLength(1);
+    expect(only([...run(round, LIGHT, [shoot]), ...run(round, 1)], 'fire')).toHaveLength(1);
   });
 
   it('bends towards the aim, enough for a corner but not for a turn', () => {
@@ -136,18 +138,14 @@ describe('in flight', () => {
     expect(actions([...run(round, 1), ...run(round, 1, [shoot]), ...run(round, 1)])).toEqual([]);
     expect(actions(run(round, 60))).toEqual(['catch']);
 
-    const disc = { ...discAt(round, vec(900, 606)), resting: true };
-    round.shots.push(disc);
-    expect(actions(run(round, 70, [shoot]))).toEqual(['recall', 'catch']);
-    // That press is used up: no winding up before the next one.
-    run(round, 20, [shoot]);
-    expect(round.players[0].charge).toBeUndefined();
+    put(round, { ...discAt(round, vec(900, 606)), resting: true });
+    expect(actions([...run(round, 1, [shoot]), ...run(round, 60)])).toEqual(['recall', 'catch']);
   });
 
   it('stays away when the way back is shut', () => {
     const wall = block('solid', 600, 300, 40, 320);
     const round = duel([vec(300, 606), far], [FLOOR, wall]);
-    round.shots.push({ ...discAt(round, vec(900, 606)), resting: true });
+    put(round, { ...discAt(round, vec(900, 606)), resting: true });
     expect(actions([...run(round, 1, [shoot]), ...run(round, 60)])).toEqual(['recall', 'drop']);
     expect(discOf(round, 0)!.position.x).toBeGreaterThan(640);
   });
@@ -162,7 +160,7 @@ describe('in flight', () => {
     expect(actions([...events, ...run(round, 60)])).toEqual(['catch']);
   });
 
-  it('cuts through a thin weak wall at full strength only', () => {
+  it('cuts through a thin weak wall, however hard it was thrown', () => {
     const cut = (ticks: number) => {
       const round = duel([vec(300, 606), far], [FLOOR, ...deck(600, 588, TILE), ...deck(600, 556, TILE), ...deck(600, 524, TILE)]);
       const events = [...toss(round, ticks), ...run(round, 40)];
@@ -170,12 +168,19 @@ describe('in flight', () => {
     };
     expect(cut(FULL)).toMatchObject({ broken: 1 });
     expect(cut(FULL).furthest).toBeGreaterThan(900);
-    expect(cut(20)).toMatchObject({ broken: 0 });
+    expect(cut(LIGHT)).toMatchObject({ broken: 1 });
+    expect(cut(LIGHT).furthest).toBeGreaterThan(640);
   });
 });
 
 const discAt = (round: State, position: Vec2, velocity = vec(), owner = 0) =>
   ({ id: round.nextId++, kind: 'boomerang' as const, owner, position, velocity, age: 20, charge: 0, turnAt: 40, bounces: 0, struck: [] });
+
+/** Out there, so not in the hand. */
+function put(round: State, disc: ReturnType<typeof discAt> & { resting?: boolean }): void {
+  round.shots.push(disc);
+  round.players[disc.owner].hand = 0;
+}
 
 it('comes along on a hook, off the floor', () => {
   const round = duel([vec(300, 606), far]);
@@ -216,7 +221,7 @@ describe('two that meet', () => {
 describe('losing it', () => {
   it('in the water costs a moment, where it is the usual weapon', () => {
     const round = duel([vec(300, 606), far], [block('solid', 0, 620, 500, 50), block('solid', 1700, 620, 200, 50)]);
-    round.shots.push({ ...discAt(round, vec(900, 600)), resting: true });
+    put(round, { ...discAt(round, vec(900, 600)), resting: true });
     expect(actions(run(round, 30))).toEqual(['lost']);
     expect(round.players[0]).toMatchObject({ weapon: 'boomerang', reload: BOOMERANG.fresh });
     run(round, 50, [shoot]);
@@ -248,12 +253,12 @@ describe('from a crate', () => {
   };
 
   it('throws rivals about, harder with a wind-up and on the way back, and never kills', () => {
-    expect(power(FULL)).toBeGreaterThan(power(1) * 1.5);
+    expect(power(FULL)).toBeGreaterThan(power(LIGHT) * 1.5);
     const round = crated([vec(300, 606), vec(480, 606)]);
     round.shots.push({ ...discAt(round, vec(700, 606), vec(-1250, 0)), returning: true });
     const events = run(round, 20);
     expect(only(events, 'hit')).toHaveLength(1);
-    expect(only(events, 'hit')[0].power).toBeCloseTo(power(1) * 1.5);
+    expect(only(events, 'hit')[0].power).toBeCloseTo(460 * 1.5);
     expect(only(events, 'splash')).toEqual([]);
     expect(actions(events)).toEqual(['catch']);
   });
@@ -262,18 +267,18 @@ describe('from a crate', () => {
     const round = crated([vec(300, 606), far]);
     expect(round.players[0].ammo).toBe(3);
     for (let i = 0; i < 4; i++) {
-      toss(round, 1);
+      toss(round, LIGHT);
       expect(round.players[0].ammo).toBe(2);
       expect(actions(run(round, 80))).toEqual(['catch']);
       expect(round.players[0].ammo).toBe(3);
     }
     for (const left of [2, 1]) {
-      toss(round, 1);
+      toss(round, LIGHT);
       Object.assign(discOf(round, 0)!, { resting: true, position: vec(330, 606), velocity: vec() });
       expect(actions(run(round, 2))).toEqual(['pickup']);
       expect(round.players[0]).toMatchObject({ weapon: 'boomerang', ammo: left });
     }
-    toss(round, 1);
+    toss(round, LIGHT);
     expect(round.players[0]).toMatchObject({ weapon: 'boomerang', ammo: 0 });
     Object.assign(discOf(round, 0)!, { resting: true, position: vec(330, 606), velocity: vec() });
     run(round, 2);
@@ -306,7 +311,7 @@ describe('one hit', () => {
 
   it('counts on the way back, but never against the owner', () => {
     const round = duel([vec(300, 606), vec(500, 606), far]);
-    round.shots.push({ ...discAt(round, vec(800, 606)), resting: true });
+    put(round, { ...discAt(round, vec(800, 606)), resting: true });
     const events = [...run(round, 1, [shoot]), ...run(round, 60)];
     expect(only(events, 'splash').map(({ seat, how }) => [seat, how])).toEqual([[1, 'cut']]);
     expect(actions(events)).toEqual(['recall', 'catch']);

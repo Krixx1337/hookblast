@@ -31,7 +31,7 @@ export const CRUMBLE_TICKS = 45;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
-/** Thrown at `slow` for `near` ticks after a tap, up to `fast` for `far` ticks after winding up for `windUp`. */
+/** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
   reload: 38, shots: 3, radius: 22, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
   /** Radians per second it turns towards the owner's aim. */
@@ -46,11 +46,34 @@ export const BOOMERANG = {
   bounces: 2,
   /** Ticks until it turns back after getting knocked away, and until it can hit the same player again. */
   knocked: 14, again: 30,
-  /** From this charge on it cuts through weak tiles this near. */
-  sharp: 0.95, cut: 20,
+  /** It cuts through weak tiles this near, keeps `keen` of its speed each time, and is too slow to below `blunt`. */
+  cut: 20, keen: 0.92, blunt: 600,
   /** Ticks until there is a new one for a lost one, where it never runs out. */
   fresh: 90,
+  /** Ticks on the floor until anybody may take it, how many one player can own, and ticks between two throws with more in hand. */
+  stray: 240, most: 3, next: 12,
 };
+/**
+ * A press of up to `tap` ticks swings the boomerang instead of throwing it. The swing takes `lead` ticks to get
+ * dangerous, stays it for `ticks`, and then the hand needs `rest`. `reach` is from the middle of the body, `arc` in radians to each side.
+ */
+export const SLASH = {
+  tap: 9, lead: 3, ticks: 5, rest: 20, reach: 74, arc: 1.05, strength: 1.6,
+  /** Speed at which two who swing at each other fly apart. */
+  apart: 520,
+};
+/** A swing sends a rival's boomerang back `faster`, between `least` and `most`, for up to `flight` ticks. The next swing is ready after `rest`. */
+export const PARRY = { halfAngle: 1.3, faster: 1.25, least: 1200, most: 2000, flight: 54, rest: 8 };
+/**
+ * Curveballs. Radians the aim turned over the last `window` ticks before letting go: nothing up to `still`, all of
+ * it from `full` on. One tick counts for `snap` at most. `spin` is how fast it bends at first, in radians per
+ * second, fading out over the flight. From `shows` radians on a hit counts as one by a curve.
+ */
+export const CURVE = { window: 5, still: 0.3, full: 1, snap: 0.5, spin: 8, shows: 0.4 };
+/** Circling the owner: `radius`, caught from `enter` away, radians per second, and ticks until it is caught. After a squeeze it widens by `widen` a tick. */
+export const ORBIT = { radius: 80, enter: 90, speed: 17.5, ticks: 120, widen: 6 };
+/** `fan` is the angle between the three of a triple. A giant is `size` times as big. `blast` and `bite` are how far a bomb throws people and breaks floor. */
+export const POWERS = { fan: 0.24, size: 2, slower: 0.8, blast: 230, bite: 80, strength: 1.4 };
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
   reach: 290, openTicks: 80, pull: 4800,

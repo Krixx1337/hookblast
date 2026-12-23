@@ -35,6 +35,12 @@ export interface Body extends Player {
   trick?: Trick;
   /** The fire button. `spent` is held down, but has to come up before it does anything. */
   trigger: 'up' | 'down' | 'spent';
+  /** Tick the button went down, or the wind-up began if that was later. A short press is a slash, or takes a circling boomerang back in hand. */
+  woundAt?: number;
+  /** How far the aim turned in each of the last few ticks, with a boomerang in play. */
+  turns?: number[];
+  /** A slash that is still going: which way, and who it hit already. */
+  swing?: { aim: Vec2; struck: Seat[] };
   influences: Influence[];
   /** Ticks spent standing on something. */
   footing: number;
