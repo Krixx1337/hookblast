@@ -290,10 +290,10 @@ kbd svg { height: 1.2em }
 .clock.hurry { background: var(--pink) }
 .middle.paint { flex-direction: column; gap: 4px }
 .middle.paint .clock { font-size: 26px; padding: 0 14px }
-.shares { display: flex; width: 400px; height: 34px; overflow: hidden; border-radius: 17px; border: 4px solid var(--ink); background: #ffffffb0 }
+.shares { display: flex; width: 312px; height: 34px; overflow: hidden; border-radius: 17px; border: 4px solid var(--ink); background: #ffffffb0 }
 .shares i { width: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#ffffff80, transparent 45%) var(--gummy); transition: width .15s; font-style: normal }
-.middle .shares i b { min-width: 0; font-size: 20px; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none }
-.middle .shares i.leads b { font-size: 24px }
+.middle .shares i b { min-width: 0; font-size: 16px; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none }
+.middle .shares i.leads b { font-size: 20px }
 .badge.leads { border-color: white; box-shadow: 0 0 0 4px var(--gummy), 0 6px 0 var(--ink) }
 .tide { display: none; padding: 7px 22px; border-radius: 22px; background: #1187e8d0; border: 3px solid white; font-weight: 700 }
 .rising .tide { display: block; animation: breathe .6s infinite }
