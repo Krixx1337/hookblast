@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
 
-function game(event: 'dry' | 'volley' | 'fuse' = 'dry') {
+function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
   const learned: string[] = [];
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
@@ -14,7 +14,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry') {
     for (let tick = 0; tick < ticks; tick += 1) {
       round.tick += 1;
       round.events = tick === 0 ? events : [];
-      hints.watch(round, [1]);
+      hints.watch(round, people);
     }
     return hints.current?.id;
   };
@@ -45,17 +45,24 @@ it('never teaches what was already done', () => {
 
 it('talks about the ball in volley, and about ducks when out', () => {
   expect(game('volley').run(40)).toBe('smash');
-  const { round, run } = game();
+  const { round, run } = game('dry', [1, 2]);
   round.players[1].out = { tick: 1, place: 4 };
   expect(run(40)).toBe('duck');
 });
 
 it('swaps a tip about playing for the one about ducks as soon as everyone is out', () => {
-  const { round, run, learned } = game();
+  const { round, run, learned } = game('dry', [1, 2]);
   expect(run(40)).toBe('jump');
-  round.players[1].out = { tick: 40, place: 4 };
+  round.players[1].out = round.players[2].out = { tick: 40, place: 4 };
   expect(run(2)).toBe('duck');
   expect(learned).toEqual([]);
+});
+
+it('leaves ducks to the offer to stay for whoever plays alone', () => {
+  const { round, run } = game();
+  expect(run(40)).toBe('jump');
+  round.players[1].out = { tick: 40, place: 4 };
+  expect(run(2)).toBeUndefined();
 });
 
 it('tells the bomb carrier to bonk and everyone else to run', () => {

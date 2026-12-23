@@ -55,7 +55,8 @@ const HINTS: readonly Hint[] = [
   { id: 'laser', text: 'One hit catches. Beams bounce off walls once', when: (moment) => catching(moment) && settled(0.5)(moment) },
   {
     id: 'duck', text: 'You’re a duck now! Lob balloons with <k fire>',
-    when: ({ round, people }) => people.some((seat) => round.players[seat].out),
+    // Alone, the offer to stay says it.
+    when: ({ round, people }) => people.length > 1 && people.some((seat) => round.players[seat].out),
     done: (event, people) => event.type === 'blast' && event.weapon === 'balloon' && people.includes(event.owner),
   },
   {
