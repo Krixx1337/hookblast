@@ -17,7 +17,7 @@ The code is the list. Read it there, not here:
 | Ways to win | `EventId` in `types.ts`, one file each in `events/` |
 | Switches, with what each does | `Rules` in `rules.ts`; what each event turns by default is `MODES` there |
 | Maps | `arenas/`, one file each |
-| Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle` |
+| Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle`. `stem` holds up whatever has the same number as `load`; build both with `hung()` and `bamboo()` in `arenas/grid.ts`, never over a start |
 | Weapons | `weapons/`, their numbers in `tuning.ts` |
 | Recipes in the game now | `RECIPES` in `../shell/match.ts` |
 
