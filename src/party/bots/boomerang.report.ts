@@ -62,6 +62,7 @@ function measure(from: number, every: number): Numbers {
         if (event.type === 'slash') count(event.seat, 'slash');
         if (event.type === 'boomerang') count(event.seat, event.action);
         if (event.type === 'pickup') count(event.seat, event.power ?? event.weapon);
+        if (event.type === 'timber' && event.phase === 'fall') add(total, 'felled');
         if (event.type === 'break' || event.type === 'grab') add(total, event.type);
         if (event.type !== 'splash') continue;
         add(how, event.how);
@@ -108,7 +109,7 @@ function print(parts: Numbers[]): void {
   console.log(`  out by ${list(merge(parts.map(one => one.how)), total.outs)}`);
   console.log(`  cut by ${list(tricks, Object.values(tricks).reduce((sum, one) => sum + one, 0))}`);
   const a = (key: string) => ((total[key] ?? 0) / count).toFixed(1);
-  console.log(`  a round: ${['throw', 'curved', 'slash', 'parry', 'orbit', 'fling', 'recall', 'catch', 'pickup', 'drop', 'bounce', 'clash', 'lost', 'stray', 'steal', 'triple', 'giant', 'bomb', 'break', 'grab'].map(key => `${key} ${a(key)}`).join('  ')}`);
+  console.log(`  a round: ${['throw', 'curved', 'slash', 'parry', 'orbit', 'fling', 'recall', 'catch', 'pickup', 'drop', 'bounce', 'clash', 'lost', 'stray', 'steal', 'triple', 'giant', 'bomb', 'break', 'felled', 'grab'].map(key => `${key} ${a(key)}`).join('  ')}`);
   console.log(`  charge ${(total.charge / total.throw).toFixed(2)}  ${(total.thinking / total.ticks).toFixed(3)}ms a step`);
   for (const key of [...new Set(parts.flatMap(one => Object.keys(one.layouts)))].sort()) {
     const all = parts.flatMap(one => one.layouts[key] ?? []);

@@ -1,3 +1,5 @@
+import { distance } from '@hookblast/physics';
+import { discOf } from '../sim/boomerangs';
 import { TUNING } from '../sim/tuning';
 import { floorUnder } from '../sim/queries';
 import type { Body } from '../sim/state';
@@ -8,7 +10,7 @@ import { chooseTarget, drag, fight, struggle } from './fight';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { wayDown } from './paint';
-import { crossing, rescue } from './plans';
+import { crossing, rescue, swingBy } from './plans';
 import { chooseSpot } from './spots';
 import { adrift, floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
 import { evade, threatTo } from './threats';
@@ -31,6 +33,7 @@ export function stayDry(round: Round, mind: Mind): Input {
     const here = floorAt(round, self.position);
     if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
   }
+  if (!mind.run) swoop(round, mind);
   if (mind.run) {
     const input = follow(round, mind, self);
     if (input) return input;
@@ -43,6 +46,24 @@ export function stayDry(round: Round, mind: Mind): Input {
 /** Keep the button down until a thrown hook has had time to bite, or the crate is here. */
 const throwing = (round: Round, mind: Mind, self: Player): boolean =>
   round.tick < mind.grabUntil && self.hook.phase === 'flying' || (self as Body).reeling !== undefined;
+
+/** With a boomerang circling: up a rope and right through somebody, once for each time it circles. */
+function swoop(round: Round, mind: Mind): void {
+  const { seat, target, skill, style, sights } = mind;
+  const disc = mind.toss?.spinning ? discOf(round, seat) : undefined;
+  if (!disc?.orbiting || mind.toss!.swooped === disc.turnAt || target === undefined || !round.players[seat].grounded) return;
+  mind.toss!.swooped = disc.turnAt;
+  const goal = sights[0][target].position;
+  const reach = distance(goal, round.players[seat].position);
+  if (reach < 180 || reach > 560 || roll(mind) > skill.tricks * style.likes.orbit) return;
+  const move = swingBy(round, mind, goal);
+  if (!move) return;
+  mind.run = begin(move, mind);
+  mind.hopeful = true;
+  mind.saving = false;
+  // It is in the middle of something: no second thoughts before it is through.
+  mind.planAt = round.tick + 40;
+}
 
 /** Carry on with the jump, swing or save in progress. Undefined once it is over. */
 function follow(round: Round, mind: Mind, self: Player): Input | undefined {

@@ -144,3 +144,19 @@ export function crossing(round: Round, mind: Mind, here: Floor, floor: Floor, go
   }
   return second;
 }
+
+/** A swing on a rope that comes right by somebody and doesn't end in the water. */
+export function swingBy(round: Round, mind: Mind, goal: Vec2): Move | undefined {
+  const self = round.players[mind.seat];
+  const middle = { x: (self.position.x + goal.x) / 2, y: Math.min(self.position.y, goal.y) - 200 };
+  const beyond = goal.x + Math.sign(goal.x - self.position.x) * 120;
+  for (const grip of grips(round, self, middle, 4)) {
+    for (const jumps of self.grounded ? [[0], []] : [[]]) {
+      const move = swing(beyond, grip, jumps, {});
+      let nearest = Infinity;
+      const { end, position } = rehearse(round, mind.seat, begin(move, mind), mind.skill.turn, 50, spot => { nearest = Math.min(nearest, distance(spot, goal)); });
+      if (nearest < 90 && end !== 'lost' && floorUnder(round, position)) return move;
+    }
+  }
+  return undefined;
+}

@@ -1,4 +1,4 @@
-import { distance, dot, normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
+import { add, distance, dot, normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
 import { inSight } from '../sim/beam';
 import { discOf, flyingBombs, type Disc } from '../sim/boomerangs';
 import { canHurt } from '../sim/rules';
@@ -45,6 +45,8 @@ export interface Toss {
   /** Which trip home it has thought about, and whether it holds on to make it circle. */
   trip?: number;
   spinning: boolean;
+  /** Which time round it swung in on a rope with. */
+  swooped?: number;
   /** When it lets go of the circling one. */
   flingAt: number;
   /** When it calls a dropped one, once it has seen it drop. */
@@ -222,11 +224,10 @@ function light(round: Round, mind: Mind): Hands {
     const away = Math.hypot(offset.x, offset.y);
     // Either close enough already, or it won't get any closer.
     return away < POWERS.blast * 0.8 && (away < sure * 0.6 || away < sure && dot(offset, bomb.velocity) <= 0)
-      && inSight(round, bomb.position, sights(offset, bomb.position));
+      && inSight(round, bomb.position, add(bomb.position, offset));
   });
   return { aim: pointing(mind), fire: caught && !last.fire, hook: false };
 }
-const sights = (offset: Vec2, from: Vec2): Vec2 => ({ x: from.x + offset.x, y: from.y + offset.y });
 
 function steerTo(round: Round, mind: Mind, disc: Disc): Vec2 | undefined {
   const self = round.players[mind.seat];
