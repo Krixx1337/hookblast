@@ -2,7 +2,7 @@ import { CALM, MusicPlayer, type Mood } from '../../../momentum/shell/music/play
 import type { Song } from '../../../momentum/shell/music/songs';
 import type { Round } from '../../sim/types';
 import type { Settings } from '../settings';
-import { cuesFor, makeRoom, TAKES, type Cue, type Listeners, type Playing } from './cues';
+import { cuesFor, makeRoom, passing, TAKES, type Cue, type Listeners, type Playing } from './cues';
 import { RATE, render, SOUNDS, type Sound } from './synth';
 
 const MOST_VOICES = 22;
@@ -82,6 +82,7 @@ export class PartyAudio {
   /** Call once per simulation step. */
   hear(round: Round, listeners: Listeners): void {
     for (const event of round.events) for (const cue of cuesFor(event, round, listeners)) this.play(cue);
+    for (const cue of passing(round, listeners)) this.play(cue);
   }
 
   ui(sound: Sound, volume = 0.3, rate = 1): void {

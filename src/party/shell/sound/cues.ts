@@ -53,7 +53,10 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.weapon === 'scatter') return [cue('cannon', 0.75 * near, event.position, { priority: 2 })];
       if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
       if (event.weapon === 'hammer') return [cue('whoosh', 0.62 * near, event.position, { priority: 2, rate: 1.25 })];
-      if (event.weapon === 'boomerang') return [cue('whoosh', 0.52 * near, event.position, { priority: 2, rate: 1.65 })];
+      if (event.weapon === 'boomerang') {
+        const { charge = 0 } = event;
+        return [cue('whirl', (0.4 + 0.4 * charge) * near, event.position, { priority: 2, rate: 1.35 - 0.4 * charge })];
+      }
       // The beam has its own.
       if (event.weapon === 'laser') return [];
       return round.players[event.seat].out
@@ -114,7 +117,18 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       const loud = event.by === undefined ? 0.6 : 1;
       return [cue('crunch', (0.25 + 0.3 * weight) * loud, event.position, { rate: 1.15 - 0.35 * weight, gap: event.by === undefined ? 0.09 : 0.05 })];
     }
-    case 'boomerang': return [];
+    case 'boomerang': {
+      const near = closeness(event.seat);
+      switch (event.action) {
+        case 'catch': return [cue('snatch', 0.6 * near, event.position, { priority: 2 })];
+        case 'pickup': return [cue('snatch', 0.36 * near, event.position, { rate: 0.85 })];
+        case 'recall': return [cue('fetch', 0.26 * near, place(event.seat), { rate: 0.8 + 0.2 * voice[event.seat], gap: 0.12 })];
+        case 'bounce': return [cue('tock', 0.34 * near, event.position, { gap: 0.06 })];
+        case 'drop': return [cue('tock', 0.4 * near, event.position, { rate: 0.68, gap: 0.06 })];
+        case 'clash': return [cue('clang', 0.5, event.position, { priority: 3, gap: 0.1 })];
+        case 'lost': return [cue('plop', 0.4 * near, event.position)];
+      }
+    }
     case 'crack': {
       const weight = share(event.blocks.length, 0, 8);
       return [cue('crack', 0.3 + 0.2 * weight, event.position, { rate: 1.1 - 0.2 * weight, gap: 0.06 })];
@@ -144,8 +158,12 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     case 'pickup': return [cue('treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
     case 'splash': {
       const { seat, by } = event;
+      const loud = 0.55 + 0.35 * closeness(seat, by);
       return [
-        cue('splash', 0.55 + 0.35 * closeness(seat, by), event.position, { priority: 4, gap: 0 }),
+        // Sliced in the air, the halves only reach the water a moment later.
+        ...(event.how === 'cut'
+          ? [cue('slice', loud, event.position, { priority: 4, gap: 0 }), cue('plop', 0.45, event.position, { priority: 3, delay: 0.85, gap: 0 })]
+          : [cue('splash', loud, event.position, { priority: 4, gap: 0 })]),
         ...(by !== undefined && by !== seat ? [say('giggle', by, 0.5, { delay: 0.3, priority: 3 })] : []),
         say('quack', seat, 0.4, { delay: 0.65, priority: 3, rate: 0.7 + voice[seat] * 0.3 }),
       ];
@@ -200,6 +218,26 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     ];
     case 'over': return [cue('cheer', 0.55, undefined, { delay: 0.1, priority: 5 })];
   }
+}
+
+/** How close a rival's boomerang has to fly to be heard, in world pixels. */
+const EARSHOT = 230;
+
+/** Once per step: the flutter of a boomerang that comes near a person. */
+export function passing({ players, shots }: Round, { human }: Listeners): Cue[] {
+  let nearest = EARSHOT;
+  let at: Vec2 | undefined;
+  for (const { kind, owner, position, resting } of shots) {
+    if (kind !== 'boomerang' || resting) continue;
+    for (const { seat, out, position: ear } of players) {
+      if (!human[seat] || out || seat === owner) continue;
+      const away = Math.hypot(position.x - ear.x, position.y - ear.y);
+      if (away < nearest) [nearest, at] = [away, position];
+    }
+  }
+  if (!at) return [];
+  const close = 1 - nearest / EARSHOT;
+  return [{ sound: 'flutter', volume: 0.12 + 0.34 * close, rate: 0.9 + 0.4 * close, pan: share(at.x, 0, WIDTH) * 1.3 - 0.65, priority: 1, delay: 0, gap: 0.11 }];
 }
 
 export interface Playing { priority: number; volume: number }

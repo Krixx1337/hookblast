@@ -229,6 +229,31 @@ const RECIPES = {
     const pebbles = filter();
     return (t) => pebbles(noise() * fall(t % 0.055, 75), 1150 + 350 * tone(t, 9), 0.4).band * rise(t, 0.06) * rise(0.5 - t, 0.25);
   }),
+  // Boomerangs. A throw chops the air, slower as it leaves.
+  whirl: noisy(0.55, ({ noise, filter }) => {
+    const air = filter();
+    return (t) => air(noise(), 700 + 1900 * fall(t, 5), 0.4).band * (0.3 + 0.7 * Math.abs(slide(t, 17, 9, 4))) * rise(t, 0.015) * fall(t, 5) + 0.3 * slide(t, 420, 130, 9) * fall(t, 10);
+  }),
+  flutter: noisy(0.24, ({ noise, filter }) => {
+    const air = filter();
+    return (t) => air(noise(), 1500, 0.35).band * Math.abs(tone(t, 13)) * rise(t, 0.03) * rise(0.24 - t, 0.08);
+  }),
+  // Foam on a wall: hollow and short.
+  tock: noisy(0.14, ({ noise }) => (t) => drive(slide(t, 720, 390, 40) * fall(t, 34) + 0.4 * tone(t, 1240) * fall(t, 55) + 0.35 * noise() * fall(t, 130), 1.7)),
+  // A smack in the palm with a happy ring after it.
+  snatch: noisy(0.3, ({ noise, filter }) => {
+    const palm = filter();
+    return (t) => drive(1.6 * palm(noise(), 1500, 0.7).band * fall(t, 48) + 0.9 * slide(t, 300, 120, 30) * fall(t, 26), 1.8) + 0.55 * notes(t - 0.02, [1318.5, 1975.5], 0.045, 16);
+  }),
+  // Two fingers in the mouth, as if for a dog.
+  fetch: plain(0.34, (t) => slide(t, 1250, 2050, 13) * rise(t, 0.012) * rise(0.15 - t, 0.04) + slide(t - 0.17, 2150, 1300, 11) * rise(t - 0.17, 0.012) * rise(0.34 - t, 0.06)),
+  clang: noisy(0.5, ({ noise }) => (t) => drive([1, 1.52, 2.31, 3.17].reduce((sum, ratio, index) => sum + tone(t, 690 * ratio) * fall(t, 9 + index * 5) / (1 + index * 0.4), 0.8 * noise() * fall(t, 110)), 1.3)),
+  // Quick and clean, then it comes apart with a wet pop.
+  slice: noisy(0.42, ({ noise, filter }) => {
+    const air = filter();
+    return (t) => 1.7 * air(noise(), 2200 + 4200 * rise(t, 0.1), 0.35).band * rise(t, 0.02) * fall(t - 0.07, 30)
+      + drive(1.2 * slide(t - 0.12, 640, 130, 26) * fall(t - 0.12, 16), 1.6) + 0.4 * bubbles(t, 6, 0.15, 0.2);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

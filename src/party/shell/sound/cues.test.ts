@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIDTH, type Round, type RoundEvent } from '../../sim/types';
-import { cuesFor, makeRoom } from './cues';
+import { cuesFor, makeRoom, passing } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
   events, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
@@ -63,4 +63,37 @@ it('drops the least important sound, and never a more important one', () => {
   expect(makeRoom([splash, boom, jump], 2)).toBe(jump);
   expect(makeRoom([splash, boom], 2)).toBe(boom);
   expect(makeRoom([splash], 2)).toBeUndefined();
+});
+
+describe('boomerangs', () => {
+  it('sound different for everything that can happen to one', () => {
+    const actions = ['catch', 'pickup', 'recall', 'bounce', 'drop', 'clash', 'lost'] as const;
+    const heard = actions.map((action) => cues({ type: 'boomerang', seat: 0, action, position: at }));
+    expect(heard.every((list) => list.length === 1)).toBe(true);
+    expect(new Set(heard.map(([{ sound, rate }]) => `${sound} ${rate}`)).size).toBe(actions.length);
+  });
+
+  it('are louder and deeper with a full wind-up', () => {
+    const fire = (charge: number) => cues({ type: 'fire', seat: 0, weapon: 'boomerang', position: at, aim: { x: 1, y: 0 }, charge })[0];
+    expect(fire(1).volume).toBeGreaterThan(fire(0.1).volume);
+    expect(fire(1).rate).toBeLessThan(fire(0.1).rate);
+  });
+
+  it('slice right away and plop later', () => {
+    const cut = cues({ type: 'splash', seat: 0, by: 1, how: 'cut', position: at });
+    expect(cut[0]).toMatchObject({ sound: 'slice', delay: 0 });
+    expect(cut.find(({ sound }) => sound === 'plop')!.delay).toBeGreaterThan(0.4);
+    expect(cut.some(({ sound }) => sound === 'splash')).toBe(false);
+  });
+
+  it('are heard flying past a person: rivals only, near only, and never from the floor', () => {
+    // The person stands at 100, 300.
+    const near = (x: number, extra = {}) => passing({ ...round(), shots: [{ kind: 'boomerang', owner: 1, position: { x, y: 300 }, ...extra }] } as unknown as Round, listeners);
+    expect(near(180)).toHaveLength(1);
+    expect(near(120)[0].volume).toBeGreaterThan(near(280)[0].volume);
+    expect(near(900)).toEqual([]);
+    expect(near(180, { owner: 0 })).toEqual([]);
+    expect(near(180, { resting: true })).toEqual([]);
+    expect(near(180, { kind: 'grenade' })).toEqual([]);
+  });
 });
