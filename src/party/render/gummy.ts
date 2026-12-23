@@ -341,7 +341,7 @@ export class Gummy {
     const { charge = 0 } = player;
     // A slash swings it through, from one end of the crescent to the other.
     const since = player.slashAt === undefined ? Infinity : round.tick - player.slashAt;
-    const swing = since >= 0 && since < SLASH.ticks + 3 ? SLASH.half * (2 * Math.min(1, since / SLASH.ticks) - 1) : 0;
+    const swing = since >= 0 && since < SLASH.lead + SLASH.ticks + 3 ? SLASH.half * (2 * Math.min(1, Math.max(0, since - SLASH.lead + 1) / SLASH.ticks) - 1) : 0;
     const angle = Math.atan2(aim.y, aim.x) - facing * (1.9 * charge - swing);
     const [x, y] = [Math.cos(angle), Math.sin(angle)];
     // Aiming up, the gun goes behind the head and a little further out, so it never covers the face.

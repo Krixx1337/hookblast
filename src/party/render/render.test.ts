@@ -279,8 +279,10 @@ describe('boomerangs', () => {
 
   it('slash at full size for as long as it cuts, and are gone soon after', () => {
     const poses = Array.from({ length: 14 }, (_, tick) => slashPose(tick));
-    expect(poses.slice(0, SLASH.ticks).every(pose => pose === 1)).toBe(true);
-    expect(poses[SLASH.ticks + 1]).toBeLessThan(1);
+    const { lead, ticks } = SLASH;
+    expect(poses.slice(0, lead).every(pose => pose! < 0.5)).toBe(true);
+    expect(poses.slice(lead, lead + ticks).every(pose => pose === 1)).toBe(true);
+    expect(poses[lead + ticks + 1]).toBeLessThan(1);
     expect(poses.at(-1)).toBeUndefined();
     expect(slashPose(Infinity)).toBeUndefined();
   });

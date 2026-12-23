@@ -1,18 +1,20 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import { BODY_RADIUS, BOOMERANG } from '../sim/tuning';
+import { BOOMERANG, SLASH as SWING } from '../sim/tuning';
 import type { Round, Seat } from '../sim/types';
 import { INK, WHITE, type SeatLook } from './style';
 
-/** How far a slash cuts from the middle of the body, how wide to each side of the aim, and for how many ticks. */
-export const SLASH = { reach: BODY_RADIUS + 60, half: Math.PI / 3, ticks: 5 };
+/** How far a slash cuts from the middle of the body, how wide to each side of the aim, and for how many ticks, after how many of swinging. */
+export const SLASH = { reach: SWING.reach, half: SWING.arc, lead: SWING.lead, ticks: SWING.ticks };
 /** Ticks it lingers after that, thin and faint. */
 const AFTER = 5;
 
-/** 1 while it cuts, then down to 0. Undefined when there is nothing to see. */
+/** Faint before it cuts, 1 while it does, then down to 0. Undefined when there is nothing to see. */
 export function slashPose(ticks: number): number | undefined {
-  if (!(ticks >= 0) || ticks >= SLASH.ticks + AFTER) return undefined;
-  return ticks < SLASH.ticks ? 1 : 1 - (ticks - SLASH.ticks) / AFTER;
+  const since = ticks - SLASH.lead;
+  if (!(ticks >= 0) || since >= SLASH.ticks + AFTER) return undefined;
+  if (since < 0) return 0.35;
+  return since < SLASH.ticks ? 1 : 1 - (since - SLASH.ticks) / AFTER;
 }
 
 /** A sickle: its outer edge and its two tips are exactly where the danger ends. */
