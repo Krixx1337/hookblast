@@ -8,7 +8,7 @@ import { canHurt } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
+  BLAST, BOWL, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, TUNING,
 } from './tuning';
 import type { Seat, Shot, Trick, WeaponId } from './types';
 
@@ -56,8 +56,8 @@ export function hitPower(weapon: WeaponId, wobble: number): number {
   return HITS[weapon].base + HITS[weapon].gain * wobble;
 }
 
-export function blastFalloff(distance: number, radius = BLAST_RADIUS): number {
-  return clamp((radius - distance) / (radius - BLAST_CORE), 0, 1);
+export function blastFalloff(distance: number, { radius, core }: { radius: number; core: number }): number {
+  return clamp((radius - distance) / (radius - core), 0, 1);
 }
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
@@ -115,31 +115,32 @@ export function bowl(round: State, before: readonly Vec2[]): void {
   }
 }
 
-interface Charge { radius: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
+interface Charge { radius: number; core: number; /** Speed for its owner. */ self: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
 /** A blast this near the middle of a body has no side to push from. Only point-blank shots get there. */
 const INSIDE = 10;
-const GRENADE_CHARGE: Charge = { radius: BLAST_RADIUS, bite: BREAK_REACH, strength: 1, deadly: false };
+const GRENADE_CHARGE: Charge = { ...BLAST, strength: 1, deadly: false };
 
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, { radius, bite, strength: force, deadly } = GRENADE_CHARGE, way?: Vec2): void {
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge = GRENADE_CHARGE, way?: Vec2): void {
+  const { radius, bite, strength: force, deadly } = charge;
   const position = { ...center };
   emit(round, { type: 'blast', position, radius, weapon, owner });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
-    const strength = blastFalloff(length(offset), radius);
+    const strength = blastFalloff(length(offset), charge);
     if (!strength) continue;
     if (deadly && player.seat !== owner) {
       if (canHurt(round, owner, player.seat) && player.immuneUntil <= round.tick && !terrainOf(round).bodies.castSegment(position, player.position)) player.cutBy ??= owner;
       continue;
     }
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
-    if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
+    if (player.seat === owner) selfPush(round, player, weapon, scale(direction, charge.self * strength));
     else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force);
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || shot.kind === 'balloon') continue;
     const offset = sub(shot.position, position);
-    const strength = blastFalloff(length(offset), radius);
+    const strength = blastFalloff(length(offset), charge);
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
   smashBall(round, position, owner);
@@ -147,7 +148,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);
-    const strength = blastFalloff(length(offset) - block.width / 2, radius);
+    const strength = blastFalloff(length(offset) - block.width / 2, charge);
     if (!strength) continue;
     const along = normalizeOrZero(offset).x * Math.cos(pendulum.angle);
     pendulum.spin += along * strength * 900 / pendulum.length;

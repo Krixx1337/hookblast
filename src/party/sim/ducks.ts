@@ -32,7 +32,7 @@ export function popBalloon(round: State, { owner, position }: Shot): void {
   emit(round, { type: 'blast', position: { ...position }, radius: BALLOON.blast, weapon: 'balloon', owner });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
-    const power = BALLOON.push * blastFalloff(length(offset), BALLOON.blast);
+    const power = BALLOON.push * blastFalloff(length(offset), { radius: BALLOON.blast, core: BALLOON.core });
     if (!power) continue;
     const direction = normalizeOrZero(offset);
     applyImpulse(player, clampLength({ x: direction.x * power, y: Math.min(direction.y, -0.3) * power }, power));

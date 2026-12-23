@@ -6,7 +6,7 @@ import { rallyPace } from '../queries';
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, VOLLEY } from '../tuning';
+import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
 import type { GameEvent } from '.';
 
@@ -178,7 +178,7 @@ export function smashBall(round: State, center: Vec2, owner: number): void {
   const { ball } = round;
   if (round.setup.event !== 'volley' || !ball || round.over || round.tick < ball.servedAt) return;
   const offset = sub(ball.position, center);
-  const strength = blastFalloff(length(offset) - ball.radius / 2);
+  const strength = blastFalloff(length(offset) - ball.radius / 2, BALL_BLAST);
   if (!strength) return;
   const direction = length(offset) ? normalizeOrZero(offset) : vec(0, -1);
   // A little lift carries a level hit over the net. From above it stays a spike.

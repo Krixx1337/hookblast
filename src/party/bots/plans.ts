@@ -1,6 +1,6 @@
 import { distance, type Vec2 } from '@hookblast/physics';
 import { floorUnder } from '../sim/queries';
-import { BLAST_RADIUS, BODY_RADIUS, DT, TUNING } from '../sim/tuning';
+import { BLAST, BODY_RADIUS, DT, TUNING } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { begin, rehearse, type Move, type Outcome } from './moves';
@@ -52,7 +52,7 @@ function ways(round: Round, mind: Mind): Move[] {
   const showy: Move[] = [];
   if (self.cooldown < 20 && self.weapon === 'grenade') {
     const away = Math.sign(x - home.x) || 1;
-    const below = BLAST_RADIUS * 0.6;
+    const below = BLAST.radius * 0.6;
     showy.push(...[0.6, 0.2].map(side => ({ to: home.x, jumps: [], blast: { aim: { x: away * side, y: 1 }, below } })));
     if (canJump) showy.push({ to: home.x, jumps: [30], blast: { aim: { x: away * 0.5, y: 1 }, below } });
   }

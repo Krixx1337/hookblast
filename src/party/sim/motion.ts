@@ -4,7 +4,7 @@ import {
 } from '@hookblast/physics';
 import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
-import { DT, SKY, TUNING } from './tuning';
+import { DT, SKY, STAGGER, TUNING } from './tuning';
 import type { Input } from './types';
 
 /** Where a hook head travelled this tick, for grabbing rivals. */
@@ -57,7 +57,7 @@ function tuningFor(player: Body): Readonly<PhysicsTuning> {
 
 /** Weak air control for a while, by how fast the push was. */
 export function stagger(player: Body, power: number): void {
-  player.tumble = Math.max(player.tumble, Math.round(clamp((power - 150) / 18, 0, 48)));
+  player.tumble = Math.max(player.tumble, Math.round(clamp((power - STAGGER.from) / STAGGER.per, 0, STAGGER.most)));
 }
 
 export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {

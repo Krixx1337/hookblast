@@ -6,7 +6,7 @@ import { floorUnder } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, HAMMER, SELF_BLAST, TUNING } from '../sim/tuning';
+import { BLAST, BODY_RADIUS, DT, HAMMER, TUNING } from '../sim/tuning';
 import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
@@ -130,7 +130,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
     bouncePlayers(stage, { [seat]: before } as unknown as Vec2[]);
     if (shot && flyShot(stage, shot, [])) {
       const offset = sub(body.position, shot.position);
-      push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, SELF_BLAST * blastFalloff(length(offset))));
+      push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, BLAST.self * blastFalloff(length(offset), BLAST)));
       shot = undefined;
     }
     if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };

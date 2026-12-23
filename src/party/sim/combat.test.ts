@@ -55,7 +55,10 @@ describe('wobble', () => {
   });
 });
 
-/** Hits from a rival at the given distance until the victim, who recovers as best they can, is out. */
+/**
+ * Hits from a rival at the given distance until the victim, who recovers as best they can, is out. Steering
+ * comes back before the next grenade, so it can take one more than with a slow reload, but in less time.
+ */
 function hitsToKnockOut(start: number, distance: number): number {
   const anchors = [vec(150, 560), vec(660, 380), vec(960, 200), vec(1260, 380), vec(1770, 560)];
   const round = room([vec(start - distance, 786), vec(start, 786), vec(200, 100)], [
@@ -84,10 +87,10 @@ function hitsToKnockOut(start: number, distance: number): number {
 }
 
 describe('knockouts', () => {
-  it.each([[960, 200], [1150, 150], [1080, 250]])('take 3 to 8 clean hits from x=%i at %i px', (start, distance) => {
+  it.each([[960, 200], [1150, 150], [1080, 250]])('take 3 to 9 clean hits from x=%i at %i px', (start, distance) => {
     const hits = hitsToKnockOut(start, distance);
     expect(hits).toBeGreaterThanOrEqual(3);
-    expect(hits).toBeLessThanOrEqual(8);
+    expect(hits).toBeLessThanOrEqual(9);
   });
 
   it('credits the strongest recent push, then the later one', () => {

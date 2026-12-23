@@ -537,8 +537,8 @@ function slashRivals(round: State): void {
 
 /** The bomb goes off, and a normal boomerang drops out of it. */
 function blow(round: State, disc: Disc): void {
-  const { blast: radius, bite, strength } = POWERS;
-  if (!round.over || !round.rules.oneHit) explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, bite, strength, deadly: round.rules.oneHit });
+  const { blast: radius, core, self, bite, strength } = POWERS;
+  if (!round.over || !round.rules.oneHit) explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, core, self, bite, strength, deadly: round.rules.oneHit });
   disc.lit = undefined;
   disc.velocity = { x: 0, y: 0 };
   drop(round, disc);

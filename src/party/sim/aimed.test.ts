@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { traceShot } from '.';
 import { block } from './arenas/arena';
 import { traceBeam } from './beam';
-import { FLOOR, only, room, run, shoot } from './fixtures';
+import { explode } from './combat';
+import { FLOOR, idle, only, room, run, shoot } from './fixtures';
+import { GRENADE, TUNING } from './tuning';
 import { equip } from './weapons';
 
 const HERE = vec(500, 300);
@@ -99,6 +101,37 @@ describe('a grenade', () => {
     Object.assign(round.ball!, { position: vec(454, 500), velocity: vec(), servedAt: 0 });
     const [blast] = only(run(round, 1, [shoot]), 'blast');
     expect(454 - blast.position.x).toBeCloseTo(46, 0);
+  });
+});
+
+describe('the blast', () => {
+  /** Speed a blast this far to the left of the middle of a body gives it. */
+  const push = (gap: number, owner: number) => {
+    const round = room([HERE, vec(1800, 606)], []);
+    explode(round, vec(HERE.x - gap, HERE.y), owner, 'grenade');
+    return round.players[0].velocity.x;
+  };
+
+  it('throws its owner at 600 px/s from up to 48 px away, and not at all from 135', () => {
+    for (const gap of [14, 47]) expect(push(gap, 0)).toBeCloseTo(600);
+    expect(push(91.5, 0)).toBeCloseTo(300);
+    expect(push(135, 0)).toBe(0);
+    expect(push(134, 1)).toBeGreaterThan(0);
+    expect(push(135, 1)).toBe(0);
+  });
+
+  it.each([0, 0.5, 2])('leaves full steering before the same rival can shoot again, at %f wobble', wobble => {
+    const round = room([vec(400, -100), vec(500, -100)], []);
+    const [, victim] = round.players;
+    victim.wobble = wobble;
+    while (!victim.tumble) run(round, 1, [shoot]);
+    run(round, GRENADE.reload - 1);
+    expect(round.players[0].cooldown).toBeLessThanOrEqual(1);
+    expect(victim.out).toBeUndefined();
+    expect(victim.tumble).toBe(0);
+    victim.velocity.x = 0;
+    run(round, 1, [idle, { ...idle, move: -1 }]);
+    expect(victim.velocity.x).toBeCloseTo(-TUNING.airControlAcceleration / 60, 0);
   });
 });
 

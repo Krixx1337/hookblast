@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, TUNING } from '../sim/tuning';
+import { BLAST, BODY_RADIUS, CRATE, DT, GRENADE, HAMMER, TUNING } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { lootFor } from './loot';
@@ -148,7 +148,7 @@ function undermine(round: Round, y: number, victim: Vec2, from: Vec2): Vec2 {
   for (const { x: left, y: top, width, height } of ground) {
     const point = { x: left + width / 2, y: from.y > top + height ? top + height - 2 : top + 2 };
     if (top > y + 1 || Math.abs(point.x - victim.x) > 85) continue;
-    const struck = ground.filter(tile => blockDistance(tile, point) < BREAK_REACH);
+    const struck = ground.filter(tile => blockDistance(tile, point) < BLAST.bite);
     const gone = struck.filter(isWeak);
     gone.push(...strandedBy(ground, gone));
     const support = ground.some(tile => Math.abs(middle(tile) - victim.x) < tile.width / 2 && !gone.includes(tile)) ? 0 : 3;
