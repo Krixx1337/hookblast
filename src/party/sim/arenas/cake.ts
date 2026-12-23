@@ -2,13 +2,11 @@ import { random, type State } from '../state';
 import { crumbleBlocks } from '../terrain';
 import { TICK_RATE, TILE } from '../tuning';
 import type { Arena, Layout, Place } from './arena';
-import { both, mass, on, over, pick, slab } from './grid';
+import { both, mass, on, over, pick, slab, tough } from './grid';
 
 /** The row of each floor. Six free tiles between two of them: room to jump, and a double jump back up. */
 const [TOP, SECOND, THIRD, BOTTOM] = [8, 15, 22, 29];
 
-/** Two hits instead of one. */
-const tough = (places: readonly Place[]): Place[] => places.map(place => ({ ...place, tough: true }));
 /** Foam and tough by turns, in runs of five. */
 const mixed = (col: number, row: number, cols: number): Place[] =>
   mass(col, row, cols).map((place, i) => (i % 10 < 5 ? place : { ...place, tough: true }));
