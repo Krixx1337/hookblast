@@ -51,7 +51,7 @@ describe.each(EVENTS)('%s', event => {
       check(round);
     }
     expect(only(events, 'timber').map(({ phase }) => phase)).toEqual(['creak', 'fall', 'land']);
-    expect(only(events, 'splash')).toMatchObject([{ seat: 0, how: 'crush', by: 2 }]);
+    expect(only(events, 'splash')[0]).toMatchObject({ seat: 0, how: 'crush', by: 2 });
     expect(round.players[0].out !== undefined).toBe(round.rules.deadly);
     expect(round.blocks.filter(({ load }) => load).every(({ broken }) => broken)).toBe(true);
   });

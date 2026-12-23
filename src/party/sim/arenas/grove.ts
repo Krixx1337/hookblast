@@ -19,11 +19,11 @@ const GROVES: (() => Layout)[] = [
       ...both([
         ...hung(2, tough(mass(12, 7, 5, 2))), ...bamboo(hanging(14, 1, 6), 2),
         ...bamboo(standing(17, 15, 4)), ...mass(13, 21, 1, 6),
-        ...bamboo(tough(standing(27, 23, 4))), ...bamboo(standing(27, 7, 4)),
+        ...bamboo(tough(standing(27, 23, 4))), ...bamboo(standing(27, 7, 4)), ...bamboo(hanging(24, 1, 6)),
       ]),
     ],
     spawns: [on(6, 27), on(53, 27), on(9, 19), on(50, 19)],
-    crates: over(10, 24, 35, 49),
+    crates: over(10, 30, 49),
   }),
   // The long house: one long floor with a tree at either end, and logs hung over the middle of both storeys.
   () => ({

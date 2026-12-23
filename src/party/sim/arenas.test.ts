@@ -79,13 +79,18 @@ describe('Bamboo Grove', () => {
     }
   });
 
-  it('takes jumps and hooks to every floor and back, also with all the bamboo gone', () => {
-    for (const round of layouts.filter(({ blocks }, i) => layouts.findIndex(other => other.blocks.length === blocks.length) === i)) {
-      const bare = { ...structuredClone(round), blocks: round.blocks.filter(({ kind }) => kind !== 'brittle') };
-      for (const state of [round, bare]) expect(cutOff(state, 200).map(({ left, y }) => `${left / TILE}, ${y / TILE}`)).toEqual([]);
-      const wide = groundsOf(bare).reduce((sum, { left, right }) => sum + right - left, 0);
-      expect(wide / TILE).toBeGreaterThan(75);
-    }
+  // The other way round is the same in a mirror.
+  const shapes = layouts.filter(({ blocks }, i) => layouts.findIndex(other => other.blocks.length === blocks.length) === i);
+  const lost = (round: State) => cutOff(round, 200).map(({ left, y }) => `${left / TILE}, ${y / TILE}`);
+
+  it.each(shapes.map((round, i) => ({ i, round })))('takes jumps and hooks to every floor of layout $i and back', ({ round }) => {
+    expect(lost(round)).toEqual([]);
+  }, 30_000);
+
+  it.each(shapes.map((round, i) => ({ i, round })))('still does in layout $i with all the bamboo gone, and has floor to fight on', ({ round }) => {
+    const bare = { ...structuredClone(round), blocks: round.blocks.filter(({ kind }) => kind !== 'brittle') };
+    expect(lost(bare)).toEqual([]);
+    expect(groundsOf(bare).reduce((sum, { left, right }) => sum + right - left, 0) / TILE).toBeGreaterThan(75);
   }, 30_000);
 
   it('hangs nothing over a start, and holds up everything it hangs', () => {
@@ -98,7 +103,7 @@ describe('Bamboo Grove', () => {
   });
 
   it('keeps three tiles between stones, and lets crates in under the canopy', () => {
-    for (const { blocks, crateSpots } of layoutsOf('grove')) {
+    for (const { blocks, crateSpots } of layouts) {
       const stones = blocks.filter(({ kind }) => kind === 'solid');
       for (const a of stones) {
         for (const b of stones) {
