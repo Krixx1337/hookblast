@@ -4,7 +4,7 @@ import { ARENAS, createRound, step } from '.';
 import { setup } from './fixtures';
 import { random, type State } from './state';
 import { terrainOf } from './terrain';
-import { TUNING } from './tuning';
+import { SKY, TUNING } from './tuning';
 import { WIDTH, type Input } from './types';
 
 /** Mashes buttons, holding each choice for a random while. */
@@ -58,6 +58,6 @@ it.each(ARENAS)('survives button mashing on $id, and ends', ({ id, event }) => {
     }
     expect(round).toMatchObject({ winners, score });
     expect(round.over).toBe(event !== 'playground');
-    expect(round.players.every(({ position }) => position.x > -120 && position.x < WIDTH + 120 && position.y >= 0)).toBe(true);
+    expect(round.players.every(({ position }) => position.x > -120 && position.x < WIDTH + 120 && position.y >= SKY)).toBe(true);
   }
 });

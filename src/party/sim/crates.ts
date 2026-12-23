@@ -14,7 +14,9 @@ export function stepCrates(round: State, spots: readonly number[]): void {
   if (spots.length && round.tick >= round.nextCrate) {
     const gap = round.setup.event === 'volley' ? 540 : 330;
     round.nextCrate = round.tick + gap + Math.floor(random(round) * 180);
-    if (round.crates.length < (round.setup.event === 'volley' ? 1 : 2)) drop(round, spots);
+    const { event, twist } = round.setup;
+    const single = event === 'volley' || event === 'dry' && twist !== 'crates';
+    if (round.crates.length < (single ? 1 : 2)) drop(round, spots);
   }
   round.crates = round.crates.filter(crate => {
     fall(round, crate);

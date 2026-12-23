@@ -118,7 +118,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   // A duel gets hotter than a brawl.
   const duel = round.players.filter(({ out }) => !out).length === 2 ? 0.6 : 1;
-  mind.fireAt = round.tick + 48 + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
+  mind.fireAt = round.tick + GRENADE.reload + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
   mind.miss = wander(mind) * skill.error;
   mind.lead = 1 + wander(mind) * skill.misjudge;
   mind.atFloor = roll(mind) < style.floorShots;

@@ -4,7 +4,7 @@ import {
 } from '@hookblast/physics';
 import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
-import { DT, TUNING } from './tuning';
+import { DT, SKY, TUNING } from './tuning';
 import type { Input } from './types';
 
 /** Where a hook head travelled this tick, for grabbing rivals. */
@@ -80,8 +80,8 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));
-    if (player.position.y < -480) {
-      player.position.y = -480;
+    if (player.position.y < SKY) {
+      player.position.y = SKY;
       player.velocity.y = Math.max(0, player.velocity.y);
     }
     if (player.grounded && !wasGrounded && falling > 60) emit(round, { type: 'land', seat: player.seat, speed: falling });

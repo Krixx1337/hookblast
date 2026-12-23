@@ -13,11 +13,8 @@ export const box = (kind: Block['kind'], col: number, row: number, cols: number,
 export const mass = (col: number, row: number, cols: number, rows = 1): Place[] =>
   Array.from({ length: cols * rows }, (_, i) => box('brittle', col + i % cols, row + Math.floor(i / cols), 1, 1));
 
-/** Take a room or a tunnel out of it. */
-export function dig(places: readonly Place[], col: number, row: number, cols: number, rows: number): Place[] {
-  const hole = box('brittle', col, row, cols, rows);
-  return places.filter(({ x, y }) => x < hole.x || x >= hole.x + hole.width || y < hole.y || y >= hole.y + hole.height);
-}
+/** Floor that never breaks. Two tiles thick unless told otherwise. */
+export const slab = (col: number, row: number, cols: number, rows = 2): Place => box('solid', col, row, cols, rows);
 
 /** The same again on the other side. */
 export const both = (places: readonly Place[]): Place[] => [...places, ...mirror({ blocks: [...places], spawns: [] }).blocks];

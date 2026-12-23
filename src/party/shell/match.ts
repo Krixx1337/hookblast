@@ -7,6 +7,8 @@ export type Contestant = number;
 export type MatchMode = 'quick' | EventId;
 
 export const POINTS_TO_WIN = 5;
+/** Share of Quick Play rounds with a twist, after the first. */
+const TWIST_ODDS = 0.2;
 
 export interface Fixture {
   event: EventId;
@@ -79,7 +81,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
       const tied = mode === 'playground' ? [] : leaders();
       const isDecider = tied.length > 1;
       const event = isDecider ? 'dry' : events();
-      const twist = mode === 'quick' && !isDecider && fixtures.length >= 1 && next() < 0.4 ? pickTwist(event, next) : undefined;
+      const twist = mode === 'quick' && !isDecider && fixtures.length >= 1 && next() < TWIST_ODDS ? pickTwist(event, next) : undefined;
       const fixture: Fixture = {
         event, arena: arenas[event](), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
         ...(isDecider && { decider: tied }),

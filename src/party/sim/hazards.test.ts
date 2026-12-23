@@ -7,7 +7,7 @@ import { createGeyser } from './hazards/geysers';
 import { weightRect } from './hazards/weights';
 import { flyShot } from './shots';
 import type { State } from './state';
-import { BLADE, SCATTER, VORTEX } from './tuning';
+import { BLADE, SCATTER, VORTEX, CRATE } from './tuning';
 import { equip } from './weapons';
 
 describe('bumpers', () => {
@@ -168,10 +168,12 @@ describe('crate weapons', () => {
     const round = room([vec(300, 606), vec(390, 606), vec(600, 606)]);
     run(round, 1);
     equip(round.players[0], 'hammer');
-    round.shots.push({ id: 99, kind: 'grenade', owner: 1, position: vec(370, 606), velocity: vec(-600, 0), age: 0 });
+    round.shots.push({ id: 99, kind: 'grenade', owner: 1, position: vec(370, 540), velocity: vec(-600, 0), age: 0 });
     const events = run(round, 1, [shoot]);
     expect(only(events, 'hit').filter(({ weapon, seat }) => weapon === 'hammer' && seat === 1)).toHaveLength(1);
-    expect(round.players[1].velocity.x).toBeGreaterThan(1200);
+    // A shove for a fresh rival, not a launch across the map.
+    expect(round.players[1].velocity.x).toBeGreaterThan(550);
+    expect(round.players[1].velocity.x).toBeLessThan(900);
     expect(round.players[2].velocity.x).toBe(0);
     expect(round.players[0].velocity.x).toBeGreaterThan(250);
     expect(round.shots.find(({ id }) => id === 99)).toMatchObject({ owner: 0 });
@@ -232,7 +234,9 @@ describe('crate weapons', () => {
   it('come from crates that float down and sink when missed', () => {
     const round = createRound(setup('dry', 'raft', 3)) as State;
     round.players.forEach(player => { player.position = vec(420 + player.seat * 30, 786); });
-    const events = run(round, 700);
+    run(round, round.startsAt + CRATE.calm - 1);
+    expect(round.crates).toHaveLength(0);
+    const events = run(round, 340);
     const id = only(events, 'crate')[0].id;
     expect(only(events, 'crate').filter(crate => crate.id === id).map(({ action }) => action)).toEqual(['drop', 'land']);
     const crate = round.crates.find(candidate => candidate.id === id)!;

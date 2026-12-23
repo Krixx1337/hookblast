@@ -42,7 +42,8 @@ export function groundsOf(round: State): Ground[] {
 /** `hook` includes jumping, and so does `blast`. */
 export type Means = 'jump' | 'hook' | 'blast';
 
-const middle = ({ x, y, width, height }: Block): Vec2 => ({ x: x + width / 2, y: y + height / 2 });
+/** Somewhere along a block, as long floors reach further than a hook. */
+const spotOn = ({ x, y, width, height }: Block, along: number): Vec2 => ({ x: x + 8 + (width - 16) * along, y: y + height / 2 });
 const between = (dice: { random: number }, from: number, to: number) => from + random(dice) * (to - from);
 
 /** One go at getting to one of these floors, with every timing left to the dice. */
@@ -61,6 +62,7 @@ function attempt(from: State, start: Vec2, velocity: Vec2, to: readonly Ground[]
   const grips = round.blocks.filter(({ kind }) => kind === 'anchor' || kind === 'weight')
     .concat(round.blocks.filter(({ id }) => goal.ids.has(id)));
   const grip = grips[Math.floor(random(dice) * grips.length)];
+  const along = random(dice);
   const away = random(dice) < 0.4 ? between(dice, 5, 45) : 0;
   let hooked = 0;
   let flown = falling ? 1 : 0;
@@ -76,7 +78,7 @@ function attempt(from: State, start: Vec2, velocity: Vec2, to: readonly Ground[]
     } else if (flown > 3 && !player.airJumpsUsed && player.velocity.y > second) input.jump = true;
     if (flown || takeOff) flown++;
     if (means === 'hook' && flown > hookFrom && hooked < hookFor) {
-      const target = middle(grip);
+      const target = spotOn(grip, along);
       input.aim = vec(target.x - x, target.y - y);
       if (hooked || Math.hypot(input.aim.x, input.aim.y) < TUNING.hookLength + 10) {
         input.hook = true;

@@ -1,47 +1,32 @@
 import type { Arena, Layout, Place } from './arena';
-import { both, box, hold, mass, on, over, pick } from './grid';
+import { both, box, hold, mass, on, over, pick, slab } from './grid';
 
 const pin = (col: number, row: number, cols = 3, rows = 3): Place => box('bumper', col, row, cols, rows);
 /** Tall bouncy walls with a way out above and below, and pads at the waterline as a second chance. */
 const RAILS = both([pin(1, 11, 1, 14), pin(3, 30, 4, 1)]);
 
 const TABLES: (() => Layout)[] = [
-  // The classic: wedges down to the drain, three pins and a big arch over them.
+  // The classic: two long decks whose lips crumble into the drain, three pins and an arch over them.
   () => ({
     blocks: [
-      ...RAILS, pin(28, 30, 4, 1),
-      ...both([
-        ...mass(7, 21, 6, 6), ...mass(13, 23, 6, 4), ...mass(19, 25, 6, 2),
-        ...mass(18, 5, 12, 2), ...mass(17, 6, 3, 5), ...mass(8, 13, 6), ...mass(8, 9, 2, 4), hold(14, 6),
-      ]),
-      pin(28, 17, 4), pin(23, 11), pin(34, 11),
+      ...RAILS, pin(28, 30, 4, 1), pin(28, 17, 4),
+      ...both([slab(6, 23, 15), ...mass(21, 23, 5, 2), slab(8, 14, 9), pin(21, 12), slab(22, 6, 5), hold(17, 5)]),
+      ...mass(27, 6, 6, 2),
     ],
-    spawns: [on(15, 23), on(21, 25), on(38, 25), on(44, 23), on(10, 21), on(49, 21)],
-    crates: over(16, 22, 37, 43),
+    spawns: [on(10, 23), on(17, 23), on(42, 23), on(49, 23), on(12, 14), on(47, 14)],
+    crates: over(12, 19, 40, 47),
   }),
   // The mushroom: an island with a bouncy cap, and a drain on either side.
   () => ({
     blocks: [
       ...RAILS,
-      ...mass(24, 24, 12, 4), ...mass(28, 15, 4, 5), pin(23, 13, 14, 2), pin(28, 5, 4),
       ...both([
-        ...mass(6, 23, 11, 2), ...mass(6, 25, 7, 3), ...mass(9, 14, 9, 2), ...mass(16, 10, 2, 4), pin(8, 7), pin(18, 30, 4, 1),
-        ...mass(21, 6, 4), hold(20, 18),
+        slab(5, 22, 8), ...mass(13, 22, 4, 2), slab(22, 25, 5, 3), slab(8, 13, 10), pin(18, 30, 4, 1), hold(20, 18), hold(15, 6),
       ]),
+      ...mass(27, 25, 6, 3), pin(23, 14, 14, 2), pin(28, 5, 4),
     ],
-    spawns: [on(26, 24), on(33, 24), on(14, 23), on(45, 23), on(12, 14), on(47, 14)],
-    crates: over(13, 25, 34, 46),
-  }),
-  // The chute: ledges back and forth all the way down, with a pin at every turn.
-  () => ({
-    blocks: [
-      ...RAILS, pin(28, 30, 4, 1),
-      ...mass(6, 7, 17, 2), ...mass(30, 12, 23, 2), ...mass(7, 17, 24, 2), ...mass(31, 24, 21, 3), ...mass(8, 25, 11, 2),
-      ...mass(6, 5, 2, 2), ...mass(51, 10, 2, 2), ...mass(7, 15, 2, 2), ...mass(50, 22, 2, 2), ...mass(24, 19, 2, 2),
-      pin(26, 7), pin(35, 18), pin(22, 24), hold(41, 6), hold(56, 8), hold(39, 20), hold(4, 22),
-    ],
-    spawns: [on(36, 24), on(44, 24), on(13, 25), on(15, 17), on(25, 17), on(40, 12)],
-    crates: over(14, 34, 40, 46),
+    spawns: [on(24, 25), on(35, 25), on(9, 22), on(50, 22), on(12, 13), on(47, 13)],
+    crates: over(9, 24, 35, 50),
   }),
 ];
 
@@ -51,6 +36,6 @@ export const bumper: Arena = {
   name: 'Bumper Pool',
   event: 'dry',
   water: 1008,
-  tideAfter: 16,
+  tideAfter: 21,
   build: roll => pick(TABLES, roll),
 };
