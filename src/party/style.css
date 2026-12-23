@@ -215,8 +215,8 @@ kbd svg { height: 1.2em }
 /* ---- Settings and pause ---- */
 
 .wobbly span { display: inline-block } .wobbly i { display: inline-block; animation: wobble 2.6s ease-in-out calc(var(--n) * .11s) infinite }
-.settings .heading { margin-top: 20px; font-size: 66px; rotate: -2deg; z-index: 1 }
-.columns { display: flex; gap: 54px; margin: 34px 0 24px; z-index: 1 }
+.settings .heading { margin-top: 12px; font-size: 62px; rotate: -2deg; z-index: 1 }
+.columns { display: flex; gap: 54px; margin: 30px 0 18px; z-index: 1 }
 /* An air mattress: fat striped tubes around a bit of water. */
 .lilo {
   --tube: var(--pink); position: relative; padding: 12px 14px; border: 20px solid #0000; border-radius: 52px; display: flex; flex-direction: column; gap: 4px;
@@ -227,7 +227,7 @@ kbd svg { height: 1.2em }
 .enter .lilo { animation: rise .5s var(--bounce) backwards } .enter .lilo.yellow { animation-delay: .08s }
 .loafer { position: absolute; z-index: 1; width: 104px; top: -92px; left: 34px; rotate: -7deg; animation: bob 2.8s ease-in-out infinite }
 .loafer.right { left: auto; right: 38px; rotate: 8deg; animation-delay: -1.3s }
-.setting { width: 484px; height: 60px; padding: 0 18px; border-radius: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 #0006; cursor: pointer; transition: transform .16s var(--bounce) }
+.setting { width: 484px; height: 55px; padding: 0 18px; border-radius: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 #0006; cursor: pointer; transition: transform .16s var(--bounce) }
 .setting.is-focused, .bind.is-focused { background: #ffffff38; outline: 5px solid white; transform: scale(1.03) }
 .bubbles { display: flex }
 .bubbles i { width: 27px; height: 44px; display: grid; place-items: center }
@@ -236,10 +236,10 @@ kbd svg { height: 1.2em }
 .switch { width: 84px; height: 44px; padding: 4px; border: 4px solid var(--ink); border-radius: 30px; background: #0c3f8c; box-shadow: inset 0 5px 0 #0003 }
 .switch::before { content: ''; display: block; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, white 30%, #cfe4ff); box-shadow: 0 0 0 3px var(--ink); transition: transform .2s var(--bounce) }
 .switch.on { background: var(--green) } .switch.on::before { transform: translateX(40px) }
-.bind-row { display: grid; grid-template-columns: 146px 156px 156px; align-items: center; height: 54px; font-size: 22px; font-weight: 700; text-align: center; text-shadow: 0 2px 0 #0006 }
+.bind-row { display: grid; grid-template-columns: 146px 156px 156px; align-items: center; height: 49px; font-size: 22px; font-weight: 700; text-align: center; text-shadow: 0 2px 0 #0006 }
 .bind-row > :first-child { text-align: left; padding-left: 12px }
-.bind-row.head { height: 36px; font-size: 18px; color: #bfe2ff }
-.bind { height: 48px; border-radius: 18px; font-weight: 700; transition: transform .16s var(--bounce) }
+.bind-row.head { height: 35px; font-size: 18px; color: #bfe2ff }
+.bind { height: 45px; border-radius: 18px; font-weight: 700; transition: transform .16s var(--bounce) }
 .bind.waiting { background: var(--pink); animation: breathe .7s infinite }
 .fixed { opacity: .7 }
 .gauge-row { grid-template-columns: 152px 1fr 60px; border-radius: 18px; cursor: pointer; transition: transform .16s var(--bounce) }
