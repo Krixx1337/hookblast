@@ -21,6 +21,8 @@ export interface Arena {
   id: ArenaId;
   name: string;
   event: EventId;
+  /** Has its own entry in the menu, and stays out of every other mode. */
+  alone?: boolean;
   /** Water height at the start. None in volley. */
   water?: number;
   /** Seconds of play before the water starts to rise. */

@@ -7,7 +7,7 @@ import type { ArenaId, Block, Input } from './types';
 
 /** Finds out what a player can really reach, by trying it in the simulation. For tests. */
 
-export const DRY = ARENAS.filter(({ event }) => event === 'dry').map(({ id }) => id);
+export const DRY = ARENAS.filter(({ event, alone }) => event === 'dry' && !alone).map(({ id }) => id);
 
 /** Every different layout of an arena, as a round for one player where falling in only costs the try. */
 export function layoutsOf(id: ArenaId): State[] {

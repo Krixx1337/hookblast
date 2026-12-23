@@ -10,7 +10,7 @@ export const HEIGHT = 1080;
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
-export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
+export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade' | 'laser';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
@@ -77,6 +77,11 @@ export interface Block extends Rect {
   kind: BlockKind;
   /** Brittle blocks disappear for collision once broken. They stay in the list. */
   broken: boolean;
+  /** Tough brittle blocks take two hits. `cracked` once they had the first. */
+  tough?: boolean;
+  cracked?: boolean;
+  /** It shakes, and falls by itself on this tick. */
+  crumbleAt?: number;
   /** Movement this second, for blocks that move. */
   velocity?: Vec2;
   /** Where a weight hangs from. */
@@ -183,6 +188,10 @@ export type RoundEvent =
   | { type: 'hit'; seat: Seat; by: Seat; power: number; wobble: number; weapon: WeaponId | 'balloon' | 'body' }
   /** `by` is whoever's shot broke them; nobody for a geyser. */
   | { type: 'break'; blocks: readonly number[]; position: Vec2; by?: Seat }
+  /** Tough blocks took their first hit and still stand. */
+  | { type: 'crack'; blocks: readonly number[]; position: Vec2; by?: Seat }
+  /** Blocks started to shake. A `break` by nobody follows when they fall. */
+  | { type: 'crumble'; blocks: readonly number[] }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
   | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }

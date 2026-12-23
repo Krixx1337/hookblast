@@ -24,7 +24,7 @@ export * from './queries';
 export * from './tuning';
 export { hitPower } from './combat';
 
-export const ARENAS: readonly { id: ArenaId; name: string; event: EventId }[] = arenas.map(({ id, name, event }) => ({ id, name, event }));
+export const ARENAS: readonly { id: ArenaId; name: string; event: EventId; alone?: boolean }[] = arenas.map(({ id, name, event, alone }) => ({ id, name, event, alone }));
 
 const eventOf = (round: Round) => EVENTS[round.setup.event];
 

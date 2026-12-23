@@ -112,6 +112,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       const weight = share(event.blocks.length, 0, 8);
       return [cue('crunch', 0.25 + 0.3 * weight, event.position, { rate: 1.15 - 0.35 * weight, gap: 0.05 })];
     }
+    case 'crack': return [];
+    case 'crumble': return [];
     case 'bounce': {
       const force = share(event.strength, 100, 1200);
       return [cue('boing', 0.22 + 0.3 * force, event.position, { rate: 1.25 - 0.35 * force, gap: 0.07 })];

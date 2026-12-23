@@ -4,7 +4,8 @@ import { random, shuffled, type Random } from './random';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
-export type MatchMode = 'quick' | EventId;
+/** `cake` is Last One Dry on Layer Cake only. */
+export type MatchMode = 'quick' | 'cake' | EventId;
 
 export const POINTS_TO_WIN = 5;
 /** Share of Quick Play rounds with a twist, after the first. */
@@ -50,7 +51,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
   const fixtures: Fixture[] = [];
   const events = eventOrder(mode, next);
   const arenas: Record<EventId, () => ArenaId> = {
-    dry: arenaOrder('dry', next, opening),
+    dry: mode === 'cake' ? () => 'cake' : arenaOrder('dry', next, opening),
     volley: arenaOrder('volley', next),
     fuse: arenaOrder('fuse', next),
     football: arenaOrder('football', next),
@@ -133,6 +134,7 @@ function pickTwist(event: EventId, next: Random): TwistId | undefined {
 
 /** Two dry rounds for every pair of team events, opening randomly and never putting two team events in a row. */
 function eventOrder(mode: MatchMode, next: Random): () => EventId {
+  if (mode === 'cake') return () => 'dry';
   if (mode !== 'quick') return () => mode;
   let queue: EventId[] = [];
   let last: EventId | undefined;
@@ -153,7 +155,7 @@ function eventOrder(mode: MatchMode, next: Random): () => EventId {
 
 /** Every arena once before any comes back, and never the same one twice in a row. */
 function arenaOrder(event: EventId, next: Random, opening?: ArenaId): () => ArenaId {
-  const arenas = ARENAS.filter((arena) => arena.event === event).map(({ id }) => id);
+  const arenas = ARENAS.filter((arena) => arena.event === event && !arena.alone).map(({ id }) => id);
   let queue: ArenaId[] = [];
   let last: ArenaId | undefined;
   return () => {
