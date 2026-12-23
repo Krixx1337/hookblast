@@ -68,3 +68,18 @@ it('tells the bomb carrier to bonk and everyone else to run', () => {
   expect(carrier.run(40)).toBe('bomb');
   expect(carrier.run(1, { type: 'hit', seat: 2, by: 1, power: 500, wobble: 0.2, weapon: 'hammer' })).toBeUndefined();
 });
+
+it('says how to fall and how to climb on Layer Cake, and nowhere else', () => {
+  const cake = game();
+  cake.learned.push('jump');
+  Object.assign(cake.round.setup, { arena: 'cake' });
+  cake.round.blocks = [{ id: 1, kind: 'brittle', x: 0, y: 200, width: 32, height: 32, broken: false }];
+  Object.assign(cake.round.players[1], { grounded: true, position: { x: 0, y: 185 } });
+  expect(cake.run(70)).toBe('cake');
+  expect(cake.run(1, { type: 'break', blocks: [1], position: { x: 0, y: 0 }, by: 1 })).toBeUndefined();
+  expect(cake.run(110)).not.toBe('climb');
+
+  cake.learned.push('blast', 'hook', 'grab');
+  cake.round.players[1].position.y = 400;
+  expect(cake.run(110)).toBe('climb');
+});

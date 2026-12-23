@@ -17,7 +17,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
-  { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Four floors. Shoot them out from under everyone.' },
+  { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Shoot the floor. Drop your friends.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
@@ -42,7 +42,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
   pier: { name: 'The Pier', twist: 'Two bridges. Both break' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
-  cake: { name: 'Layer Cake', twist: 'Down is out. Slowly' },
+  cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },

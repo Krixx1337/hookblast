@@ -25,6 +25,14 @@ const catching = ({ round }: Moment): boolean => round.setup.event === 'catch';
 
 const tagging = ({ round }: Moment): boolean => round.setup.event === 'fuse';
 
+const layered = ({ round }: Moment): boolean => round.setup.arena === 'cake';
+
+/** Standing somewhere below a floor that is still partly there. */
+const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
+  const { out, grounded, position } = players[seat];
+  return !out && grounded && blocks.some(({ kind, broken, y, height }) => kind === 'brittle' && !broken && y + height < position.y - 40);
+};
+
 const HINTS: readonly Hint[] = [
   {
     id: 'bomb', text: 'You have the bomb! Bonk someone with <k fire>, fast',
@@ -64,6 +72,15 @@ const HINTS: readonly Hint[] = [
   {
     id: 'paint', text: 'Blast <k fire> floors, walls and ceilings. Most colour wins!',
     when: (moment) => moment.round.paint !== undefined && settled(0.2)(moment),
+  },
+  {
+    id: 'cake', text: 'Shoot the floor under them. Dark tiles take two hits',
+    when: (moment) => layered(moment) && settled(1)(moment),
+    done: (event, people) => event.type === 'break' && event.by !== undefined && people.includes(event.by),
+  },
+  {
+    id: 'climb', text: 'Fell a floor? Hook or blast back up through a hole',
+    when: (moment) => layered(moment) && settled(1)(moment) && moment.people.some((seat) => fellAFloor(moment.round, seat)),
   },
   {
     id: 'jump', text: '<k jump> to jump, again in the air for one more',

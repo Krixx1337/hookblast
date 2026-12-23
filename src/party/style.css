@@ -172,17 +172,18 @@ kbd svg { height: 1.2em }
 .card .art, .slot .art { width: 190px; margin: auto }
 .card.is-focused { transform: translateY(-12px) rotate(-1.5deg) scale(1.05); outline: 7px solid white }
 .card.is-focused .art { animation: bob 1s ease-in-out infinite }
-.modes .cards { gap: 18px; flex-wrap: wrap; justify-content: center; width: 1240px; margin-top: 24px }
-.modes .card { width: 294px; height: 226px; padding: 12px 12px 18px }
+.modes .cards { gap: 18px 16px; flex-wrap: wrap; justify-content: center; width: 1240px; margin-top: 18px }
+.modes .heading { margin-top: 22px }
+.modes .card { width: 233px; height: 212px; padding: 10px 10px 16px }
 .modes .card .art { width: 124px }
-.modes .card b { font-size: 27px }
+.modes .card b { font-size: 26px }
 .modes .card small { font-size: 16px }
-.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
+.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
 .ink { stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; fill: none }
 .ink.yellow { fill: var(--yellow) } .ink.white { fill: white } .ink.red { fill: #ff4557 } .ink.blue { fill: #43b7ff } .ink.green { fill: #7ddb2b } .ink.dark { fill: #3b2d63 }
 .spray { fill: none; stroke: white; stroke-width: 6; stroke-linecap: round }
 .net { fill: none; stroke: var(--ink); stroke-width: 3 }
-.levels { display: flex; align-items: center; gap: 12px; margin: 34px 0 26px; font-size: 24px; font-weight: 700 }
+.levels { display: flex; align-items: center; gap: 12px; margin: 30px 0 18px; font-size: 24px; font-weight: 700 }
 .level { width: 178px; padding: 7px 0 10px; border-radius: 24px; background: #0c3277; opacity: .85 }
 .level b, .level small { display: block; line-height: 1.15 }
 .level small { font-size: 15px; font-weight: 500 }
@@ -191,6 +192,8 @@ kbd svg { height: 1.2em }
 .level.is-focused { transform: scale(1.07); outline: 5px solid white }
 .crew { position: absolute; right: 44px; top: 34px; display: flex; gap: 14px; font-weight: 700 }
 .crew .gummy { width: 62px } .crew span { text-align: center }
+.modes .crew { top: 10px; font-size: 17px } .modes .crew .gummy { width: 52px }
+.modes .cards + .legend { margin-top: 48px }
 
 .gummy-card { --fill: color-mix(in srgb, var(--gummy) 45%, #fff); height: 350px }
 .gummy-card .art { width: 232px; margin-bottom: 14px }
