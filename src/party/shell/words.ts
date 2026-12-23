@@ -33,12 +33,14 @@ export const TWISTS: Readonly<Record<TwistId, { name: string; line: string }>> =
 };
 
 export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> = {
-  raft: { name: 'The Raft', twist: 'All of it breaks' },
+  raft: { name: 'The Raft', twist: 'The middle breaks' },
   bumper: { name: 'Bumper Pool', twist: 'Everything bounces back' },
   river: { name: 'Lazy River', twist: 'The floor drifts away' },
   geyser: { name: 'Geyser Grounds', twist: 'Bubbles mean: jump, or fly' },
   swing: { name: 'Swing Set', twist: 'Hook the weights. Mind your head' },
   volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
+  pier: { name: 'The Pier', twist: 'Two bridges. Both break' },
+  towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },

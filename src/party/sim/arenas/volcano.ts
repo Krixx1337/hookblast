@@ -6,7 +6,7 @@ import { alive, emit, random, type State } from '../state';
 import { blockDistance, breakBlocks, strandedBy, terrainOf } from '../terrain';
 import { BREAK_REACH, HOOK_BREAK, HOOK_LOCK_TICKS } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { both, box, dig, hold, mass, on, over, pick } from './grid';
+import { both, hold, mass, on, over, pick, slab } from './grid';
 
 const LAVA = 1008;
 const METEOR_WARN = 78;
@@ -14,63 +14,23 @@ const METEOR_SPEED = 24;
 const METEOR_RADIUS = 135;
 
 const CALDERAS: (() => Layout)[] = [
-  // 1. Obsidian Arch: wide brittle volcanic bridge, twin basalt towers, lower magma ledges.
+  // The arch: two basalt decks with a bridge of cooled slag between them.
   () => ({
     blocks: [
-      ...both([
-        ...mass(8, 25, 22, 2),
-        ...mass(11, 27, 16),
-        box('solid', 5, 21, 3, 5),
-        ...mass(4, 15, 7, 2),
-        ...mass(2, 28, 4),
-        hold(12, 10),
-        hold(24, 12),
-        hold(3, 21),
-      ]),
-      ...mass(24, 16, 12, 2),
-      hold(29, 7),
+      ...both([slab(4, 25, 19), slab(4, 16, 11), hold(12, 9), hold(1, 20)]),
+      ...mass(23, 25, 14, 2), slab(23, 16, 14), hold(29, 7),
     ],
-    spawns: [on(14, 25), on(23, 25), on(36, 25), on(45, 25), on(26, 16), on(33, 16)],
-    crates: over(14, 29, 45),
+    spawns: [on(11, 25), on(19, 25), on(40, 25), on(48, 25), on(26, 16), on(33, 16)],
+    crates: over(11, 19, 40, 48),
   }),
-  // 2. Twin Cones: two stepped volcanic islands linked by a fragile slag bridge.
+  // The twin cones: two islands with crumbling shores, linked by a high bridge.
   () => ({
     blocks: [
-      ...both([
-        ...mass(6, 26, 16, 2),
-        ...mass(9, 23, 10, 3),
-        ...mass(11, 20, 6, 3),
-        ...mass(3, 28, 3),
-        hold(6, 14),
-        hold(21, 12),
-      ]),
-      ...mass(22, 24, 16, 2),
-      ...mass(25, 13, 10),
-      hold(29, 6),
+      ...both([slab(4, 26, 13), ...mass(17, 26, 4, 2), slab(9, 17, 11), hold(5, 12), hold(21, 10)]),
+      ...mass(24, 21, 12, 2), slab(25, 11, 10),
     ],
-    spawns: [on(13, 20), on(20, 26), on(39, 26), on(46, 20), on(27, 24), on(32, 24)],
-    crates: over(14, 29, 45),
-  }),
-  // 3. Shattered Caldera: three terraced lava-rock decks with a deep center pit.
-  () => ({
-    blocks: [
-      ...dig(
-        [...mass(8, 25, 44, 2), ...mass(12, 27, 36)],
-        24, 25, 12, 3,
-      ),
-      ...both([
-        ...mass(9, 17, 11, 2),
-        ...mass(10, 19, 2, 6),
-        ...mass(3, 27, 4),
-        hold(5, 16),
-        hold(22, 11),
-      ]),
-      ...mass(25, 13, 10, 2),
-      hold(29, 6),
-      hold(29, 21),
-    ],
-    spawns: [on(15, 25), on(21, 25), on(38, 25), on(44, 25), on(13, 17), on(46, 17)],
-    crates: over(15, 29, 44),
+    spawns: [on(8, 26), on(14, 26), on(45, 26), on(51, 26), on(14, 17), on(45, 17)],
+    crates: over(9, 15, 44, 50),
   }),
 ];
 
@@ -83,9 +43,9 @@ function meteorImpact(round: State, x: number, y: number): void {
     if (!strength) continue;
     const dir = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     const lifted = normalizeOrZero({ x: dir.x, y: dir.y - 0.45 });
-    const power = (680 + 1100 * player.wobble) * strength;
+    const power = (520 + 1000 * player.wobble) * strength;
     applyImpulse(player, scale(lifted, power));
-    player.wobble += 0.25 * strength;
+    player.wobble += 0.18 * strength;
     player.hitAt = round.tick;
     player.footing = 0;
     stagger(player, power);
@@ -106,14 +66,14 @@ export const volcano: Arena = {
   name: 'Magma Crater',
   event: 'dry',
   water: LAVA,
-  tideAfter: 16,
+  tideAfter: 21,
   build: roll => pick(CALDERAS, roll),
   update(round: State) {
     if (!round.meteors) round.meteors = [];
     if (round.over || round.tick <= round.startsAt + 90) return;
 
-    // Spawn a telegraphed volcanic meteor every ~3.5 seconds.
-    if ((round.tick - round.startsAt) % 210 === 90 && round.meteors.length < 2) {
+    // Spawn a telegraphed volcanic meteor every ~4.5 seconds.
+    if ((round.tick - round.startsAt) % 270 === 90 && round.meteors.length < 2) {
       const survivors = alive(round);
       const target = survivors.length ? survivors[Math.floor(random(round) * survivors.length)] : undefined;
       const x = target

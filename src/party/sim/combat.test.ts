@@ -207,6 +207,9 @@ describe('floor', () => {
   it('breaks brittle blocks under the shooter and starts whole again next round', () => {
     const round = createRound(setup('dry', 'raft')) as State;
     round.tick = round.startsAt;
+    // Most of the ship is permanent, so stand on a part that is not.
+    const plank = round.blocks.find(({ kind, y }) => kind === 'brittle' && y > 600)!;
+    round.players[0].position = vec(plank.x + 60, plank.y - 15);
     const events = run(round, 2, [{ ...shoot, aim: vec(0, 1) }]);
     const broken = round.blocks.filter(({ broken }) => broken).map(({ id }) => id);
     expect(broken.length).toBeGreaterThan(0);

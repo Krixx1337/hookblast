@@ -35,10 +35,20 @@ describe.each(ARENAS)('$id', ({ id, event }) => {
 
 describe.each(DRY)('getting around %s', id => {
   // The other way round is the same arena in a mirror.
-  const layouts = layoutsOf(id).filter((round, i, all) => all.findIndex(({ blocks }) => blocks.length === round.blocks.length) === i);
+  const shape = ({ blocks }: State) => blocks.map(({ kind, x, y, width }) => `${kind} ${y} ${Math.abs(x + width / 2 - 960)}`).sort().join();
+  const layouts = layoutsOf(id).filter((round, i, all) => all.findIndex(other => shape(other) === shape(round)) === i);
+
+  it('stands mostly on floor that stays, with some that breaks', () => {
+    for (const { blocks } of layouts) {
+      const area = (...kinds: string[]) => blocks.filter(({ kind }) => kinds.includes(kind)).reduce((sum, { width, height }) => sum + width * height, 0);
+      const share = area('brittle') / area('brittle', 'solid', 'raft');
+      expect(share).toBeGreaterThan(0.1);
+      expect(share).toBeLessThan(0.35);
+    }
+  });
 
   it('takes jumps and hooks to every floor and back', () => {
-    expect(layouts.length).toBeGreaterThan(2);
+    expect(layouts.length).toBeGreaterThan(1);
     for (const round of layouts) {
       const lost = cutOff(round, 120).map(({ left, y }) => `${left / TILE}, ${y / TILE}`);
       expect(lost, `${round.blocks.length} blocks`).toEqual([]);
@@ -48,8 +58,9 @@ describe.each(DRY)('getting around %s', id => {
   it('can still save you just above the water, nearly everywhere', () => {
     for (const round of layouts) {
       const grounds = groundsOf(round);
+      // Nobody falls through permanent floor, so there is no open water right below it.
       const open = Array.from({ length: 29 }, (_, i) => (i * 2 + 1.5) * TILE)
-        .filter(x => !round.blocks.some(block => Math.abs(block.x + block.width / 2 - x) < block.width / 2 + 16 && block.y > 780));
+        .filter(x => !round.blocks.some(block => Math.abs(block.x + block.width / 2 - x) < block.width / 2 + 16 && block.y > (block.kind === 'solid' ? 640 : 780)));
       const saved = open.filter(x => explore(round, () => ({ x, y: 880 }), grounds, 'hook', 60, { x: 0, y: 450 }, 1).reached.size);
       expect(saved.length / open.length, `${round.blocks.length} blocks`).toBeGreaterThan(0.8);
     }
