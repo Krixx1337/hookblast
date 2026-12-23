@@ -90,7 +90,7 @@ describe('in flight', () => {
     toss(round, 1);
     const events = run(round, 80);
     expect(actions(events)).toEqual(['catch']);
-    expect(only([...run(round, BOOMERANG.ready + 2, [shoot]), ...run(round, 1)], 'fire')).toHaveLength(1);
+    expect(only([...run(round, 2, [shoot]), ...run(round, 1)], 'fire')).toHaveLength(1);
   });
 
   it('bends towards the aim, enough for a corner but not for a turn', () => {
@@ -263,18 +263,18 @@ describe('from a crate', () => {
     const round = crated([vec(300, 606), far]);
     expect(round.players[0].ammo).toBe(3);
     for (let i = 0; i < 4; i++) {
-      toss(round, 1 + BOOMERANG.ready);
+      toss(round, 1);
       expect(round.players[0].ammo).toBe(2);
       expect(actions(run(round, 80))).toEqual(['catch']);
       expect(round.players[0].ammo).toBe(3);
     }
     for (const left of [2, 1]) {
-      toss(round, 1 + BOOMERANG.ready);
+      toss(round, 1);
       Object.assign(discOf(round, 0)!, { resting: true, position: vec(330, 606), velocity: vec() });
       expect(actions(run(round, 2))).toEqual(['pickup']);
       expect(round.players[0]).toMatchObject({ weapon: 'boomerang', ammo: left });
     }
-    toss(round, 1 + BOOMERANG.ready);
+    toss(round, 1);
     expect(round.players[0]).toMatchObject({ weapon: 'boomerang', ammo: 0 });
     Object.assign(discOf(round, 0)!, { resting: true, position: vec(330, 606), velocity: vec() });
     run(round, 2);
@@ -311,6 +311,16 @@ describe('one hit', () => {
     const events = [...run(round, 1, [shoot]), ...run(round, 60)];
     expect(only(events, 'splash').map(({ seat, how }) => [seat, how])).toEqual([[1, 'cut']]);
     expect(actions(events)).toEqual(['recall', 'catch']);
+  });
+
+  it('is there to see in the tick it hits, even right before it is caught', () => {
+    const round = duel([vec(300, 606), vec(332, 606), far]);
+    round.shots.push({ ...discAt(round, vec(375, 606), vec(-1250, 0)), returning: true });
+    expect(only(run(round, 1), 'splash')).toHaveLength(1);
+    expect(discOf(round, 0)).toMatchObject({ returning: true });
+    expect(discOf(round, 0)!.velocity.x).toBeLessThan(-1000);
+    expect(actions(run(round, 1))).toEqual(['catch']);
+    expect(round.players[0].cooldown).toBe(0);
   });
 
   it('is a tie when the last two cut each other in the same tick', () => {

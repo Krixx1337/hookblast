@@ -76,7 +76,8 @@ export function stepBoomerangs(round: State): void {
   // Blocks come before hits, and all hits before any catch, so the order they were thrown in doesn't matter.
   clash(round, discs, starts);
   discs.forEach((disc, i) => strike(round, disc, starts[i]));
-  const gone = discs.filter(disc => taken(round, disc) || lost(round, disc));
+  // One that hit stays for that tick, so everybody can see what did it.
+  const gone = discs.filter(disc => !disc.struck.includes(round.tick) && (taken(round, disc) || lost(round, disc)));
   if (gone.length) round.shots = round.shots.filter(shot => !gone.includes(shot as Disc));
 }
 
@@ -202,7 +203,8 @@ function taken(round: State, disc: Disc): boolean {
   emit(round, { type: 'boomerang', seat: owner.seat, action: disc.resting ? 'pickup' : 'catch', position: { ...disc.position } });
   if (!disc.resting) owner.ammo += 1;
   if (owner.ammo <= 0) arm(round, owner);
-  owner.cooldown = owner.reload = BOOMERANG.ready;
+  // Winding up takes long enough. A cooldown means an empty hand.
+  owner.cooldown = 0;
   return true;
 }
 

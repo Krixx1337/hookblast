@@ -44,8 +44,8 @@ export const BOOMERANG = {
   knocked: 14, again: 30,
   /** From this charge on it cuts through weak tiles this near. */
   sharp: 0.95, cut: 20,
-  /** Ticks until a throw after getting it back, and until a new one where it never runs out. */
-  ready: 8, fresh: 90,
+  /** Ticks until there is a new one for a lost one, where it never runs out. */
+  fresh: 90,
 };
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
