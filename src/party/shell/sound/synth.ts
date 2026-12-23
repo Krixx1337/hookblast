@@ -106,7 +106,6 @@ const RECIPES = {
     const air = filter();
     return (t) => drive(1.2 * slide(t, 260, 40, 20) * fall(t, 8) + 1.7 * air(noise(), 2600 * fall(t, 9) + 240, 0.7).low * fall(t, 9), 1.8);
   }),
-  bwoop: plain(0.34, (t) => slide(t, 120, 760, 5) * (0.65 + 0.35 * tone(t, 47)) * fall(t, 7) * rise(t, 0.01)),
   boom: noisy(0.7, ({ noise, filter }) => {
     const body = filter();
     return (t) => drive(1.4 * slide(t, 150, 36, 13) * fall(t, 6.5) + 1.8 * body(noise(), 2100 * fall(t, 11) + 130, 0.7).low * fall(t, 8), 1.7)
@@ -115,17 +114,6 @@ const RECIPES = {
   splat: noisy(0.34, ({ noise, filter }) => {
     const wet = filter();
     return (t) => (t < 0.012 ? noise() : 0) + 1.5 * wet(noise(), 1500 * fall(t, 8) + 500, 0.55).band * fall(t, 13) + 0.45 * bubbles(t, 8, 0.03, 0.22);
-  }),
-  swirl: noisy(1.1, ({ noise, filter }) => {
-    const drain = filter();
-    return (t) => {
-      const spin = 0.5 + 0.5 * tone(t, 5 + 7 * t);
-      return (1.5 * drain(noise(), 380 + 900 * t * spin, 0.25).band + 0.55 * slide(t, 95, 330, 1.2)) * (0.45 + 0.55 * spin) * rise(t, 0.08);
-    };
-  }),
-  gulp: noisy(0.6, ({ noise, filter }) => {
-    const air = filter();
-    return (t) => drive(slide(t, 900, 55, 18) * fall(t, 7) + 1.3 * air(noise(), 1700 * fall(t, 9) + 160, 0.6).low * fall(t, 9), 2) + 0.3 * bubbles(t, 9, 0.1, 0.35);
   }),
   // Hook
   zip: noisy(0.13, ({ noise, filter }) => {

@@ -46,7 +46,7 @@ once at the end, before you trust ties or seats:
   most people just fall in is really another mode.
 - `tide` under about 25%. Above that the water ends the round, not the players.
 
-Reading it: `blast` includes being dragged in by a vortex. In the `a round`
+Reading it: in the `a round`
 line `hook` counts every throw, also ones at the ceiling, and `hit` counts
 hitting yourself.
 
@@ -89,16 +89,16 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 - **`teams` is not a free switch.** Partners stop hurting each other, but who
   wins, the seating and the score display still go by the event. `dry` with
   `teams` ends with one player left, not one pair.
-- **`hurt: false` only stops hits.** Hooks, vortex pull, blasting yourself and
+- **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
 - **A tied match is settled by a round of `dry` on the recipe's own maps.** So a
   recipe on maps without water can end up in a decider nobody loses.
 - **Ball events need their own kind of court.** On the raft, volley ends in
   seconds or in a tie when the clock runs out.
 - **Bots only know what they were taught.** A bot that ignores a
-  block, weapon or rule makes the numbers mean nothing: they hardly fire a vortex
-  in Bomb Tag, and waste grenades on people when `hurt` is off. Check how often
-  each weapon is used in the report first.
+  block, weapon or rule makes the numbers mean nothing: they waste grenades
+  on people when `hurt` is off. Check how often each weapon is used in the
+  report first.
 - **Tune by `--set` and `--try`, then write down what won.** Bot habits are in
   `bots/habits.ts`, skill by level in `bots/skill.ts`, taste in
   `bots/personalities/`. Stop when it is good enough to play: the owner

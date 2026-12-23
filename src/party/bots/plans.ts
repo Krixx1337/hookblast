@@ -50,17 +50,11 @@ function ways(round: Round, mind: Mind): Move[] {
   const swings = ropes.flatMap((grip, i) =>
     (canJump ? i < 2 ? [[0], [], [24]] : [[0], []] : [[]]).map(jumps => swing(home.x, grip, jumps, { over: home.y })));
   const showy: Move[] = [];
-  if (self.cooldown < 20 && self.weapon !== 'laser' && self.weapon !== 'hammer' && self.weapon !== 'boomerang') {
+  if (self.cooldown < 20 && self.weapon === 'grenade') {
     const away = Math.sign(x - home.x) || 1;
-    if (self.weapon === 'vortex') {
-      for (const { spot } of ropes.slice(0, 1)) {
-        showy.push({ to: home.x, jumps: [], blast: { aim: { x: spot.x - x, y: spot.y - y }, below: Infinity } });
-      }
-    } else {
-      const below = self.weapon === 'scatter' ? Infinity : BLAST_RADIUS * 0.6;
-      showy.push(...[0.6, 0.2].map(side => ({ to: home.x, jumps: [], blast: { aim: { x: away * side, y: 1 }, below } })));
-      if (canJump) showy.push({ to: home.x, jumps: [30], blast: { aim: { x: away * 0.5, y: 1 }, below } });
-    }
+    const below = BLAST_RADIUS * 0.6;
+    showy.push(...[0.6, 0.2].map(side => ({ to: home.x, jumps: [], blast: { aim: { x: away * side, y: 1 }, below } })));
+    if (canJump) showy.push({ to: home.x, jumps: [30], blast: { aim: { x: away * 0.5, y: 1 }, below } });
   }
   const last = ropes.map(grip => swing(grip.spot.x, grip, [], { hang: true }));
   return roll(mind) < mind.skill.tricks * 0.5 ? [...showy, ...swings, ...plain, ...last] : [...plain, ...swings, ...showy, ...last];
@@ -128,7 +122,7 @@ export function crossing(round: Round, mind: Mind, here: Floor, floor: Floor, go
     to: near, drift, jumps: [0, 24], blast: { aim: { x: Math.sign(self.position.x - near) * 0.35, y: 1 }, below: Infinity },
   };
   const showy = roll(mind) < mind.skill.tricks;
-  const blasting = self.weapon !== 'laser' && self.weapon !== 'vortex' && self.weapon !== 'hammer' && self.weapon !== 'boomerang' && !self.cooldown && (anywhere || showy && roll(mind) < mind.style.blasts);
+  const blasting = self.weapon === 'grenade' && !self.cooldown && (anywhere || showy && roll(mind) < mind.style.blasts);
   const all = [...(blasting && showy ? [blast] : []), ...(showy ? [...swings, ...jumps] : [...jumps, ...swings]), ...(blasting && !showy ? [blast] : [])];
   // Without water a long way down is just a long way down.
   const horizon = round.water === undefined && floor.y > here.y + 120 ? 110 : undefined;

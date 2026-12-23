@@ -1,5 +1,5 @@
 import { Container, Graphics, GraphicsContext, Texture, TilingSprite } from 'pixi.js';
-import type { Crate, Geyser, Meteor, Power, Round, Vortex } from '../sim/types';
+import type { Crate, Geyser, Meteor, Power, Round } from '../sim/types';
 import type { History } from './history';
 import type { Particles } from './particles';
 import { INK, WHITE } from './style';
@@ -115,18 +115,16 @@ const boxArt = (main: number, light: number, dark: number): GraphicsContext =>
     .roundRect(-14, -12, 28, 4, 2).fill(light).roundRect(-19, -16, 38, 32, 7).stroke({ color: INK, width: 3 });
 
 function crateArt(weapon: Crate['weapon']): GraphicsContext {
-  const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c]
-    : weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
+  const [main, light, dark] = weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
     : weapon === 'boomerang' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
-    : weapon === 'grenade' ? [0xff8c42, 0xffd6a5, 0xc94214]
-    : [0x9f7bff, 0xd8c9ff, 0x5f36cf];
+    : [0xff8c42, 0xffd6a5, 0xc94214];
   return boxArt(main, light, dark);
 }
 const specials: Record<Power, GraphicsContext> = {
   triple: boxArt(0x3be0d6, 0xb8fff9, 0x169aa0), giant: boxArt(0xa77bff, 0xe0ceff, 0x6a3fd0), bomb: boxArt(0xff6a4d, 0xffc2ad, 0xc22f22),
 };
 const crates: Record<Crate['weapon'], GraphicsContext> = {
-  grenade: crateArt('grenade'), scatter: crateArt('scatter'), vortex: crateArt('vortex'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'),
+  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'),
 };
 
 class Parcel {
@@ -154,43 +152,6 @@ class Parcel {
     this.shine.scale.set(1 + Math.sin(time * 6) * 0.08);
     this.view.rotation = crate.falling ? Math.sin(time * 2.4) * 0.1 : 0;
     this.box.scale.set(1 + (1 - Number(crate.falling)) * Math.max(0, Math.sin(time * 5)) * 0.06);
-  }
-}
-
-const arm = (g: GraphicsContext, turn: number) => {
-  for (let i = 0; i <= 22; i++) {
-    const a = turn + i * 0.19;
-    const r = 100 * (1 - i / 22) ** 1.25;
-    if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-};
-const swirlArt = (() => {
-  const g = new GraphicsContext().circle(0, 0, 100).fill({ color: 0x6b36e8, alpha: 0.2 });
-  for (let i = 0; i < 5; i++) {
-    arm(g, i * Math.PI * 0.4);
-    g.stroke({ color: i % 2 ? 0x49f0e6 : 0xd7b8ff, width: 8, alpha: 0.9, cap: 'round' });
-  }
-  return g;
-})();
-const holeArt = new GraphicsContext().circle(0, 0, 20).fill(0x23104f).stroke({ color: WHITE, width: 4 })
-  .circle(-6, -6, 4).fill({ color: WHITE, alpha: 0.8 });
-
-class Whirl {
-  readonly view = new Container();
-  private readonly swirl = this.view.addChild(new Graphics(swirlArt));
-  private readonly hole = this.view.addChild(new Graphics(holeArt));
-  private readonly edge = this.view.addChild(new Graphics().circle(0, 0, 100).stroke({ color: 0xd7b8ff, width: 3 }));
-
-  update(radius: number, left: number, age: number, time: number): void {
-    const grow = Math.min(1, age / 8);
-    // It visibly winds up tight just before it pops.
-    const wind = 1 - Math.max(0, 1 - left / 14) * 0.45;
-    this.swirl.rotation = time * 7;
-    this.swirl.scale.set(radius / 100 * grow * wind);
-    this.edge.scale.set(radius / 100 * grow * (1 - (time * 1.6) % 1 * 0.75));
-    this.edge.alpha = (time * 1.6) % 1;
-    this.hole.scale.set(grow * (1 + Math.sin(time * 30) * 0.08) * (2 - wind));
   }
 }
 
@@ -273,12 +234,11 @@ export class Hazards {
   private readonly texture = jetTexture();
   private readonly jets = new Roster((g: Geyser) => new Jet(g, this.texture));
   private readonly parcels = new Roster((c: Crate) => new Parcel(c));
-  private readonly whirls = new Roster((_: Vortex) => new Whirl());
   private readonly meteors = new Roster((_: Meteor) => new MeteorView());
   private readonly spot = { x: 0, y: 0 };
 
   constructor() {
-    this.behind.addChild(this.whirls.view, this.jets.view);
+    this.behind.addChild(this.jets.view);
     this.front.addChild(this.parcels.view, this.meteors.view);
   }
 
@@ -289,19 +249,6 @@ export class Hazards {
       history.at('c' + crate.id, crate.position, alpha, this.spot);
       parcel.view.position.set(this.spot.x, this.spot.y);
       parcel.update(crate, time, dt);
-    });
-    this.whirls.update(round.vortexes, (whirl, v) => {
-      whirl.view.position.set(v.position.x, v.position.y);
-      whirl.update(v.radius, v.until - round.tick, round.tick - v.openedAt, time);
-      if (Math.random() < dt * 50) {
-        const a = Math.random() * 7;
-        const speed = v.radius * 2.2;
-        sparks.add({
-          look: 'streak', x: v.position.x + Math.cos(a) * v.radius, y: v.position.y + Math.sin(a) * v.radius,
-          vx: -Math.cos(a) * speed - Math.sin(a) * speed * 0.6, vy: -Math.sin(a) * speed + Math.cos(a) * speed * 0.6,
-          life: 0.34, size: 14, end: 4, long: 2, color: 0xd7b8ff, follow: true,
-        });
-      }
     });
   }
 

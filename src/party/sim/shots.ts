@@ -7,11 +7,10 @@ import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
-import { BALLOON, BOOMERANG, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
+import { BALLOON, BOOMERANG, BODY_RADIUS, DT, GRENADE, TUNING } from './tuning';
 import type { Shot } from './types';
-import { openVortex } from './weapons/vortex';
 
-export const SHOTS = { grenade: GRENADE, vortex: VORTEX, balloon: BALLOON, boomerang: { speed: BOOMERANG.fast, gravity: 0, radius: BOOMERANG.radius, life: BOOMERANG.far } };
+export const SHOTS = { grenade: GRENADE, balloon: BALLOON, boomerang: { speed: BOOMERANG.fast, gravity: 0, radius: BOOMERANG.radius, life: BOOMERANG.far } };
 
 /** Enough for the slowest shot to leave the biggest weight. */
 const ESCAPE_TICKS = 6;
@@ -65,8 +64,7 @@ export function stepShots(round: State): void {
   round.shots = round.shots.filter(shot => {
     if (shot.kind === 'boomerang') return true;
     if (!flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))) return true;
-    if (shot.kind === 'vortex') openVortex(round, shot.position, shot.owner);
-    else if (shot.kind === 'balloon') popBalloon(round, shot);
+    if (shot.kind === 'balloon') popBalloon(round, shot);
     else explode(round, shot.position, shot.owner, 'grenade');
     return false;
   });

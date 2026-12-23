@@ -42,11 +42,6 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
   }
   const way = offShaking(round, round.players[seat], skill.reaction);
   if (way) return { way, jump: false };
-  for (const { owner, position: center, radius, openedAt } of round.vortexes) {
-    if (owner !== seat && round.tick - openedAt > skill.reaction && distance(center, position) < radius + 30) {
-      return { way: from(center.x), jump: true };
-    }
-  }
   for (const { phase, x, y, width, height, progress } of round.geysers) {
     if (phase === 'idle' || position.y < y - height - 40 || Math.abs(position.x - x) > width / 2 + 30) continue;
     if (phase === 'erupting' || progress * 66 > skill.reaction) return { way: from(x), jump: false };

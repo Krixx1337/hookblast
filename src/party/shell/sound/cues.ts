@@ -50,8 +50,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     }
     case 'fire': {
       const near = closeness(event.seat);
-      if (event.weapon === 'scatter') return [cue('cannon', 0.75 * near, event.position, { priority: 2 })];
-      if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
       if (event.weapon === 'hammer') return [cue('whoosh', 0.62 * near, event.position, { priority: 2, rate: 1.25 })];
       if (event.weapon === 'boomerang') {
         const { charge = 0 } = event;
@@ -83,8 +81,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     }
     case 'blast': {
       if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
-      // Its pop comes with an event of its own.
-      if (event.weapon === 'vortex') return [];
       const near = 0.7 + 0.3 * closeness(event.owner);
       return [
         cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),
@@ -155,9 +151,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       const at = geyser && { x: geyser.x, y: geyser.y };
       return [event.phase === 'warning' ? cue('gurgle', 0.36, at, { priority: 2 }) : cue('whoosh', 0.62, at, { priority: 2 })];
     }
-    case 'vortex': return [event.action === 'open'
-      ? cue('swirl', 0.55, event.position, { priority: 3 })
-      : cue('gulp', 0.85, event.position, { priority: 3 })];
     case 'crate': {
       if (event.action === 'drop') return [cue('jingle', 0.34, event.position, { priority: 2 })];
       if (event.action === 'land') return [cue('thud', 0.4, event.position)];

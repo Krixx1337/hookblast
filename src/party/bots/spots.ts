@@ -68,7 +68,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   else if (self.weapon === 'boomerang') score += stance(round, mind, spot);
   else if (target !== undefined) {
     const rival = round.players[target].position;
-    const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75 }[self.weapon];
+    const range = { grenade: style.range, hammer: 75 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
     // Keen hookers stand between their prey and the drop.
     const under = floorUnder(round, rival);
@@ -91,7 +91,6 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   for (const meteor of round.meteors ?? []) {
     if (Math.abs(meteor.x - x) < 110) score -= 2.5;
   }
-  for (const vortex of round.vortexes) if (distance(vortex.position, spot) < vortex.radius + 50) score -= 2;
   for (const block of round.blocks) {
     if (block.kind === 'weight' && distance({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, spot) < 130) score -= 0.5;
   }

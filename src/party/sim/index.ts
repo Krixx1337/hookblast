@@ -21,7 +21,6 @@ import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
 import { WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { arm, rearm, useWeapons } from './weapons';
-import { stepVortexes } from './weapons/vortex';
 
 export type * from './types';
 export * from './queries';
@@ -37,7 +36,7 @@ export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const rules = rulesOf(setup);
   const round: State = {
-    setup, rules, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], vortexes: [], crates: [], geysers: [],
+    setup, rules, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [],
     water: arena.water, score: [0, 0], events: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
@@ -112,7 +111,6 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   hookBall(round, sweeps);
   hookRivals(round, sweeps);
   stepGeysers(round);
-  stepVortexes(round);
   stepShots(round);
   if (round.tick > round.startsAt) stepCrates(round, decided ? [] : round.crateSpots);
   stepDucks(round, chosen);

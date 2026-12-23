@@ -6,9 +6,8 @@ import { floorUnder } from '../sim/queries';
 import { flyShot } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, GRENADE, HAMMER, SCATTER, SELF_BLAST, TUNING, VORTEX } from '../sim/tuning';
+import { BODY_RADIUS, DT, GRENADE, HAMMER, SELF_BLAST, TUNING } from '../sim/tuning';
 import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
-import { vortexPull } from '../sim/weapons/vortex';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
 
@@ -104,7 +103,6 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
   const view = round as State;
   const stage: State = { ...view, players: [body], events: [], pendulums: [], geysers: [], shots: [] };
   const run = { ...begun };
-  const vortexes = round.vortexes.map(({ position, until }) => ({ position, until }));
   const lastJump = (run.move.jumps.at(-1) ?? -1) - run.age;
   const inputs: Input[] = [];
   let shot: Shot | undefined;
@@ -120,27 +118,19 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
     body.aim = input.aim;
     if (body.cooldown) body.cooldown--;
     if (input.fire) {
-      if (body.weapon === 'scatter') {
-        if (body.aim.y > 0.3) body.velocity.y = Math.min(body.velocity.y, 0);
-        push(body, scale(body.aim, -SCATTER.recoil));
-      } else if (body.weapon === 'hammer') {
+      if (body.weapon === 'hammer') {
         if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
         push(body, scale(body.aim, HAMMER.lunge));
       } else if (body.weapon !== 'laser') {
-        const speed = body.weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
-        shot = { id: -1, kind: body.weapon, owner: seat, position: { ...body.position }, velocity: scale(body.aim, speed), age: 0 };
+        shot = { id: -1, kind: body.weapon, owner: seat, position: { ...body.position }, velocity: scale(body.aim, GRENADE.speed), age: 0 };
       }
     }
     const before = { ...body.velocity };
     movePlayers(stage, inputs);
     bouncePlayers(stage, { [seat]: before } as unknown as Vec2[]);
-    for (const vortex of vortexes) if (vortex.until > stage.tick) push(body, vortexPull(vortex.position, body.position));
     if (shot && flyShot(stage, shot, [])) {
-      if (shot.kind === 'vortex') vortexes.push({ position: shot.position, until: stage.tick + VORTEX.openTicks });
-      else {
-        const offset = sub(body.position, shot.position);
-        push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, SELF_BLAST * blastFalloff(length(offset))));
-      }
+      const offset = sub(body.position, shot.position);
+      push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, SELF_BLAST * blastFalloff(length(offset))));
       shot = undefined;
     }
     if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };

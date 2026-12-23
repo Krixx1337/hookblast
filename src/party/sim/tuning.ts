@@ -29,7 +29,6 @@ export const BREAK_REACH = 48;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
 
-export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
@@ -74,17 +73,11 @@ export const CURVE = { window: 5, still: 0.3, full: 1, snap: 0.5, spin: 8, shows
 export const ORBIT = { radius: 80, enter: 90, speed: 17.5, ticks: 120, widen: 6 };
 /** `fan` is the angle between the three of a triple. A giant is `size` times as big. `blast` and `bite` are how far a bomb throws people and breaks floor. */
 export const POWERS = { fan: 0.24, size: 2, slower: 0.8, blast: 230, bite: 80, strength: 1.4 };
-export const VORTEX = {
-  reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
-  reach: 290, openTicks: 80, pull: 4800,
-};
 export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 64, blast: 115, push: 520 };
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
   grenade: { base: 520, gain: 1350, wobble: 0.15 },
-  scatter: { base: 700, gain: 1350, wobble: 0.18 },
-  vortex: { base: 540, gain: 1350, wobble: 0.15 },
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   // Catches instead of pushing in zCatch.
@@ -107,7 +100,7 @@ export const FLING_REST_TICKS = 45;
 export const HAUL_REST_TICKS = 45;
 /** A player thrown this fast into somebody else knocks them flying too. */
 export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
-/** Speed a blast or scatter gives to a rival's shot, which then belongs to whoever sent it back. */
+/** Speed a blast or a hammer gives to a rival's shot, which then belongs to whoever sent it back. */
 export const DEFLECT_SPEED = 1000;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */
 export const HOOK_GRAB_RADIUS = 30;
