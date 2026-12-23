@@ -54,11 +54,10 @@ fun, the owner decides by playing.
 
 A recipe on existing maps touches only the shell (`src/party/shell/`):
 
-- `match.ts`: a line in `RECIPES`.
-- `words.ts`: a card in `MODES`, its line starting with "Prototype.". If the
-  event's own name and goal would be wrong for it, add it to `MIXES` too, with a
-  fill for `.intro.<id>` in `style.css`.
-- `art.ts`: an icon. `style.css`: a fill for `.mode.<id>`.
+- `match.ts`: a line in `RECIPES`, and in `QUICK` to have Quick Play deal it.
+- `words.ts`: a card in `MODES`, its line starting with "Prototype.", and its
+  name and goal in `MIXES`.
+- `art.ts`: an icon. `style.css`: a fill for `.mode.<id>` and `.intro.<id>`.
 - `hints.ts`: read every tip and switch off the ones your rules make false.
   "Shoot the floor to blast off" is bad advice without grenades.
 - `match.test.ts`: which event, maps and rules the recipe deals.
@@ -68,7 +67,7 @@ A recipe on existing maps touches only the shell (`src/party/shell/`):
 A new map: `ArenaId` in `types.ts`, `sim/arenas/<id>.ts` and its index,
 `render/arenas/index.ts` (a look, or borrow one), `ARENAS` in `words.ts`.
 Read [map-design-lessons.md](../../../docs/map-design-lessons.md) first. Give
-it `alone: true` if it is only for its own recipe, or it turns up in Quick Play.
+it `alone: true` if it is only for its own recipe, or its event deals it too.
 
 A new block, weapon or switch must work in **every** mode and on every map.
 Shared code asks `round.rules`, never which event it is; only `events/`, bot
@@ -110,8 +109,9 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 - Maps are roomy, a tile is about a player's size.
 - Too much chaos is a known complaint about `dry`. Add one idea at a time.
 - Keyboard and mouse or controller. No mobile.
-- Prototypes stay out of Quick Play until the owner says keep. Mixing is for
-  whoever builds the game: no custom-game screen for players.
+- Prototypes the owner wants to try go in Quick Play: it is the button they
+  press, and one kept out of it never got played. Ask before adding a new one.
+- Mixing is for whoever builds the game: no custom-game screen for players.
 
 ## Before you hand it over
 
