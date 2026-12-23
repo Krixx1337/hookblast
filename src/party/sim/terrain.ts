@@ -2,7 +2,7 @@ import {
   RectCollisionWorld, type AabbHalfSize, type CollisionWorld, type MoveBoxResult, type Rect, type SegmentHit, type Vec2,
 } from '@hookblast/physics';
 import { emit, type Body, type State } from './state';
-import { BODY_RADIUS, DT, TUNING } from './tuning';
+import { BODY_RADIUS, CRUMBLE_TICKS, DT, TUNING } from './tuning';
 import type { Block, Round, Seat } from './types';
 
 /** Whole tiles as few big rectangles, so mass costs little however many tiles it has. */
@@ -137,8 +137,46 @@ function touching(a: Block, b: Block): boolean {
   return Math.abs(across) < 1 && down > 1 || Math.abs(down) < 1 && across > 1;
 }
 
+/** Whether one more blast takes this brittle block out. */
+export const isWeak = ({ tough, cracked }: Block): boolean => !tough || !!cracked;
+
+/** One blast on these brittle blocks: weak ones break, and crumbs with them. Tough ones crack first. Returns what broke. */
+export function damageBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): Block[] {
+  const broken = blocks.filter(isWeak);
+  broken.push(...strandedBy(round.blocks, broken));
+  const cracked = blocks.filter(block => !broken.includes(block));
+  for (const block of cracked) block.cracked = true;
+  if (cracked.length) emit(round, { type: 'crack', blocks: cracked.map(({ id }) => id), position: { ...position }, by });
+  breakBlocks(round, broken, position, by);
+  return broken;
+}
+
+/** Make brittle blocks shake. They fall by themselves a moment later, tough or not. */
+export function crumbleBlocks(round: State, blocks: readonly Block[]): void {
+  const shaking = blocks.filter(({ kind, broken, crumbleAt }) => kind === 'brittle' && !broken && crumbleAt === undefined);
+  if (!shaking.length) return;
+  for (const block of shaking) block.crumbleAt = round.tick + CRUMBLE_TICKS;
+  emit(round, { type: 'crumble', blocks: shaking.map(({ id }) => id) });
+}
+
+/** Drop whatever has shaken long enough, and the crumbs it leaves. */
+export function dropCrumbled(round: State): void {
+  const due = round.blocks.filter(({ broken, crumbleAt = Infinity }) => !broken && round.tick >= crumbleAt);
+  if (!due.length) return;
+  due.push(...strandedBy(round.blocks, due));
+  const middle = due.reduce((sum, { x, y, width, height }) => ({ x: sum.x + x + width / 2, y: sum.y + y + height / 2 }), { x: 0, y: 0 });
+  breakBlocks(round, due, { x: middle.x / due.length, y: middle.y / due.length });
+}
+
+/** As good as new. */
+export function mendBlock(block: Block): void {
+  block.broken = false;
+  block.cracked = undefined;
+  block.crumbleAt = undefined;
+}
+
 /** Break brittle blocks. Hooks stuck in them come loose. */
-export function breakBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): void {
+function breakBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): void {
   if (!blocks.length) return;
   for (const block of blocks) block.broken = true;
   refreshTerrain(round);

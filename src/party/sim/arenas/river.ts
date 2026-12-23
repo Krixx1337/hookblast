@@ -1,4 +1,4 @@
-import { loosenHooks } from '../terrain';
+import { loosenHooks, mendBlock } from '../terrain';
 import { DT, TICK_RATE, TILE } from '../tuning';
 import { WIDTH } from '../types';
 import type { Arena, Layout, Place } from './arena';
@@ -62,7 +62,7 @@ export const river: Arena = {
       const next = raft.x + raft.velocity.x * DT;
       if (direction > 0 ? next < WIDTH + 80 : next + raft.width > -80) continue;
       raft.x -= direction * LAP;
-      raft.broken = false;
+      mendBlock(raft);
       loosenHooks(round, [raft.id]);
     }
   },

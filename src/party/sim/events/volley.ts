@@ -7,7 +7,7 @@ import { rallyPace } from '../queries';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
-import { blockDistance, breakBlocks, refreshTerrain } from '../terrain';
+import { blockDistance, damageBlocks, refreshTerrain } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, TILE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
 import { equip } from '../weapons';
@@ -236,7 +236,7 @@ function land(round: State): void {
   round.score[team] += 1;
   if (round.setup.twist === 'unstable') {
     const crater = round.blocks.filter((b) => !b.broken && b.kind === 'brittle' && blockDistance(b, position) < TILE * 2.5);
-    breakBlocks(round, crater, position);
+    damageBlocks(round, crater, position);
   }
   emit(round, { type: 'point', team, seat: last !== undefined && teamOf(last) === team ? last : undefined, position });
   const level = round.score[0] === round.score[1];

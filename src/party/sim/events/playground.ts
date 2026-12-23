@@ -1,7 +1,7 @@
 import { creditFor, forgetInfluences } from '../combat';
 import { detach } from '../hooks';
 import { alive, createBody, emit, type State } from '../state';
-import { refreshTerrain } from '../terrain';
+import { mendBlock, refreshTerrain } from '../terrain';
 import { BODY_RADIUS, TICK_RATE } from '../tuning';
 import { arenaOf } from '../arenas';
 import type { GameEvent } from '.';
@@ -39,7 +39,7 @@ function regrow(round: State): void {
     // Never around somebody.
     if (round.players.some(({ position: { x, y } }) => x > block.x - BODY_RADIUS && x < block.x + block.width + BODY_RADIUS
       && y > block.y - BODY_RADIUS && y < block.y + block.height + BODY_RADIUS)) return true;
-    block.broken = false;
+    mendBlock(block);
     refreshTerrain(round);
     return false;
   });

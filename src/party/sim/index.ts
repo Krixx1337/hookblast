@@ -14,7 +14,7 @@ import { hookRivals } from './hooks';
 import { movePlayers } from './motion';
 import { stepShots } from './shots';
 import { createBody, random, type State } from './state';
-import { moveBlocks } from './terrain';
+import { dropCrumbled, moveBlocks } from './terrain';
 import { isTeamEvent, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { useWeapons } from './weapons';
 import { stepVortexes } from './weapons/vortex';
@@ -70,6 +70,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   round.tick += 1;
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
+  dropCrumbled(round);
   swingWeights(round);
   moveBlocks(round);
 
