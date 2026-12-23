@@ -6,6 +6,7 @@ import { BALLOON, BLADE, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, S
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
+import { chooseRival, hunting, splash } from './paint';
 import { tilesOf } from './scene';
 import { floorAt } from './survey';
 
@@ -25,6 +26,10 @@ export function chooseTarget(round: Round, mind: Mind): void {
   }
   if (target !== undefined && !round.players[target].out && round.tick < mind.targetUntil) return;
   mind.targetUntil = round.tick + 90 + skill.think + Math.floor(roll(mind) * 150);
+  if (round.paint) {
+    mind.target = chooseRival(round, mind);
+    return;
+  }
   let best = -Infinity;
   mind.target = undefined;
   for (const rival of round.players) {
@@ -52,6 +57,7 @@ const nothing = { fire: false, hook: false };
 
 /** Aim, trigger and rival hook. `free` is false while the hook is busy with something else. */
 export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim' | 'fire' | 'hook'> {
+  if (round.paint && !hunting(round, mind)) return splash(round, mind);
   const self = round.players[mind.seat];
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };

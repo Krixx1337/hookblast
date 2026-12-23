@@ -1,0 +1,129 @@
+import { clamp, distance, sub, type Vec2 } from '@hookblast/physics';
+import { aimAt, traceShot } from '../sim/queries';
+import { FACING, hurried, splashed, splashRadius } from '../sim/paint';
+import { GRENADE } from '../sim/tuning';
+import type { Input, PaintEdge, Player, Round, Seat } from '../sim/types';
+import { pointing, turnTo } from './hand';
+import { roll, wander, type Mind } from './mind';
+import type { Floor } from './survey';
+
+/** Paint Fight: what to shoot, whom to bother and where to stand. The moving itself is the same as anywhere. */
+
+/** Further than this a grenade takes too long to be sure of. */
+const RANGE = 760;
+/** Too close, and the blast throws the painter about. */
+const FACE = 115;
+/** Edges this far apart are looked at as one place. */
+const AREA = 230;
+
+// What a splash on each edge would cover. The room never changes, so this is worked out once.
+const covers = new WeakMap<readonly PaintEdge[], { early: number[][]; late: number[][] }>();
+
+function coverOf(round: Round): number[][] {
+  const { edges } = round.paint!;
+  let known = covers.get(edges);
+  if (!known) covers.set(edges, known = { early: [], late: [] });
+  return known[hurried(round) ? 'late' : 'early'];
+}
+
+const coveredFrom = (round: Round, edge: number): number[] =>
+  coverOf(round)[edge] ??= splashed(round, round.paint!.edges[edge], splashRadius(round));
+
+const leaderOf = ({ paint }: Round, but?: Seat): Seat =>
+  paint!.counts.reduce((best, count, seat) => (seat !== but && (best === but || count > paint!.counts[best]) ? seat : best), 0);
+
+/** What turning this edge into its own colour is worth to a bot. Taking from the leader is worth a little more, and bare tiles most of all. */
+function gain({ paint }: Round, mind: Mind, edge: number, leader: Seat): number {
+  const { owner } = paint!.edges[edge];
+  if (owner === mind.seat) return 0;
+  if (owner === undefined) return 3 + mind.style.caution * 0.5;
+  return owner === leader ? 1 + mind.style.drive * 0.1 : 1;
+}
+
+/** Whoever leads, unless somebody else is right here. */
+export function chooseRival(round: Round, mind: Mind): Seat {
+  const self = round.players[mind.seat];
+  const leader = leaderOf(round, mind.seat);
+  const score = ({ seat, position }: Player) => (seat === leader ? 0.4 + mind.style.drive * 0.2 : 0) + Math.max(0, 1 - distance(position, self.position) / 700) + mind.grudge[seat] * 0.4;
+  const rivals = round.players.filter(player => player !== self);
+  return rivals.reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
+}
+
+/** The shot that would change the most edges, among as many as this bot thinks of. */
+function chooseEdge(round: Round, mind: Mind): number | undefined {
+  const { edges } = round.paint!;
+  const { position } = round.players[mind.seat];
+  const leader = leaderOf(round, mind.seat);
+  const ideas: { edge: number; value: number }[] = [];
+  for (let i = 0; i < 20 + mind.skill.tricks * 80; i++) {
+    const edge = Math.floor(roll(mind) * edges.length);
+    const { x, y, side } = edges[edge];
+    const reach = distance(edges[edge], position);
+    const way = FACING[side];
+    if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10) continue;
+    let value = coveredFrom(round, edge).reduce((sum, near) => sum + gain(round, mind, near, leader), 0);
+    // Two birds: a rival standing there gets knocked away as well.
+    if (round.players.some(({ seat, position: at }) => seat !== mind.seat && distance(at, edges[edge]) < 80)) value += mind.style.drive;
+    ideas.push({ edge, value: value * (1.15 - reach / RANGE * 0.3) });
+  }
+  ideas.sort((a, b) => b.value - a.value);
+  return ideas.slice(0, 7).find(({ edge, value }) => {
+    if (value < 1.5) return false;
+    const aim = aimAt(position, edges[edge]);
+    return aim && distance(traceShot(round, mind.seat, aim).position, edges[edge]) < 40;
+  })?.edge;
+}
+
+/** Whether this bot is after a player for now, and not after ground. */
+export const hunting = (round: Round, mind: Mind): boolean => round.tick < mind.huntUntil;
+
+/** Aim and trigger for painting. */
+export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'hook'> {
+  const self = round.players[mind.seat];
+  const { skill, style } = mind;
+  // Nobody can shoot before that, so there is time to look around again.
+  if (round.tick >= mind.lookAt && self.cooldown < 16) {
+    mind.lookAt = round.tick + skill.reaction;
+    mind.mark = chooseEdge(round, mind);
+  }
+  if (mind.mark === undefined) return { aim: self.aim, fire: false, hook: false };
+  const spot = round.paint!.edges[mind.mark];
+  const wanted = aimAt(self.position, spot) ?? sub(spot, self.position);
+  const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
+  const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
+  const aim = pointing(mind);
+  if (self.cooldown || round.tick < mind.fireAt || off > 0.05 || distance(self.position, spot) < FACE) return { aim, fire: false, hook: false };
+  mind.mark = undefined;
+  mind.lookAt = 0;
+  mind.miss = wander(mind) * skill.error;
+  mind.fireAt = round.tick + GRENADE.reload + skill.rest * style.rest * roll(mind);
+  // Now and then somebody is worth more trouble than a wall.
+  if (roll(mind) < 0.1 * style.drive) mind.huntUntil = round.tick + 100;
+  return { aim, fire: true, hook: false };
+}
+
+/** Which way to walk off this floor to get to one below it. 0 when it is not below, or walls are in the way. */
+export function wayDown({ left, right, y }: Floor, goal: Floor, x: number): number {
+  if (goal.y <= y) return 0;
+  const sides = [goal.left < left - 40 ? -1 : 0, goal.right > right + 40 ? 1 : 0].filter(side => side);
+  return sides.sort((a, b) => (a < 0 ? x - left : right - x) - (b < 0 ? x - left : right - x))[0] ?? 0;
+}
+
+/** How good a place is to paint from and run over: much to take, and nobody else at it. */
+export function richness(round: Round, mind: Mind, spot: Vec2): number {
+  const { edges } = round.paint!;
+  const leader = leaderOf(round, mind.seat);
+  let worth = 0;
+  let size = 12;
+  edges.forEach((edge, i) => {
+    if (Math.abs(edge.x - spot.x) > AREA || Math.abs(edge.y - spot.y) > AREA) return;
+    worth += gain(round, mind, i, leader);
+    size += 1;
+  });
+  const crowd = round.players.reduce((sum, { seat, position }) =>
+    sum + (seat === mind.seat ? 0 : clamp(1 - distance(position, spot) / 600, 0, 1) * (seat === mind.target ? 0.5 : 1)), 0);
+  // Standing still paints nothing.
+  const stale = distance(round.players[mind.seat].position, spot) < 170 ? 0.5 : 0;
+  // The share to be had, not the amount: otherwise everybody ends up in the middle, where the most edges are.
+  return worth / size * 2.5 - stale - crowd * (0.9 + mind.style.caution * 0.6);
+}

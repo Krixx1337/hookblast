@@ -3,6 +3,7 @@ import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
+import { hunting, richness } from './paint';
 import { floorAt, floorsOf, inside, nameOf, type Floor } from './survey';
 
 const STRIDE = 75;
@@ -37,7 +38,8 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   const soon = x + (floor.velocity?.x ?? 0) * 1.5;
   if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;
 
-  if (round.bomb) {
+  if (round.paint && !hunting(round, mind)) score += richness(round, mind, spot);
+  else if (round.bomb) {
     if (round.bomb.holder === self.seat && target !== undefined) {
       const rival = round.players[target].position;
       score -= distance(rival, spot) / 180;

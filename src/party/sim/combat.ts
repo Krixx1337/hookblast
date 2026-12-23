@@ -5,7 +5,7 @@ import { stagger } from './motion';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, breakBlocks, strandedBy, supportOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, HOOK_LOCK_TICKS, SELF_BLAST, TUNING,
+  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, HOOK_LOCK_TICKS, PAINT, SELF_BLAST, TUNING,
 } from './tuning';
 import type { Seat, Shot, WeaponId } from './types';
 
@@ -52,7 +52,8 @@ export function blastFalloff(distance: number, radius = BLAST_RADIUS): number {
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
 export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
-  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength, HITS[weapon].wobble * (0.35 + 0.65 * strength));
+  const force = round.paint ? PAINT.knock : 1;
+  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength * force, HITS[weapon].wobble * (0.35 + 0.65 * strength));
 }
 
 export function knock(

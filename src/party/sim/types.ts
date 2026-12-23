@@ -149,6 +149,22 @@ export interface Bomb {
   cooldown: number;
 }
 
+/** One side of a tile that faces open air, given by its middle. `side` is where it faces: 0 up, 1 right, 2 down, 3 left. */
+export interface PaintEdge {
+  x: number;
+  y: number;
+  side: number;
+  owner?: Seat;
+}
+
+/** Paint Fight: every paintable edge, and how many each seat owns. */
+export interface Paint {
+  edges: PaintEdge[];
+  counts: number[];
+  /** By seat: whose colour drips off a player who was hit hard, until they land. */
+  soaked: ({ by: Seat; tick: number } | undefined)[];
+}
+
 /** Things that happened during the last step. The renderer, sound, rumble and HUD react to these. */
 export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
@@ -177,6 +193,10 @@ export type RoundEvent =
   | { type: 'ball-bounce'; position: Vec2; power: number }
   | { type: 'serve'; team: Team }
   | { type: 'point'; team: Team; seat?: Seat; position: Vec2 }
+  /** Edges that changed colour, by index, and how many of them were somebody else's. */
+  | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
+  /** Paint Fight: time is running out. */
+  | { type: 'hurry'; seconds: number }
   | { type: 'over' };
 
 /** Events played two against two. */
@@ -203,9 +223,11 @@ export interface Round {
   ball?: Ball;
   /** Bomb Tag: the live hot-potato bomb carried by one player. */
   bomb?: Bomb;
+  /** Paint Fight: who owns what. */
+  paint?: Paint;
   /** Volley points. */
   score: [number, number];
-  /** Volley ticks left; 0 means last rally. */
+  /** Ticks left. In volley 0 means last rally. */
   clock?: number;
   /** Everything from the last step. Replaced every step. */
   events: RoundEvent[];

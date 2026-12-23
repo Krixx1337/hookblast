@@ -66,6 +66,10 @@ export interface Mind extends Hand {
   smashing: boolean;
   /** Volley: whether it runs through the ball to hit it further. */
   runUp: boolean;
+  /** Paint Fight: the edge it aims for, when to look for a better one, and until when it is after a player instead. */
+  mark?: number;
+  lookAt: number;
+  huntUntil: number;
   /** The flight it has read last: touches so far, and the serve. */
   read: string;
   last: Input;
@@ -94,7 +98,7 @@ function createMind(round: Round, seat: Seat): Mind {
     angle: Math.atan2(aim.y, aim.x), sights: [], targetUntil: 0, grudge: nobody, heat: [...nobody], heldBy: [],
     saving: false, hopeful: false, spotUntil: 0, barred: new Set(), barredFrom: '', planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,
     miss: 0, lead: 1, fireAt: 0, atFloor: false, grabAt: 0, grabUntil: 0, crateAt: 0, judged: new Map(), dodgeUntil: 0, dodgeWay: 0,
-    misread: 0, smashing: false, runUp: false, read: '',
+    misread: 0, smashing: false, runUp: false, read: '', lookAt: 0, huntUntil: 0,
     last: { move: 0, aim, jump: false, fire: false, hook: false },
   };
 }
