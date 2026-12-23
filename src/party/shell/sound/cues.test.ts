@@ -3,7 +3,7 @@ import { WIDTH, type Round, type RoundEvent } from '../../sim/types';
 import { cuesFor, makeRoom } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
-  events, geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
+  events, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
 }) as unknown as Round;
 const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1] };
 const cues = (event: RoundEvent) => cuesFor(event, round(), listeners);
@@ -26,6 +26,18 @@ describe('cues', () => {
     const [body] = cues({ type: 'hit', seat: 0, by: 1, power: 500, wobble: 0.4, weapon: 'body' });
     expect(body.sound).toBe('strike');
     expect([200, 500, 1000].map((power) => cues(hit(0, 1, power))[0].sound)).not.toContain('strike');
+  });
+
+  it('tells a crack from a break, and rattles once for a whole crumbling floor', () => {
+    const [crack] = cues({ type: 'crack', blocks: [7], position: at, by: 0 });
+    const [broken] = cues({ type: 'break', blocks: [7], position: at, by: 0 });
+    expect(crack.sound).not.toBe(broken.sound);
+    const rattle = cues({ type: 'crumble', blocks: [7, 8, 9, 10, 11, 12] });
+    expect(rattle).toHaveLength(1);
+    expect(rattle[0].pan).toBeGreaterThan(0.4);
+    expect(rattle[0].gap).toBeGreaterThan(0.2);
+    const [fallen] = cues({ type: 'break', blocks: [7], position: at });
+    expect(fallen.volume).toBeLessThan(broken.volume);
   });
 
   it('pans by place', () => {

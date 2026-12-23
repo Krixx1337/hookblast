@@ -110,10 +110,19 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     }
     case 'break': {
       const weight = share(event.blocks.length, 0, 8);
-      return [cue('crunch', 0.25 + 0.3 * weight, event.position, { rate: 1.15 - 0.35 * weight, gap: 0.05 })];
+      // A floor that falls by itself goes tile after tile, so each one is softer.
+      const loud = event.by === undefined ? 0.6 : 1;
+      return [cue('crunch', (0.25 + 0.3 * weight) * loud, event.position, { rate: 1.15 - 0.35 * weight, gap: event.by === undefined ? 0.09 : 0.05 })];
     }
-    case 'crack': return [];
-    case 'crumble': return [];
+    case 'crack': {
+      const weight = share(event.blocks.length, 0, 8);
+      return [cue('crack', 0.3 + 0.2 * weight, event.position, { rate: 1.1 - 0.2 * weight, gap: 0.06 })];
+    }
+    case 'crumble': {
+      // One rattle for the lot, however many start to shake.
+      const first = round.blocks.find(({ id }) => id === event.blocks[0]);
+      return [cue('rattle', 0.26, first, { priority: 2, gap: 0.35 })];
+    }
     case 'bounce': {
       const force = share(event.strength, 100, 1200);
       return [cue('boing', 0.22 + 0.3 * force, event.position, { rate: 1.25 - 0.35 * force, gap: 0.07 })];

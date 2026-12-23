@@ -219,6 +219,16 @@ const RECIPES = {
   click: plain(0.13, (t) => slide(t, 340, 980, 26) * fall(t, 28) * rise(t, 0.002)),
   back: plain(0.14, (t) => slide(t, 760, 260, 24) * fall(t, 26) * rise(t, 0.002)),
   join: plain(0.42, (t) => notes(t, [523.25, 783.99, 1046.5], 0.07, 10) + 0.6 * slide(t, 240, 700, 12) * fall(t, 14)),
+  // Tough floors. New ones go last: the noise in a sound depends on its place in this list.
+  // Thick and dry: a low knock with two snaps in it, where foam goes crunch.
+  crack: noisy(0.2, ({ noise, filter }) => {
+    const crumb = filter();
+    return (t) => drive(1.2 * slide(t, 190, 70, 30) * fall(t, 20) + 1.5 * crumb(noise() * (fall(t, 70) + 0.8 * fall(t - 0.05, 80)), 720, 0.6).band, 1.7);
+  }),
+  rattle: noisy(0.5, ({ noise, filter }) => {
+    const pebbles = filter();
+    return (t) => pebbles(noise() * fall(t % 0.055, 75), 1150 + 350 * tone(t, 9), 0.4).band * rise(t, 0.06) * rise(0.5 - t, 0.25);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;
