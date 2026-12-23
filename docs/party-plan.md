@@ -34,8 +34,6 @@ Four players, one life, last one standing. Most rounds last 20–40 seconds.
 | Weapon | As a weapon | As movement |
 |---|---|---|
 | Grenade (always) | Blast and break floor | Blast jump |
-| Scatter cannon (crate, 2 shots) | Huge shove up close | Recoil launches you backwards |
-| Vortex (crate, 1 shot) | Pulls everyone in, then pops | Slingshot around it |
 
 Crates float down with a clear warning, somewhere worth fighting over.
 
