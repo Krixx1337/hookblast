@@ -1,6 +1,7 @@
 import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { hasWeapon } from '../sim/rules';
+import { TUNING } from '../sim/tuning';
 import type { Player, Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
@@ -19,6 +20,8 @@ const GUN = 1.3;
 const DUCK = 1.25;
 /** The body rides above the feet by this much. */
 const LEGS = 4.5;
+/** Feet go dark while there is no jump left in the air. */
+const TIRED = 0x574d6e;
 const GRIP = 5;
 /** How far a duck sits above the waterline. */
 const AFLOAT = 15;
@@ -283,14 +286,16 @@ export class Gummy {
     const { hook } = player;
     const reach = hook.phase === 'attached' && !player.grounded && !player.out && player.holding === undefined
       ? normalizeOrZero({ x: (hook.position.x - at.x) * facing, y: hook.position.y - at.y }) : undefined;
+    const tired = !player.out && player.airJumpsUsed >= TUNING.allowedAirJumps;
     feet.forEach(({ back, front }, i) => {
+      front.tint = tired ? TIRED : WHITE;
       const side = i ? 1 : -1;
       const step = Math.sin(phase + i * Math.PI);
       let x = side * 8.5 + step * 6 * run;
       let y = 9.5 - Math.max(0, Math.cos(phase + i * Math.PI)) * 6 * run;
       if (!player.grounded && !flail) {
-        x -= Math.min(4, speed / 200);
-        y += player.velocity.y < 0 ? 2.5 : -1;
+        x += side * 2 - Math.min(4, speed / 200);
+        y += player.velocity.y < 0 ? 6 : 3.5;
       }
       if (flail) {
         x += side * 4 + Math.cos(time * 34 + i * 2.4) * 8;
@@ -302,6 +307,10 @@ export class Gummy {
       }
       front.position.set(x, y);
       back.position.set(x, y);
+      // Dangling in the air they are bigger, so everyone sees whether they are dark.
+      const size = player.grounded || player.out ? 1 : 1.35;
+      front.scale.set(size);
+      back.scale.set(size);
     });
 
     this.torso.y = this.haloTorso.y = -LEGS - Math.abs(Math.sin(phase)) * 2.5 * run;
