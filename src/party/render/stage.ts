@@ -4,7 +4,7 @@ import { isTeamEvent } from '../sim/rules';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import type { Crosshair } from '.';
 import { Veil } from './veil';
-import { AimGuide } from './aim';
+import { aimedNow, AimGuide } from './aim';
 import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
@@ -118,7 +118,8 @@ export class Stage {
     this.veil.observe(round);
   }
 
-  draw(round: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void {
+  draw(simulated: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void {
+    const round = aimedNow(simulated, aims);
     const { effects, history, actors } = this;
     const { warp, camera, sparks } = effects;
     const world = dt * warp.scale;

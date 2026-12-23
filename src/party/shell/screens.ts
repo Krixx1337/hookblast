@@ -14,7 +14,7 @@ import { ICONS, IMPACT, LOGO, WAVES, wobbly } from './art';
 import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
 import { cap, keyLabel, withCaps } from './prompts';
-import { ACTION_NAMES, ACTIONS, BUTTON_ACTIONS, type Level, type Settings } from './settings';
+import { ACTION_NAMES, ACTIONS, BUTTON_ACTIONS, type Level, type Settings, type Toggle } from './settings';
 import { ARENAS, DIFFICULTY_NAMES, EVENTS, GUMMIES, MIXES, MODES, TWISTS } from './words';
 
 /** Every screen as HTML. `data-do` names what a button does; app.ts decides what that means. */
@@ -101,8 +101,8 @@ export function bubblesFor(value: number): string {
 export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, cast: readonly Contender[], waiting?: string): string {
   const slider = (level: Level) => `<div class="setting" data-nav data-do="level" data-range="${level}" data-value="${level}"><span>${LEVEL_NAMES[level]}</span><span class="bubbles">${bubblesFor(settings[level])}</span></div>`;
   const gauge = (id: Gauge) => `<div class="bind-row gauge-row" data-nav data-range="${id}"><span>${GAUGES[id].name}</span><span class="track" style="--at:${shareOf(id, settings[id])}"></span><b>${settings[id]}</b></div>`;
-  const toggle = (key: 'muted' | 'flashes' | 'followCamera', name: string) =>
-    button('toggle', `<span>${name}</span><span class="switch ${settings[key] ? 'on' : ''}"></span>`, 'setting', key);
+  const toggle = (key: Toggle, name: string, look = 'setting') =>
+    button('toggle', `<span>${name}</span><span class="switch ${settings[key] ? 'on' : ''}"></span>`, look, key);
   const bind = (id: string, shown: string) =>
     button('bind', waiting === id ? '<em>Press one…</em>' : `<kbd>${shown}</kbd>`, `bind ${waiting === id ? 'waiting' : ''}`, id);
   const rows = ACTIONS.map((action) => {
@@ -115,7 +115,8 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, ca
     <section class="lilo pink">${loafer(0, settings.muted ? 'sulk' : 'joy', 'on-top')}${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
       ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}${toggle('followCamera', 'Follow camera (solo)')}${gauge('zoom')}</section>
     <section class="lilo yellow">${loafer(1, waiting ? 'panic' : 'smug', 'on-top right')}<div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
-      ${(['mouseSens', 'mouseDistance'] as const).map(gauge).join('')}</section></div>
+      ${(['mouseSens', 'mouseDistance'] as const).map(gauge).join('')}
+      <div class="halves">${toggle('rawMouse', 'Raw mouse', 'setting half')}${toggle('showFps', 'Show FPS', 'setting half')}</div></section></div>
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;
 }
 

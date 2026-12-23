@@ -32,6 +32,9 @@ export interface Settings {
   muted: boolean;
   flashes: boolean;
   followCamera: boolean;
+  /** Straight from the mouse, without the system's speed and acceleration. Feels slow to anyone used to those. */
+  rawMouse: boolean;
+  showFps: boolean;
   /** Crosshair units per 100 counts of the mouse, as `inp_mousesens` in Teeworlds. */
   mouseSens: number;
   /** How far the crosshair gets from the player, as `cl_mouse_max_distance` in Teeworlds. */
@@ -42,10 +45,11 @@ export interface Settings {
   buttons: Buttons;
 }
 
+export type Toggle = 'muted' | 'flashes' | 'followCamera' | 'rawMouse' | 'showFps';
 export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true,
+  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true, rawMouse: false, showFps: false,
   mouseSens: 200, mouseDistance: 400, zoom: 100, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
@@ -60,10 +64,10 @@ export function parseSettings(raw: unknown): Settings {
     const value = saved[key];
     return typeof value === 'number' && Number.isFinite(value) ? clampGauge(key, value) : DEFAULT_SETTINGS[key];
   };
-  const flag = (key: 'muted' | 'flashes' | 'followCamera') => (typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]);
+  const flag = (key: Toggle) => (typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]);
   return {
     master: level('master'), music: level('music'), effects: level('effects'), shake: level('shake'),
-    muted: flag('muted'), flashes: flag('flashes'), followCamera: flag('followCamera'),
+    muted: flag('muted'), flashes: flag('flashes'), followCamera: flag('followCamera'), rawMouse: flag('rawMouse'), showFps: flag('showFps'),
     mouseSens: gauge('mouseSens'), mouseDistance: gauge('mouseDistance'), zoom: gauge('zoom'),
     keys: parseBindings(saved.keys, DEFAULT_KEYS, canBindKey),
     buttons: parseBindings(saved.buttons, DEFAULT_BUTTONS, canBindButton),

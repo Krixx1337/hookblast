@@ -11,6 +11,7 @@ import { Couch, type Human } from './couch';
 import { clampGauge, GAUGES, shareOf, valueAt, type Gauge } from './gauge';
 import { matchHeadline, roundHeadline } from './headlines';
 import { Hints } from './hints';
+import { FpsCounter } from './fps';
 import { Hud } from './hud';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
@@ -21,7 +22,7 @@ import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile'
 import { fillPrompts } from './prompts';
 import { rumblesFor } from './rumble';
 import * as screens from './screens';
-import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAction, type Level, type Settings } from './settings';
+import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAction, type Level, type Settings, type Toggle } from './settings';
 import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
@@ -61,6 +62,7 @@ export class App {
   private readonly pads = new PadPresses();
   private readonly tide: Tide;
   private readonly hud: Hud;
+  private readonly fps: FpsCounter;
   private readonly nav: MenuNav;
   private readonly inputs: PlayerInputs;
 
@@ -98,6 +100,7 @@ export class App {
   ) {
     this.tide = new Tide(root);
     this.hud = new Hud(this.layer('hud'));
+    this.fps = new FpsCounter(root.parentElement!);
     this.nav = new MenuNav({
       onHover: () => this.audio.ui('hover', 0.12),
       onClick: () => {},
@@ -124,6 +127,7 @@ export class App {
 
   private readonly frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    this.fps.tick(now);
     const seconds = Math.min(0.1, Math.max(0, (now - this.previous) / 1000));
     this.previous = now;
     this.justClosed = false;
@@ -545,7 +549,7 @@ export class App {
         break;
       }
       case 'toggle':
-        this.settings[value as 'muted' | 'flashes' | 'followCamera'] = !this.settings[value as 'muted' | 'flashes' | 'followCamera'];
+        this.settings[value as Toggle] = !this.settings[value as Toggle];
         this.applySettings();
         this.renderScreen(`[data-value="${value}"]`);
         break;
@@ -611,6 +615,7 @@ export class App {
     this.renderer.options.shake = this.settings.shake;
     this.renderer.options.flashes = this.settings.flashes;
     this.renderer.options.followCamera = this.settings.followCamera;
+    this.fps.shown = this.settings.showFps;
     this.renderer.options.zoom = this.settings.zoom / 100;
     this.store.write(SETTINGS_KEY, this.settings);
   }

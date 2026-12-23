@@ -1,4 +1,4 @@
-import type { Vec2 } from '@hookblast/physics';
+import { normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
 import type { Crosshair } from '.';
 import { Container, Graphics } from 'pixi.js';
 import type { Player, Round } from '../sim/types';
@@ -16,6 +16,23 @@ export function withinSight(at: Vec2, { x, y }: Vec2, { left, top, right, bottom
   const room = (offset: number, before: number, after: number) => (offset ? Math.max(0, offset < 0 ? before : after) / Math.abs(offset) : Infinity);
   const share = Math.min(1, room(x, at.x - left - MARGIN, right - MARGIN - at.x), room(y, at.y - top - MARGIN, bottom - MARGIN - at.y));
   return { x: at.x + x * share, y: at.y + y * share };
+}
+
+/**
+ * The round with everyone on a mouse aiming where their crosshair is now. The simulation only hears about it 60 times
+ * a second, and less in slow motion, which made guns trail behind on faster screens. Only for drawing.
+ */
+export function aimedNow(round: Round, crosshairs: readonly (Crosshair | undefined)[] | undefined): Round {
+  if (!crosshairs?.some(Boolean)) return round;
+  return {
+    ...round,
+    players: round.players.map((player) => {
+      const crosshair = crosshairs[player.seat];
+      if (!crosshair) return player;
+      const { x, y } = crosshair.fromPlayer ? crosshair : sub(crosshair, player.position);
+      return x || y ? { ...player, aim: normalizeOrZero({ x, y }) } : player;
+    }),
+  };
 }
 
 /** Crisp world-space crosshair cursor for a human player (mouse or controller). */
