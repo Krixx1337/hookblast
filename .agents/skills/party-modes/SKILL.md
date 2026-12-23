@@ -26,6 +26,7 @@ The code is the list. Read it there, not here:
 ```
 npm run bots -- <event>@<arena> --rules '<rules as JSON>'
 npm run bots -- dry@grove --rules '{"weapon":"boomerang","endless":true,"oneHit":true,"crates":null}'
+npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'
 npm run bots -- --help
 ```
 
@@ -39,7 +40,8 @@ write `crates: undefined`.
 What healthy looks like at normal. The quick run to sift and to tune by, `--full`
 once at the end, before you trust ties or seats:
 
-- `never ended` never shows up. Anything else is a broken mix, not a slow one.
+- `never ended` means a broken mix, except for the deliberately endless
+  `playground` event. Compare its 150 s reports by play code.
 - Middle length 20–45 s. Under 15 s nobody gets to play.
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
@@ -105,6 +107,9 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
   would rather try rough bots today than wait an hour for tuned ones.
 - **Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.** They
   may not see more than a player could.
+- **Ask `physicsAt(round, spot)` in sim, bots and rendering.** Reading
+  `round.physics` or tuning constants skips spells and areas. See
+  `sim/physics.ts` for overrides. Body size (28 px) and tiles (32 px) stay fixed.
 - **The sim is deterministic.** Chance comes from the round (`random(round)`),
   never `Math.random`, or replays and tests drift.
 - **Changing shared code changes other modes quietly.** Run `npm run bots`

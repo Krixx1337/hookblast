@@ -1,6 +1,14 @@
 # Physics, hits and hook plan
 
-Status: **proposed, nothing built yet.** Written 2026-12-23 for Hookblast Party (`src/party`), revised the same day after an independent review.
+Status: **Steps 0–5 implemented locally for Party.** Playtest the feel of the hook, grenade and Moon Bounce. The comparisons below describe the starting point on 2026-12-23.
+
+## Implementation notes
+
+- Grenade hits weaken steering for at most 24 ticks. Other knocks keep up to 48.
+- Only lasers check line of sight to the body. The thinnest current block is 32 px. A platform thinner than about 20 px could allow a grenade hit through it (24 px for balloons).
+- The hook reference uses a TypeScript port checked against `gamecore.cpp`. We did not run the C++.
+- Open `/party.html?twist=moon` to start Last One Dry immediately. A 2 s warning precedes 6.5 s at 40% gravity, with a final cue 1.25 s before normal gravity returns. Players, grenades, balloons and loose boomerangs float. Balls, crates and timber keep their weight.
+- Physics was split out before Moon Bounce. The playground also has a permanent low-gravity bubble. Playtesting can decide whether to keep the twist independently of the physics work.
 
 ## Goal
 
@@ -109,7 +117,7 @@ If Last One Dry gets too chaotic, make its floors tougher or the bite smaller. D
 On its own, so hook and grenade feel can be judged apart.
 
 - `hookLength` 380 in Party's own numbers.
-- Hits no longer make you drop your hook, or whoever you hold.
+- Hits no longer release a hooked player or wall. In Hook Football a rival hit still knocks the ball off your hook.
 - Full steering while someone hooks you.
 - Throws: the owner tries them with and without the wobble boost, then picks.
 
@@ -119,9 +127,9 @@ Maps at 380, from the reviewer's random jump-and-hook runs, so they show how har
 |---|---|---|
 | Twin Towers, the twins | Both lower decks cut off | **Lower or move the lamps** |
 | Twin Towers, the cranes | Saves from the water 23% → 5% | Lower the hooks too |
-| Geyser Grounds | Crater water saves 22% → 14%, far off the side 35% → 6% | Check by playing |
-| Magma Crater, twin cones | Far off the side 22% → 3% | Check by playing |
-| Bumper Pool, first layout | Far off the side 2% → none found | Check by playing |
+| Geyser Grounds, basin and crater | Fewer saves from the water and off the side | Check by playing |
+| Magma Crater, arch | Far off the side 22% → 3% | Check by playing |
+| Bumper Pool, mushroom | Far off the side 2% → none found | Check by playing |
 | Splash Court, Pitch, Bounce Box | Anchors need a jump or double jump first | Check by playing |
 | Raft, Pier, River, Grove, Layer Cake, Swing Set | Hardly any | Nothing |
 
@@ -129,34 +137,25 @@ Fix maps by moving anchors and ceilings, never by stretching the hook. `arenas.t
 
 Bots at 380: zCatch rounds 25 → 40 s, volleyball ties 6 → 13%, and more standing about in Last One Dry (6 → 19%). Look at those three first.
 
-**The owner plays step 3 here.**
-
 ## Step 4: is changing physics fun?
 
-Before any big rework, try it the cheap way: **a few seconds of low gravity** on one map, with a warning first. Rough is fine.
-
-If it isn't fun, stop here.
+Last One Dry can deal Moon Bounce. The URL override works across modes. It has no separate menu card.
 
 ## Step 5: flexible physics, as far as it is needed
 
-Only if step 4 is fun. The numbers become part of the round:
+Physics layers apply in this order.
 
 ```
-Teeworlds preset  →  Party  →  mode  →  twist  →  recipe  →  temporary change
+Teeworlds preset  →  Party  →  mode  →  twist  →  recipe  →  active spell  →  areas in layout order
 ```
 
-- `round.physics`, plain data, layered like `rulesOf` in `rules.ts`. Sim, bots and renderer read it.
-- Temporary changes are `{ change, until }`.
-- Weapons: a mode can override the numbers that exist already (speed, gravity, hit size, reload, blast, knockback). Bounces or curves get added when a mode wants them.
-- Then low gravity in every mode and on every map, and tiles that change physics nearby.
+Use `physicsAt(round, spot)` in sim, bots and rendering. The spell applies from `from` inclusive to `until` exclusive. Each circular area then overrides only its specified fields. The last matching area wins on overlap.
 
 Moving the numbers must not change play. Compare bot `[code]`s before and after with `--level easy,normal,hard`, `--who bots,decent,thrower`, and `playground@playground`. Normal bots alone leave gaps.
 
-Update the `party-modes` skill at the end.
-
 ## Checking against real Teeworlds
 
-Record a few movement and hook runs from krx-physics, and test our Teeworlds preset against them, with a small allowance for 60 instead of 50 ticks a second. Do it with step 3, as that is when the hook changes.
+Compare movement and hook trajectories with an allowance for 60 instead of 50 ticks a second. See the reference limitation above.
 
 ## Rules while building
 
