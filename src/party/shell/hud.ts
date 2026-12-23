@@ -8,6 +8,7 @@ import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
+import type { Offer } from './waiting';
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color)};--shade:${hex(shade)}`;
@@ -34,12 +35,13 @@ export class Hud {
   private shownCount = '';
   private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
+  private offered?: Offer['kind'];
   private seats: readonly Contestant[] = [];
   private looks: readonly SeatLook[] = [];
 
   constructor(private readonly root: HTMLElement) {
     root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
-      <div class="hint"></div><div class="skip">${withCaps('<k jump>')}<span>Hold to skip</span><i></i></div>`;
+      <div class="hint"></div><div class="skip"><p></p><i></i></div>`;
     const find = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
     this.middle = find('middle');
     this.count = find('count');
@@ -90,8 +92,8 @@ export class Hud {
     }
   }
 
-  /** Once per frame. `skip` is 0–1 while someone holds the button, or undefined when it isn't offered. */
-  update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
+  /** Once per frame. `offer` is for people who are out. */
+  update(round: Round, hint: { id: string; text: string } | undefined, offer: Offer | undefined): void {
     this.updateCount(round);
     this.stepAside(round);
     if (isTeamEvent(round.setup.event)) {
@@ -138,8 +140,12 @@ export class Hud {
       if (hint) this.hint.innerHTML = withCaps(hint.text);
       this.hint.classList.toggle('on', hint !== undefined);
     }
-    this.skip.classList.toggle('on', skip !== undefined);
-    this.skip.style.setProperty('--held', String(skip ?? 0));
+    this.skip.classList.toggle('on', offer !== undefined);
+    this.skip.style.setProperty('--held', String(offer?.kind === 'skip' ? offer.held : 0));
+    if (offer && offer.kind !== this.offered) {
+      this.offered = offer.kind;
+      this.skip.firstElementChild!.innerHTML = withCaps(offer.kind === 'stay' ? '<k fire> <span>Stay and throw balloons</span>' : '<k jump> <span>Hold to skip</span>');
+    }
   }
 
   /** Everyone's part of the whole place, and what is still bare. */

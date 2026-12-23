@@ -2,7 +2,7 @@ import { TUNING } from '../sim/tuning';
 import { floorUnder } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round } from '../sim/types';
-import { chooseTarget, drag, fight, harass, struggle } from './fight';
+import { chooseTarget, drag, fight, struggle } from './fight';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { wayDown } from './paint';
@@ -14,8 +14,9 @@ import { discAt, threatTo } from './threats';
 /** Last One Dry, for one tick. */
 export function stayDry(round: Round, mind: Mind): Input {
   const self = round.players[mind.seat];
+  // Ducks may throw balloons, but only people do: those still in have enough to dodge.
+  if (self.out) return { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
   chooseTarget(round, mind);
-  if (self.out) return harass(round, mind);
   // Still taking in the hit: fingers stay where they were.
   if (round.tick < mind.startledUntil) return { ...mind.last, jump: false, fire: false, hook: mind.last.hook && self.holding === undefined };
   if (self.holding !== undefined && (self.grounded || floorUnder(round, self.position))) return drag(round, mind);

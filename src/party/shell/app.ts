@@ -25,6 +25,7 @@ import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAc
 import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
+import { Waiting } from './waiting';
 
 const SETTINGS_KEY = 'hookblast-party-settings';
 const PROFILE_KEY = 'hookblast-party-profile';
@@ -36,8 +37,6 @@ const FINALE = 1.2;
 const RESULT = 2.6;
 /** Presses this soon after a screen appears were meant for the fight. */
 const MASHING = 0.7;
-const HOLD_TO_SKIP = 0.3;
-const SKIP_SPEED = 8;
 const DEMO_PAUSE = 2.5;
 
 type Screen = 'title' | 'modes' | 'gummy' | 'couch' | 'settings' | 'pause' | 'podium';
@@ -75,8 +74,7 @@ export class App {
   /** Points before the round that just ended, and who gained one. */
   private finished = { before: [] as number[], gained: [] as number[] };
   private podium = '';
-  private skipHeld = 0;
-  private skipReady = false;
+  private readonly wait = new Waiting();
   private alpha = 0;
   /** Seat that knocked out the crowned player in a Bounty round. */
   private bountyBy?: Seat;
@@ -186,14 +184,12 @@ export class App {
       this.pause();
       return;
     }
-    const waiting = this.everyoneIsOut();
-    const holding = this.inputs.holdingJump();
-    // Jump may still be down from the fall itself. Only a new press asks to skip.
-    this.skipReady = waiting && (this.skipReady || !holding);
-    this.skipHeld = this.skipReady && holding ? this.skipHeld + seconds : 0;
-    const skip = Math.min(1, this.skipHeld / HOLD_TO_SKIP);
-    this.runSteps(seconds, () => this.stepGame(), skip === 1 ? SKIP_SPEED : 1);
-    this.hud.update(this.round, this.hints.current, waiting ? skip : undefined);
+    const speed = this.wait.update(seconds, {
+      out: this.everyoneIsOut(), alone: this.peopleSeats().length === 1, duck: this.round.water !== undefined,
+      jump: this.inputs.holding('jump'), fire: this.inputs.holding('fire'),
+    });
+    this.runSteps(seconds, () => this.stepGame(), speed);
+    this.hud.update(this.round, this.hints.current, this.wait.offer);
     if (this.hud.counted) this.audio.ui(this.hud.counted === 'go' ? 'go' : 'count', 0.36);
     if (this.round.over) this.finishRound();
   }
@@ -315,7 +311,7 @@ export class App {
     this.hints.startRound();
     this.excitement.startRound();
     this.hud.startRound(cast, fixture, match.points);
-    this.skipHeld = 0;
+    this.wait.reset();
     this.phase = 'intro';
     const first = !seen.includes(fixture.mix ?? event);
     this.timer = event === 'playground' ? 0.6 : first || fixture.decider ? INTRO_FIRST : INTRO;

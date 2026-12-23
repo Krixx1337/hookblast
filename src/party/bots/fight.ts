@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -264,31 +264,4 @@ export function struggle(round: Round, mind: Mind, steer: number): Input {
   return {
     move: steer || away, jump: !self.previousJump && roll(mind) < 0.04 + mind.skill.tricks * 0.12, aim: pointing(mind), hook: false, fire,
   };
-}
-
-/** Somebody else's balloons and grenades look alike to a duck: just lob at whoever is up there. */
-export function harass(round: Round, mind: Mind): Input {
-  const self = round.players[mind.seat];
-  const { target, skill, sights } = mind;
-  const idle: Input = { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
-  if (target === undefined) return idle;
-  const sight = sights[0][target];
-  const beside = sight.position.x + (mind.dodgeWay || 1) * 170;
-  const left = beside - self.position.x;
-  const from = { x: self.position.x, y: self.position.y - 24 };
-  const spot = expect(round, sight, sights.length + distance(from, sight.position) / BALLOON.speed / DT, mind.lead);
-  const wanted = aimAt(from, spot, 'balloon');
-  if (!wanted || wanted.y > -0.25) return { ...idle, move: Math.sign(left) };
-  const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
-  const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
-  const fire = off < 0.05 && !self.cooldown && round.tick >= mind.fireAt;
-  if (fire) {
-    mind.fireAt = round.tick + 80 + skill.rest * (0.5 + roll(mind) * 1.5);
-    mind.miss = wander(mind) * skill.error * 1.5;
-    mind.lead = 1 + wander(mind) * skill.misjudge;
-    mind.dodgeWay = roll(mind) < 0.5 ? 1 : -1;
-    // Keep moving between survivors: a duck is a nuisance to everyone.
-    if (roll(mind) < 0.5) mind.targetUntil = 0;
-  }
-  return { ...idle, move: Math.abs(left) < 30 ? 0 : Math.sign(left), aim: pointing(mind), fire };
 }

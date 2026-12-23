@@ -11,7 +11,8 @@ export function think(round: Round, seat: Seat): Input {
   const input = decide(round, seat);
   const mind = mindOf(round, seat);
   // Swings, saves and scares lift a bot's finger. With a boomerang wound up that would throw it.
-  return mind.last = round.players[seat].charge !== undefined && mind.toss?.winding ? { ...input, fire: true } : input;
+  const { charge, out } = round.players[seat];
+  return mind.last = !out && charge !== undefined && mind.toss?.winding ? { ...input, fire: true } : input;
 }
 
 function decide(round: Round, seat: Seat): Input {

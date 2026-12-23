@@ -125,7 +125,7 @@ export class PlayerInputs {
     return { move: moveX, aim: { x: aim.x / length, y: aim.y / length }, jump, fire, hook };
   }
 
-  holdingJump(): boolean { return this.hubs.some((hub) => hub.active.jump.held); }
+  holding(button: 'jump' | 'fire'): boolean { return this.hubs.some((hub) => hub.active[button].held); }
 
   prompts(human: number): Prompts {
     const { active } = this.hubs[human];
