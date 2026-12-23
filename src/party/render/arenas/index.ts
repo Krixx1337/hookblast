@@ -4,6 +4,7 @@ import { canvas } from './canvas';
 import { court } from './court';
 import { geyser } from './geyser';
 import type { ArenaLook } from './look';
+import { pitch } from './pitch';
 import { playground } from './playground';
 import { raft } from './raft';
 import { river } from './river';
@@ -11,7 +12,7 @@ import { swing } from './swing';
 import { volcano } from './volcano';
 
 /** A new arena is one file and one line here. */
-const looks: Partial<Record<ArenaId, ArenaLook>> = { raft, bumper, river, geyser, swing, volcano, pier: raft, towers: river, court, dome: court, range: canvas, canvas, playground };
+const looks: Partial<Record<ArenaId, ArenaLook>> = { raft, bumper, river, geyser, swing, volcano, pier: raft, towers: river, court, dome: court, pitch, range: canvas, canvas, playground };
 
 /** An arena without its own look borrows the main pool. */
 export const arenaLook = (id: ArenaId): ArenaLook => looks[id] ?? raft;

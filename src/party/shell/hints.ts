@@ -1,4 +1,4 @@
-import type { Round, RoundEvent, Seat } from '../sim/types';
+import { isTeamEvent, type Round, type RoundEvent, type Seat } from '../sim/types';
 
 interface Moment {
   round: Round;
@@ -45,8 +45,12 @@ const HINTS: readonly Hint[] = [
     when: ({ round, people }) => people.some((seat) => !round.players[seat].out && round.players[seat].wobble > 0.5),
   },
   {
+    id: 'haul', text: 'Hold <k hook> on the ball to reel it in. Let go to fling it!',
+    when: (moment) => moment.round.setup.event === 'football' && settled(0.2)(moment),
+  },
+  {
     id: 'smash', text: 'Bump the ball, or shoot it with <k fire> for a smash',
-    when: (moment) => !dry(moment) && settled(0.2)(moment),
+    when: (moment) => isTeamEvent(moment.round.setup.event) && settled(0.2)(moment),
     done: (event, people) => event.type === 'touch' && event.smash && by(event, people),
   },
   {

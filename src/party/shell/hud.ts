@@ -97,7 +97,7 @@ export class Hud {
       setText(left, String(round.score[0]));
       setText(right, String(round.score[1]));
       const seconds = Math.ceil((round.clock ?? 0) / 60);
-      setText(clock, seconds === 0 ? 'Next point wins!' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+      setText(clock, seconds === 0 ? round.setup.event === 'football' ? 'Golden goal!' : 'Next point wins!' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
       clock.classList.toggle('hurry', seconds <= 10);
     } else if (round.setup.event === 'fuse') {
       const [clock] = this.middle.children as unknown as HTMLElement[];

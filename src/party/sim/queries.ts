@@ -2,7 +2,7 @@ import {
   add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
 import { shotTargets, flyShot, SHOTS } from './shots';
-import type { State } from './state';
+import { mates, type State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
 import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
@@ -89,7 +89,7 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
   let caught: Seat | undefined;
   if (round.setup.event !== 'volley') {
     for (const rival of round.players as State['players']) {
-      if (rival.seat === seat || rival.out || rival.caught || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+      if (rival.seat === seat || mates(round, seat, rival.seat) || rival.out || rival.caught || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
       const still = { start: rival.position, end: rival.position };
       const contact = movingCircleContact({ start: position, end: to }, still, HOOK_GRAB_RADIUS);
       if (contact !== undefined && contact * TUNING.hookLength < first) [caught, first] = [rival.seat, contact * TUNING.hookLength];

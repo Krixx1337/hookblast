@@ -75,6 +75,8 @@ export interface Mind extends Hand {
   read: string;
   /** zCatch. */
   snipe?: Snipe;
+  /** Football: whether it goes for the ball or stays back. */
+  chasing?: boolean;
   last: Input;
 }
 

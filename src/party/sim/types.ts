@@ -196,7 +196,8 @@ export type RoundEvent =
   | { type: 'touch'; seat: Seat; position: Vec2; power: number; smash: boolean }
   | { type: 'ball-bounce'; position: Vec2; power: number }
   | { type: 'serve'; team: Team }
-  | { type: 'point'; team: Team; seat?: Seat; position: Vec2 }
+  /** `own` is who put it in their own net, in football. */
+  | { type: 'point'; team: Team; seat?: Seat; own?: Seat; position: Vec2 }
   /** Edges that changed colour, by index, and how many of them were somebody else's. */
   | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
   /** Paint Fight: time is running out. */

@@ -2,7 +2,7 @@ import { add, distance, dot, length, normalizeOrZero, RectCollisionWorld, scale,
 import { explode, hit } from './combat';
 import { popBalloon } from './ducks';
 import { bounceSpeed } from './hazards/bumpers';
-import { alive, emit, type State } from './state';
+import { alive, emit, mates, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
 import { BALLOON, BLADE, BODY_RADIUS, DT, GRENADE, TUNING, VORTEX } from './tuning';
 import { WIDTH, type Shot } from './types';
@@ -42,7 +42,7 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
     return true;
   }
   // Volley: nobody reaches over the net.
-  if (round.ball && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return true;
+  if (round.setup.event === 'volley' && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return true;
   return expired;
 }
 
@@ -53,15 +53,16 @@ function bounce(shot: Shot, normal: Vec2): void {
 }
 
 export function shotTargets(round: State): DynamicCircleCollider[] {
-  if (round.ball) return round.ball.servedAt > round.tick ? [] : [{ id: -1, ...round.ball }];
-  return alive(round).map(({ seat, position }) => ({ id: seat, position, radius: BODY_RADIUS }));
+  const ball = round.ball && round.ball.servedAt <= round.tick ? [{ id: -1, ...round.ball }] : [];
+  if (round.setup.event === 'volley') return ball;
+  return [...alive(round).map(({ seat, position }) => ({ id: seat, position, radius: BODY_RADIUS })), ...ball];
 }
 
 export function stepShots(round: State): void {
   const targets = shotTargets(round);
   round.shots = round.shots.filter(shot => {
     if (shot.kind === 'blade') return stepBlade(round, shot);
-    if (!flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner))) return true;
+    if (!flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))) return true;
     if (shot.kind === 'vortex') openVortex(round, shot.position, shot.owner);
     else if (shot.kind === 'balloon') popBalloon(round, shot);
     else explode(round, shot.position, shot.owner, 'grenade');
@@ -103,7 +104,7 @@ function stepBlade(round: State, shot: Shot): boolean {
   }
 
   if (round.water !== undefined && shot.position.y >= round.water) return false;
-  if (round.ball && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return false;
+  if (round.setup.event === 'volley' && (shot.position.x - WIDTH / 2) * (shot.owner < 2 ? 1 : -1) > 0) return false;
 
   const hitReach = BLADE.radius + BODY_RADIUS;
   for (const other of alive(round)) {

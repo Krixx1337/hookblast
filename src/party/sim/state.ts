@@ -21,6 +21,9 @@ export interface Body extends Player {
   hookLockedUntil: number;
   /** The crate this player's hook is pulling in. */
   reeling?: number;
+  /** Since when this player's hook has the football, and when it may take it again. */
+  hauling?: number;
+  haulAgainAt?: number;
   grabbedAt: number;
   immuneUntil: number;
   influences: Influence[];
@@ -58,7 +61,25 @@ export interface State extends Round {
   regrow: { block: number; at: number }[];
   /** Volley: this rally, and where players stood before this tick. */
   rally: { touches: number; last?: Seat; /** Who has used their one yank, until the ball changes sides. */ tugged?: Team; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
+  pitch?: Pitch;
 }
+
+/** What a football round keeps track of. */
+export interface Pitch {
+  spawns: Vec2[];
+  /** Where players stood before this tick. */
+  starts: Vec2[];
+  /** Each team's last touch. */
+  touches: [Touch?, Touch?];
+  stillAt: Vec2;
+  stillTicks: number;
+  /** Ticks of golden goal played. */
+  golden: number;
+  /** After a goal: when everyone goes back to their places. */
+  kickoffAt?: number;
+}
+
+export interface Touch { seat: Seat; tick: number }
 
 export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
   return {
@@ -71,6 +92,9 @@ export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
 export function emit(round: State, event: RoundEvent): void {
   round.events.push(event);
 }
+
+/** Football partners don't hurt or hook each other. The ball counts as nobody. */
+export const mates = (round: Round, a: Seat, b: Seat): boolean => round.setup.event === 'football' && a !== b && a >> 1 === b >> 1;
 
 export const alive = (round: State): Body[] => round.players.filter(player => !player.out && !player.caught);
 

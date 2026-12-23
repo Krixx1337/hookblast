@@ -153,6 +153,7 @@ export class Effects {
         camera.shake(0.45);
         this.blasts.add('blast', event.position, 90, TEAMS[event.team], 0.4, this.glare);
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
+        if (round.setup.event === 'football') this.goal(event, round);
         break;
       case 'caught': return this.caught(event, round);
       case 'freed': {
@@ -432,6 +433,14 @@ export class Effects {
     this.camera.shake(mine ? 0.5 : 0.25);
     this.warp.hit(1000, mine ? 0.8 : 0.35);
     this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ZOOM }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
+  }
+
+  private goal({ team, seat, own }: Of<'point'>, round: Round): void {
+    const named = (who: Seat) => this.cast.looks[who].tag ?? this.cast.looks[who].name;
+    const line = seat !== undefined ? `${named(seat)} scored!` : own !== undefined ? `Own goal by ${named(own)}` : undefined;
+    this.say(round, 2, 'GOAL!', { x: WIDTH / 2, y: HEIGHT * 0.36 }, TEAMS[team], 110, 1.5, line);
+    this.confetti({ x: WIDTH / 2, y: HEIGHT * 0.36 }, 30, [TEAMS[team], WHITE, 0xffe23d]);
+    this.camera.shake(0.8);
   }
 
   private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {
