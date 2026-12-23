@@ -18,7 +18,7 @@ Status: **Steps 0–5 implemented locally for Party.** Playtest the feel of the 
 
 **Heist and Classic must play exactly as they do now.** They share `packages/physics`, so changes go in `src/party`.
 
-## What is wrong
+## Original hit detection problem
 
 A Teeworlds grenade hits within **34 px** of the tee's centre: 28 for the player plus 6 for the grenade. We used the player's half-width: 14 + 6 = **20 px**. On screen, characters and grenades touch at about 32 px.
 
@@ -91,7 +91,7 @@ Tests: a hit at 33 px and a miss at 35; a rival 28 and 33 px ahead, behind and a
 ## Step 2: Teeworlds grenade
 
 - Speed 1000, gravity 1400, reload 30 ticks, blast 135 / 48, push on yourself 600.
-- **Weak steering after a hit must end before the next grenade.** It can last 48 ticks, fine with today's 56-tick reload but not with 30: a good shot could keep you helpless. Cap it at 24 ticks to start with, and test it.
+- **Weak steering after a grenade hit ends before the next grenade.** The 24-tick cap leaves six ticks of control before the shooter can fire again.
 - The blast numbers feed other things too. Decide each one:
 
 | Also uses them | Decision |
@@ -109,8 +109,6 @@ What to expect, from bots with everything but the new blast, self-push and steer
 - People will shoot more than bots, which pause between shots.
 
 If Last One Dry gets too chaotic, make its floors tougher or the bite smaller. Don't slow the grenade.
-
-**The owner plays steps 0–2 here.**
 
 ## Step 3: Teeworlds hook
 
@@ -141,6 +139,16 @@ Bots at 380: zCatch rounds 25 → 40 s, volleyball ties 6 → 13%, and more stan
 
 Last One Dry can deal Moon Bounce. The URL override works across modes. It has no separate menu card.
 
+With Moon Bounce forced, all 160 normal bot rounds per event ended. An idle round is one where at least one active bot stayed within 60 px for five seconds.
+
+| Event | Median | Ties | Idle rounds without Moon | Idle rounds with Moon |
+|---|---:|---:|---:|---:|
+| Last One Dry | 38 s | 4% | 14% | 11% |
+| Bomb Tag | 24 s | 0% | 17% | 23% |
+| zCatch | 26 s | 1% | 2% | 1% |
+
+The tide caused 21% of Last One Dry eliminations. Bomb Tag still has trouble on Grove and Towers. Forcing a twist also uses the round's random sequence, so these runs compare whole rounds, including different draws.
+
 ## Step 5: flexible physics, as far as it is needed
 
 Physics layers apply in this order.
@@ -151,7 +159,11 @@ Teeworlds preset  →  Party  →  mode  →  twist  →  recipe  →  active sp
 
 Use `physicsAt(round, spot)` in sim, bots and rendering. The spell applies from `from` inclusive to `until` exclusive. Each circular area then overrides only its specified fields. The last matching area wins on overlap.
 
-Moving the numbers must not change play. Compare bot `[code]`s before and after with `--level easy,normal,hard`, `--who bots,decent,thrower`, and `playground@playground`. Normal bots alone leave gaps.
+Step-by-step bot forecasts sample scheduled changes and area boundaries up to four seconds ahead. Custom shots can live longer in the simulation.
+
+Without Moon Bounce, all 72 regular-mode bot play codes matched `6f98627` over 2,304 rounds with `--level easy,normal,hard --who bots,decent,thrower`. Easy bots sometimes aim behind the target or too far ahead. Clamping their lead changed play even though normal reports matched.
+
+Expect `playground@playground` to change because of the bubble. This practice event never declares a winner, so the bot runner stops at 150 seconds on both versions.
 
 ## Checking against real Teeworlds
 
