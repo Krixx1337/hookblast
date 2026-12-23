@@ -68,13 +68,8 @@ describe('Sky Volley', () => {
     expect(round.ball!.position.x).toBeGreaterThan(MIDDLE);
   });
 
-  it('kicks the ball back off the bumpers up high, but a trampoline in the corner is still floor', () => {
-    const round = rally();
-    round.ball!.position = vec(23.5 * 32, 150);
-    round.ball!.velocity = vec(0, -600);
-    expect(only(run(round, 6), 'bounce')).toHaveLength(1);
-    expect(round.ball!.velocity.y).toBeGreaterThan(600);
-    expect(only(drop(round, 50), 'point')).toMatchObject([{ team: 1 }]);
+  it('still counts a trampoline in the corner as floor', () => {
+    expect(only(drop(rally(), 50), 'point')).toMatchObject([{ team: 1 }]);
   });
 
   it('plays the last rally out, and one more on a level score', () => {

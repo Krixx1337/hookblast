@@ -119,7 +119,7 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean): void
       // Ground at the bottom of the arena goes on down, for tall windows.
       solid(g, w, block.y + h >= HEIGHT ? h + BEYOND : h, look.solid);
       const middle = WIDTH / 2 - block.x;
-      if (!court || middle <= 0 || middle >= w || w < WIDTH / 2) return;
+      if (!court || block.y <= 0 || middle <= 0 || middle >= w || w < WIDTH / 2) return;
       g.roundRect(0, 0, middle, 13, 6).fill(TEAMS[0]).roundRect(middle, 0, w - middle, 13, 6).fill(TEAMS[1]);
       g.rect(0, 2.5, w, 3).fill({ color: WHITE, alpha: 0.6 });
       return;

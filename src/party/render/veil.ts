@@ -6,8 +6,8 @@ import { mix, TEAMS, WHITE } from './style';
 interface Ripple { y: number; way: number; force: number; age: number }
 
 const STEP = 24;
-/** Goes on past the top of the arena, for tall windows. */
-const TOP = -600;
+/** Ends inside the roof. */
+const TOP = -16;
 const LASTS = 0.7;
 
 /** Sky Volley: the bubble curtain above the net that stops players and lets the ball through. */

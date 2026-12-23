@@ -3,7 +3,7 @@ import {
   type Vec2,
 } from '@hookblast/physics';
 import { COURT_FLOOR_ROW } from '../arenas/court';
-import { ballOff, rallyPace } from '../queries';
+import { rallyPace } from '../queries';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
@@ -121,10 +121,8 @@ function playBall(round: State): void {
     if (!round.over && wall.normal.y < -0.5 && ball.position.y >= floorY - r - 0.01) return land(round);
     const power = Math.abs(dot(wall.normal, ball.velocity));
     ball.position = add(ball.position, scale(wall.normal, 0.01));
-    const off = ballOff(round, ball.position, ball.velocity, wall.normal);
-    ball.velocity = off.velocity;
-    if (off.bumper) emit(round, { type: 'bounce', block: off.bumper.id, position: { ...ball.position }, strength: length(off.velocity) });
-    else if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
+    ball.velocity = sub(ball.velocity, scale(wall.normal, 1.8 * dot(wall.normal, ball.velocity)));
+    if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
   }
 
   if (round.over) return;
