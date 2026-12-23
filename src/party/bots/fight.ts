@@ -53,9 +53,9 @@ export function expect(round: Round, { position, velocity, grounded, hanging }: 
   const time = ticks * DT * lead;
   const x = position.x + velocity.x * time;
   if (grounded) return { x, y: position.y };
-  const y = position.y + velocity.y * time + physicsAt(round, position).move.gravity * time * time / 2;
-  const floor = floorUnder(round, { x, y: Math.min(y, position.y) });
-  return { x, y: floor ? Math.min(y, floor.y - BODY_RADIUS) : y };
+  const guess = coast(round, { position, velocity }, ticks, lead);
+  const floor = floorUnder(round, { x: guess.x, y: Math.min(guess.y, position.y) });
+  return { x: guess.x, y: floor ? Math.min(guess.y, floor.y - BODY_RADIUS) : guess.y };
 }
 
 /** How long bots leave someone alone after a hook let go of them. */
