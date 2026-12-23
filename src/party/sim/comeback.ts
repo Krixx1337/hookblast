@@ -1,3 +1,4 @@
+import { discOf } from './boomerangs';
 import { creditFor } from './combat';
 import { detach } from './hooks';
 import { floorBelow } from './queries';
@@ -18,6 +19,8 @@ export function bringBack(round: State): void {
     const [own, ...others] = [round.spawns[seat], ...round.spawns.filter((_, i) => i !== seat && (!round.rules.teams || i >> 1 === seat >> 1))];
     const back = createBody(seat, driver, [own, ...others].find(spot => floorBelow(round, spot)) ?? own);
     arm(round, back);
+    // What they threw before is still out there.
+    if (back.hand && discOf(round, seat)) back.hand = 0;
     round.players[seat] = Object.assign(back, { immuneUntil: round.tick + 60, trigger: 'spent' });
   }
 }

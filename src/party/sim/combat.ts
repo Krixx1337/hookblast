@@ -6,7 +6,7 @@ import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { canHurt } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
-import { blockDistance, damageBlocks, supportOf } from './terrain';
+import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
   BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
 } from './tuning';
@@ -114,21 +114,28 @@ export function bowl(round: State, before: readonly Vec2[]): void {
   }
 }
 
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId): void {
+interface Charge { radius: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
+const GRENADE_CHARGE: Charge = { radius: BLAST_RADIUS, bite: BREAK_REACH, strength: 1, deadly: false };
+
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, { radius, bite, strength: force, deadly } = GRENADE_CHARGE): void {
   const position = { ...center };
-  emit(round, { type: 'blast', position, radius: BLAST_RADIUS, weapon, owner });
+  emit(round, { type: 'blast', position, radius, weapon, owner });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
-    const strength = blastFalloff(length(offset));
+    const strength = blastFalloff(length(offset), radius);
     if (!strength) continue;
+    if (deadly && player.seat !== owner) {
+      if (canHurt(round, owner, player.seat) && player.immuneUntil <= round.tick && !terrainOf(round).bodies.castSegment(position, player.position)) player.cutBy ??= owner;
+      continue;
+    }
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
-    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, direction, strength);
+    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, direction, strength * force);
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || shot.kind === 'balloon') continue;
     const offset = sub(shot.position, position);
-    const strength = blastFalloff(length(offset));
+    const strength = blastFalloff(length(offset), radius);
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
   smashBall(round, position, owner);
@@ -136,14 +143,14 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);
-    const strength = blastFalloff(length(offset) - block.width / 2);
+    const strength = blastFalloff(length(offset) - block.width / 2, radius);
     if (!strength) continue;
     const along = normalizeOrZero(offset).x * Math.cos(pendulum.angle);
     pendulum.spin += along * strength * 900 / pendulum.length;
     pendulum.pushedBy = { by: owner, tick: round.tick };
   }
 
-  const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < BREAK_REACH);
+  const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < bite);
   if (!struck.length) return;
   const footings = alive(round).map(player => ({ player, floor: supportOf(round, player.position, 6) }));
   const broken = damageBlocks(round, struck, position, owner);

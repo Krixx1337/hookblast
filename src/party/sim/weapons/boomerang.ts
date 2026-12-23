@@ -1,21 +1,31 @@
-import { discOf, recall, throwDisc } from '../boomerangs';
-import { BOOMERANG } from '../tuning';
+import { detonate, flyingBombs, mine, recall, slash, throwDisc } from '../boomerangs';
+import { BOOMERANG, SLASH } from '../tuning';
 import type { Weapon } from '.';
 
-/** Hold to wind up, let go to throw. While it is out, a press calls it back. */
+/** Tap to slash, hold to wind up and let go to throw. With an empty hand, a press calls back all that are out. */
 export const boomerang: Weapon = {
   reload: BOOMERANG.reload,
   shots: BOOMERANG.shots,
   hold(round, player, pressed) {
-    const disc = discOf(round, player.seat);
-    if (disc) {
-      player.charge = undefined;
-      // A press that called it is used up. One that came while it was on its way already winds up the next throw.
-      if (pressed && recall(round, disc)) player.trigger = 'spent';
+    if (pressed) player.woundAt = round.tick;
+    if (pressed && flyingBombs(round, player.seat).length) {
+      flyingBombs(round, player.seat).forEach(detonate);
+      player.trigger = 'spent';
       return false;
     }
-    if (player.trigger === 'up') return player.charge !== undefined;
-    if (player.trigger === 'down' && !player.cooldown) {
+    if (!player.hand) {
+      player.charge = undefined;
+      // A press that called one is used up: held on, it makes it circle instead of winding up the next throw.
+      if (pressed && mine(round, player.seat).filter(disc => recall(round, disc)).length) player.trigger = 'spent';
+      return false;
+    }
+    if (player.trigger === 'up') {
+      if (player.charge === undefined) return false;
+      // By the clock and not by the charge: a hit takes that away, but doesn't turn a throw into a slash.
+      if (round.tick - player.woundAt! > SLASH.tap) return true;
+      slash(round, player);
+    } else if (player.trigger === 'down' && !player.cooldown) {
+      if (player.charge === undefined) player.woundAt = round.tick;
       player.charge = player.charge === undefined ? 0 : Math.min(1, player.charge + 1 / BOOMERANG.windUp);
     }
     return false;

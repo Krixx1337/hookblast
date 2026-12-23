@@ -8,6 +8,7 @@ import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
 import { WIDTH } from '../types';
+import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
 const TIDE_WARNING = 3 * TICK_RATE;
@@ -101,8 +102,7 @@ function eliminate(round: State, player: Body, place: number): void {
   player.grounded = false;
   player.tumble = 0;
   player.influences = [];
-  player.weapon = 'grenade';
-  player.ammo = Infinity;
+  equip(player, 'grenade');
   // A moment to surface before the first balloon.
   player.cooldown = player.reload = 45;
 }
