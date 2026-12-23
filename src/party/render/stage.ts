@@ -12,6 +12,7 @@ import { ZOOM, type Frame } from './frame';
 import { Gummy } from './gummy';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
+import { Lasers } from './lasers';
 import { Marker } from './markers';
 import { Rope } from './ropes';
 import { ShotView } from './shots';
@@ -42,6 +43,7 @@ export class Stage {
   private readonly shots;
   private readonly actors: Actor[];
   private readonly history = new History();
+  private readonly lasers;
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
   private sinceConfetti = 0;
@@ -68,13 +70,15 @@ export class Stage {
       looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look, frame,
     }, options);
 
+    this.lasers = new Lasers(looks);
+
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
       this.scenery.view, this.shade, this.water.behind, this.blocks.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
-      this.effects.blasts.view, this.effects.trails.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
-      this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
+      this.effects.blasts.view, this.effects.trails.view, this.lasers.strings, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.lasers.view, this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view,
     );
     this.history.start(round);
@@ -89,6 +93,7 @@ export class Stage {
     }
     for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
     this.effects.trail(round);
+    this.lasers.observe(round);
   }
 
   draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void {
@@ -109,6 +114,7 @@ export class Stage {
     }
     this.spread(round, world);
     for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
+    this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);
       view.view.position.set(this.spot.x, this.spot.y);
@@ -188,6 +194,7 @@ export class Stage {
     // Everyone plops in one after another at the start of a round.
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
+    if (player.caught) gummy.view.scale.set(0.68);
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.frame);
     aim.update(player, round, at, cursor);

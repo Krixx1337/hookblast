@@ -72,7 +72,7 @@ export function emit(round: State, event: RoundEvent): void {
   round.events.push(event);
 }
 
-export const alive = (round: State): Body[] => round.players.filter(player => !player.out);
+export const alive = (round: State): Body[] => round.players.filter(player => !player.out && !player.caught);
 
 /** The next number in [0, 1) from the round's own generator (mulberry32). */
 export function random(round: { random: number }): number {

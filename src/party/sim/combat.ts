@@ -89,7 +89,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
 export function bowl(round: State, before: readonly Vec2[]): void {
-  if (round.setup.event === 'volley') return;
+  if (round.setup.event === 'volley' || round.setup.event === 'catch') return;
   for (const player of alive(round)) {
     const thrower = player.tumble ? creditFor(round, player)?.by : undefined;
     if (thrower === undefined) continue;

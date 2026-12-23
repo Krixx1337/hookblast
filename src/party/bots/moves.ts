@@ -126,7 +126,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       } else if (body.weapon === 'hammer') {
         if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
         push(body, scale(body.aim, HAMMER.lunge));
-      } else {
+      } else if (body.weapon !== 'laser') {
         const speed = body.weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
         shot = { id: -1, kind: body.weapon, owner: seat, position: { ...body.position }, velocity: scale(body.aim, speed), age: 0 };
       }

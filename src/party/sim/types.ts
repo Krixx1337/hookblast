@@ -11,7 +11,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade';
+export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade' | 'laser';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -62,6 +62,10 @@ export interface Player extends CharacterState {
   hitAt: number;
   /** Set once out of the round. The player then rides a duck at `position`, on the waterline. */
   out?: { tick: number; place: number };
+  /** zCatch: a bubble trailing behind whoever caught them, until that one is caught. Not `out`. */
+  caught?: { by: Seat; tick: number };
+  /** zCatch: lasers pass through until this tick, just after being freed. */
+  safeUntil?: number;
 }
 
 /** `anchor` and `weight` can be hooked. Nobody can stand on an anchor for long: it is small or out of the way. */
@@ -102,7 +106,7 @@ export interface Vortex {
 
 export interface Crate {
   id: number;
-  weapon: WeaponId;
+  weapon: Exclude<WeaponId, 'laser'>;
   position: Vec2;
   /** Hanging from its parachute, or resting. */
   falling: boolean;
@@ -177,6 +181,10 @@ export type RoundEvent =
   | { type: 'ball-bounce'; position: Vec2; power: number }
   | { type: 'serve'; team: Team }
   | { type: 'point'; team: Team; seat?: Seat; position: Vec2 }
+  /** A laser shot: start, bounce, end. */
+  | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
+  | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
+  | { type: 'freed'; seat: Seat; position: Vec2 }
   | { type: 'over' };
 
 /** Events played two against two. */
@@ -205,7 +213,7 @@ export interface Round {
   bomb?: Bomb;
   /** Volley points. */
   score: [number, number];
-  /** Volley ticks left; 0 means last rally. */
+  /** Ticks left. In volley, 0 means last rally. */
   clock?: number;
   /** Everything from the last step. Replaced every step. */
   events: RoundEvent[];

@@ -19,7 +19,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', blade: 'BLADE!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', blade: 'BLADE!', laser: 'LASER!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -148,9 +148,18 @@ export class Effects {
         this.blasts.add('blast', event.position, 90, TEAMS[event.team], 0.4, this.glare);
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         break;
+      case 'caught': return this.caught(event, round);
+      case 'freed': {
+        const { x, y } = event.position;
+        gummies[event.seat].hit(500);
+        sparks.add({ look: 'ring', x, y, life: 0.45, size: 30, end: 190, color: looks[event.seat].color });
+        this.pop({ x, y }, looks[event.seat].color, 9, 320);
+        this.say(round, 1, 'FREE!', this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 40 : 28, 0.9);
+        break;
+      }
       case 'over': {
         if (round.setup.event === 'playground') break;
-        const last = round.events.find(e => e.type === 'splash' || e.type === 'point');
+        const last = round.events.find(e => e.type === 'splash' || e.type === 'point' || e.type === 'caught');
         camera.look(last?.position ?? { x: WIDTH / 2, y: HEIGHT / 2 });
         this.warp.finish();
         break;
@@ -405,6 +414,18 @@ export class Effects {
     const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
     this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(how), { x, y: round.water - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
     if (bounty) this.confetti({ x, y: round.water - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
+  }
+
+  private caught({ seat, by, position }: Of<'caught'>, round: Round): void {
+    const { looks, gummies } = this.cast;
+    const mine = this.human(seat, by);
+    const name = (look: SeatLook) => look.tag ?? look.name;
+    gummies[seat].hit(900);
+    this.blasts.add('impact', position, 95, looks[by].color, 0.22, this.glare);
+    this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
+    this.camera.shake(mine ? 0.5 : 0.25);
+    this.warp.hit(1000, mine ? 0.8 : 0.35);
+    this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ZOOM }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
   }
 
   private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {

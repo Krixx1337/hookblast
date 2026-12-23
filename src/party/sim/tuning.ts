@@ -43,6 +43,8 @@ export const HITS = {
   vortex: { base: 620, gain: 1450, wobble: 0.28 },
   hammer: { base: 1480, gain: 1400, wobble: 0.65 },
   blade: { base: 540, gain: 1450, wobble: 0.28 },
+  // Catches instead of pushing.
+  laser: { base: 0, gain: 0, wobble: 0 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
@@ -72,6 +74,9 @@ export const VOLLEY = {
 export const FUSE = {
   minFuse: 450, maxFuse: 630, minNextFuse: 300, passCooldown: 75, holderBoost: 14,
 };
+
+export const LASER = { reload: 48, reach: 1500, radius: 18, bounces: 1 };
+export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
 export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 

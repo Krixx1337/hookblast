@@ -3,6 +3,7 @@ import type { SeatLook } from '../render/style';
 import { isTeamEvent, type Round } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
+import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
 
@@ -32,6 +33,7 @@ export class Hud {
   private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
   private seats: readonly Contestant[] = [];
+  private looks: readonly SeatLook[] = [];
 
   constructor(private readonly root: HTMLElement) {
     root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
@@ -45,6 +47,7 @@ export class Hud {
 
   startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
     this.seats = seats;
+    this.looks = cast.map(({ look }) => look);
     // In volley the badges stand on their owner's side of the net.
     const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
@@ -57,7 +60,7 @@ export class Hud {
         <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' ? '<span class="clock"></span>' : '<span class="tide">Water rising</span>';
+    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>' : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
@@ -105,8 +108,18 @@ export class Hud {
         clock.classList.toggle('hurry', !!mine || (left > 0 && left <= 3));
       }
     }
+    if (round.setup.event === 'catch') {
+      const [clock] = this.middle.children as unknown as HTMLElement[];
+      const seconds = Math.ceil((round.clock ?? 0) / 60);
+      setText(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+      clock.classList.toggle('hurry', seconds <= 10);
+    }
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
+      if (round.setup.event === 'catch') {
+        showCatches(badge, round, seat, other => this.looks[this.seats[other]]);
+        continue;
+      }
       const player = round.players[seat];
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
       const held = player.weapon === 'grenade' || player.out ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;

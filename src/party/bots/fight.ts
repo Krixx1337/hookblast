@@ -7,6 +7,7 @@ import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
 import { tilesOf } from './scene';
+import { snipe } from './snipe';
 import { floorAt } from './survey';
 
 /** Pick somebody to go after. What a bot likes matters most, then grudges, and never three on one. */
@@ -72,6 +73,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
 
   const { weapon } = self;
+  if (weapon === 'laser') return snipe(round, mind);
   const gift = free && weapon === 'grenade' ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
@@ -144,7 +146,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
   if (self.weapon === 'hammer') return reach < HAMMER.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
-  if (self.weapon === 'blade') return reach < 520;
+  if (self.weapon === 'blade' || self.weapon === 'laser') return reach < 520;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
     const caught = round.players.filter(player => player !== self && !player.out && distance(player.position, position) < VORTEX.reach * 0.8);

@@ -2,7 +2,7 @@ import {
   add, clamp, dot, length, movingCircleContact, normalizeOrZero, scale, stepCharacter, sub,
   type PhysicsTuning, type Vec2,
 } from '@hookblast/physics';
-import { emit, type Body, type State } from './state';
+import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
 import { DT, TUNING } from './tuning';
 import type { Input } from './types';
@@ -63,7 +63,7 @@ export function stagger(player: Body, power: number): void {
 export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
   const terrain = terrainOf(round);
   const sweeps: Sweep[] = [];
-  const movers = round.players.filter(player => !player.out);
+  const movers = alive(round);
   const starts = movers.map(({ position }) => ({ ...position }));
 
   for (const player of movers) {

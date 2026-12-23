@@ -5,6 +5,7 @@ import type { Hand } from './hand';
 import type { Run } from './moves';
 import { PERSONALITIES, type Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
+import type { Snipe } from './snipe';
 
 /** A rival as last noticed. */
 export interface Sight {
@@ -68,6 +69,8 @@ export interface Mind extends Hand {
   runUp: boolean;
   /** The flight it has read last: touches so far, and the serve. */
   read: string;
+  /** zCatch. */
+  snipe?: Snipe;
   last: Input;
 }
 
