@@ -14,7 +14,8 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     const { move, fire } = inputs[player.seat];
     const change = clamp(move, -1, 1) * DUCK.speed - player.velocity.x;
     player.velocity = { x: player.velocity.x + clamp(change, -DUCK.acceleration * DT, DUCK.acceleration * DT), y: 0 };
-    const x = clamp(player.position.x + player.velocity.x * DT, 40, WIDTH - 40);
+    // Those who fell in off the side can paddle back in, not further out.
+    const x = clamp(player.position.x + player.velocity.x * DT, Math.min(40, player.position.x), Math.max(WIDTH - 40, player.position.x));
     if (x !== player.position.x + player.velocity.x * DT) player.velocity.x = 0;
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };

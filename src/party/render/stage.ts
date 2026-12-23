@@ -136,7 +136,9 @@ export class Stage {
     this.ambience(round, world);
     const humans = round.players.filter(({ driver }) => driver.kind === 'human');
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
-    effects.advance(dt, world, solo);
+    // Last One Dry has open sides, and whoever is out there should see their way back.
+    const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
+    effects.advance(dt, world, solo, loose);
 
     this.view.pivot.set(camera.focus.x, camera.focus.y);
     this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
@@ -208,7 +210,7 @@ export class Stage {
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     if (player.caught) gummy.view.scale.set(0.68);
     rope.update(player, at, hook, this.time);
-    marker.update(player, round, at, dt, this.frame);
+    marker.update(player, round, at, dt, this.sight());
     aim.update(player, round, at, this.sight(), crosshair);
   }
 

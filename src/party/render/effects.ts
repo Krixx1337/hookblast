@@ -212,13 +212,13 @@ export class Effects {
   }
 
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
-  advance(dt: number, world: number, follow?: Vec2): void {
+  advance(dt: number, world: number, follow?: Vec2, players?: readonly Vec2[]): void {
     this.sparks.advance(world);
     this.trails.advance(world);
     this.blasts.advance(world);
     this.callouts.advance(dt);
     this.warp.advance(dt);
-    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow);
+    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players);
   }
 
   private get glare(): number {

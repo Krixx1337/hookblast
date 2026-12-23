@@ -105,5 +105,7 @@ export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, re
 /** Nobody flies higher than this: well above the picture. */
 export const SKY = -480;
 
-/** Players past this margin at the sides are out. */
+/** Crates past this margin at the sides are lost. In Bomb Tag, so are players, should they ever leave the dome. */
 export const SIDE_MARGIN = 30;
+/** Last One Dry has no such limit, only water. This is how far off the sides a splash shows and ducks surface. */
+export const OFFSTAGE = 420;

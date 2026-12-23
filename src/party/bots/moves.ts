@@ -6,8 +6,8 @@ import { floorUnder } from '../sim/queries';
 import { flyShot } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, GRENADE, HAMMER, SCATTER, SELF_BLAST, SIDE_MARGIN, TUNING, VORTEX } from '../sim/tuning';
-import { WIDTH, type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
+import { BODY_RADIUS, DT, GRENADE, HAMMER, SCATTER, SELF_BLAST, TUNING, VORTEX } from '../sim/tuning';
+import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { vortexPull } from '../sim/weapons/vortex';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
@@ -143,8 +143,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       }
       shot = undefined;
     }
-    const { x, y } = body.position;
-    if (y + BODY_RADIUS > (round.water ?? Infinity) || x < -SIDE_MARGIN || x > WIDTH + SIDE_MARGIN) return { end: 'lost', position: body.position, ticks };
+    if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };
     if (body.grounded && ticks > lastJump + 1 && run.rope !== 'out' && run.fired) return { end: 'landed', position: body.position, ticks };
   }
   const hanging = body.hook.phase === 'attached' && distance(body.hook.position, body.position) < TUNING.hookDragMinDistance + 40;

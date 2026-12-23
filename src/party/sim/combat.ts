@@ -16,7 +16,10 @@ const LAUNCH = 1500;
 const CREDIT_TICKS = 240;
 
 export function influence(round: State, victim: Body, by: Seat, how: Influence['how'], strength: number): void {
-  if (by !== victim.seat) victim.influences.push({ by, how, strength, tick: round.tick });
+  if (by === victim.seat) return;
+  victim.influences.push({ by, how, strength, tick: round.tick });
+  // Whoever gets knocked off always has a jump left to come back with.
+  if (how === 'blast' && round.setup.event === 'dry') victim.airJumpsUsed = 0;
 }
 
 /** Drop pushes that are too old to matter, or that the victim has clearly shrugged off. */
