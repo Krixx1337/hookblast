@@ -144,6 +144,15 @@ describe('switches', () => {
     expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { gravty: 1 } } } })).toThrow();
   });
 
+  it.each([60, 75])('skips the fade cue when a spell lasts only %i ticks', lasts => {
+    const spells = { change: LOW_GRAVITY, first: [1, 0], gap: [100, 0], lasts } as const;
+    const round = room([vec(500, 605), vec(900, 605)], floor, 'playground');
+    Object.assign(round, { rules: rulesOf({ event: 'playground', rules: { spells } }) });
+    const phases = only(run(round, 121 + lasts), 'spell').map(event => event.phase);
+    expect(phases).toEqual(['warning', 'start']);
+    expect(round.spell).toBeUndefined();
+  });
+
   it('make everything lighter with the moon twist: a warning, a while, a last call, and as before', () => {
     const round = room([{ x: 500, y: 605 }, { x: 900, y: 605 }], floor, 'playground');
     Object.assign(round, { rules: rulesOf({ event: 'playground', twist: 'moon' }) });
@@ -159,7 +168,7 @@ describe('switches', () => {
     };
     const usual = drop();
     const phases: [string, number][] = [];
-    while (phases.length < 3) phases.push(...only(run(round, 1), 'spell').map(({ phase }): [string, number] => [phase, round.tick]));
+    while (phases.length < 3 && round.tick < round.startsAt + 900) phases.push(...only(run(round, 1), 'spell').map(({ phase }): [string, number] => [phase, round.tick]));
     expect(phases.map(([phase]) => phase)).toEqual(['warning', 'start', 'fading']);
     expect(phases[1][1] - phases[0][1]).toBeGreaterThanOrEqual(90);
     drop().forEach((far, i) => expect(far / usual[i]).toBeCloseTo(0.4, 1));

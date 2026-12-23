@@ -81,7 +81,11 @@ describe.each(DRY)('getting around %s', id => {
   it('leaves a way back from off the side', () => {
     for (const round of layouts) {
       const grounds = groundsOf(round);
-      const tries = [-1, 1].flatMap(side => [300, 500, 700].map(y => odds(round, { x: 960 + side * 1160, y }, { x: side * 250, y: 60 }, grounds, 60)));
+      const tries = [-1, 1].flatMap(side => {
+        const saves = [300, 500, 700].map(y => odds(round, { x: 960 + side * 1160, y }, { x: side * 250, y: 60 }, grounds, 60));
+        expect(Math.max(...saves), `${round.blocks.length} blocks, side ${side}`).toBeGreaterThan(0);
+        return saves;
+      });
       expect(tries.reduce((sum, share) => sum + share, 0) / tries.length, `${round.blocks.length} blocks`).toBeGreaterThan(0.05);
     }
   }, 30_000);

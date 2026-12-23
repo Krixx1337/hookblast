@@ -19,5 +19,5 @@ export function stepSpells(round: State): void {
     round.spell = undefined;
     round.nextSpell = tick + between(round, spells.gap);
   } else if (tick === spell.from) emit(round, { type: 'spell', phase: 'start' });
-  else if (tick === spell.until - FADE) emit(round, { type: 'spell', phase: 'fading' });
+  else if (tick > spell.from && tick === spell.until - FADE) emit(round, { type: 'spell', phase: 'fading' });
 }
