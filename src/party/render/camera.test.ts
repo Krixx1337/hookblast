@@ -18,19 +18,13 @@ function following(x: number, y: number, frame = frameFor(WIDTH, HEIGHT)) {
 }
 
 describe('following one player', () => {
-  it('keeps them in the middle, but never looks behind the walls or under the water', () => {
-    expect(following(1000, 540).x).toBeCloseTo(1000);
-    const { left, bottom } = following(80, 1000);
-    expect(left).toBeCloseTo(0);
-    expect(bottom).toBeCloseTo(HEIGHT);
-  });
-  it('goes along with someone off the side or up in the sky', () => {
-    expect(following(-300, 500).left).toBeCloseTo(-370);
-    expect(following(WIDTH + 300, 500).right).toBeCloseTo(WIDTH + 370);
-    expect(following(900, -100).top).toBeCloseTo(-170);
-  });
-  it('stays in the middle of a window wider than the arena', () => {
-    expect(following(80, 500, frameFor(WIDTH * 2, HEIGHT)).left).toBeGreaterThanOrEqual(-WIDTH / 2 - 1);
+  it('keeps them dead in the middle, wherever they go', () => {
+    for (const [x, y] of [[1000, 540], [80, 1000], [WIDTH - 40, 60], [-300, 500], [900, -100]]) {
+      const { left, right, top, bottom } = following(x, y);
+      expect((left + right) / 2).toBeCloseTo(x);
+      expect((top + bottom) / 2).toBeCloseTo(y);
+      expect(right - left).toBeLessThan(WIDTH);
+    }
   });
 });
 

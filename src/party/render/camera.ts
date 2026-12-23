@@ -9,8 +9,8 @@ const REACH = 420;
 /** And how much room it keeps beyond them. */
 const ROOM = 70;
 
-/** Following one player shows a little less than the whole arena. */
-const CLOSE = 1.1;
+/** Following one player keeps them dead in the middle, always. Closer in, so it shows less of what lies past the walls. */
+const CLOSE = 1.25;
 
 /** The view is fixed, but opens up for players off the sides. This adds a short kick, and a slight push-in on the last knockout. */
 export class Camera {
@@ -47,12 +47,8 @@ export class Camera {
     this.offset.y = shift * Math.sin(this.time * 83 + 1);
     if (follow) {
       this.zoom = this.push;
-      // The player is in the middle, except where that would show what lies behind the walls or under the water.
-      const [halfX, halfY] = [(right - left) / 2 / this.zoom, (bottom - top) / 2 / this.zoom];
-      const inside = (at: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at)));
-      const past = (gap: number) => Math.max(0, ROOM - gap);
-      this.subject.x = this.focus.x = inside(follow.x, left + halfX - past(follow.x - left), right - halfX + past(right - follow.x));
-      this.subject.y = this.focus.y = inside(follow.y, top + halfY - past(follow.y - top), bottom - halfY);
+      this.subject.x = this.focus.x = follow.x;
+      this.subject.y = this.focus.y = follow.y;
       return;
     }
     // Zoomed in, never show more than the window did before.
