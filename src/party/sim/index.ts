@@ -98,6 +98,8 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   });
   eventOf(round).prepare?.(round);
   useWeapons(round, chosen);
+  // Whoever leans on the button through the 3-2-1 has to let go first.
+  if (round.tick <= round.startsAt) for (const player of round.players) player.trigger = inputs[player.seat]?.fire ? 'spent' : 'up';
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
   const sweeps = movePlayers(round, chosen);
   bowl(round, before);

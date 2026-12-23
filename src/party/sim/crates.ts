@@ -1,11 +1,12 @@
 import { distance, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { discOf, forsake, type Disc } from './boomerangs';
 import { dropHook } from './hooks';
 import type { Sweep } from './motion';
 import { floorBelow } from './queries';
 import type { CrateRules } from './rules';
-import { alive, emit, random, type State } from './state';
+import { alive, emit, random, type Body, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
-import { CRATE, DT, SIDE_MARGIN } from './tuning';
+import { CRATE, DT, SIDE_MARGIN, TUNING } from './tuning';
 import { WIDTH, type Crate } from './types';
 import { equip } from './weapons';
 
@@ -22,6 +23,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       .filter(player => distance(player.position, crate.position) < CRATE.reach)
       .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
     if (taker) {
+      forsake(round, taker.seat);
       equip(taker, crate.weapon);
       if (rules?.lasts) taker.powerUntil = round.tick + rules.lasts;
       emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon });
@@ -34,29 +36,37 @@ export function stepCrates(round: State, spots: readonly number[]): void {
   });
 }
 
-/** Hook a crate to pull it in. Anybody on the way can snatch it. */
+/** Hook a crate to pull it in, or your own boomerang off the floor. Anybody on the way can snatch a crate. */
 export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
   for (const { player, from, to } of sweeps) {
-    const crate = round.crates.find(({ position }) =>
+    const item = itemsFor(round, player).find(({ position }) =>
       movingCircleContact({ start: from, end: to }, { start: position, end: position }, CRATE.radius + 6) !== undefined);
-    if (!crate || terrainOf(round).bodies.castSegment(from, crate.position)) continue;
-    player.reeling = crate.id;
+    if (!item || terrainOf(round).bodies.castSegment(from, item.position)) continue;
+    player.reeling = item.id;
     player.hookedTo = undefined;
     player.hook.phase = 'attached';
   }
   for (const player of alive(round)) {
     if (player.reeling === undefined) continue;
-    const crate = round.crates.find(({ id }) => id === player.reeling);
-    if (!crate) dropHook(round, player);
+    const item = itemsFor(round, player).find(({ id }) => id === player.reeling);
+    if (!item) dropHook(round, player);
     else if (player.hook.phase === 'idle') player.reeling = undefined;
     else {
-      const pull = scale(normalizeOrZero(sub(player.position, crate.position)), CRATE.reelSpeed);
-      const half = { x: CRATE.radius, y: CRATE.radius };
-      crate.position = terrainOf(round).bodies.moveBox(crate.position, pull, half, DT).position;
-      crate.falling = true;
-      player.hook.position = { ...crate.position };
+      const pull = scale(normalizeOrZero(sub(player.position, item.position)), CRATE.reelSpeed);
+      const crate = 'falling' in item;
+      const half = crate ? { x: CRATE.radius, y: CRATE.radius } : TUNING.bodyHalfSize;
+      item.position = terrainOf(round).bodies.moveBox(item.position, pull, half, DT).position;
+      if (crate) item.falling = true;
+      else item.velocity = { x: 0, y: 0 };
+      player.hook.position = { ...item.position };
     }
   }
+}
+
+/** What this player's hook can reel in. */
+function itemsFor(round: State, { seat }: Body): (Crate | Disc)[] {
+  const disc = discOf(round, seat);
+  return disc?.resting ? [...round.crates, disc] : round.crates;
 }
 
 function drop(round: State, { weapons, from }: CrateRules, spots: readonly number[]): void {

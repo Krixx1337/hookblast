@@ -222,7 +222,7 @@ export function moveBlocks(round: State): void {
 }
 
 /** Push a body out of any block that moved into it, the shortest way that is really open. */
-export function free(terrain: Terrain, player: Body): void {
+export function free(terrain: Terrain, player: Pick<Body, 'position' | 'velocity'>): void {
   const { position } = player;
   const half = TUNING.bodyHalfSize;
   if (!terrain.overlapsBox(position, half)) return;

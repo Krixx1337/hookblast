@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRound, floorUnder } from '.';
 import { ARENAS } from './arenas';
+import { inSight } from './beam';
 import { cutOff, DRY, explore, groundsOf, layoutsOf } from './explore';
 import { run, setup } from './fixtures';
 import type { State } from './state';
@@ -65,4 +66,20 @@ describe.each(DRY)('getting around %s', id => {
       expect(saved.length / open.length, `${round.blocks.length} blocks`).toBeGreaterThan(0.8);
     }
   });
+});
+
+describe('Bamboo Grove', () => {
+  const layouts = layoutsOf('grove');
+
+  it('hides everybody from everybody at the start', () => {
+    expect(new Set(layouts.map(({ blocks }) => blocks.length)).size).toBe(2);
+    for (const round of layouts) {
+      const seen = round.spawns.flatMap((a, i) => round.spawns.slice(i + 1).filter(b => inSight(round, a, b)).map(b => [a, b]));
+      expect(seen).toEqual([]);
+    }
+  });
+
+  it('takes jumps and hooks to every floor and back', () => {
+    for (const round of layouts) expect(cutOff(round, 200).map(({ left, y }) => `${left / TILE}, ${y / TILE}`)).toEqual([]);
+  }, 30_000);
 });
