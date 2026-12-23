@@ -93,6 +93,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   shot.velocity = scale(direction, DEFLECT_SPEED);
   shot.owner = by;
   shot.age = 0;
+  shot.fresh = undefined;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
@@ -115,9 +116,12 @@ export function bowl(round: State, before: readonly Vec2[]): void {
 }
 
 interface Charge { radius: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
+/** A blast this near the middle of a body has no side to push from. Only point-blank shots get there. */
+const INSIDE = 10;
 const GRENADE_CHARGE: Charge = { radius: BLAST_RADIUS, bite: BREAK_REACH, strength: 1, deadly: false };
 
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, { radius, bite, strength: force, deadly } = GRENADE_CHARGE): void {
+/** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, { radius, bite, strength: force, deadly } = GRENADE_CHARGE, way?: Vec2): void {
   const position = { ...center };
   emit(round, { type: 'blast', position, radius, weapon, owner });
   for (const player of alive(round)) {
@@ -130,7 +134,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     }
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
-    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, direction, strength * force);
+    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force);
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || shot.kind === 'balloon') continue;

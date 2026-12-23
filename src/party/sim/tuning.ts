@@ -9,6 +9,8 @@ export const TUNING: Readonly<PhysicsTuning> = {
   ...TEE_PHYSICS_TUNING, hookLength: 540, maxFallSpeed: 1800, maxVelocity: 2400,
 };
 export const BODY_RADIUS = TUNING.bodyHalfSize.x;
+/** How near the middle of a body a shot has to get, on top of its own size. As in Teeworlds, and about what is on screen. */
+export const HURT_RADIUS = 28;
 
 /** Arenas are built from tiles about the size of a body, as in Teeworlds. */
 export const TILE = 32;
@@ -16,6 +18,8 @@ export const TILE = 32;
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
+/** Grenades leave the hand this far ahead of the middle of the body, so a rival right in front doesn't set them off inside the shooter. */
+export const MUZZLE = 21;
 export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 56 };
 export const BLAST_RADIUS = 150;
 /** Full strength up to this distance from the centre. */
@@ -132,7 +136,7 @@ export const FUSE = {
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
 export const PAINT = { seconds: 45, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
-export const LASER = { reload: 48, reach: 1500, radius: 18, bounces: 1 };
+export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
 /** `calm` is how long Last One Dry waits for its first crate. */

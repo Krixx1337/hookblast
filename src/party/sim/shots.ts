@@ -1,4 +1,7 @@
-import { dot, RectCollisionWorld, scale, stepBallistic, sub, type DynamicCircleCollider, type Vec2 } from '@hookblast/physics';
+import {
+  add, clamp, distance, dot, normalizeOrZero, RectCollisionWorld, scale, stepBallistic, sub,
+  type BallisticStepResult, type DynamicCircleCollider, type Vec2,
+} from '@hookblast/physics';
 import { stepBoomerangs } from './boomerangs';
 import { explode } from './combat';
 import { popBalloon } from './ducks';
@@ -7,8 +10,8 @@ import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
-import { BALLOON, BOOMERANG, BODY_RADIUS, DT, GRENADE, TUNING } from './tuning';
-import type { Shot } from './types';
+import { BALLOON, BOOMERANG, DT, GRENADE, HURT_RADIUS, MUZZLE, TUNING } from './tuning';
+import type { Seat, Shot } from './types';
 
 export const SHOTS = { grenade: GRENADE, balloon: BALLOON, boomerang: { speed: BOOMERANG.fast, gravity: 0, radius: BOOMERANG.radius, life: BOOMERANG.far } };
 
@@ -18,7 +21,32 @@ const ESCAPE_TICKS = 6;
 /** Balloons rise through the floor, so a duck under the deck still has a shot. */
 const OPEN = new RectCollisionWorld([]);
 
-/** Move one shot by a tick. Returns true once it goes off, with the shot at that spot. */
+/** A grenade as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
+export const grenadeFrom = (owner: Seat, position: Vec2, aim: Vec2): Shot =>
+  ({ id: -1, kind: 'grenade', owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), GRENADE.speed), age: 0, fresh: true });
+
+/** The point of a line that is nearest to a spot. */
+export function nearestOn(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
+  const way = sub(to, from);
+  const along = clamp(dot(sub(spot, from), way) / (dot(way, way) || 1), 0, 1);
+  return add(from, scale(way, along));
+}
+
+/** Where a shot going this way passes nearest to the first player it hits. */
+function struckOn(from: Vec2, to: Vec2, radius: number, targets: readonly DynamicCircleCollider[]): Vec2 | undefined {
+  let first: Vec2 | undefined;
+  for (const target of targets) {
+    const nearest = nearestOn(from, to, target.position);
+    if (distance(nearest, target.position) >= target.radius + radius) continue;
+    if (!first || distance(from, nearest) < distance(from, first)) first = nearest;
+  }
+  return first;
+}
+
+/**
+ * Move one shot by a tick. Returns true once it goes off, with the shot at that spot. Players are hit as in
+ * Teeworlds: it goes off where this tick's path is nearest to them. On a ball it goes off where they touch.
+ */
 export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircleCollider[]): boolean {
   const { gravity, radius, life } = SHOTS[shot.kind];
   // Bodies pass through weights, so a shot fired from inside one has to get out. A weight that swings
@@ -28,11 +56,24 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
   const world = shot.kind === 'balloon' && shot.velocity.y < 0 ? OPEN : terrain;
   const body = { position: shot.position, velocity: shot.velocity, age: shot.age * DT, lifetime: life * DT - DT / 2 };
   const falling = shot.velocity.y > 0;
-  const { impact, expired } = stepBallistic(
-    body, world, { gravity, dynamicCollisionRadius: radius, maxVelocity: TUNING.maxVelocity }, DT, targets,
+  const balls = targets.filter(({ id }) => id < 0);
+  let ended: Pick<BallisticStepResult, 'impact' | 'expired'> | undefined;
+  if (shot.fresh) {
+    // On the way to the muzzle only walls and balls count.
+    const hand = { position: shot.position, velocity: scale(normalizeOrZero(shot.velocity), MUZZLE / DT), age: 0, lifetime: Infinity };
+    const { impact } = stepBallistic(hand, world, { gravity: 0, dynamicCollisionRadius: radius }, DT, balls);
+    body.position = hand.position;
+    if (impact) ended = { impact, expired: false };
+    shot.fresh = undefined;
+  }
+  const from = { ...body.position };
+  const { impact, expired } = ended ?? stepBallistic(
+    body, world, { gravity, dynamicCollisionRadius: radius, maxVelocity: TUNING.maxVelocity }, DT, balls,
   );
-  shot.position = body.position;
+  const struck = struckOn(from, body.position, radius, targets.filter(({ id }) => id >= 0));
+  shot.position = struck ?? body.position;
   shot.age += 1;
+  if (struck) return true;
   if (impact?.kind === 'terrain') {
     const bumper = blockAt(round, impact.position, 'bumper');
     if (!bumper) return true;
@@ -53,20 +94,22 @@ function bounce(shot: Shot, normal: Vec2): void {
   shot.position = sub(shot.position, scale(normal, -0.6));
 }
 
+/** Everything a shot can hit. Balls have a number below zero. */
 export function shotTargets(round: State): DynamicCircleCollider[] {
   const ball = round.ball && round.ball.servedAt <= round.tick ? [{ id: -1, ...round.ball }] : [];
   if (!round.rules.hurt) return ball;
-  return [...alive(round).map(({ seat, position }) => ({ id: seat, position, radius: BODY_RADIUS })), ...ball];
+  return [...alive(round).map(({ seat, position }) => ({ id: seat, position, radius: HURT_RADIUS })), ...ball];
 }
 
 export function stepShots(round: State): void {
   const targets = shotTargets(round);
-  round.shots = round.shots.filter(shot => {
-    if (shot.kind === 'boomerang') return true;
-    if (!flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))) return true;
+  const landed = round.shots.filter(shot => shot.kind !== 'boomerang'
+    && flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner))));
+  // Only once all have flown. Or of two who shoot each other at once, the lower seat would knock the other's shot away.
+  round.shots = round.shots.filter(shot => !landed.includes(shot));
+  for (const shot of landed) {
     if (shot.kind === 'balloon') popBalloon(round, shot);
-    else explode(round, shot.position, shot.owner, 'grenade');
-    return false;
-  });
+    else explode(round, shot.position, shot.owner, 'grenade', undefined, normalizeOrZero(shot.velocity));
+  }
   stepBoomerangs(round);
 }

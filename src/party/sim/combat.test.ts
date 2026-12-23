@@ -33,7 +33,7 @@ describe('wobble', () => {
     const [fresh, wobbly] = [0, 1].map(wobble => {
       const round = room([vec(200, 606), vec(300, 606)]);
       round.players[1].wobble = wobble;
-      run(round, 6, [right, idle]);
+      while (!round.players[1].tumble) run(round, 1, [right]);
       let furthest = 0;
       for (let i = 0; i < 60; i++) {
         run(round, 1, [idle, { ...idle, move: -1 }]);

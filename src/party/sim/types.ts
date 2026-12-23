@@ -116,6 +116,8 @@ export interface Shot {
   position: Vec2;
   velocity: Vec2;
   age: number;
+  /** Still in the hand: it has the way to the muzzle ahead of it. */
+  fresh?: boolean;
   /** Boomerangs: how hard it was thrown, 0 to 1. */
   charge?: number;
   /** Boomerangs: on the way back to the owner. */

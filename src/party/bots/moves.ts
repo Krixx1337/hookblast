@@ -3,10 +3,10 @@ import { blastFalloff } from '../sim/combat';
 import { bouncePlayers } from '../sim/hazards/bumpers';
 import { movePlayers } from '../sim/motion';
 import { floorUnder } from '../sim/queries';
-import { flyShot } from '../sim/shots';
+import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, GRENADE, HAMMER, SELF_BLAST, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, DT, HAMMER, SELF_BLAST, TUNING } from '../sim/tuning';
 import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
@@ -121,8 +121,8 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       if (body.weapon === 'hammer') {
         if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
         push(body, scale(body.aim, HAMMER.lunge));
-      } else if (body.weapon !== 'laser') {
-        shot = { id: -1, kind: body.weapon, owner: seat, position: { ...body.position }, velocity: scale(body.aim, GRENADE.speed), age: 0 };
+      } else if (body.weapon === 'grenade') {
+        shot = grenadeFrom(seat, body.position, body.aim);
       }
     }
     const before = { ...body.velocity };
