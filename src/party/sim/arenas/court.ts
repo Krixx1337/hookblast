@@ -1,7 +1,7 @@
 import type { Arena } from './arena';
 import { box, hold, on } from './grid';
 
-export const COURT_FLOOR_ROW = 30;
+const COURT_FLOOR_ROW = 30;
 
 /**
  * Two halves, a tall net and a curtain above it that only the ball gets through. The anchors swing you up to

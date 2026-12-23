@@ -60,7 +60,6 @@ describe('Quick Play', () => {
 
   it('applies fitting round twists starting from round 2', () => {
     let sawDryTwist = false;
-    let sawVolleyTwist = false;
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 24);
       expect(rounds[0].twist).toBeUndefined();
@@ -69,16 +68,12 @@ describe('Quick Play', () => {
         if (event === 'dry') {
           expect(['bounty', 'hammers', 'crates']).toContain(twist);
           sawDryTwist = true;
-        } else if (event === 'volley') {
-          expect(twist).toBe('unstable');
-          sawVolleyTwist = true;
         } else {
           expect(twist).toBeUndefined();
         }
       }
     }
     expect(sawDryTwist).toBe(true);
-    expect(sawVolleyTwist).toBe(true);
   });
 
   it('never repeats a dry arena before seeing the others', () => {

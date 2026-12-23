@@ -37,7 +37,6 @@ export const TWISTS: Readonly<Record<TwistId, { name: string; line: string }>> =
   bounty: { name: 'Bounty', line: 'Splash the crown for a bonus point!' },
   hammers: { name: 'Hammer Time', line: 'All hammers, infinite swings!' },
   crates: { name: 'Crate Rain', line: 'Nonstop weapon drops!' },
-  unstable: { name: 'Crumbly Court', line: 'The floor breaks underfoot!' },
 };
 
 export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> = {

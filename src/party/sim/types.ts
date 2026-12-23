@@ -13,7 +13,7 @@ export const SEATS = 4;
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'boomerang' | 'laser';
-export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
+export type TwistId = 'bounty' | 'hammers' | 'crates';
 /** What a special boomerang does. It is used up by one throw. */
 export type Power = 'triple' | 'giant' | 'bomb';
 /** The move behind a knockout, for the callout. */
