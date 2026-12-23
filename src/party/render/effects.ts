@@ -392,15 +392,38 @@ export class Effects {
     const credited = by !== undefined && by !== seat;
     const loser = looks[seat];
     const winner = credited ? looks[by] : loser;
-    this.plunge(x, round, 1.15);
+    const bounty = round.crown === seat && credited;
+    if (round.water !== undefined) this.plunge(x, round, 1.15);
+    else this.confetti(position, 22, [loser.color, 0xffdf3d, 0xff5a26]);
     this.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
-    const line = credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
-    this.say(round, 2, this.callouts.pick(how), { x, y: (round.water ?? HEIGHT) - 170 * ZOOM }, winner.color, 60, 1.7, line);
+    if (round.water === undefined) {
+      this.say(round, 2, 'BOOM!', { x, y: Math.max(160, position.y - 90) }, 0xff6b35, 56, 1.5, `${name(loser)} blew up!`);
+      return;
+    }
+    const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
+    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(how), { x, y: round.water - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
+    if (bounty) this.confetti({ x, y: round.water - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
   }
 
   private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {
+    if (round.setup.event === 'fuse') {
+      const mine = this.human(seat);
+      const color = mine ? 0xff3b30 : this.cast.looks[seat].color;
+      this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
+      if (mine) {
+        this.sparks.add({ look: 'ring', x, y, life: 0.32, size: 20, end: 170, color: 0xffdf3d });
+        this.pop({ x, y }, 0xff3b30, 14, 440);
+        this.camera.shake(0.55);
+        this.warp.hit(950, 0.75);
+        this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ZOOM }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
+      } else {
+        this.pop({ x, y }, 0xff5a26, 7, 300);
+        this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ZOOM }, color, 30, 0.75);
+      }
+      return;
+    }
     this.cast.ball.hit(power);
     this.cast.gummies[seat].recoil(4);
     const color = TEAMS[seat < 2 ? 0 : 1];

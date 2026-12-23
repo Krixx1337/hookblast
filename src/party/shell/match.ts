@@ -50,7 +50,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
   const arenas: Record<EventId, () => ArenaId> = {
     dry: arenaOrder('dry', next, opening),
     volley: arenaOrder('volley', next),
-    fuse: arenaOrder('dry', next),
+    fuse: arenaOrder('fuse', next),
     playground: arenaOrder('playground', next),
   };
   const seating: Record<EventId, () => Contestant[]> = {

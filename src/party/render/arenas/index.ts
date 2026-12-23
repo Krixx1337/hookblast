@@ -9,7 +9,7 @@ import { river } from './river';
 import { swing } from './swing';
 
 /** A new arena is one file and one line here. */
-const looks: Partial<Record<ArenaId, ArenaLook>> = { raft, bumper, river, geyser, swing, court, playground };
+const looks: Partial<Record<ArenaId, ArenaLook>> = { raft, bumper, river, geyser, swing, court, dome: court, playground };
 
 /** An arena without its own look borrows the main pool. */
 export const arenaLook = (id: ArenaId): ArenaLook => looks[id] ?? raft;

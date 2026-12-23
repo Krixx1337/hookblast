@@ -34,16 +34,17 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
     dropHook(round, player);
     if (player.heldBy !== undefined) dropHook(round, round.players[player.heldBy]);
     const credit = how === 'water' ? creditFor(round, player) : undefined;
+    const at = { ...player.position };
     player.out = { tick: round.tick, place };
     player.velocity = vec();
     player.wobble = 0;
     player.position.x = Math.max(BODY_RADIUS, Math.min(WIDTH - BODY_RADIUS, player.position.x));
-    if (round.water !== undefined) player.position.y = round.water;
+    player.position.y = round.water !== undefined ? round.water : 1300;
     emit(round, {
       type: 'splash', seat: player.seat,
       by: credit?.by,
       how: how === 'blast' ? 'blast' : credit?.how ?? 'slip',
-      position: { ...player.position },
+      position: at,
     });
   }
 }
@@ -103,8 +104,11 @@ export const fuse: GameEvent = {
           if (tagged) {
             bomb.holder = tagged.seat;
             bomb.cooldown = FUSE.passCooldown;
-            // Give a tiny mercy bump if fuse is nearly 0 so the newly tagged player has a split-second reaction.
-            if (bomb.fuse < 45) bomb.fuse = 45;
+            // Brief swing lock on the newly tagged player so the passer can get away instead of instant hammer spam.
+            tagged.cooldown = Math.max(tagged.cooldown, 45);
+            tagged.reload = Math.max(tagged.reload, 45);
+            // Give a mercy bump if fuse is nearly 0 so the newly tagged player has time past the pass cooldown.
+            if (bomb.fuse < FUSE.passCooldown + 30) bomb.fuse = FUSE.passCooldown + 30;
             emit(round, { type: 'touch', seat: tagged.seat, position: { ...tagged.position }, power: 900, smash: !!bonked });
           }
         }

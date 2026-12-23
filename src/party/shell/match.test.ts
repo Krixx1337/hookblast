@@ -97,11 +97,11 @@ describe('seating', () => {
       for (const { seats } of rounds) expect([...seats].sort()).toEqual([0, 1, 2, 3]);
     }
   });
-  it('rotates dry arenas and seats evenly in bomb tag (fuse)', () => {
+  it('plays bomb tag (fuse) in the enclosed Bounce Box dome and rotates seats evenly', () => {
     const rounds = play(createMatch('fuse', 3), 8);
     for (const { event, arena, twist } of rounds) {
       expect(event).toBe('fuse');
-      expect(arena).not.toBe('court');
+      expect(arena).toBe('dome');
       expect(twist).toBeUndefined();
     }
     for (let id = 0; id < 4; id += 1) {

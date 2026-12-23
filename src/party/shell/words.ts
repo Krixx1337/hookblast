@@ -33,6 +33,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   geyser: { name: 'Geyser Grounds', twist: 'Bubbles mean: jump, or fly' },
   swing: { name: 'Swing Set', twist: 'Hook the weights. Mind your head' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
+  dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };
 

@@ -22,7 +22,7 @@ export function stayDry(round: Round, mind: Mind): Input {
   if (!mind.run && !self.grounded && round.tick >= mind.planAt && falling(round, mind)) rescue(round, mind);
   if (!mind.run && self.grounded && round.tick >= mind.planAt) {
     const here = floorAt(round, self.position);
-    if (round.water! - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
+    if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
   }
   if (mind.run) {
     const input = follow(round, mind, self);
@@ -124,7 +124,19 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   }
   if (!mind.spot || round.tick >= mind.spotUntil) {
     mind.spot = chooseSpot(round, mind);
-    mind.spotUntil = round.tick + skill.think * (0.7 + roll(mind) * 0.8);
+    const chase = round.bomb?.holder === mind.seat;
+    mind.spotUntil = round.tick + (chase ? 12 : skill.think * (0.7 + roll(mind) * 0.8));
+  }
+  if (round.bomb?.holder === mind.seat && mind.target !== undefined) {
+    const prey = round.players[mind.target];
+    if (prey && !prey.out) {
+      const dx = prey.position.x - self.position.x;
+      const dy = prey.position.y - self.position.y;
+      if (Math.abs(dx) < 360 && Math.abs(dy) < 160) {
+        const jumpUp = dy < -40 && !self.previousJump;
+        return { move: guard(round, self, here, Math.sign(dx) || 1), jump: jumpUp };
+      }
+    }
   }
   if (!mind.spot) return { move: 0, jump: false };
   const { spot } = mind;

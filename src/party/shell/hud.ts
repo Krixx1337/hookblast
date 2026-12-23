@@ -99,12 +99,16 @@ export class Hud {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       if (clock) {
         const left = round.bomb ? round.bomb.fuse / 60 : 0;
-        setText(clock, round.bomb ? `BOMB ${left.toFixed(1)}s` : '');
-        clock.classList.toggle('hurry', left > 0 && left <= 3);
+        const holder = round.bomb ? round.players[round.bomb.holder] : undefined;
+        const mine = holder?.driver.kind === 'human';
+        setText(clock, round.bomb ? (mine ? `YOU’RE IT! ${left.toFixed(1)}s` : `BOMB ${left.toFixed(1)}s`) : '');
+        clock.classList.toggle('hurry', !!mine || (left > 0 && left <= 3));
       }
     }
     for (const badge of this.badges) {
-      const player = round.players[this.seats.indexOf(Number(badge.dataset.id))];
+      const seat = this.seats.indexOf(Number(badge.dataset.id));
+      const player = round.players[seat];
+      badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
       const held = player.weapon === 'grenade' || player.out ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;
       if ((badge.dataset.toy ?? '') === held) continue;
       badge.dataset.toy = held;

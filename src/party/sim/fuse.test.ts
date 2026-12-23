@@ -32,9 +32,9 @@ describe('Bomb Tag (fuse)', () => {
     expect(round.bomb!.holder).not.toBe(0);
   });
 
-  it('plays deterministically with bots on water-park arenas and crowns one survivor', () => {
+  it('plays deterministically with bots in the enclosed Bounce Box and crowns one survivor', () => {
     const setup: RoundSetup = {
-      event: 'fuse', arena: 'raft', seed: 7, difficulty: 'normal',
+      event: 'fuse', arena: 'dome', seed: 7, difficulty: 'normal',
       drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
     };
     const a = createRound(setup) as State;

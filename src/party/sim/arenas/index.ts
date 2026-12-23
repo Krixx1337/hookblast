@@ -2,6 +2,7 @@ import type { ArenaId } from '../types';
 import type { Arena } from './arena';
 import { bumper } from './bumper';
 import { court } from './court';
+import { dome } from './dome';
 import { geyser } from './geyser';
 import { playground } from './playground';
 import { raft } from './raft';
@@ -9,7 +10,7 @@ import { river } from './river';
 import { swing } from './swing';
 
 /** Every arena. A new one is a file here plus its line. */
-export const ARENAS: readonly Arena[] = [raft, bumper, river, geyser, swing, court, playground];
+export const ARENAS: readonly Arena[] = [raft, bumper, river, geyser, swing, court, dome, playground];
 
 export function arenaOf(id: ArenaId): Arena {
   const arena = ARENAS.find(candidate => candidate.id === id);

@@ -101,7 +101,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
-  if (self.cooldown || round.tick < mind.fireAt || off > (weapon === 'hammer' ? 0.55 : weapon === 'scatter' ? 0.25 : 0.04)) return { ...nothing, aim };
+  const urgent = round.bomb?.holder === mind.seat && weapon === 'hammer';
+  if (self.cooldown || (!urgent && round.tick < mind.fireAt) || off > (weapon === 'hammer' ? 0.65 : weapon === 'scatter' ? 0.25 : 0.04)) return { ...nothing, aim };
 
   if (!worthShooting(round, mind, spot, wanted)) {
     mind.fireAt = round.tick + 5;
@@ -142,7 +143,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const self = round.players[mind.seat];
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
-  if (self.weapon === 'hammer') return reach < HAMMER.range * 0.92;
+  if (self.weapon === 'hammer') return reach < HAMMER.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
   if (self.weapon === 'blade') return reach < 520;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
@@ -177,11 +178,15 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
 }
 
 function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
-  if (round.setup.event === 'volley' || round.tick < mind.grabAt) return false;
-  if (round.bomb && round.bomb.holder !== mind.seat) return false;
+  if (round.setup.event === 'volley') return false;
   const self = round.players[mind.seat];
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
+  if (round.bomb) {
+    if (round.bomb.holder !== mind.seat) return false;
+    return reach < 470 && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;
+  }
+  if (round.tick < mind.grabAt) return false;
   if (reach > 470 || reach < 90 || round.players[target!].heldBy !== undefined) return false;
   // Nothing beats grabbing somebody in the middle of their rescue.
   if (style.grabs > 0.5 && !sight.grounded && !floorBelow(round, sight.position)) return true;

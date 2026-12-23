@@ -244,7 +244,7 @@ export class Gummy {
       this.bombWrap.scale.set(1 + urgency * 0.25 + pulse * 0.14 * urgency);
       this.bombSpark.rotation = time * 14;
       this.bombSpark.scale.set(0.85 + pulse * 0.45);
-      this.bombGlow.alpha = 0.28 + pulse * (0.35 + urgency * 0.37);
+      this.bombGlow.alpha = (round.bomb.cooldown > 0 ? 0.16 : 0.28) + pulse * (0.35 + urgency * 0.37);
       this.bombGlow.scale.set(0.95 + pulse * (0.12 + urgency * 0.22));
     }
 

@@ -274,6 +274,7 @@ kbd svg { height: 1.2em }
 .badge.see-through, .middle.see-through, .hint.on.see-through, .skip.on.see-through { opacity: .28 }
 @keyframes throb { 50% { scale: 1.35 } }
 .badge.out { opacity: .72; border-color: #8fa3c9 } .badge.out .face { filter: saturate(.35) }
+.badge.has-bomb { border-color: #ff3b30; box-shadow: 0 0 0 4px #ff3b3088, 0 6px 0 var(--ink); animation: throb .45s infinite }
 .taker { position: absolute; right: -4px; bottom: -20px; width: 44px } .badge.out .taker { animation: pop .3s var(--bounce) }
 .badge.cheer { animation: cheer .55s var(--bounce) }
 @keyframes cheer { 40% { transform: scale(1.22) rotate(-4deg) } }
