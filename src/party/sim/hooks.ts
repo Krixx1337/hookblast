@@ -3,7 +3,7 @@ import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, FLING_GAIN, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
+import { DT, FLING_DAZE, FLING_GAIN, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
@@ -13,7 +13,8 @@ export function letGo(round: State, player: Body): void {
   victim.heldBy = undefined;
   victim.immuneUntil = round.tick + HOOK_IMMUNITY_TICKS;
   const speed = length(victim.velocity);
-  stagger(victim, speed);
+  // Half the daze of a blast: a throw leaves a fresh rival time to hook back.
+  stagger(victim, speed * FLING_DAZE);
   influence(round, victim, player.seat, 'hook', 250 + speed * 0.6);
   emit(round, { type: 'fling', seat: player.seat, victim: victim.seat, speed });
 }

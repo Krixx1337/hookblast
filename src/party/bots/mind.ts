@@ -84,16 +84,20 @@ export function coach(round: Round, seat: Seat, skill: Skill, style: Personality
   Object.assign(mindOf(round, seat), { skill, style });
 }
 
+/** Last One Dry opens with a shootout: no bot drags anyone off this early. A person still may. */
+const OPENING = 300;
+
 function createMind(round: Round, seat: Seat): Mind {
   const { driver, aim } = round.players[seat];
   const bot: BotId = driver.kind === 'bot' ? driver.bot : 'pip';
+  const { setup } = round;
   const nobody = round.players.map(() => 0);
   return {
     seat, skill: SKILLS[round.setup.difficulty], style: PERSONALITIES[bot],
     random: Math.imul(round.setup.seed + 1, 0x9e3779b1) ^ Math.imul(seat + 1, 0x85ebca6b),
     angle: Math.atan2(aim.y, aim.x), sights: [], targetUntil: 0, grudge: nobody, heat: [...nobody], heldBy: [],
     saving: false, hopeful: false, spotUntil: 0, barred: new Set(), barredFrom: '', planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,
-    miss: 0, lead: 1, fireAt: 0, atFloor: false, grabAt: 0, grabUntil: 0, crateAt: 0, judged: new Map(), dodgeUntil: 0, dodgeWay: 0,
+    miss: 0, lead: 1, fireAt: 0, atFloor: false, grabAt: setup.event === 'dry' ? round.startsAt + OPENING : 0, grabUntil: 0, crateAt: 0, judged: new Map(), dodgeUntil: 0, dodgeWay: 0,
     misread: 0, smashing: false, runUp: false, read: '',
     last: { move: 0, aim, jump: false, fire: false, hook: false },
   };

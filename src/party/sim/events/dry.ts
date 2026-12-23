@@ -5,7 +5,7 @@ import { detach } from '../hooks';
 import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, SIDE_MARGIN, TICK_RATE } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, CRATE, DT, SIDE_MARGIN, TICK_RATE } from '../tuning';
 import { WIDTH } from '../types';
 import type { GameEvent } from '.';
 
@@ -37,6 +37,7 @@ export const dry: GameEvent = {
       }
       round.crown = best;
     }
+    if (twist !== 'crates') round.nextCrate = Math.max(round.nextCrate, round.startsAt + CRATE.calm);
   },
   judge(round) {
     if (round.setup.twist === 'hammers') {
