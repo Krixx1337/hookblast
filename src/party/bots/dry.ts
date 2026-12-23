@@ -9,7 +9,7 @@ import { wayDown } from './paint';
 import { crossing, rescue } from './plans';
 import { chooseSpot } from './spots';
 import { adrift, floorAt, floorsOf, inside, nameOf, wayTo, type Floor } from './survey';
-import { threatTo } from './threats';
+import { discAt, threatTo } from './threats';
 
 /** Last One Dry, for one tick. */
 export function stayDry(round: Round, mind: Mind): Input {
@@ -106,7 +106,9 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   if (!here || !self.grounded) {
     const under = floorUnder(round, self.position);
     const floor = under && floorsOf(round).find(({ y, left, right }) => y === under.y && self.position.x > left - 14 && self.position.x < right + 14);
-    return { move: steer(self, floor ? inside(floor, mind.spot?.x ?? self.position.x, 40) : homeward(round, self)), jump: false };
+    // Only a boomerang is quick enough to be worth an air jump.
+    const dodge = self.airJumpsUsed < TUNING.allowedAirJumps && !self.previousJump ? discAt(round, mind) : undefined;
+    return { move: steer(self, floor ? inside(floor, mind.spot?.x ?? self.position.x, 40) : homeward(round, self)), jump: !!dodge?.jump };
   }
 
   const threat = threatTo(round, mind);

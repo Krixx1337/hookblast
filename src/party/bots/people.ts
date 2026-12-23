@@ -55,7 +55,7 @@ function weak(round: Round, seat: Seat): Input {
   const move = beat < 80 ? 1 : beat > 110 && beat < 190 ? -1 : 0;
   const edge = !floorBelow(round, { x: x + move * 45, y });
   return {
-    move: edge ? 0 : move, jump: beat === 60 || beat === 150, hook: false, fire: round.tick % 70 < 3, aim: vec(Math.cos(angle), Math.sin(angle)),
+    move: edge ? 0 : move, jump: beat === 60 || beat === 150, hook: false, fire: self.weapon === 'boomerang' ? round.tick % 90 < 30 : round.tick % 70 < 3, aim: vec(Math.cos(angle), Math.sin(angle)),
   };
 }
 

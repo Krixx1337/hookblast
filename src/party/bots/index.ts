@@ -8,9 +8,16 @@ import { playVolley } from './volley';
 
 /** What a bot presses this tick. Same setup and inputs, same answer. */
 export function think(round: Round, seat: Seat): Input {
+  const input = decide(round, seat);
+  const mind = mindOf(round, seat);
+  // Swings, saves and scares lift a bot's finger. With a boomerang wound up that would throw it.
+  return mind.last = round.players[seat].charge !== undefined && mind.toss?.winding ? { ...input, fire: true } : input;
+}
+
+function decide(round: Round, seat: Seat): Input {
   const mind = mindOf(round, seat);
   notice(round, mind);
-  if (round.setup.event === 'catch') return mind.last = hunt(viewOf(round), mind);
-  if (round.setup.event === 'football') return mind.last = playFootball(round, mind);
-  return mind.last = round.ball ? playVolley(round, mind) : stayDry(viewOf(round), mind);
+  if (round.setup.event === 'catch') return hunt(viewOf(round), mind);
+  if (round.setup.event === 'football') return playFootball(round, mind);
+  return round.ball ? playVolley(round, mind) : stayDry(viewOf(round), mind);
 }

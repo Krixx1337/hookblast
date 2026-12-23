@@ -7,6 +7,7 @@ import { hunting, richness } from './paint';
 import { tilesOf } from './scene';
 import { vantage } from './snipe';
 import { floorAt, floorsOf, inside, nameOf, type Floor } from './survey';
+import { stance } from './toss';
 
 const STRIDE = 75;
 
@@ -62,9 +63,10 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
       score += Math.min(700, distance(holder, spot)) / 180;
     }
   } else if (self.weapon === 'laser') score += vantage(round, mind, spot);
+  else if (self.weapon === 'boomerang') score += stance(round, mind, spot);
   else if (target !== undefined) {
     const rival = round.players[target].position;
-    const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75, boomerang: 340 }[self.weapon];
+    const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
     // Keen hookers stand between their prey and the drop.
     const under = floorUnder(round, rival);

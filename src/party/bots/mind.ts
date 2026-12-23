@@ -6,6 +6,7 @@ import type { Run } from './moves';
 import { PERSONALITIES, type Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
 import type { Snipe } from './snipe';
+import type { Toss } from './toss';
 
 /** A rival as last noticed. */
 export interface Sight {
@@ -75,6 +76,9 @@ export interface Mind extends Hand {
   read: string;
   /** zCatch. */
   snipe?: Snipe;
+  /** Its boomerang, and until when it gets out of the way of another by hook. */
+  toss?: Toss;
+  ropeUntil?: number;
   /** Football: whether it goes for the ball or stays back. */
   chasing?: boolean;
   last: Input;

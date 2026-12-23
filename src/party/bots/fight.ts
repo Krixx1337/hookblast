@@ -2,7 +2,7 @@ import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BALLOON, BOOMERANG, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
+import { BALLOON, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind, type Sight } from './mind';
@@ -10,6 +10,7 @@ import { chooseRival, hunting, splash } from './paint';
 import { tilesOf } from './scene';
 import { snipe } from './snipe';
 import { floorAt } from './survey';
+import { flick, toss } from './toss';
 
 /** Pick somebody to go after. What a bot likes matters most, then grudges, and never three on one. */
 export function chooseTarget(round: Round, mind: Mind): void {
@@ -61,8 +62,9 @@ const nothing = { fire: false, hook: false };
 
 /** Aim, trigger and rival hook. `free` is false while the hook is busy with something else. */
 export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim' | 'fire' | 'hook'> {
-  if (round.paint && !hunting(round, mind)) return splash(round, mind);
   const self = round.players[mind.seat];
+  // A boomerang paints nothing.
+  if (round.paint && self.weapon !== 'boomerang' && !hunting(round, mind)) return splash(round, mind);
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };
   const sight = sights[0][target];
@@ -83,6 +85,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
 
   const { weapon } = self;
   if (weapon === 'laser') return snipe(round, mind);
+  if (weapon === 'boomerang') return toss(round, mind);
   const gift = free && weapon === 'grenade' ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
@@ -95,13 +98,13 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   const melee = weapon === 'scatter' || weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
-    ? round.shots.find(({ owner, position, age }) => owner !== mind.seat && age > skill.reaction && distance(position, self.position) < (weapon === 'hammer' ? HAMMER.range : 170)) : undefined;
+    ? round.shots.find(({ owner, position, age, resting }) => owner !== mind.seat && !resting && age > skill.reaction && distance(position, self.position) < (weapon === 'hammer' ? HAMMER.range : 170)) : undefined;
   if (incoming) {
     // Return to sender.
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: off < (weapon === 'hammer' ? 0.55 : 0.3), hook: false };
   }
-  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'boomerang' ? BOOMERANG.fast : GRENADE.speed;
+  const speed = weapon === 'vortex' ? VORTEX.speed : GRENADE.speed;
   const reach = distance(self.position, sight.position);
   let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
@@ -109,7 +112,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     // From underneath there is only the floor to hit.
     spot = mind.atFloor || self.position.y > floor.y + BODY_RADIUS ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
-  const wanted = melee || weapon === 'boomerang' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
+  const wanted = melee ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
@@ -164,7 +167,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const reach = distance(self.position, spot);
   if (self.weapon === 'scatter') return reach < SCATTER.range * (0.85 - mind.skill.tricks * 0.25);
   if (self.weapon === 'hammer') return reach < HAMMER.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
-  if (self.weapon === 'boomerang' || self.weapon === 'laser') return reach < 520;
+  if (self.weapon === 'boomerang' || self.weapon === 'laser') return false;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   if (self.weapon === 'vortex') {
     const caught = round.players.filter(player => player !== self && !player.out && distance(player.position, position) < VORTEX.reach * 0.8);
@@ -200,6 +203,8 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
 function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   if (!round.rules.hook) return false;
   const self = round.players[mind.seat];
+  // No use pulling somebody in with empty hands.
+  if (self.weapon === 'boomerang' && self.charge === undefined) return false;
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
   // The rules allow hooking someone over and over. Bots don't, or three of them would never let you play.
@@ -240,12 +245,12 @@ export function drag(round: Round, mind: Mind): Input {
   // Too long, and they slip out by themselves without the throw.
   const thrown = length(victim.velocity) > 330 && passing && (doomed || room > 420) || held > 62;
   // Swing the free gun around for the follow-up.
-  turnTo(mind, sub(victim.position, self.position), mind.skill.turn);
+  const off = turnTo(mind, sub(victim.position, self.position), mind.skill.turn);
   const point = (self.weapon === 'scatter' || self.weapon === 'hammer') && !self.cooldown && distance(self.position, victim.position) < 130;
   if (thrown || point) mind.fireAt = Math.min(mind.fireAt, round.tick + 6);
   return {
     move: room > 45 || !floor ? away : 0, jump: self.grounded && roll(mind) < 0.05 + 0.1 * mind.skill.tricks,
-    aim: pointing(mind), hook: !thrown, fire: point,
+    aim: pointing(mind), hook: !thrown, fire: self.weapon === 'boomerang' ? flick(round, mind, off) : point,
   };
 }
 
@@ -255,7 +260,7 @@ export function struggle(round: Round, mind: Mind, steer: number): Input {
   const holder = round.players[self.heldBy!];
   const off = turnTo(mind, sub(holder.position, self.position), mind.skill.turn);
   const away = Math.sign(self.position.x - holder.position.x) || 1;
-  const fire = off < 0.15 && !self.cooldown && round.tick >= mind.fireAt - 40;
+  const fire = self.weapon === 'boomerang' ? flick(round, mind, off) : off < 0.15 && !self.cooldown && round.tick >= mind.fireAt - 40;
   return {
     move: steer || away, jump: !self.previousJump && roll(mind) < 0.04 + mind.skill.tricks * 0.12, aim: pointing(mind), hook: false, fire,
   };
