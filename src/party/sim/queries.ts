@@ -4,7 +4,7 @@ import {
 import { shotTargets, flyShot, SHOTS } from './shots';
 import { mates, type State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
-import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING } from './tuning';
+import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
 
 /** Cheap questions about a round, mainly for bots. None of them change it. */
@@ -77,6 +77,10 @@ export function aimAt(from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec
 export type HookTarget =
   | { kind: 'block'; block: Block; position: Vec2; distance: number }
   | { kind: 'player'; seat: Seat; position: Vec2; distance: number };
+
+/** How much faster than at the serve the volleyball flies in this rally. */
+export const rallyPace = (round: Round): number =>
+  Math.min(VOLLEY.hottest, 1 + Math.max(0, (round as State).rally.touches - VOLLEY.calm) * VOLLEY.heat);
 
 /** What a hook thrown now would catch, with everyone standing still. */
 export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | undefined {

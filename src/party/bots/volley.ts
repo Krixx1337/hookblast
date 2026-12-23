@@ -1,5 +1,6 @@
 import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
 import { BODY_RADIUS, DT, HAMMER, TUNING, VOLLEY } from '../sim/tuning';
+import { rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -20,16 +21,18 @@ export function flight(round: Round, position: Vec2, velocity: Vec2, longest = 2
   const { radius: r } = round.ball!;
   const court = courtOf(round, r);
   const floor = round.blocks[0].y - r;
+  const time = DT * rallyPace(round);
+  const gravity = VOLLEY.gravity * time;
   const spots = [position];
   let at = position;
   let speed = velocity;
   while (spots.length < longest) {
     const fast = Math.hypot(speed.x, speed.y);
     speed = clampLength(speed, Math.min(VOLLEY.fastest, Math.max(fast * 0.992, Math.min(fast, VOLLEY.cruise))));
-    const move = scale(add(speed, vec(0, VOLLEY.gravity * DT / 2)), DT);
+    const move = scale(add(speed, vec(0, gravity / 2)), time);
     const wall = court.castSegment(at, add(at, move));
     at = add(at, scale(move, wall?.fraction ?? 1));
-    speed = { x: speed.x, y: speed.y + VOLLEY.gravity * DT * (wall?.fraction ?? 1) };
+    speed = { x: speed.x, y: speed.y + gravity * (wall?.fraction ?? 1) };
     spots.push(at);
     if (!wall) continue;
     if (at.y >= floor - 0.01) break;

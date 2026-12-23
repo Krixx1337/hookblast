@@ -3,6 +3,7 @@ import {
   type Vec2,
 } from '@hookblast/physics';
 import { COURT_FLOOR_ROW } from '../arenas/court';
+import { rallyPace } from '../queries';
 import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
@@ -89,11 +90,12 @@ function playBall(round: State): void {
     x: x - r, y: y - r, width: width + r * 2, height: height + r * 2,
   })));
   // Players and floor share one timeline: running in after the ball has landed saves nothing.
-  const gravity = VOLLEY.gravity * DT;
+  const time = DT * rallyPace(round);
+  const gravity = VOLLEY.gravity * time;
   const speed = length(ball.velocity);
   // Smashes start fast and lose the excess, so there is a chance to answer.
   ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, VOLLEY.cruise))));
-  const move = scale(add(ball.velocity, vec(0, gravity / 2)), DT);
+  const move = scale(add(ball.velocity, vec(0, gravity / 2)), time);
   const path = { start: ball.position, end: add(ball.position, move) };
   const wall = court.castSegment(path.start, path.end);
   let first = wall?.fraction ?? Infinity;
@@ -105,7 +107,7 @@ function playBall(round: State): void {
   const fraction = Math.min(1, first);
   ball.position = add(path.start, scale(move, fraction));
   ball.velocity.y += gravity * fraction;
-  ball.spin += ball.velocity.x / r * DT;
+  ball.spin += ball.velocity.x / r * time;
 
   if (receiver) bump(round, receiver, fraction);
   else if (wall) {
@@ -144,11 +146,9 @@ function bump(round: State, player: Body, fraction: number): void {
     ball.velocity = vec(forward(team) * 1200 + player.velocity.x * 0.4, 520);
     return touch(round, player.seat, true);
   }
-  // Long rallies speed up until somebody misses.
-  const heat = 1 + clamp((round.rally.touches - 2) * 0.05, 0, 0.6);
   ball.velocity = vec(
     // Where you stand and run decides whether it is a pass or a return.
-    (forward(team) * 330 + normal.x * 340 + player.velocity.x * 0.45) * heat * (stung ? 0.6 : 1),
+    (forward(team) * 330 + normal.x * 340 + player.velocity.x * 0.45) * (stung ? 0.6 : 1),
     clamp(-1000 + player.velocity.y * 0.35, -1180, -800),
   );
   touch(round, player.seat, false);

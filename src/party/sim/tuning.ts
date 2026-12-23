@@ -71,6 +71,8 @@ export const HOOK_GRAB_RADIUS = 30;
 export const VOLLEY = {
   seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, fastest: 2000, cruise: 1300, sting: 1250, smash: 1750, pause: 55,
   serve: { x: 960, y: 330 },
+  /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
+  calm: 3, heat: 0.1, hottest: 2.2,
 };
 
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts up towards the raised goals. */

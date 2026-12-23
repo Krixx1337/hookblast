@@ -236,7 +236,6 @@ export interface Round {
   paint?: Paint;
   /** Volley points. */
   score: [number, number];
-  /** Ticks left. In volley 0 means last rally. */
   /** Ticks left. In volley, 0 means last rally. */
   clock?: number;
   /** Everything from the last step. Replaced every step. */

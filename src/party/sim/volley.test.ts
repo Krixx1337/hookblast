@@ -82,6 +82,27 @@ describe('Sky Volley', () => {
     expect(round).toMatchObject({ score: [3, 0], winners: [0, 1] });
   });
 
+  it('flies the same arc in less time the longer a rally lasts, and starts calm again', () => {
+    const fly = (touches: number) => {
+      const round = rally();
+      round.rally.touches = touches;
+      round.ball!.position = vec(500, 500);
+      round.ball!.velocity = vec(200, -300);
+      let ticks = 0;
+      let x = 0;
+      while (!round.score[0] && !round.score[1]) {
+        for (const player of round.players) player.position = vec(player.seat < 2 ? 40 : WIDTH - 40, STANDING);
+        x = only((step(round, []), round.events), 'point')[0]?.position.x ?? x;
+        ticks++;
+      }
+      return { ticks, x, touches: round.rally.touches };
+    };
+    const [calm, hot] = [fly(VOLLEY.calm), fly(100)];
+    expect(calm.ticks / hot.ticks).toBeCloseTo(VOLLEY.hottest, 0);
+    expect(Math.abs(calm.x - hot.x)).toBeLessThan(25);
+    expect(hot.touches).toBe(0);
+  });
+
   it('is a draw when overtime runs out level', () => {
     const round = rally();
     round.clock = 0;
