@@ -1,6 +1,6 @@
 import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
-import { BODY_RADIUS, DT, HAMMER, TILE, TUNING, VOLLEY } from '../sim/tuning';
-import { rallyPace } from '../sim/queries';
+import { BODY_RADIUS, DT, GRENADE, HAMMER, TILE, TUNING, VOLLEY } from '../sim/tuning';
+import { aimAt, rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -188,11 +188,12 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const dist = distance(ball.position, self.position);
   if (self.weapon === 'grenade') {
     if (dist > 650) return { ...wait, aim: pointing(mind) };
-    const lead = path[Math.min(path.length - 1, Math.round(dist / 1200 / DT))];
-    const off = turnTo(mind, sub({ x: lead.x - way * 22, y: lead.y + 18 }, self.position), skill.turn);
+    const lead = path[Math.min(path.length - 1, Math.round(dist / GRENADE.speed / DT))];
+    const wanted = aimAt(self.position, { x: lead.x - way * 22, y: lead.y + 18 });
+    if (!wanted) return { ...wait, aim: pointing(mind) };
+    const off = turnTo(mind, wanted, skill.turn);
     const aim = pointing(mind);
     if (off > 0.12) return { ...wait, aim };
-    mind.fireAt = round.tick + 46;
     return { aim, fire: true, hook: false };
   }
   if (dist > HAMMER.range + ball.radius) return { ...wait, aim: pointing(mind) };
