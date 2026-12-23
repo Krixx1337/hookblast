@@ -25,34 +25,45 @@ The code is the list. Read it there, not here:
 
 ```
 npx tsx src/party/bots/mix.report.ts <event> <arena> '<rules as JSON>' [rounds] [difficulty]
-npx tsx src/party/bots/mix.report.ts dry cake '{"weapon":"boomerang","endless":true,"oneHit":true}'
+npx tsx src/party/bots/mix.report.ts dry grove '{"weapon":"boomerang","endless":true,"oneHit":true,"crates":null}'
 ```
 
 JSON can't say `undefined`, so `"crates":null` turns crates off. In a recipe
 write `crates: undefined`.
 
-What healthy looks like at normal, 40 rounds or more:
+What healthy looks like at normal. 40 rounds to sift, 150 before you trust ties
+or seats:
 
 - `never ended` is 0. Anything else is a broken mix, not a slow one.
 - Middle length 20–45 s. Under 15 s nobody gets to play.
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
+- `tide` under about 25%. Above that the water ends the round, not the players.
+
+Reading it: `blast` includes being dragged in by a vortex. In the `per round`
+line `hook` counts every throw, also ones at the ceiling, and `hit` counts
+hitting yourself.
 
 Bad numbers after a round or two of changes: drop the mix and say so. Good
-numbers only mean it isn't broken. Whether it's fun, the owner decides by
-playing.
+numbers only mean it isn't broken, and most mixes pass. Of those, pick the one
+you can explain in a sentence that fits no other card in the menu. Whether it's
+fun, the owner decides by playing.
 
 ## 2. Build it
 
 A recipe on existing maps touches only the shell (`src/party/shell/`):
 
 - `match.ts`: a line in `RECIPES`.
-- `words.ts`: a card in `MODES`, its line starting with "Prototype.". Add to
-  `MIXES` if the event's own name and goal would be wrong for it.
-- `art.ts`: an icon. `style.css`: a fill for `.mode.<id>`, and for
-  `.intro.<id>` if it is in `MIXES`.
-- The menu is a grid of two even rows that must fit 1280x720. Look at it.
+- `words.ts`: a card in `MODES`, its line starting with "Prototype.". If the
+  event's own name and goal would be wrong for it, add it to `MIXES` too, with a
+  fill for `.intro.<id>` in `style.css`.
+- `art.ts`: an icon. `style.css`: a fill for `.mode.<id>`.
+- `hints.ts`: read every tip and switch off the ones your rules make false.
+  "Shoot the floor to blast off" is bad advice without grenades.
+- `match.test.ts`: which event, maps and rules the recipe deals.
+- The menu must fit 1280x720. Ten cards fill two rows of five at the size of
+  `.modes .card`; one more means smaller cards, or asking which mode can go.
 
 A new map: `ArenaId` in `types.ts`, `sim/arenas/<id>.ts` and its index,
 `render/arenas/index.ts` (a look, or borrow one), `ARENAS` in `words.ts`.
@@ -71,11 +82,19 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 
 - **`dry` needs water.** On a map without it (`dome`, `pitch`, `court`, …) nobody
   can lose, so the round never ends.
+- **`teams` is not a free switch.** Partners stop hurting each other, but who
+  wins, the seating and the score display still go by the event. `dry` with
+  `teams` ends with one player left, not one pair.
+- **`hurt: false` only stops hits.** Hooks, vortex pull, blasting yourself and
+  breaking floor still work.
+- **A tied match is settled by a round of `dry` on the recipe's own maps.** So a
+  recipe on maps without water can end up in a decider nobody loses.
 - **Ball events need their own kind of court.** On the raft, volley ends in
   seconds or in a tie when the clock runs out.
-- **Bots only know what they were taught.** They play every weapon, but a bot
-  that ignores a new block or rule makes the numbers mean nothing. Watch what
-  they do before you tune.
+- **Bots only know what they were taught.** A bot that ignores a
+  block, weapon or rule makes the numbers mean nothing: they hardly fire a vortex
+  in Bomb Tag, and waste grenades on people when `hurt` is off. Check `fire` in
+  the report first.
 - **Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.** They
   may not see more than a player could.
 - **The sim is deterministic.** Chance comes from the round (`random(round)`),
@@ -97,8 +116,8 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 ## Before you hand it over
 
 `npx tsc -b`, `npx vitest run --dir src/party --maxWorkers=3`, and one real
-round started from the menu in a browser. Tests don't see a wrong name, a cut-off
-card or a missing look.
+round in a browser: `/party.html`, then Events and your card (Play starts Quick
+Play). Tests don't see a wrong name, a cut-off card or a missing look.
 
 ## Keep this skill current
 
