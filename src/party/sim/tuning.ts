@@ -70,7 +70,7 @@ export const VOLLEY = {
 };
 
 export const FUSE = {
-  seconds: 60, overtime: 15, points: 3, minFuse: 420, maxFuse: 600, bounce: 0.82,
+  minFuse: 450, maxFuse: 630, minNextFuse: 300, passCooldown: 24, holderBoost: 14,
 };
 
 export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };

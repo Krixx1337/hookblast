@@ -45,8 +45,8 @@ export class Hud {
 
   startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
     this.seats = seats;
-    // In team events the badges stand on their owner's side of the net.
-    const teamEvent = event === 'volley' || event === 'fuse';
+    // In volley the badges stand on their owner's side of the net.
+    const teamEvent = event === 'volley';
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = event === 'playground' ? '' : order.map((id) => {
       const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
@@ -57,7 +57,7 @@ export class Hud {
         <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : '<span class="tide">Water rising</span>';
+    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' ? '<span class="clock"></span>' : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
@@ -68,7 +68,7 @@ export class Hud {
   watch(round: Round, cast: readonly Contender[]): void {
     for (const event of round.events) {
       if (event.type === 'tide') this.middle.classList.add('rising');
-      if (event.type !== 'splash' || round.setup.event !== 'dry') continue;
+      if (event.type !== 'splash' || (round.setup.event !== 'dry' && round.setup.event !== 'fuse')) continue;
       const id = this.seats[event.seat];
       const badge = this.badgeOf(id);
       badge.classList.add('out');
@@ -88,13 +88,20 @@ export class Hud {
   update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
     this.updateCount(round);
     this.stepAside(round);
-    if (round.setup.event === 'volley' || round.setup.event === 'fuse') {
+    if (round.setup.event === 'volley') {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(round.score[0]));
       setText(right, String(round.score[1]));
       const seconds = Math.ceil((round.clock ?? 0) / 60);
       setText(clock, seconds === 0 ? 'Next point wins!' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
       clock.classList.toggle('hurry', seconds <= 10);
+    } else if (round.setup.event === 'fuse') {
+      const [clock] = this.middle.children as unknown as HTMLElement[];
+      if (clock) {
+        const left = round.bomb ? round.bomb.fuse / 60 : 0;
+        setText(clock, round.bomb ? `BOMB ${left.toFixed(1)}s` : '');
+        clock.classList.toggle('hurry', left > 0 && left <= 3);
+      }
     }
     for (const badge of this.badges) {
       const player = round.players[this.seats.indexOf(Number(badge.dataset.id))];

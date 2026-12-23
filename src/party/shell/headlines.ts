@@ -19,12 +19,12 @@ export function roundHeadline(cast: readonly Contender[], gained: readonly Conte
   if (alone && gained.includes(0)) {
     const partners = winners.filter(({ human }) => human === undefined);
     if (partners.length === 0) return { headline: pick(YOU_WIN), line: 'You take the point.' };
-    return event === 'volley' || event === 'fuse'
+    return event === 'volley'
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
       : { headline: 'Photo finish!', line: `You and ${names(partners)} went down together. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
-  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(event === 'volley' || event === 'fuse' ? TEAM_WINS : YOU_WIN) };
+  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(event === 'volley' ? TEAM_WINS : YOU_WIN) };
   return { headline: `${names(winners)} ${verb} it`, line: taunt(winners) };
 }
 

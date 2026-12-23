@@ -50,13 +50,13 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
   const arenas: Record<EventId, () => ArenaId> = {
     dry: arenaOrder('dry', next, opening),
     volley: arenaOrder('volley', next),
-    fuse: () => 'court',
+    fuse: arenaOrder('dry', next),
     playground: arenaOrder('playground', next),
   };
   const seating: Record<EventId, () => Contestant[]> = {
     dry: drySeats(next),
     volley: volleySeats(next),
-    fuse: volleySeats(next),
+    fuse: drySeats(next),
     playground: () => [0, 1, 2, 3],
   };
   let champion: Contestant | undefined;
@@ -123,13 +123,23 @@ function pickTwist(event: EventId, next: Random): TwistId | undefined {
   return undefined;
 }
 
-/** Two dry rounds for every pair of team events, opening dry and never two team events in a row. */
+/** Two dry rounds for every pair of team events, opening randomly and never putting two team events in a row. */
 function eventOrder(mode: MatchMode, next: Random): () => EventId {
   if (mode !== 'quick') return () => mode;
   let queue: EventId[] = [];
+  let last: EventId | undefined;
   return () => {
-    if (queue.length === 0) queue = next() < 0.5 ? ['dry', 'volley', 'dry', 'fuse'] : ['dry', 'fuse', 'dry', 'volley'];
-    return queue.shift()!;
+    if (queue.length === 0) {
+      const [a, b]: [EventId, EventId] = next() < 0.5 ? ['volley', 'fuse'] : ['fuse', 'volley'];
+      if (last === undefined) {
+        const roll = next();
+        queue = roll < 1 / 3 ? ['dry', a, 'dry', b] : roll < 2 / 3 ? [a, 'dry', b, 'dry'] : [b, 'dry', a, 'dry'];
+      } else {
+        queue = last === 'dry' ? [a, 'dry', b, 'dry'] : ['dry', a, 'dry', b];
+      }
+    }
+    last = queue.shift()!;
+    return last;
   };
 }
 

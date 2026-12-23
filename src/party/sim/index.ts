@@ -48,7 +48,7 @@ export function createRound(setup: RoundSetup): Round {
   round.geysers = (layout.geysers ?? []).map(({ x, y, height, width }) => createGeyser(round, x, y, height, width));
 
   const spawns = [...layout.spawns];
-  if (setup.event === 'dry') {
+  if (setup.event === 'dry' || setup.event === 'fuse') {
     for (let i = spawns.length - 1; i > 0; i--) {
       const j = Math.floor(random(round) * (i + 1));
       [spawns[i], spawns[j]] = [spawns[j], spawns[i]];

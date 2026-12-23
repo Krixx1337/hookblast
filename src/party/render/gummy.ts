@@ -50,6 +50,16 @@ const crownArt = new GraphicsContext()
   .circle(-7.5, -24, 1.7).fill(0x38b6ff)
   .circle(7.5, -24, 1.7).fill(0x38b6ff);
 
+/** Chunky cartoon ticking bomb carried over the Bomb Tag holder's head. */
+const bombBody = new GraphicsContext()
+  .circle(0, 0, 17).fill(0x23263a).stroke({ color: INK, width: 3.6 })
+  .circle(-5.5, -5.5, 4.5).fill({ color: WHITE, alpha: 0.35 })
+  .roundRect(-6, -21, 12, 6, 2.5).fill(0x7c86a2).stroke({ color: INK, width: 2.6 })
+  .moveTo(0, -21).quadraticCurveTo(6, -31, 14, -27).stroke({ color: INK, width: 5, cap: 'round' })
+  .moveTo(0, -21).quadraticCurveTo(6, -31, 14, -27).stroke({ color: 0xe6b87d, width: 2.4, cap: 'round' });
+const bombSpark = new GraphicsContext().star(0, 0, 6, 9, 4).fill(0xffdf3d).stroke({ color: 0xff4526, width: 2 });
+const bombRing = new GraphicsContext().circle(0, 0, 34).stroke({ color: 0xff3b30, width: 4.5 });
+
 export class Gummy {
   readonly view = new Container();
   /** Everything, blown up from the feet, so they stay on the floor. */
@@ -70,6 +80,9 @@ export class Gummy {
   private readonly arms;
   private readonly face = createFace();
   private readonly crown = new Graphics(crownArt);
+  private readonly bombWrap = new Container();
+  private readonly bombGlow = new Graphics(bombRing);
+  private readonly bombSpark = new Graphics(bombSpark);
   private readonly gun = new Graphics(weaponArt.grenade);
   private readonly stars = [0, 1, 2, 3].map(() => new Graphics(star));
   private readonly duckBack = new Graphics(duckArt.back);
@@ -118,6 +131,12 @@ export class Gummy {
     // Features are bigger than in the menus, as the whole body is only a tile across here.
     this.face.view.scale.set(1.42, 1.28);
     this.crown.visible = false;
+    const bombIcon = new Graphics(bombBody);
+    this.bombSpark.position.set(14, -27);
+    this.bombWrap.addChild(bombIcon, this.bombSpark);
+    this.bombWrap.position.set(0, -48);
+    this.bombWrap.visible = false;
+    this.bombGlow.visible = false;
     torso.addChild(this.face.view, this.crown);
     body.addChild(halo, ...this.feet.map(f => f.front), torso);
 
@@ -130,7 +149,7 @@ export class Gummy {
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, ...this.stars);
+    this.figure.addChild(this.bombGlow, this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -214,6 +233,20 @@ export class Gummy {
     this.face.show(mood, Math.sin(time * 1.7) > 0.985);
     this.face.view.position.set(2.5 + aim.x * facing * 1.5, -2.5 + aim.y * 2 + (mood === 'terrified' ? Math.sin(time * 70) * 0.7 : 0));
     this.crown.visible = round.crown === player.seat && !afloat;
+    const hasBomb = round.bomb?.holder === player.seat && !afloat;
+    this.bombWrap.visible = hasBomb;
+    this.bombGlow.visible = hasBomb;
+    if (hasBomb && round.bomb) {
+      const left = clamp01(round.bomb.fuse / Math.max(1, round.bomb.fuseMax));
+      const urgency = 1 - left;
+      const pulse = 0.5 + 0.5 * Math.sin(time * (10 + urgency * 32));
+      this.bombWrap.position.set(0, -48 - Math.sin(time * 9) * 2.5);
+      this.bombWrap.scale.set(1 + urgency * 0.25 + pulse * 0.14 * urgency);
+      this.bombSpark.rotation = time * 14;
+      this.bombSpark.scale.set(0.85 + pulse * 0.45);
+      this.bombGlow.alpha = 0.28 + pulse * (0.35 + urgency * 0.37);
+      this.bombGlow.scale.set(0.95 + pulse * (0.12 + urgency * 0.22));
+    }
 
     const seeing = afloat ? 0 : wobble >= 0.95 ? 4 : wobble >= 0.7 ? 3 : wobble >= 0.45 ? 2 : 0;
     this.stars.forEach((s, i) => {

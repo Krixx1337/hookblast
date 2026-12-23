@@ -37,7 +37,15 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   const soon = x + (floor.velocity?.x ?? 0) * 1.5;
   if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;
 
-  if (target !== undefined) {
+  if (round.bomb) {
+    if (round.bomb.holder === self.seat && target !== undefined) {
+      const rival = round.players[target].position;
+      score -= distance(rival, spot) / 180;
+    } else if (round.bomb.holder !== self.seat) {
+      const holder = round.players[round.bomb.holder].position;
+      score += Math.min(700, distance(holder, spot)) / 180;
+    }
+  } else if (target !== undefined) {
     const rival = round.players[target].position;
     const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75, blade: 340 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;

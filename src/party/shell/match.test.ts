@@ -17,16 +17,18 @@ function award(match: Match, fixture: Fixture, winners: readonly number[], bount
 const play = (match: Match, rounds: number) => Array.from({ length: rounds }, () => match.next());
 
 describe('Quick Play', () => {
-  it('opens dry, mixes in volley and fuse, and never puts two team events back-to-back', () => {
+  it('opens randomly across dry, volley, and fuse, and never puts two team events back-to-back', () => {
     const isTeam = (event: string) => event === 'volley' || event === 'fuse';
+    const openers = new Set<string>();
     for (const seed of seeds) {
       const events = play(createMatch('quick', seed), 32).map(({ event }) => event);
-      expect(events[0]).toBe('dry');
+      openers.add(events[0]);
       expect(events.filter((event) => event === 'dry')).toHaveLength(16);
       expect(events.filter((event) => event === 'volley')).toHaveLength(8);
       expect(events.filter((event) => event === 'fuse')).toHaveLength(8);
       expect(events.some((event, index) => isTeam(event) && isTeam(events[index + 1]))).toBe(false);
     }
+    expect(openers).toEqual(new Set(['dry', 'volley', 'fuse']));
   });
 
   it('applies fitting round twists starting from round 2', () => {
@@ -95,18 +97,16 @@ describe('seating', () => {
       for (const { seats } of rounds) expect([...seats].sort()).toEqual([0, 1, 2, 3]);
     }
   });
-  it('partners everyone with everyone in fuse crew on the court', () => {
-    for (const seed of seeds) {
-      const rounds = play(createMatch('fuse', seed), 6);
-      for (const { event, arena, twist } of rounds) {
-        expect(event).toBe('fuse');
-        expect(arena).toBe('court');
-        expect(twist).toBeUndefined();
-      }
-      const partners = rounds.slice(0, 3).map(({ seats }) => seats[seats.indexOf(0) ^ 1]);
-      expect([...partners].sort()).toEqual([1, 2, 3]);
-      const lefts = rounds.map(({ seats }) => seats.indexOf(0) < 2);
-      expect(lefts[0]).not.toBe(lefts[1]);
+  it('rotates dry arenas and seats evenly in bomb tag (fuse)', () => {
+    const rounds = play(createMatch('fuse', 3), 8);
+    for (const { event, arena, twist } of rounds) {
+      expect(event).toBe('fuse');
+      expect(arena).not.toBe('court');
+      expect(twist).toBeUndefined();
+    }
+    for (let id = 0; id < 4; id += 1) {
+      const seats = rounds.map((fixture) => fixture.seats.indexOf(id));
+      expect([0, 1, 2, 3].map((seat) => seats.filter((other) => other === seat).length)).toEqual([2, 2, 2, 2]);
     }
   });
 });

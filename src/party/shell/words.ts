@@ -7,7 +7,7 @@ import type { MatchMode } from './match';
 export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> = {
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
-  fuse: { name: 'Fuse Crew', goal: 'Keep the ticking bomb on their side!' },
+  fuse: { name: 'Bomb Tag', goal: 'Bonk someone to pass the ticking bomb. Don’t blow up!' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
 
@@ -15,7 +15,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
-  { mode: 'fuse', name: 'Fuse Crew', line: 'Two on two, one ticking bomb.' },
+  { mode: 'fuse', name: 'Bomb Tag', line: 'Hammers only. Pass the ticking bomb!' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
 

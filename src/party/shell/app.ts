@@ -318,7 +318,7 @@ export class App {
     this.show('card', event === 'playground' ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;
     const close = fixture.decider || Math.max(...match.points) === 4;
-    this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' || event === 'fuse' ? BEACH_SONG : SPLASH_SONG);
+    this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
     this.audio.ui('stroke', 0.5);
   }
 

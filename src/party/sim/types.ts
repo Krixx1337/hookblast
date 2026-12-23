@@ -128,9 +128,17 @@ export interface Ball {
   spin: number;
   /** Frozen until this tick, before a serve. */
   servedAt: number;
-  /** Fuse Crew: ticks remaining until explosion, and initial fuse length. */
-  fuse?: number;
-  fuseMax?: number;
+}
+
+export interface Bomb {
+  /** Seat currently carrying the ticking bomb. */
+  holder: Seat;
+  /** Ticks remaining until detonation. */
+  fuse: number;
+  /** Starting fuse length for visual urgency ratio. */
+  fuseMax: number;
+  /** Brief ticks before the bomb can be passed again. */
+  cooldown: number;
 }
 
 /** Things that happened during the last step. The renderer, sound, rumble and HUD react to these. */
@@ -180,6 +188,8 @@ export interface Round {
   /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */
   water?: number;
   ball?: Ball;
+  /** Bomb Tag: the live hot-potato bomb carried by one player. */
+  bomb?: Bomb;
   /** Volley points. */
   score: [number, number];
   /** Volley ticks left; 0 means last rally. */

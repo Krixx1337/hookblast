@@ -59,7 +59,7 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.water = new Water(this.look.water);
     this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
-    const volley = round.setup.event === 'volley' || round.setup.event === 'fuse';
+    const volley = round.setup.event === 'volley';
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, volley ? (seat < 2 ? 0 : 1) : undefined),
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,

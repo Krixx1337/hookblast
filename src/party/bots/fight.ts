@@ -13,6 +13,16 @@ import { floorAt } from './survey';
 export function chooseTarget(round: Round, mind: Mind): void {
   const { seat, style, target, skill } = mind;
   const self = round.players[seat];
+  if (round.bomb) {
+    if (round.bomb.holder === seat) {
+      const rivals = round.players.filter(player => player !== self && !player.out);
+      rivals.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
+      mind.target = rivals[0]?.seat;
+    } else {
+      mind.target = round.bomb.holder;
+    }
+    return;
+  }
   if (target !== undefined && !round.players[target].out && round.tick < mind.targetUntil) return;
   mind.targetUntil = round.tick + 90 + skill.think + Math.floor(roll(mind) * 150);
   let best = -Infinity;
@@ -167,7 +177,8 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
 }
 
 function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
-  if (round.setup.event === 'volley' || round.setup.event === 'fuse' || round.tick < mind.grabAt) return false;
+  if (round.setup.event === 'volley' || round.tick < mind.grabAt) return false;
+  if (round.bomb && round.bomb.holder !== mind.seat) return false;
   const self = round.players[mind.seat];
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
