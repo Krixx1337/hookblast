@@ -79,7 +79,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     if (ready) {
       const caught = hookTarget(round, mind.seat, pointing(mind));
       if (caught?.kind === 'player') mind.grabUntil = round.tick + 12;
-      mind.grabAt = round.tick + (caught?.kind === 'player' ? (40 + roll(mind) * 120 / (0.2 + style.grabs)) * (self.weapon === 'boomerang' ? 2.5 : 1) : 15);
+      mind.grabAt = round.tick + (caught?.kind === 'player' ? 40 + roll(mind) * 120 / (0.2 + style.grabs) : 15);
       return { aim: pointing(mind), fire: false, hook: caught?.kind === 'player' };
     }
     return { ...nothing, aim: pointing(mind) };
@@ -218,6 +218,11 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   }
   if (round.tick < mind.grabAt) return false;
   if (reach > 470 || reach < 90 || round.players[target!].heldBy !== undefined) return false;
+  // With one hit enough, being pulled in is the end of it. Now and then is plenty.
+  if (self.weapon === 'boomerang' && roll(mind) > 0.2) {
+    mind.grabAt = round.tick + 90;
+    return false;
+  }
   // Nothing beats grabbing somebody in the middle of their rescue.
   if (style.grabs > 0.5 && !sight.grounded && !floorBelow(round, sight.position)) return true;
   if (roll(mind) < 0.12 && roll(mind) > style.grabs * (0.4 + skill.tricks)) {

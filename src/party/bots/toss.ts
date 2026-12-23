@@ -62,7 +62,7 @@ export interface Toss {
 }
 
 /** Everyone finds their feet before the first throw. */
-export const OPENING = 230;
+export const OPENING = 250;
 
 export const tossOf = (mind: Mind): Toss => mind.toss ??= {
   charge: 0, steady: 0, lookAt: 0, winding: false, tapping: false, nerveAt: 0, rushUntil: 0, rushAt: 0, out: false, wary: false, spinning: false, flingAt: 0, sly: false, left: 0, calmUntil: 0, sawAt: 0,
@@ -122,9 +122,10 @@ export function toss(round: Round, mind: Mind): Hands {
     state.trick = fell(round, mind) ?? throughTo(round, mind, spot);
     if (!state.trick && roll(mind) < 0.1 + skill.tricks * 0.6) state.trick = findTrick(round, mind, spot);
   }
-  if (state.carve && self.charge !== undefined && !open) {
+  const carving = !!state.carve && self.charge !== undefined && !open;
+  if (carving) {
     // The finger is down already: the bamboo in the way gets the throw.
-    const aim = normalizeOrZero(sub(state.carve, self.position));
+    const aim = normalizeOrZero(sub(state.carve!, self.position));
     state.trick = { aim, steer: aim, until: round.tick + 2 };
     state.charge = Math.min(state.charge, 0.5);
   }
@@ -165,7 +166,7 @@ export function toss(round: Round, mind: Mind): Hands {
   const patience = 4 + skill.reaction * (reach < TIGHT ? 2 : 1);
   const snap = open && reach < TIGHT && roll(mind) < skill.tricks * 0.1 && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
   // Slower to notice is slower to let go.
-  if (round.tick < state.calmUntil || !snap && (self.charge < state.charge || off > 0.05 || state.steady < patience || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
+  if (round.tick < state.calmUntil && !carving || !snap && (self.charge < state.charge || off > 0.05 || state.steady < (carving ? 4 : patience) || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
     // It got further away in the meantime.
     if (self.charge >= state.charge) state.charge = Math.max(state.charge, chargeFor(reach));
     return { hook: false, fire: true, aim };
@@ -337,7 +338,7 @@ export function restless(round: Round, mind: Mind): void {
   if (!state.camp || distance(state.camp.spot, position) > 90) state.camp = { spot: { ...position }, since: round.tick };
   const left = rivalsOf(round, mind.seat).length;
   if (left < state.left) {
-    state.calmUntil = round.tick + 90 + mind.skill.rest * (1 + roll(mind) * 2);
+    state.calmUntil = round.tick + 135 + Math.min(100, mind.skill.rest) * (1 + roll(mind) * 2);
     state.rushAt = Math.max(state.rushAt, state.calmUntil);
     state.rushUntil = 0;
   }

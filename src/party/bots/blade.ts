@@ -24,9 +24,9 @@ export function swordplay(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' 
   state.tapping = false;
   if (!canSwing(round, self)) return undefined;
   state.carve = undefined;
-  const swing = (at: Vec2, now: boolean) => {
+  const swing = (at: Vec2, now: boolean, about = 0.6) => {
     const off = turnTo(mind, sub(at, self.position), skill.turn);
-    const ready = now && off < 0.6;
+    const ready = now && off < about;
     if (self.charge !== undefined) {
       // The finger is down already, so letting go is enough.
       if (ready || down) state.winding = false;
@@ -48,7 +48,7 @@ export function swordplay(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' 
     state.near = undefined;
     // Not with somebody right beside it, before anybody has found their feet.
     const early = round.tick < round.startsAt + OPENING + 60 && round.players.some(({ seat, out, position }) => seat !== mind.seat && !out && distance(position, self.position) < 170);
-    if (carve && !early) return swing(carve, true);
+    if (carve && !early) return swing(carve, true, 0.15);
     // Changed its mind: a swing at nothing.
     return down && self.charge !== undefined ? swing(sub(self.position, { x: -self.aim.x, y: -self.aim.y }), true) : undefined;
   }
@@ -136,7 +136,9 @@ function decide(round: Round, mind: Mind, reach: number, level: boolean, spinnin
 /** Somebody with a blade close by, and no mind to fight them there. */
 function retreat(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jump'> | undefined {
   const { seat, sights } = mind;
-  if (!tossOf(mind).wary) return undefined;
+  // Nobody crowds anybody before it starts.
+  const early = round.tick < round.startsAt + OPENING + 60;
+  if (!tossOf(mind).wary && !early) return undefined;
   // Winding up or waiting for theirs, they want room. With a blade ready less will do.
   const room = self.hand && self.charge === undefined ? 200 : 330;
   let near: Vec2 | undefined;
@@ -144,7 +146,7 @@ function retreat(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | '
     if (out || caught || !canHurt(round, rival, seat)) continue;
     const { position, armed } = sights[0][rival];
     // Within reach of a blade that is ready, it is a fight.
-    if (self.hand && self.charge === undefined && distance(position, self.position) < 130) return undefined;
+    if (!early && self.hand && self.charge === undefined && distance(position, self.position) < 130) return undefined;
     if (!armed || Math.abs(position.y - self.position.y) > 130 || distance(position, self.position) > Math.min(room, near ? distance(near, self.position) : Infinity)) continue;
     if (inSight(round, position, self.position)) near = position;
   }
