@@ -1,7 +1,7 @@
 import '@fontsource/fredoka/latin-700.css';
 import type { Vec2 } from '@hookblast/physics';
 import { Application, Container, Text } from 'pixi.js';
-import type { Round } from '../sim/types';
+import { HEIGHT, WIDTH, type Round } from '../sim/types';
 import { FONT } from './callouts';
 import { frameFor } from './frame';
 import { Stage } from './stage';
@@ -14,6 +14,8 @@ export type { CharacterId, SeatLook } from './style';
 /** A picture bigger than this costs more than it shows. */
 const MOST_PIXELS = 6e6;
 
+export interface CameraView { focus: Readonly<Vec2>; offset: Readonly<Vec2>; zoom: number }
+
 export interface PartyRenderer {
   /** Resets all effects for a new round. */
   start(round: Round, looks: SeatLook[]): void;
@@ -23,7 +25,9 @@ export interface PartyRenderer {
   draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void;
   /** How fast the simulation should run right now, 0–1: hit-stop and the final-knockout slow motion. */
   timeScale(): number;
-  options: { shake: number; flashes: boolean };
+  /** Current camera transform for screen-to-world mouse aiming. */
+  camera(): CameraView;
+  options: { shake: number; flashes: boolean; followCamera: boolean };
   destroy(): void;
 }
 
@@ -41,7 +45,7 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     document.fonts.load(`700 40px ${FONT}`).catch(() => []),
   ]);
   const textures = createTextures();
-  const options = { shake: 1, flashes: true };
+  const options = { shake: 1, flashes: true, followCamera: false };
   let stage: Stage | undefined;
 
   // The screen is measured in world pixels, so it grows past the arena when the window has another shape.
@@ -82,6 +86,7 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
       app.render();
     },
     timeScale: () => stage?.effects.warp.scale ?? 1,
+    camera: () => stage?.effects.camera ?? { focus: { x: WIDTH / 2, y: HEIGHT / 2 }, offset: { x: 0, y: 0 }, zoom: 1 },
     destroy() {
       watcher.disconnect();
       canvas.removeEventListener('webglcontextrestored', restored);

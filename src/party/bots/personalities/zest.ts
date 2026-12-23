@@ -6,7 +6,7 @@ export const zest: Personality = {
   range: 390,
   drive: 1.2,
   caution: 0.5,
-  crates: 0.25,
+  crates: 0.15,
   grabs: 0.1,
   floorShots: 1,
   rest: 0.75,

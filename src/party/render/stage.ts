@@ -50,7 +50,7 @@ export class Stage {
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    options: { shake: number; flashes: boolean },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean },
     private readonly frame: Frame,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
@@ -117,11 +117,20 @@ export class Stage {
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
     this.ball.update(round.ball, round, this.spot, this.time, world);
     this.ambience(round, world);
-    effects.advance(dt, world);
+    const humans = round.players.filter(({ driver }) => driver.kind === 'human');
+    const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
+    effects.advance(dt, world, solo);
 
     this.view.pivot.set(camera.focus.x, camera.focus.y);
     this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
     this.view.scale.set(camera.zoom);
+    // Keep the distant sky and vignette seamless when follow camera zooms out and centers on the player.
+    this.scenery.view.position.set((camera.focus.x - WIDTH / 2) * 0.8, (camera.focus.y - HEIGHT / 2) * 0.8);
+    const pad = 60 / camera.zoom;
+    const spanX = (this.frame.right - this.frame.left) / camera.zoom + pad * 2;
+    const spanY = (this.frame.bottom - this.frame.top) / camera.zoom + pad * 2;
+    this.shade.position.set(camera.focus.x - spanX / 2, camera.focus.y - spanY / 2);
+    this.shade.setSize(spanX, spanY);
   }
 
   destroy(): void {

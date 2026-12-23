@@ -7,8 +7,9 @@ import { emit, random, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
 import { blockDistance, breakBlocks, refreshTerrain } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, TILE, VOLLEY } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, TILE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
+import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
 export const teamOf = (seat: number): Team => seat < 2 ? 0 : 1;
@@ -19,6 +20,10 @@ export const volley: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
     if (round.setup.twist === 'unstable') makeUnstable(round);
+    for (const player of round.players) {
+      equip(player, 'hammer');
+      player.ammo = Infinity;
+    }
     round.clock = VOLLEY.seconds * TICK_RATE;
     serve(round, random(round) < 0.5 ? 0 : 1, round.startsAt + 10);
   },
@@ -31,6 +36,14 @@ export const volley: GameEvent = {
   },
   judge(round) {
     keepSides(round);
+    for (const player of round.players) {
+      const powered = player.powerUntil !== undefined && round.tick < player.powerUntil;
+      if (!powered) {
+        player.powerUntil = undefined;
+        if (player.weapon !== 'hammer') equip(player, 'hammer');
+        player.ammo = Infinity;
+      }
+    }
     if (round.tick <= round.startsAt) return;
     if (round.clock) round.clock -= 1;
     else round.rally.overtime += 1;
@@ -169,6 +182,26 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
     rally.tugged = team;
     touch(round, player.seat, false);
   }
+}
+
+/** A hammer bonk spikes the beach ball straight where you aim (Mario Party style!). */
+export function spikeBall(round: State, player: Body): boolean {
+  const { ball } = round;
+  if (!ball || round.over || round.tick < ball.servedAt) return false;
+  const team = teamOf(player.seat);
+  if ((ball.position.x - WIDTH / 2) * forward(team) > ball.radius + 16) return false;
+  const offset = sub(ball.position, player.position);
+  const dist = length(offset);
+  if (dist > HAMMER.range + ball.radius + 16) return false;
+  const spread = HAMMER.halfAngle + Math.atan2(ball.radius, Math.max(1, dist));
+  const facing = dist < ball.radius + BODY_RADIUS * 2 || dot(normalizeOrZero(offset), player.aim) >= Math.cos(spread);
+  if (!facing) return false;
+  const high = ball.position.y < 640;
+  const lift = high && player.aim.y > 0.15 ? 0 : -0.28 * Math.abs(player.aim.x);
+  const aimed = normalizeOrZero(vec(player.aim.x, player.aim.y + lift));
+  ball.velocity = scale(aimed, VOLLEY.smash);
+  touch(round, player.seat, true);
+  return true;
 }
 
 /** A blast takes over the ball's flight: it goes where the blast sends it. */

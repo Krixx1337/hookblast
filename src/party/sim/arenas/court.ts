@@ -16,5 +16,6 @@ export const court: Arena = {
       hold(10, 15), hold(22, 12), hold(37, 12), hold(49, 15),
     ],
     spawns: [on(21, COURT_FLOOR_ROW), on(10, COURT_FLOOR_ROW), on(38, COURT_FLOOR_ROW), on(49, COURT_FLOOR_ROW)],
+    crates: [420, 740, 1180, 1500],
   }),
 };

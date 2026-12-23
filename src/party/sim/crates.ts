@@ -12,8 +12,9 @@ const KINDS: Crate['weapon'][] = ['scatter', 'vortex', 'hammer', 'blade'];
 
 export function stepCrates(round: State, spots: readonly number[]): void {
   if (spots.length && round.tick >= round.nextCrate) {
-    round.nextCrate = round.tick + 330 + Math.floor(random(round) * 150);
-    if (round.crates.length < 2) drop(round, spots);
+    const gap = round.setup.event === 'volley' ? 540 : 330;
+    round.nextCrate = round.tick + gap + Math.floor(random(round) * 180);
+    if (round.crates.length < (round.setup.event === 'volley' ? 1 : 2)) drop(round, spots);
   }
   round.crates = round.crates.filter(crate => {
     fall(round, crate);
@@ -22,6 +23,9 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
     if (taker) {
       equip(taker, crate.weapon);
+      if (round.setup.event === 'volley' && crate.weapon === 'grenade') {
+        taker.powerUntil = round.tick + 360;
+      }
       emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon });
       return false;
     }
@@ -58,16 +62,21 @@ export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
 }
 
 function drop(round: State, spots: readonly number[]): void {
-  // Mostly a different one than last time.
-  const others = round.lastCrate ? KINDS.filter(kind => kind !== round.lastCrate) : KINDS;
-  const pool = random(round) < 0.75 ? others : KINDS;
-  const weapon = pool[Math.floor(random(round) * pool.length)];
+  // In Sky Volley, crates drop the timed Rocket powerup; otherwise pick a different crate weapon than last time.
+  let weapon: Crate['weapon'];
+  if (round.setup.event === 'volley') {
+    weapon = 'grenade';
+  } else {
+    const others = round.lastCrate ? KINDS.filter(kind => kind !== round.lastCrate) : KINDS;
+    const pool = random(round) < 0.75 ? others : KINDS;
+    weapon = pool[Math.floor(random(round) * pool.length)];
+  }
   round.lastCrate = weapon;
   const floored = spots.filter(x => floorBelow(round, { x, y: 0 }));
   const choice = floored.length ? floored : spots;
   const crate: Crate = {
     id: round.nextId++, weapon, falling: true,
-    position: { x: choice[Math.floor(random(round) * choice.length)], y: -CRATE.radius },
+    position: { x: choice[Math.floor(random(round) * choice.length)], y: round.setup.event === 'volley' ? 36 : -CRATE.radius },
   };
   round.crates.push(crate);
   emit(round, { type: 'crate', id: crate.id, action: 'drop', position: { ...crate.position } });

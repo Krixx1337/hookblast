@@ -30,6 +30,7 @@ export interface Settings {
   shake: number;
   muted: boolean;
   flashes: boolean;
+  followCamera: boolean;
   keys: Keys;
   buttons: Buttons;
 }
@@ -37,7 +38,7 @@ export interface Settings {
 export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
+  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: false, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
 /** Every field is checked alone, so one bad value doesn't cost the player the rest. */
@@ -47,10 +48,10 @@ export function parseSettings(raw: unknown): Settings {
     const value = saved[key];
     return typeof value === 'number' && Number.isFinite(value) ? clampLevel(value) : DEFAULT_SETTINGS[key];
   };
-  const flag = (key: 'muted' | 'flashes') => (typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]);
+  const flag = (key: 'muted' | 'flashes' | 'followCamera') => (typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]);
   return {
     master: level('master'), music: level('music'), effects: level('effects'), shake: level('shake'),
-    muted: flag('muted'), flashes: flag('flashes'),
+    muted: flag('muted'), flashes: flag('flashes'), followCamera: flag('followCamera'),
     keys: parseBindings(saved.keys, DEFAULT_KEYS, canBindKey),
     buttons: parseBindings(saved.buttons, DEFAULT_BUTTONS, canBindButton),
   };

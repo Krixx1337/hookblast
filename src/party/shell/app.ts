@@ -217,18 +217,20 @@ export class App {
 
   private readInputs(): (Input | undefined)[] {
     const { cast, fixture } = this.game!;
+    const camera = this.renderer.camera();
     return this.round.players.map(({ position, seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.read(human, position);
+      return human === undefined ? undefined : this.inputs.read(human, position, camera);
     });
   }
 
   private aimPoints(): (Vec2 | undefined)[] | undefined {
     if (!this.game || !this.playing) return undefined;
     const { cast, fixture } = this.game;
+    const camera = this.renderer.camera();
     return this.round.players.map(({ seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.cursorWorld(human);
+      return human === undefined ? undefined : this.inputs.cursorWorld(human, camera);
     });
   }
 
@@ -543,7 +545,7 @@ export class App {
         break;
       }
       case 'toggle':
-        this.settings[value as 'muted' | 'flashes'] = !this.settings[value as 'muted' | 'flashes'];
+        this.settings[value as 'muted' | 'flashes' | 'followCamera'] = !this.settings[value as 'muted' | 'flashes' | 'followCamera'];
         this.applySettings();
         this.renderScreen(`[data-value="${value}"]`);
         break;
@@ -608,6 +610,7 @@ export class App {
     this.audio.setLevels(this.settings);
     this.renderer.options.shake = this.settings.shake;
     this.renderer.options.flashes = this.settings.flashes;
+    this.renderer.options.followCamera = this.settings.followCamera;
     this.store.write(SETTINGS_KEY, this.settings);
   }
 

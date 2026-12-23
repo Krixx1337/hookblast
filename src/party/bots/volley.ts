@@ -1,6 +1,5 @@
-import { add, clampLength, distance, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
-import { aimAt } from '../sim/queries';
-import { BODY_RADIUS, DT, GRENADE, TUNING, VOLLEY } from '../sim/tuning';
+import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
+import { BODY_RADIUS, DT, HAMMER, TUNING, VOLLEY } from '../sim/tuning';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -165,11 +164,12 @@ function spikeAt(round: Round, seat: Seat): Drop | undefined {
   return ticks < 0 ? undefined : { x: path[ticks].x, ticks };
 }
 
-/** Shoot the ball when that sends it over better than a bump would, or when nothing else can save it. */
+/** Hammer-spike the ball when in reach, or hook-yank a ball nobody can catch. */
 function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { seat, skill } = mind;
   const path = pathOf(round);
   const ball = round.ball!;
+  const way = forward(seat);
   const wait = { fire: false, hook: false };
   if (round.tick < ball.servedAt || !homeSide(seat, ball.position.x)) return { ...wait, aim: pointing(mind) };
   // Out of everyone's reach: any touch beats none, if this side still has its hook-yank left.
@@ -181,54 +181,25 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   }
   if (self.hook.phase === 'flying') return { fire: false, hook: true, aim: pointing(mind) };
   if (self.cooldown || round.tick < mind.fireAt) return { ...wait, aim: pointing(mind) };
-  let ticks = distance(ball.position, self.position) / GRENADE.speed / DT;
-  for (let i = 0; i < 2; i++) ticks = distance(path[Math.min(path.length - 1, Math.round(ticks))], self.position) / GRENADE.speed / DT;
-  const index = Math.round(ticks);
-  if (index >= path.length - 1) return { ...wait, aim: pointing(mind) };
-  const spot = path[index];
-  const incoming = scale(sub(path[index + 1], spot), 0.25 / DT);
-  const reach = ball.radius + GRENADE.radius;
-  const straight = normalizeOrZero(sub(spot, self.position));
-  let best = 0;
-  let wanted = spot;
-  // Touch it low for a lob, high for a spike.
-  for (const high of mind.smashing ? [0, reach * 0.33, reach * 0.6, reach * 0.83] : [0]) {
-    // The grenade goes off where it touches: that far off the line through the middle, that far before it.
-    const across = straight.x < 0 ? { x: -straight.y, y: straight.x } : { x: straight.y, y: -straight.x };
-    const touch = add(scale(straight, -Math.sqrt(reach ** 2 - high ** 2)), scale(across, high));
-    const sent = normalizeOrZero(scale(touch, -1));
-    const lifted = normalizeOrZero(vec(sent.x, sent.y - 0.22 * Math.abs(sent.x)));
-    const after = flight(round, spot, add(incoming, scale(lifted, VOLLEY.smash)));
-    const value = worthOf(round, seat, after, lost, mind.smashing);
-    if (value > best) [best, wanted] = [value, add(spot, scale(across, high))];
+
+  const dist = distance(ball.position, self.position);
+  if (self.weapon === 'grenade') {
+    if (dist > 650) return { ...wait, aim: pointing(mind) };
+    const lead = path[Math.min(path.length - 1, Math.round(dist / 1200 / DT))];
+    const off = turnTo(mind, sub({ x: lead.x - way * 22, y: lead.y + 18 }, self.position), skill.turn);
+    const aim = pointing(mind);
+    if (off > 0.12) return { ...wait, aim };
+    mind.fireAt = round.tick + 46;
+    return { aim, fire: true, hook: false };
   }
-  const line = aimAt(self.position, wanted) ?? sub(wanted, self.position);
-  const angle = Math.atan2(line.y, line.x) + mind.miss;
+  if (dist > HAMMER.range + ball.radius) return { ...wait, aim: pointing(mind) };
+  // Aim over the net: steep downward spike when high, clean upward arc when low.
+  const high = ball.position.y < 640 && Math.abs(ball.position.x - MIDDLE) < 380;
+  const targetAim = high ? vec(way * 0.88, 0.45) : vec(way * 0.78, -0.62);
+  const angle = Math.atan2(targetAim.y, targetAim.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
-  // With time to spare, wait for a ball nobody can get.
-  if (!best || off > 0.04 || best < 1 && !lost && drop.ticks > 45 && skill.tricks > 0.3) return { ...wait, aim };
-  mind.fireAt = round.tick + 60;
+  if (off > 0.45) return { ...wait, aim };
+  mind.fireAt = round.tick + 34;
   return { aim, fire: true, hook: false };
 }
-
-/** What a shot at the ball is worth: 0 to keep it, above 1 for one the others cannot reach. */
-function worthOf(round: Round, seat: Seat, after: Vec2[], lost: boolean, smashing: boolean): number {
-  const lands = after.at(-1)!;
-  const ticks = after.length;
-  if (homeSide(seat, lands.x)) return lost && ticks > 70 ? 0.1 : 0;
-  if (!smashing) return lost ? 0.2 : 0;
-  const rivals = round.players.filter(player => player.seat >> 1 !== seat >> 1);
-  const late = Math.min(...rivals.map(player => need(round, player, lands.x) + (dozing(round, player) ? 60 : 0))) - ticks;
-  return late > -12 ? 1.5 + late / 100 : Math.max(0.1, 0.9 - ticks / 150);
-}
-
-/** Someone who has not moved for a while. Everybody on the court can see that. */
-const dozing = (round: Round, { velocity, seat }: Player): boolean => {
-  const still = Math.abs(velocity.x) < 5 && Math.abs(velocity.y) < 5;
-  let since = stood.get(round);
-  if (!since) stood.set(round, since = []);
-  if (!still) since[seat] = round.tick;
-  return round.tick - (since[seat] ?? round.startsAt) > 240;
-};
-const stood = new WeakMap<Round, number[]>();

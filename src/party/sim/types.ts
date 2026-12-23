@@ -102,7 +102,7 @@ export interface Vortex {
 
 export interface Crate {
   id: number;
-  weapon: Exclude<WeaponId, 'grenade'>;
+  weapon: WeaponId;
   position: Vec2;
   /** Hanging from its parachute, or resting. */
   falling: boolean;

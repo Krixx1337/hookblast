@@ -98,7 +98,7 @@ export function bubblesFor(value: number): string {
 /** `waiting` is the binding that takes the next press, like `key jump`. */
 export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, cast: readonly Contender[], waiting?: string): string {
   const slider = (level: Level) => `<div class="setting" data-nav data-do="level" data-range="${level}" data-value="${level}"><span>${LEVEL_NAMES[level]}</span><span class="bubbles">${bubblesFor(settings[level])}</span></div>`;
-  const toggle = (key: 'muted' | 'flashes', name: string) =>
+  const toggle = (key: 'muted' | 'flashes' | 'followCamera', name: string) =>
     button('toggle', `<span>${name}</span><span class="switch ${settings[key] ? 'on' : ''}"></span>`, 'setting', key);
   const bind = (id: string, shown: string) =>
     button('bind', waiting === id ? '<em>Press one…</em>' : `<kbd>${shown}</kbd>`, `bind ${waiting === id ? 'waiting' : ''}`, id);
@@ -110,7 +110,7 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, ca
   const loafer = (id: number, mood: Mood, place: string) => `<span class="loafer ${place}" style="${tint(cast[id].look)}">${portrait(cast[id].look, mood)}</span>`;
   return `<div class="settings">${WAVES}${heading(wobbly('Settings'))}<div class="columns">
     <section class="lilo pink">${loafer(0, settings.muted ? 'sulk' : 'joy', 'on-top')}${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
-      ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}</section>
+      ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}${toggle('followCamera', 'Follow camera (solo)')}</section>
     <section class="lilo yellow">${loafer(1, waiting ? 'panic' : 'smug', 'on-top right')}<div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
       <div class="bind-row"><span>Aim</span><span class="fixed"><kbd>Mouse</kbd></span><span class="fixed"><kbd>Right stick</kbd></span></div></section></div>
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;

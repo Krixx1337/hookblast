@@ -19,7 +19,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'GRENADES!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', blade: 'BLADE!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', blade: 'BLADE!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -196,13 +196,13 @@ export class Effects {
   }
 
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
-  advance(dt: number, world: number): void {
+  advance(dt: number, world: number, follow?: Vec2): void {
     this.sparks.advance(world);
     this.trails.advance(world);
     this.blasts.advance(world);
     this.callouts.advance(dt);
     this.warp.advance(dt);
-    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame);
+    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow);
   }
 
   private get glare(): number {

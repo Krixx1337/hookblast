@@ -156,7 +156,7 @@ describe('Sky Volley', () => {
     round.players[0].position = vec(860, 800);
     const before = structuredClone(round.players[2].velocity);
     const events = run(round, 8, [shoot]);
-    expect(only(events, 'blast')[0].position.x).toBeLessThan(980);
+    expect(only(events, 'fire')).toHaveLength(1);
     expect(only(events, 'hit').filter(({ seat }) => seat !== 0)).toHaveLength(0);
     expect(round.players[2].velocity.x).toBe(before.x);
   });

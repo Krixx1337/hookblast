@@ -7,7 +7,7 @@ export const taffy: Personality = {
   caution: 1,
   crates: 0.7,
   grabs: 0.15,
-  floorShots: 0.1,
+  floorShots: 0,
   rest: 1.15,
   blasts: 0.1,
   prey(round, self, rival) {

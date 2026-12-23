@@ -114,12 +114,13 @@ function crateArt(weapon: Crate['weapon']): GraphicsContext {
   const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c]
     : weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
     : weapon === 'blade' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
+    : weapon === 'grenade' ? [0xff8c42, 0xffd6a5, 0xc94214]
     : [0x9f7bff, 0xd8c9ff, 0x5f36cf];
   return new GraphicsContext().roundRect(-19, -16, 38, 32, 7).fill(main).roundRect(-19, 7, 38, 9, 5).fill(dark)
     .roundRect(-14, -12, 28, 4, 2).fill(light).roundRect(-19, -16, 38, 32, 7).stroke({ color: INK, width: 3 });
 }
 const crates: Record<Crate['weapon'], GraphicsContext> = {
-  scatter: crateArt('scatter'), vortex: crateArt('vortex'), hammer: crateArt('hammer'), blade: crateArt('blade'),
+  grenade: crateArt('grenade'), scatter: crateArt('scatter'), vortex: crateArt('vortex'), hammer: crateArt('hammer'), blade: crateArt('blade'),
 };
 
 class Parcel {

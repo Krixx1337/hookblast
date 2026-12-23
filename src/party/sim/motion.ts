@@ -80,8 +80,8 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));
-    if (player.position.y < 0) {
-      player.position.y = 0;
+    if (player.position.y < -480) {
+      player.position.y = -480;
       player.velocity.y = Math.max(0, player.velocity.y);
     }
     if (player.grounded && !wasGrounded && falling > 60) emit(round, { type: 'land', seat: player.seat, speed: falling });

@@ -28,6 +28,8 @@ export interface Body extends Player {
   footing: number;
   /** Falling towards the water because of someone else. */
   danger: boolean;
+  /** Timed weapon powerup expiry tick (e.g. Rocket powerup in Sky Volley). */
+  powerUntil?: number;
 }
 
 /** A weight on a rope. Hits add spin; it settles back to its natural swing. */

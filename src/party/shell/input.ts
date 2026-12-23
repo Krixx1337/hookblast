@@ -3,8 +3,9 @@ import { bindKeyboardMouse, readPads } from '../../momentum/devices';
 import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
 import { DEFAULT_SETTINGS as HEIST_SETTINGS } from '../../momentum/shell/settings';
 import type { Vec2 } from '@hookblast/physics';
+import type { CameraView } from '../render';
 import { frameFor } from '../render/frame';
-import type { Input } from '../sim/types';
+import { HEIGHT, WIDTH, type Input } from '../sim/types';
 import { heistButtons, heistKeys, type Settings } from './settings';
 
 /** What a player plays with. `any` is for one human alone, who may switch between everything. */
@@ -87,13 +88,20 @@ export class PlayerInputs {
   }
 
   /** Once per simulation step. */
-  read(human: number, player: Readonly<Vec2>): Input {
+  read(human: number, player: Readonly<Vec2>, camera?: CameraView): Input {
     const hub = this.hubs[human];
     if (hub === this.main) {
       const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
       const frame = frameFor(width, height);
-      this.screen.x = left + (player.x - frame.left) * frame.scale;
-      this.screen.y = top + (player.y - frame.top) * frame.scale;
+      const zoom = camera?.zoom ?? 1;
+      const fx = camera?.focus.x ?? WIDTH / 2;
+      const fy = camera?.focus.y ?? HEIGHT / 2;
+      const ox = camera?.offset.x ?? 0;
+      const oy = camera?.offset.y ?? 0;
+      const sx = WIDTH / 2 + ox + (player.x - fx) * zoom;
+      const sy = HEIGHT / 2 + oy + (player.y - fy) * zoom;
+      this.screen.x = left + (sx - frame.left) * frame.scale;
+      this.screen.y = top + (sy - frame.top) * frame.scale;
       hub.keyboard.followCursor(this.screen);
     }
     const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');
@@ -110,15 +118,22 @@ export class PlayerInputs {
   }
 
   /** World position of the mouse cursor for a keyboard+mouse player, or undefined for gamepad players. */
-  cursorWorld(human: number): Vec2 | undefined {
+  cursorWorld(human: number, camera?: CameraView): Vec2 | undefined {
     const hub = this.hubs[human];
     if (!hub || hub !== this.main || hub.active.kind !== 'keyboard' || !this.cursor) return undefined;
     const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
     if (!width || !height) return undefined;
     const frame = frameFor(width, height);
+    const sx = frame.left + (this.cursor.x - left) / frame.scale;
+    const sy = frame.top + (this.cursor.y - top) / frame.scale;
+    const zoom = camera?.zoom ?? 1;
+    const fx = camera?.focus.x ?? WIDTH / 2;
+    const fy = camera?.focus.y ?? HEIGHT / 2;
+    const ox = camera?.offset.x ?? 0;
+    const oy = camera?.offset.y ?? 0;
     return {
-      x: frame.left + (this.cursor.x - left) / frame.scale,
-      y: frame.top + (this.cursor.y - top) / frame.scale,
+      x: fx + (sx - WIDTH / 2 - ox) / zoom,
+      y: fy + (sy - HEIGHT / 2 - oy) / zoom,
     };
   }
 
