@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import type { Block, BlockKind } from '../sim/types';
-import { edgeFade, pieces, refresh, rowsOf } from './floors';
+import { edgeFade, endOf, pieces, refresh, rowsOf } from './floors';
 
 let ids = 0;
 const cell = (column: number, row = 0, kind: BlockKind = 'brittle'): Block =>
@@ -48,6 +48,31 @@ describe('floors', () => {
     const { cells } = drawn(row);
     above.broken = true;
     expect(refresh(cells)).toBe(true);
+  });
+
+  it('keeps foam and tough apart in one row, and tears only beside a hole', () => {
+    const blocks = [0, 1, 2, 3].map(i => ({ ...cell(i), tough: i > 1 }));
+    const { cells } = drawn(rowsOf(blocks)[0]);
+    expect(pieces(cells)).toEqual([[0, 2], [2, 4]]);
+    expect(endOf(cells[1].right, cells[1].block)).toBe('seam');
+    blocks[2].broken = true;
+    refresh(cells);
+    expect(pieces(cells)).toEqual([[0, 2], [3, 4]]);
+    expect(endOf(cells[1].right, cells[1].block)).toBe('torn');
+    expect(endOf(cells[0].left, cells[0].block)).toBe('open');
+  });
+
+  it('redraws a cracked tile in place, and lets shaking tiles come loose one by one', () => {
+    const blocks: Block[] = [0, 1, 2, 3].map(i => ({ ...cell(i), tough: true }));
+    const { cells } = drawn(rowsOf(blocks)[0]);
+    blocks[1].cracked = true;
+    expect(refresh(cells)).toBe(true);
+    expect(pieces(cells)).toEqual([[0, 4]]);
+    blocks[1].crumbleAt = blocks[2].crumbleAt = 90;
+    expect(refresh(cells)).toBe(true);
+    expect(pieces(cells)).toEqual([[0, 1], [1, 2], [2, 3], [3, 4]]);
+    // Shaking on costs nothing more.
+    expect(refresh(cells)).toBe(false);
   });
 
   it('has faded every float of the river before any of it jumps back round, and never what stands still', () => {

@@ -10,6 +10,11 @@ import { teardown } from './teardown';
 /** Floats hang this far below what you collide with, so a thin floor still looks fat with air. */
 const BELLY = 10;
 const ROUND = 13;
+/** Tough tiles are heavier: a deeper belly, and square shoulders where foam is round. */
+const TOUGH_BELLY = 15;
+const TOUGH_ROUND = 5;
+/** Corners where two kinds of tile meet. Nearly square, as people walk over them. */
+const SEAM = 3;
 /** How far a float reaches under whatever solid thing it is tied to. */
 const TUCK = 9;
 /** Every so many cells one is pale, like the bands on a swim ring. */
@@ -17,6 +22,12 @@ const BAND = 5;
 /** Moving floors come back round this far past the arena. */
 const WRAP = 80;
 const FADE = 48;
+
+/** Chocolate, and about to fall. The same in every arena, so they only have to be learned once. */
+export const TOUGH: Vinyl = { light: 0xb8754a, main: 0x7d4527, dark: 0x522814, edge: 0x2b110a };
+const HOT: Vinyl = { light: 0xffd36b, main: 0xff7a1a, dark: 0xdc3c10, edge: 0x6e1608 };
+/** What shows through a crack. */
+const FILLING = 0xfff3d2;
 
 /** One breakable cell, and what it touches while everything is whole. */
 interface Cell {
@@ -32,7 +43,13 @@ interface Cell {
 
 /** Cells side by side at the same height. Whole stretches of them are drawn as one float. */
 interface Row { cells: Cell[]; floats: Float[] }
-interface Float { root: Container; skin: Graphics; rim: Graphics; first: Block; last: Block; bounce: Spring }
+interface Float {
+  root: Container; skin: Graphics; rim: Graphics; first: Block; last: Block; bounce: Spring;
+  /** What it was drawn from. The same again keeps its drawing. */
+  key: string;
+  /** Seconds it has been shaking. */
+  shaking?: number;
+}
 
 const WHOLE = 1;
 /** Joined to the cell before it. */
@@ -41,9 +58,16 @@ const JOINED = 2;
 const BARE = 4;
 /** Nothing below. */
 const HANGING = 8;
+const HEAVY = 16;
+const CRACKED = 32;
+/** About to fall: comes loose from its neighbours, so it can tremble without a redraw. */
+const SHAKING = 64;
+/** Only cells of one kind join up. */
+const KIND = HEAVY | SHAKING;
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1;
 const beside = (a: Block, b: Block) => near(a.x + a.width, b.x) && near(a.y, b.y) && near(a.height, b.height);
+const kindOf = ({ tough, crumbleAt }: Block) => (tough ? HEAVY : 0) | (crumbleAt !== undefined ? SHAKING : 0);
 const onTop = (a: Block, b: Block) => near(a.y + a.height, b.y) && Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > b.width / 2;
 
 /** Groups breakable cells into rows, left to right. */
@@ -62,15 +86,15 @@ export function rowsOf(blocks: readonly Block[]): Omit<Cell, 'state' | 'pale'>[]
   });
 }
 
-/** Works out every cell's flags again. Says whether any broke, came back or drifted off from its neighbours. */
+/** Works out every cell's flags again. Says whether any broke, came back, cracked, shook or drifted off from its neighbours. */
 export function refresh(cells: readonly Omit<Cell, 'pale'>[]): boolean {
   let any = false;
   for (const cell of cells) {
     const { block, left, above, below } = cell;
     let state = 0;
     if (!block.broken) {
-      state = WHOLE;
-      if (left?.kind === 'brittle' && !left.broken && beside(left, block)) state |= JOINED;
+      state = WHOLE | kindOf(block) | (block.cracked ? CRACKED : 0);
+      if (left?.kind === 'brittle' && !left.broken && beside(left, block) && !(state & SHAKING) && kindOf(left) === (state & KIND)) state |= JOINED;
       if (!above || above.broken || !onTop(above, block)) state |= BARE;
       if (!below || below.broken || !onTop(block, below)) state |= HANGING;
     }
@@ -119,7 +143,8 @@ export class Floors {
     });
   }
 
-  private place({ root, skin, rim, first, last, bounce }: Float, cells: number, history: History, alpha: number, dt: number): void {
+  private place(float: Float, cells: number, history: History, alpha: number, dt: number): void {
+    const { root, skin, rim, first, last, bounce } = float;
     const { spot } = this;
     if (first.velocity) {
       history.at('b' + first.id, first, alpha, spot);
@@ -129,28 +154,59 @@ export class Floors {
     }
     // The top stays put, as people stand on it. Only the belly swings.
     skin.scale.y = rim.scale.y = 1 + bounce.advance(dt) * 0.5;
+    if (float.shaking !== undefined) this.tremble(float, float.shaking += dt);
+  }
+
+  /** Everything moves and changes colour through the finished drawing, so shaking costs no redraws. */
+  private tremble({ root, skin, rim, first }: Float, time: number): void {
+    // Each tile has its own beat, and gets wilder until it falls.
+    const phase = first.id * 2.4;
+    const wild = 1.6 + Math.min(1, time) * 1.6;
+    const [x, y] = first.velocity ? [root.x, root.y] : [first.x, first.y];
+    root.position.set(x + Math.sin(time * 61 + phase) * wild, y + Math.sin(time * 47 + phase * 1.7) * wild * 0.6);
+    rim.position.copyFrom(root.position);
+    root.rotation = rim.rotation = Math.sin(time * 38 + phase) * 0.022 * wild;
+    skin.tint = mix(WHITE, 0xff8f7a, 0.5 + 0.5 * Math.sin(time * 16));
   }
 
   private redraw(row: Row, index: number): void {
     const again = row.floats.length > 0;
-    for (const { root, rim } of row.floats) {
-      teardown(root);
-      teardown(rim);
-    }
+    const old = new Map(row.floats.map(float => [float.key, float]));
     row.floats = pieces(row.cells).map(([from, to]) => {
       const cells = row.cells.slice(from, to);
       const [first, last] = [cells[0].block, cells[cells.length - 1].block];
+      const ends = [endOf(cells[0].left, first), endOf(cells[cells.length - 1].right, last)] as const;
+      const key = [from, ...ends, ...cells.map(({ state }) => state)].join();
+      const same = old.get(key);
+      if (same) {
+        old.delete(key);
+        return same;
+      }
       const root = (this.skins.children[index] as Container).addChild(new Container());
       const rim = (this.rims.children[index] as Container).addChild(new Graphics());
       const skin = root.addChild(new Graphics());
       root.position.set(first.x, first.y);
       rim.position.set(first.x, first.y);
-      draw(skin, rim, cells, this.look);
+      draw(skin, rim, cells, ends, this.look);
       const bounce = new Spring(420, 11);
-      if (again) bounce.kick(7);
-      return { root, skin, rim, first, last, bounce };
+      const shaking = cells[0].state & SHAKING ? 0 : undefined;
+      if (again && shaking === undefined) bounce.kick(7);
+      return { root, skin, rim, first, last, bounce, key, shaking };
     });
+    for (const { root, rim } of old.values()) {
+      teardown(root);
+      teardown(rim);
+    }
   }
+}
+
+/** How a float ends: in the open, tucked under something solid, against another kind of tile, or torn. */
+type End = 'open' | 'tucked' | 'seam' | 'torn';
+
+export function endOf(next: Block | undefined, block: Block): End {
+  if (!next) return 'open';
+  if (next.kind !== 'brittle') return 'tucked';
+  return next.broken || !beside(next, block) && !beside(block, next) ? 'torn' : 'seam';
 }
 
 /**
@@ -182,28 +238,64 @@ function rounded(g: Graphics, x: number, y: number, w: number, h: number, [a, b,
     .lineTo(x, y + a).quadraticCurveTo(x, y, x + a, y).closePath();
 }
 
-function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [pale, main]: readonly [Vinyl, Vinyl]): void {
+function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]: readonly [End, End], [pale, foam]: readonly [Vinyl, Vinyl]): void {
   const { height: h, width: w } = cells[0].block;
-  const [first, last] = [cells[0], cells[cells.length - 1]];
+  const heavy = !!(cells[0].state & HEAVY);
+  const main = cells[0].state & SHAKING ? HOT : heavy ? TOUGH : foam;
   const at = (i: number) => i * w;
   // Tied to something that never breaks: no round end there, it slips underneath.
-  const [tuckLeft, tuckRight] = [first.left, last.right].map(block => !!block && block.kind !== 'brittle');
-  const from = tuckLeft ? -TUCK : 0;
-  const to = at(cells.length) + (tuckRight ? TUCK : 0);
-  const r = Math.min(ROUND, (to - from) * 0.45);
-  const corners: Corners = [tuckLeft ? 0 : r, tuckRight ? 0 : r, tuckRight ? 0 : r, tuckLeft ? 0 : r];
+  const [tuckLeft, tuckRight] = [left === 'tucked', right === 'tucked'];
+  const from = tuckLeft ? -TUCK : left === 'seam' ? 1 : 0;
+  const to = at(cells.length) + (tuckRight ? TUCK : right === 'seam' ? -1 : 0);
+  const r = Math.min(heavy ? TOUGH_ROUND : ROUND, (to - from) * 0.45);
+  const [a, b] = [left, right].map(end => end === 'tucked' ? 0 : end === 'seam' ? SEAM : r);
+  const corners: Corners = [a, b, b, a];
+  const belly = heavy ? TOUGH_BELLY : BELLY;
 
   // The fat underside, wherever nothing is below.
   stretches(cells, HANGING, (a, b) => {
     const [x, end] = [a ? at(a) + 2 : from, b < cells.length ? at(b) - 2 : to];
-    rounded(g, x, h * 0.4, end - x, h * 0.6 + BELLY, [0, 0, r, r]).fill(gradient(main.main, main.main, main.dark, mix(main.dark, main.edge, 0.35)));
-    rounded(rim, x, h * 0.4, end - x, h * 0.6 + BELLY, [0, 0, r, r]).stroke({ color: main.edge, width: 7, join: 'round' });
+    rounded(g, x, h * 0.4, end - x, h * 0.6 + belly, [0, 0, r, r]).fill(gradient(main.main, main.main, main.dark, mix(main.dark, main.edge, 0.35)));
+    rounded(rim, x, h * 0.4, end - x, h * 0.6 + belly, [0, 0, r, r]).stroke({ color: main.edge, width: 7, join: 'round' });
   });
   rounded(rim, from, 0, to - from, h, corners).fill(main.edge).stroke({ color: main.edge, width: 7, join: 'round' });
   rounded(g, from, 0, to - from, h + 1, corners).fill(gradient(main.light, main.main, main.main, mix(main.main, main.dark, 0.7)));
 
+  if (heavy) chunks(g, cells, main);
+  else skin(g, cells, [from, to], [tuckLeft, tuckRight], r, pale, main);
+  cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, state & HANGING ? h + belly : h, block.id, main); });
+
+  if (left === 'torn') tatter(g, rim, 0, h, -1, main);
+  if (right === 'torn') tatter(g, rim, to, h, 1, main);
+}
+
+/** A slab of chocolate: one raised block per tile, so its weight shows and every tile can be counted. */
+function chunks(g: Graphics, cells: readonly Cell[], look: Vinyl): void {
+  const { height: h, width: w } = cells[0].block;
+  cells.forEach(({ state }, i) => {
+    const [x, tall] = [i * w, state & HANGING ? h + TOUGH_BELLY - 4 : h];
+    // A dark groove all round, then a slope that is lit from above, then the flat face.
+    g.rect(x, 1, w, tall).fill({ color: look.dark, alpha: 0.75 });
+    g.roundRect(x + 2, 1, w - 4, tall - 3, 5).fill(gradient(mix(look.light, WHITE, 0.25), look.light, look.main, look.dark));
+    g.roundRect(x + 7, 8, w - 14, tall - 17, 3).fill(gradient(look.main, mix(look.main, look.dark, 0.45)));
+    g.roundRect(x + 6, 3, w - 16, 3.5, 1.7).fill({ color: WHITE, alpha: 0.75 });
+  });
+}
+
+/** Split right through, wide enough to see from across the arena. */
+function crack(g: Graphics, x: number, w: number, h: number, id: number, look: Vinyl): void {
+  // Half of them lean the other way, so a cracked stretch doesn't look like a pattern.
+  const at = ([px, py]: readonly [number, number]) => [x + (id % 2 ? 1 - px : px) * w, py * h];
+  const split = [[0.14, 0], [0.7, 0], [0.62, 0.19], [0.97, 0.27], [0.68, 0.4], [0.82, 0.58], [0.56, 0.76], [0.68, 1], [0.32, 1], [0.24, 0.7], [0.44, 0.56], [0.34, 0.47], [0.03, 0.6], [0.26, 0.27]] as const;
+  g.poly(split.flatMap(at)).fill(FILLING).stroke({ color: look.edge, width: 2.5, join: 'round' });
+}
+
+/** Foam: welded cells with a pale band now and then, wet on top. */
+function skin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+  const { height: h, width: w } = cells[0].block;
+  const at = (i: number) => i * w;
   cells.forEach((cell, i) => {
-    if (!cell.pale) return;
+    if (!cell.pale || cell.state & SHAKING) return;
     // A band all the way round the float.
     const low = cell.state & HANGING ? h + BELLY - 1 : h + 1;
     const [x, end] = [i ? at(i) - 1 : from + 3, i < cells.length - 1 ? at(i + 1) + 1 : to - 3];
@@ -235,9 +327,6 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [pale, main]: 
       i = next;
     }
   });
-
-  if (first.left?.kind === 'brittle') tatter(g, rim, 0, h, -1, main);
-  if (last.right?.kind === 'brittle') tatter(g, rim, to, h, 1, main);
 }
 
 /** Where a float was torn: puckered skin and a few loose shreds. */

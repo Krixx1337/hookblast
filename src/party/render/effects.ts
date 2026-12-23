@@ -1,13 +1,14 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
-import { HEIGHT, WIDTH, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
-import type { ArenaLook } from './arenas/look';
+import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
+import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
 import { ZOOM, type Frame } from './frame';
 import { Blasts } from './blasts';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout } from './callouts';
 import { Camera } from './camera';
+import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
 import { Particles } from './particles';
 import { mix, TEAMS, WHITE, type SeatLook } from './style';
@@ -44,6 +45,8 @@ export class Effects {
   /** Whose colour each player's trail wears: whoever sent them flying. */
   private readonly sender: number[];
   private ballTrail: number | undefined;
+  /** Tiles that shake, so their break looks like a fall and not like a hit. */
+  private readonly crumbling = new Set<number>();
 
   constructor(
     textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean },
@@ -91,7 +94,9 @@ export class Effects {
         break;
       case 'blast': return this.blast(event.position, event.radius, event.weapon, looks[event.owner].color, round);
       case 'hit': return this.hit(event, where(event.seat), round);
-      case 'break': return this.break(event.blocks, event.position, round);
+      case 'break': return this.break(event, round);
+      case 'crack': return this.crack(event.blocks, round);
+      case 'crumble': return this.crumble(event.blocks, round);
       case 'bounce':
         cast.blocks.bounce(event.block, event.strength);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.24, size: 20, end: 84, color: 0xffb8dc });
@@ -368,13 +373,60 @@ export class Effects {
     }
   }
 
-  private break(ids: readonly number[], at: Vec2, round: Round): void {
-    const colors = this.cast.arena.brittle;
+  /** What a tile's pieces are made of. */
+  private stuff({ tough }: Block): readonly [Vinyl, Vinyl] {
+    return tough ? [TOUGH, TOUGH] : this.cast.arena.brittle;
+  }
+
+  /** Small chips straight off the top, and no ring: the tile is still there. */
+  private crack(ids: readonly number[], round: Round): void {
+    const each = Math.min(5, Math.max(2, Math.floor(20 / ids.length)));
+    for (const id of ids) {
+      const b = round.blocks.find(block => block.id === id);
+      if (!b) continue;
+      const [x, y] = [b.x + b.width / 2, b.y + 4];
+      const { main, light } = this.stuff(b)[1];
+      for (let i = 0; i < each; i++) {
+        this.sparks.add({
+          look: 'shard', x: x + spread(b.width / 2), y, vx: spread(170), vy: -120 - Math.random() * 190, gravity: 1300,
+          life: 0.4 + Math.random() * 0.2, size: 19, end: 9, color: i % 2 ? light : main, angle: Math.random() * 6, spin: spread(14),
+        });
+      }
+      this.sparks.add({ look: 'puff', x, y, vy: -40, life: 0.3, size: 14, end: 28, color: 0xfff3d2, alpha: 0.7 });
+    }
+  }
+
+  /** A little dust trickles out below. The shaking itself is the floor's own. */
+  private crumble(ids: readonly number[], round: Round): void {
+    const every = Math.ceil(ids.length / 14);
+    ids.forEach((id, i) => {
+      this.crumbling.add(id);
+      const b = i % every ? undefined : round.blocks.find(block => block.id === id);
+      if (!b) return;
+      this.sparks.add({
+        look: 'puff', x: b.x + b.width / 2 + spread(8), y: b.y + b.height + 8, vx: spread(20), vy: 40, gravity: 260,
+        life: 0.5, size: 11, end: 4, color: 0xffd9a0, alpha: 0.85,
+      });
+    });
+  }
+
+  private break({ blocks: ids, position: at, by }: Of<'break'>, round: Round): void {
     const each = Math.min(6, Math.max(2, Math.floor(26 / ids.length)));
     for (const id of ids) {
       const b = round.blocks.find(block => block.id === id);
       if (!b) continue;
       const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      const colors = this.stuff(b);
+      if (this.crumbling.delete(id) && by === undefined) {
+        // Nobody hit it: it just drops, in a few big pieces.
+        for (const side of [-1, 1]) {
+          this.sparks.add({
+            look: 'shard', x: x + side * b.width / 4, y, vx: side * 30 + spread(30), vy: 40, gravity: 1500,
+            life: 0.75, size: 42, end: 26, color: colors[1].main, angle: Math.random() * 6, spin: side * 4,
+          });
+        }
+        continue;
+      }
       this.sparks.add({ look: 'ring', x, y, life: 0.2, size: Math.min(b.width, b.height), end: Math.max(b.width, b.height) * 1.5, color: WHITE });
       const away = Math.atan2(y - at.y, x - at.x);
       for (let i = 0; i < each; i++) {

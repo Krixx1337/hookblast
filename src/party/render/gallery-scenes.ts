@@ -189,7 +189,47 @@ function edges(): Scene {
   return { round, looks: you, tick: () => [] };
 }
 
+/** Every kind of floor tile next to every other. Shots land, tiles start to shake, and all of it comes back. */
+function tiles(): Scene {
+  const round = blank('dry', 'cake', [player(0, 480, 305), player(1, 1080, 305, { aim: { x: -1, y: 0 } }), player(2, 760, 529), player(3, 1300, 529)]);
+  round.water = 1008;
+  const row = (y: number, count: number, make: (i: number) => Partial<Block>) =>
+    Array.from({ length: count }, (_, i) => block('brittle', 320 + i * 32, y, 32, 32, make(i)));
+  const foam = row(320, 40, () => ({}));
+  const mixed = row(544, 40, i => ({ tough: i % 10 >= 5 }));
+  const tough = row(768, 40, () => ({ tough: true }));
+  round.blocks = [...foam, ...mixed, ...tough, block('solid', 200, 768, 120, 64)];
+  const ids = (blocks: Block[]) => blocks.map(({ id }) => id);
+  return {
+    round, looks: you,
+    tick(t) {
+      const at = t % 300;
+      const events: RoundEvent[] = [];
+      const [hit, gone] = [[...mixed.slice(7, 9), ...tough.slice(12, 17), tough[21]], [...foam.slice(18, 21), ...mixed.slice(14, 17), ...tough.slice(26, 28)]];
+      const loose = [...foam.slice(28, 34), ...mixed.slice(27, 33), ...tough.slice(33, 37)];
+      if (at === 0) for (const b of round.blocks) Object.assign(b, { broken: false, cracked: false, crumbleAt: undefined });
+      if (at === 30) {
+        for (const b of hit) b.cracked = true;
+        events.push({ type: 'crack', blocks: ids(hit), position: { x: 800, y: 760 }, by: 0 });
+      }
+      if (at === 60) {
+        for (const b of gone) b.broken = true;
+        events.push({ type: 'break', blocks: ids(gone), position: { x: 900, y: 540 }, by: 1 });
+      }
+      if (at === 90) {
+        for (const b of loose) b.crumbleAt = round.tick + 90;
+        events.push({ type: 'crumble', blocks: ids(loose) });
+      }
+      if (at === 180) {
+        for (const b of loose) b.broken = true;
+        events.push({ type: 'break', blocks: ids(loose), position: { x: 1300, y: 540 } });
+      }
+      return events;
+    },
+  };
+}
+
 export const scenes: Record<string, () => Scene> = {
-  moods, volley, finale, edges,
-  ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
+  moods, volley, finale, edges, tiles,
+  ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'cake', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
 };
