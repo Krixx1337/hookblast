@@ -47,6 +47,11 @@ function mixed(physics: Physics, change: PhysicsChange): Physics {
 }
 
 /** The numbers that count at this spot, now. Always ask here, never `round.physics` or the constants behind it. */
-export function physicsAt({ physics, spell, tick }: Pick<Round, 'physics' | 'spell' | 'tick'>, _spot: Vec2): Physics {
-  return spell && tick >= spell.from && tick < spell.until ? mixed(physics, spell.change) : physics;
+export function physicsAt({ physics, spell, tick, areas }: Pick<Round, 'physics' | 'spell' | 'tick' | 'areas'>, spot: Vec2): Physics {
+  let numbers = spell && tick >= spell.from && tick < spell.until ? mixed(physics, spell.change) : physics;
+  // Area changes come after the spell. Later areas can override earlier ones where they overlap.
+  for (const { x, y, radius, change } of areas) {
+    if ((spot.x - x) ** 2 + (spot.y - y) ** 2 <= radius ** 2) numbers = mixed(numbers, change);
+  }
+  return numbers;
 }

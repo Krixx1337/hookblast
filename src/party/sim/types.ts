@@ -168,6 +168,13 @@ export interface Geyser {
   progress: number;
 }
 
+/** A circle that changes physics at any point inside it. */
+export interface PhysicsArea extends Vec2 {
+  id: number;
+  radius: number;
+  change: PhysicsChange;
+}
+
 export interface Ball {
   position: Vec2;
   velocity: Vec2;
@@ -273,6 +280,7 @@ export interface Round {
   shots: Shot[];
   crates: Crate[];
   geysers: Geyser[];
+  areas: PhysicsArea[];
   /** Volcano world: telegraphed magma meteors that smash craters in the floor. */
   meteors?: Meteor[];
   /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */

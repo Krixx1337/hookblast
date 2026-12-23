@@ -27,19 +27,33 @@ describe.each(EVENTS)('%s', event => {
   }, 20_000);
 
   it.each(ARENAS)('gets light for a while on $id', ({ id }) => {
-    // Sooner and shorter than in the game, so it comes and goes twice in every one of these.
+    // Shorten the schedule so long rounds see two full spells.
     const spells = { change: LOW_GRAVITY, first: [10, 0], gap: [20, 0], lasts: 200 } as const;
     const round = createRound({ ...setup(event, id, 6), rules: { spells }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
     const usual = structuredClone(round.physics);
-    let light = 0;
+    const spot = vec();
+    const warning = 120;
+    const firstLight = round.startsAt + spells.first[0] + warning;
+    const period = spells.lasts + spells.gap[0] + warning;
     while (!round.over && round.tick < 840) {
       step(round, []);
       check(round);
-      if (physicsAt(round, vec()).move.gravity === LOW_GRAVITY.move.gravity) light++;
+      const elapsed = round.tick - firstLight;
+      const light = elapsed >= 0 && elapsed % period < spells.lasts;
+      const gravity = light ? LOW_GRAVITY.move.gravity : usual.move.gravity;
+      expect(physicsAt(round, spot).move.gravity, `tick ${round.tick}`).toBe(gravity);
     }
-    expect(light).toBeGreaterThan(190);
+    expect(round.tick).toBeGreaterThanOrEqual(firstLight);
     expect(round.physics).toEqual(usual);
   }, 20_000);
+
+  it('lets players fall more slowly inside a low-gravity area', () => {
+    const round = room([vec(500, 300), vec(900, 300)], floor, event);
+    round.areas = [{ id: round.nextId++, x: 500, y: 300, radius: 150, change: LOW_GRAVITY }];
+    run(round, 10);
+    check(round);
+    expect(round.players[0].position.y).toBeLessThan(round.players[1].position.y);
+  });
 
   it('has blocks that crack, break and crumble', () => {
     const tiles = [0, 1, 2, 3].map(i => ({ ...block('brittle', 900 + i * TILE, 200, TILE), tough: true }));

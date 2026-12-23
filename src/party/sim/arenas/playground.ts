@@ -1,3 +1,4 @@
+import { LOW_GRAVITY } from '../tuning';
 import type { Arena } from './arena';
 import { box, mass, hold, line, on, over } from './grid';
 
@@ -17,6 +18,7 @@ export const playground: Arena = {
     spawns: [on(14, 27), on(45, 27), on(10, 20), on(49, 20)],
     crates: over(16, 43),
     geysers: [{ x: line(3), y: 864, height: 640, width: 64 }],
+    areas: [{ x: line(40), y: 774, radius: 150, change: LOW_GRAVITY }],
     weights: [{ pivot: { x: line(30), y: 0 }, length: 400, angle: 0.5, size: 64 }],
   }),
 };
