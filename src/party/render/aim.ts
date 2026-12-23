@@ -5,6 +5,7 @@ import type { Player, Round } from '../sim/types';
 import { ZOOM, type Frame } from './frame';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
+import { emptyHanded } from './weapons';
 
 const ORBIT = 155;
 /** The crosshair stays this far inside the picture. */
@@ -49,7 +50,7 @@ export class AimGuide {
     const { x, y } = crosshair ? crosshair.fromPlayer ? withinSight(at, crosshair, sight) : crosshair
       : { x: at.x + aim.x * ORBIT, y: at.y + aim.y * ORBIT };
 
-    const reloading = player.cooldown > 0 && player.reload > 0 ? clamp01(player.cooldown / player.reload) : 0;
+    const reloading = emptyHanded(round, player) ? 1 : player.cooldown > 0 && player.reload > 0 ? clamp01(player.cooldown / player.reload) : 0;
     const scale = ZOOM * (1 - reloading * 0.14);
     this.reticle.position.set(x, y);
     this.reticle.scale.set(scale);

@@ -1,9 +1,34 @@
 import { GraphicsContext } from 'pixi.js';
-import type { WeaponId } from '../sim/types';
+import type { Player, Round, WeaponId } from '../sim/types';
 import { BODY } from './frame';
-import { INK, WHITE } from './style';
+import { INK, mix, WHITE } from './style';
 
 const edge = { color: INK, width: 2.4, join: 'round' } as const;
+
+const boomerangs = new Map<string, GraphicsContext>();
+
+/** A fat foam boomerang around its own middle, elbow to the right. `x` moves it, for in the hand. */
+export function boomerangArt(color: number, x = 0): GraphicsContext {
+  const key = `${color} ${x}`;
+  let g = boomerangs.get(key);
+  if (g) return g;
+  boomerangs.set(key, g = new GraphicsContext());
+  const bent = (lift: number) => g.moveTo(x - 9, -16 + lift).lineTo(x + 2, -7 + lift).quadraticCurveTo(x + 11, lift, x + 2, 7 + lift).lineTo(x - 9, 16 + lift);
+  const round = { cap: 'round', join: 'round' } as const;
+  bent(0).stroke({ color: INK, width: 18, ...round });
+  bent(0).stroke({ color: mix(color, INK, 0.28), width: 12, ...round });
+  bent(-1).stroke({ color, width: 9.5, ...round });
+  // White tips, so the spinning reads.
+  for (const side of [-1, 1]) g.moveTo(x - 9, side * 16).lineTo(x - 6, side * 13.5).stroke({ color: WHITE, width: 11.5, ...round });
+  return g.moveTo(x, -10).quadraticCurveTo(x + 7, -4, x + 6, 0).stroke({ color: WHITE, width: 2.8, alpha: 0.85, cap: 'round' });
+}
+
+/** Where the hand holds one, from the middle of the body. */
+export const HELD = 27;
+
+/** Their boomerang is still out there, or the new one isn't here yet. Until then they can't attack. */
+export const emptyHanded = ({ shots }: Pick<Round, 'shots'>, { seat, weapon, cooldown }: Pick<Player, 'seat' | 'weapon' | 'cooldown'>): boolean =>
+  weapon === 'boomerang' && (cooldown > 0 || shots.some(({ kind, owner }) => kind === 'boomerang' && owner === seat));
 
 /** Drawn pointing right from the middle of the body, so the muzzle sits on the line of fire. */
 export const weaponArt: Record<WeaponId, GraphicsContext> = {
@@ -31,23 +56,7 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
     .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
-  boomerang: new GraphicsContext()
-    .moveTo(14, -15)
-    .quadraticCurveTo(39, -11, 37, 0)
-    .quadraticCurveTo(39, 11, 14, 15)
-    .quadraticCurveTo(26, 6, 25, 0)
-    .quadraticCurveTo(26, -6, 14, -15)
-    .closePath()
-    .fill(0x2be7e2).stroke(edge)
-    .moveTo(18, -11)
-    .quadraticCurveTo(34, -8, 33, 0)
-    .quadraticCurveTo(34, 8, 18, 11)
-    .quadraticCurveTo(27, 5, 27, 0)
-    .quadraticCurveTo(27, -5, 18, -11)
-    .closePath()
-    .fill({ color: WHITE, alpha: 0.45 })
-    .circle(31, 0, 5.5).fill(0xffcf33).stroke({ ...edge, width: 2 })
-    .circle(30, -1.5, 1.8).fill(WHITE),
+  boomerang: boomerangArt(0xffcf33, HELD),
   laser: new GraphicsContext()
     .roundRect(8, -6, 15, 12, 5).fill(0xf4f7ff).stroke(edge)
     .roundRect(20, -3.5, 16, 7, 2).fill(0x39406b).stroke(edge)

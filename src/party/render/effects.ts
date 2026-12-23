@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
-import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type WeaponId } from '../sim/types';
+import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
 import { ZOOM, type Frame } from './frame';
@@ -10,6 +10,7 @@ import { Callouts, type Callout } from './callouts';
 import { Camera } from './camera';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
+import { Halves } from './halves';
 import { Particles } from './particles';
 import { mix, TEAMS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
@@ -39,6 +40,7 @@ export class Effects {
   /** Drawn behind the players, so a trail never hides who is flying. */
   readonly trails: Particles;
   readonly blasts = new Blasts();
+  readonly halves = new Halves();
   readonly callouts;
   readonly camera = new Camera();
   readonly warp = new TimeWarp();
@@ -95,6 +97,7 @@ export class Effects {
       case 'blast': return this.blast(event.position, event.radius, event.weapon, looks[event.owner].color, round);
       case 'hit': return this.hit(event, where(event.seat), round);
       case 'break': return this.break(event, round);
+      case 'boomerang': return this.boomerang(event, where(event.seat), round);
       case 'crack': return this.crack(event.blocks, round);
       case 'crumble': return this.crumble(event.blocks, round);
       case 'bounce':
@@ -197,13 +200,32 @@ export class Effects {
         });
       }
     }
-    for (const { kind, owner, position: { x, y } } of round.shots) {
+    for (const shot of round.shots) {
+      const { kind, owner, position: { x, y } } = shot;
+      if (kind === 'boomerang') {
+        this.ribbon(shot, round.tick);
+        continue;
+      }
       const color = kind === 'balloon' ? 0x9fe6ff : this.cast.looks[owner].color;
       this.trails.add({ look: 'dot', x, y, life: 0.24, size: 19, end: 3, color: mix(color, WHITE, 0.3), alpha: 0.85 });
     }
     if (round.ball && this.ballTrail !== undefined) {
       const { x, y } = round.ball.position;
       this.trails.add({ look: 'dot', x, y, life: 0.36, size: 54, end: 4, color: this.ballTrail, alpha: 0.6 });
+    }
+  }
+
+  /** A solid ribbon on the way out, beads on the way back, nothing on the floor. */
+  private ribbon({ owner, position: { x, y }, velocity: v, charge = 0, returning, resting }: Shot, tick: number): void {
+    if (resting) return;
+    const { color } = this.cast.looks[owner];
+    if (returning) {
+      if (tick % 3 === 0) this.trails.add({ look: 'ring', x, y, life: 0.42, size: 34, end: 12, color: 0xffe45c });
+      if (tick % 3 === 0) this.trails.add({ look: 'dot', x, y, life: 0.42, size: 22, end: 6, color });
+      return;
+    }
+    for (const back of [0, 0.5]) {
+      this.trails.add({ look: 'dot', x: x - v.x * back / 60, y: y - v.y * back / 60, life: 0.26 + 0.16 * charge, size: 40, end: 6, color, alpha: 0.85 });
     }
   }
 
@@ -217,10 +239,11 @@ export class Effects {
   }
 
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
-  advance(dt: number, world: number, follow?: Vec2, players?: readonly Vec2[]): void {
+  advance(dt: number, world: number, round: Round, follow?: Vec2, players?: readonly Vec2[]): void {
     this.sparks.advance(world);
     this.trails.advance(world);
     this.blasts.advance(world);
+    this.halves.advance(world, round.water, x => this.plunge(x, round, 0.55));
     this.callouts.advance(dt);
     this.warp.advance(dt);
     this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players);
@@ -273,9 +296,10 @@ export class Effects {
     }
   }
 
-  private fire({ seat, weapon, aim }: Of<'fire'>, from: Vec2): void {
+  private fire({ seat, weapon, aim, charge = 0 }: Of<'fire'>, from: Vec2): void {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
+    if (weapon === 'boomerang') return this.fling(seat, aim, charge, from);
     gummy.recoil(weapon === 'scatter' ? 26 : weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
@@ -309,6 +333,76 @@ export class Effects {
         drag: 5, life: 0.24, size: 15, end: 5, long: 3.4, color: i % 3 ? 0xffe066 : 0xff5a4a, follow: true,
       });
     }
+  }
+
+  /** The arm swings through. A full throw also cracks the air. */
+  private fling(seat: Seat, aim: Vec2, charge: number, from: Vec2): void {
+    const { color } = this.cast.looks[seat];
+    this.cast.gummies[seat].recoil(-10 - 16 * charge);
+    const angle = Math.atan2(aim.y, aim.x);
+    const count = 4 + Math.round(6 * charge);
+    for (let i = 0; i < count; i++) {
+      const a = angle + (i / (count - 1) - 0.5) * 1.5;
+      const speed = 300 + 420 * charge + Math.random() * 160;
+      this.sparks.add({
+        look: 'streak', x: from.x + Math.cos(a) * 30, y: from.y + Math.sin(a) * 30, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        drag: 7, life: 0.2, size: 11 + 5 * charge, end: 3, long: 2.6, color: i % 2 ? WHITE : color, follow: true,
+      });
+    }
+    if (charge < 0.6) return;
+    this.sparks.add({ look: 'ring', x: from.x + aim.x * 40, y: from.y + aim.y * 40, life: 0.24, size: 26, end: 60 + 60 * charge, color: WHITE });
+    this.camera.shake(0.2 * charge);
+  }
+
+  private boomerang(event: Of<'boomerang'>, owner: Vec2, round: Round): void {
+    const { seat, action, position: at } = event;
+    const { cast: { gummies, looks }, sparks } = this;
+    const { color } = looks[seat];
+    const { x, y } = at;
+    switch (action) {
+      case 'catch':
+        // The ring closes on the hand, then stars burst out of it.
+        gummies[seat].recoil(24);
+        gummies[seat].hit(360);
+        sparks.add({ look: 'ring', x: owner.x, y: owner.y - 6, life: 0.2, size: 120, end: 30, color });
+        sparks.add({ look: 'star', x, y, life: 0.16, size: 84, end: 20, color: 0xfff3b0 });
+        return this.pop(owner, WHITE, 7, 300);
+      case 'pickup':
+        gummies[seat].jump();
+        sparks.add({ look: 'ring', x, y, life: 0.22, size: 20, end: 74, color });
+        return this.pop(at, color, 5, 210);
+      case 'recall':
+        for (const p of [owner, at]) sparks.add({ look: 'ring', x: p.x, y: p.y, life: 0.3, size: 26, end: 104, color: 0xffe45c });
+        return this.pop(at, color, 4, 170);
+      case 'bounce':
+        sparks.add({ look: 'ring', x, y, life: 0.18, size: 16, end: 62, color: WHITE });
+        return this.pop(at, color, 4, 260);
+      case 'drop':
+        sparks.add({ look: 'star', x, y, life: 0.13, size: 60, end: 20, color: WHITE });
+        return this.dust(at, 6, 130);
+      case 'lost':
+        return round.water === undefined ? this.dust(at, 6, 130) : this.plunge(x, round, 0.35);
+      case 'clash': {
+        // Both owners may hear about the same one.
+        const first = round.events.find(other => other.type === 'boomerang' && other.action === 'clash' && Math.hypot(other.position.x - x, other.position.y - y) < 60);
+        if (first === event) this.clash(at, color, round);
+      }
+    }
+  }
+
+  private clash(at: Vec2, color: number, round: Round): void {
+    this.blasts.add('impact', at, 74, color, 0.18, this.glare);
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2 + spread(0.3);
+      const speed = 420 + Math.random() * 420;
+      this.sparks.add({
+        look: 'streak', x: at.x, y: at.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, gravity: 900, drag: 3,
+        life: 0.34, size: 13, end: 3, long: 2.4, color: i % 3 ? 0xffe45c : WHITE, follow: true,
+      });
+    }
+    this.camera.shake(0.28);
+    this.warp.hit(500, 0.6);
+    this.say(round, 0, 'CLANG!', { x: at.x, y: at.y - 60 }, 0xffe45c, 30, 0.7);
   }
 
   private blast(at: Vec2, radius: number, weapon: WeaponId | 'balloon', color: number, round: Round): void {
@@ -453,7 +547,8 @@ export class Effects {
     this.sparks.add({ look: 'ring', x, y, life: 0.5, size: 16, end: 66 * power, long: 3.2, color: WHITE });
   }
 
-  private splash({ seat, by, how, position }: Of<'splash'>, round: Round): void {
+  private splash(event: Of<'splash'>, round: Round): void {
+    const { seat, by, how, position } = event;
     const { looks } = this.cast;
     const { left, right } = this.cast.frame;
     const x = Math.max(left + 24, Math.min(right - 24, position.x));
@@ -461,18 +556,42 @@ export class Effects {
     const loser = looks[seat];
     const winner = credited ? looks[by] : loser;
     const bounty = round.crown === seat && credited;
-    if (round.water !== undefined) this.plunge(x, round, 1.15);
+    if (how === 'cut') this.cut(event, round);
+    else if (round.water !== undefined) this.plunge(x, round, 1.15);
     else this.confetti(position, 22, [loser.color, 0xffdf3d, 0xff5a26]);
     this.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
-    if (round.water === undefined) {
+    if (how !== 'cut' && round.water === undefined) {
       this.say(round, 2, 'BOOM!', { x, y: Math.max(160, position.y - 90) }, 0xff6b35, 56, 1.5, `${name(loser)} blew up!`);
       return;
     }
-    const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : `${name(loser)} fell in`;
-    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(how), { x, y: round.water - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
-    if (bounty) this.confetti({ x, y: round.water - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
+    const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : how === 'cut' ? `${name(loser)} fell apart` : `${name(loser)} fell in`;
+    const sea = round.water ?? HEIGHT;
+    const back = how === 'cut' && this.thrown(by, round)?.returning;
+    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(back ? 'back' : how), { x, y: how === 'cut' ? position.y - 118 * ZOOM : sea - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
+    if (bounty) this.confetti({ x, y: sea - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
+  }
+
+  private thrown(by: Seat | undefined, round: Round): Shot | undefined {
+    return round.shots.find(({ kind, owner }) => kind === 'boomerang' && owner === by);
+  }
+
+  /** One clean slice along the way it flew. The freeze holds it for a moment, then the halves hop apart. */
+  private cut({ seat, by, position: { x, y } }: Of<'splash'>, round: Round): void {
+    const { looks, gummies } = this.cast;
+    const { color } = looks[seat];
+    const { x: vx, y: vy } = this.thrown(by, round)?.velocity ?? { x: 1, y: -0.3 };
+    this.halves.slash({ x, y: y - 6 }, Math.atan2(vy, vx), looks[by ?? seat].color, this.glare);
+    this.halves.add(seat, looks[seat], gummies[seat].art, { x, y }, vx < 0 ? -1 : 1);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 160 + Math.random() * 420;
+      this.sparks.add({
+        look: 'drop', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 160, gravity: 1200,
+        life: 0.5 + Math.random() * 0.35, size: 27, end: 9, color: i % 3 ? color : mix(color, WHITE, 0.5), follow: true,
+      });
+    }
   }
 
   private caught({ seat, by, position }: Of<'caught'>, round: Round): void {

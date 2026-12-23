@@ -20,10 +20,11 @@ import { Lasers } from './lasers';
 import { Marker } from './markers';
 import { PaintView } from './paint';
 import { Rope } from './ropes';
-import { ShotView } from './shots';
+import { shotView } from './shots';
 import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { Water } from './water';
+import { Windup } from './windup';
 import { teardown } from './teardown';
 
 interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; aim: AimGuide; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
@@ -50,6 +51,7 @@ export class Stage {
   private readonly actors: Actor[];
   private readonly history = new History();
   private readonly lasers;
+  private readonly windup: Windup;
   private readonly veil: Veil;
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
@@ -68,7 +70,7 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
     this.water = new Water(this.look.water);
-    this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
+    this.shots = new Roster((shot: Shot) => shotView(shot, looks[shot.owner].color));
     const teams = isTeamEvent(round.setup.event);
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),
@@ -79,6 +81,7 @@ export class Stage {
     }, options);
 
     this.lasers = new Lasers(looks);
+    this.windup = new Windup(looks);
     this.veil = new Veil(round);
 
     // Humans go on top of bots, and the first human on top of everyone.
@@ -86,8 +89,8 @@ export class Stage {
     this.view.addChild(
       this.scenery.view, this.shade, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
-      this.effects.blasts.view, this.effects.trails.view, this.lasers.strings, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
-      this.lasers.view, this.shots.view, this.ball.view, this.water.front, this.effects.sparks.view,
+      this.effects.blasts.view, this.effects.trails.view, this.lasers.strings, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.lasers.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view,
     );
     this.history.start(round);
@@ -127,6 +130,7 @@ export class Stage {
     for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
     this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
+    this.windup.draw(round, seat => actors[seat].at, this.time);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);
       view.view.position.set(this.spot.x, this.spot.y);
@@ -139,7 +143,7 @@ export class Stage {
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
     // Last One Dry has open sides, and whoever is out there should see their way back.
     const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
-    effects.advance(dt, world, solo, loose);
+    effects.advance(dt, world, round, solo, loose);
 
     this.view.pivot.set(camera.focus.x, camera.focus.y);
     this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
@@ -210,6 +214,7 @@ export class Stage {
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     if (player.caught) gummy.view.scale.set(0.68);
+    gummy.view.visible = marker.view.visible = !this.effects.halves.has(player.seat);
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.sight());
     aim.update(player, round, at, this.sight(), crosshair);

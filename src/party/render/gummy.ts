@@ -8,7 +8,7 @@ import type { Feelings } from './feelings';
 import { BODY } from './frame';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
-import { weaponArt } from './weapons';
+import { boomerangArt, emptyHanded, HELD, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 const FEET = 14;
@@ -75,7 +75,7 @@ export class Gummy {
   private readonly torso = new Container();
   private readonly halo = new Container();
   private readonly haloTorso = new Container();
-  private readonly art;
+  readonly art;
   private readonly dangles;
   private readonly feet;
   private readonly arms;
@@ -107,6 +107,7 @@ export class Gummy {
   private lastVx = 0;
   private lastVy = 0;
   private wasReloading = false;
+  private wasEmpty = false;
   private gunBehind = false;
 
   constructor(readonly look: SeatLook, team: number | undefined) {
@@ -167,12 +168,14 @@ export class Gummy {
     const facing = aim.x < 0 ? -1 : 1;
     const speed = Math.hypot(v.x, v.y);
     const afloat = !!player.out;
+    const charge = afloat ? 0 : player.charge ?? 0;
     this.flying = feelings.launched && !afloat;
     this.armed = !afloat;
 
     view.position.set(at.x, at.y);
     if (frozen && mood === 'ouch') view.x += Math.random() * 6 - 3;
     if (player.heldBy !== undefined) view.x += Math.sin(time * 60) * 1.4;
+    if (charge >= 1) view.x += Math.sin(time * 70) * 1.2;
 
     // Pieces that lag behind changes of speed.
     this.swing.kick((v.x - this.lastVx) * facing * -0.012 + (v.y - this.lastVy) * 0.008);
@@ -205,7 +208,7 @@ export class Gummy {
     if (feelings.launched) this.spin += (v.x < 0 ? -1 : 1) * Math.min(15, 4 + speed / 110) * dt;
     else {
       this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin));
-      const lean = afloat ? 0 : Math.max(-0.22, Math.min(0.22, v.x / 2600)) + drunk(wobble) * 0.16 * Math.sin(time * 4.3);
+      const lean = afloat ? 0 : Math.max(-0.22, Math.min(0.22, v.x / 2600)) + drunk(wobble) * 0.16 * Math.sin(time * 4.3) - facing * 0.45 * charge;
       this.spin += (lean - this.spin) * (1 - Math.exp(-14 * dt));
     }
     this.spinner.rotation = this.spin;
@@ -215,7 +218,7 @@ export class Gummy {
     const jiggle = Math.sin(time * 15) * 0.13 * loose + Math.sin(time * 2.6) * 0.018;
     const spring = this.squash.advance(dt);
     const joy = mood === 'joy' && !afloat ? Math.abs(Math.sin(time * 7)) : 0;
-    const tall = Math.max(0.55, Math.min(1.5, 1 + spring * 0.5 + jiggle + joy * 0.12));
+    const tall = Math.max(0.55, Math.min(1.5, 1 + spring * 0.5 + jiggle + joy * 0.12 - charge * 0.14));
     const size = SIZE * (1 + 0.1 * clamp01(wobble));
     body.pivot.y = FEET;
     body.position.y = FEET - joy * 13;
@@ -225,7 +228,7 @@ export class Gummy {
     this.limbs(player, mood, facing, at, speed);
     // A swing that hands over the bomb is still seen through.
     const holding = hasWeapon(round, player.seat) || player.cooldown > player.reload / 2;
-    this.hands(player, facing, dt, afloat, holding);
+    this.hands(player, round, at, facing, dt, afloat, holding);
 
     // A light edge lifts everyone off the backdrop, strongest for humans. It turns hot when the next hit will send them flying.
     const danger = wobble >= 0.95 && !afloat;
@@ -317,37 +320,48 @@ export class Gummy {
     free.scale.set(1.15, this.armLength);
   }
 
-  private hands(player: Player, facing: number, dt: number, afloat: boolean, holding: boolean): void {
+  private hands(player: Player, round: Round, at: Vec2, facing: number, dt: number, afloat: boolean, holding: boolean): void {
     const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
-    const art = weaponArt[player.weapon];
+    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD) : weaponArt[player.weapon];
+    const empty = emptyHanded(round, player);
     if (gun.context !== art) {
       gun.context = art;
       this.pop.kick(9);
     }
     if (this.wasReloading && player.cooldown <= 0) this.pop.kick(3.5);
     this.wasReloading = player.cooldown > 0;
+    if (this.wasEmpty && !empty) this.pop.kick(9);
+    this.wasEmpty = empty;
     const pop = this.pop.advance(dt);
     const kick = this.bump.advance(dt) * 7;
-    const angle = Math.atan2(aim.y, aim.x);
+    // Winding up swings the arm back over the shoulder.
+    const { charge = 0 } = player;
+    const angle = Math.atan2(aim.y, aim.x) - facing * 1.9 * charge;
+    const [x, y] = [Math.cos(angle), Math.sin(angle)];
     // Aiming up, the gun goes behind the head and a little further out, so it never covers the face.
-    const above = aim.y < -0.4;
-    const reach = above ? 16 : 0;
+    const above = aim.y < -0.4 || charge > 0;
+    const reach = above ? 16 + 6 * charge : 0;
     if (above !== this.gunBehind) {
       this.gunBehind = above;
       this.figure.setChildIndex(gun, this.figure.getChildIndex(this.spinner));
     }
     const panicking = player.heldBy !== undefined;
-    gun.visible = holding && !afloat && !player.caught;
+    gun.visible = holding && !empty && !afloat && !player.caught;
     gun.scale.set(GUN * (1 + pop * 0.35), GUN * facing * (1 + pop * 0.35));
     arms[1].scale.set(GUN);
     gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);
     // Held a little low so it doesn't hide the face; the barrel still lies along the aim.
-    gun.position.set(aim.x * (kick + reach), aim.y * (kick + reach) + GRIP);
+    gun.position.set(x * (kick + reach), y * (kick + reach) + GRIP);
     const arm = arms[1];
     arm.visible = !afloat && !player.caught;
     arm.rotation = angle - Math.PI / 2;
     // The near hand grips under the barrel.
-    arm.position.set(aim.x * (6 + kick) - aim.y * facing * 6, aim.y * (6 + kick) + aim.x * facing * 6 + GRIP);
+    arm.position.set(x * (6 + kick) - y * facing * 6, y * (6 + kick) + x * facing * 6 + GRIP);
+    if (!empty) return;
+    // Nothing to hold: the hand hangs, and reaches out for a boomerang on its way back.
+    const back = round.shots.find(({ kind, owner, returning }) => kind === 'boomerang' && owner === player.seat && returning);
+    arm.rotation = back ? Math.atan2(back.position.y - at.y, back.position.x - at.x) - Math.PI / 2 : -facing * 0.4;
+    arm.position.set(facing * 13, GRIP);
   }
 
   private float(afloat: boolean, facing: number, player: Player, time: number): void {

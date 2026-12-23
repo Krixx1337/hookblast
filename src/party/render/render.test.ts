@@ -1,17 +1,21 @@
 import { createCharacterState } from '@hookblast/physics';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rulesOf } from '../sim/rules';
-import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
+import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { calloutPose, createPicker, findSpot, words } from './callouts';
+import { createBody } from './characters';
+import { fakeCanvas } from './fakeCanvas';
 import { Feelings } from './feelings';
 import { frameFor } from './frame';
+import { Halves } from './halves';
 import { History } from './history';
 import { edgeArrow } from './markers';
 import { fade } from './particles';
 import { Spring } from './spring';
-import { mix } from './style';
+import { mix, SEAT_LOOKS } from './style';
 import { Surface } from './surface';
 import { TimeWarp } from './time';
+import { emptyHanded } from './weapons';
 
 const player = (extra: Partial<Player> = {}): Player => ({
   ...createCharacterState({ x: 100, y: 100 }), seat: 0, driver: { kind: 'human' }, aim: { x: 1, y: 0 },
@@ -231,5 +235,46 @@ describe('small motions', () => {
 
   it('mixes colours channel by channel', () => {
     expect(mix(0x000000, 0xff8040, 0.5)).toBe(0x804020);
+  });
+});
+
+describe('boomerangs', () => {
+  fakeCanvas();
+  const mine = (extra: Partial<Shot> = {}): Shot => ({ id: 1, kind: 'boomerang', owner: 0, position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, age: 5, ...extra });
+
+  it('leave the hand empty while they are away, wherever they are, or until a new one comes', () => {
+    const holder = player({ weapon: 'boomerang' });
+    expect(emptyHanded(round(), holder)).toBe(false);
+    expect(emptyHanded(round({ shots: [mine()] }), holder)).toBe(true);
+    expect(emptyHanded(round({ shots: [mine({ resting: true })] }), holder)).toBe(true);
+    expect(emptyHanded(round({ shots: [mine({ owner: 1 })] }), holder)).toBe(false);
+    expect(emptyHanded(round(), { ...holder, cooldown: 20 })).toBe(true);
+    // Reloading anything else doesn't take it out of the hand.
+    expect(emptyHanded(round(), player({ cooldown: 20 }))).toBe(false);
+  });
+
+  it('cut a gummy in two halves that each fall in once, and only then it is whole again', () => {
+    const halves = new Halves();
+    halves.add(2, SEAT_LOOKS[2], createBody(SEAT_LOOKS[2]), { x: 500, y: 300 }, 1);
+    const plops: number[] = [];
+    let seconds = 0;
+    while (halves.has(2) && seconds < 5) {
+      halves.advance(1 / 60, 700, x => plops.push(x));
+      seconds += 1 / 60;
+    }
+    expect(plops).toHaveLength(2);
+    expect(Math.min(...plops)).toBeLessThan(500);
+    expect(Math.max(...plops)).toBeGreaterThan(500);
+    expect(seconds).toBeLessThan(1.7);
+    expect(halves.has(2)).toBe(false);
+  });
+
+  it('do not leave halves hanging where there is no water', () => {
+    const halves = new Halves();
+    halves.add(0, SEAT_LOOKS[0], createBody(SEAT_LOOKS[0]), { x: 500, y: 300 }, -1);
+    const plop = vi.fn();
+    for (let i = 0; i < 120; i++) halves.advance(1 / 60, undefined, plop);
+    expect(halves.has(0)).toBe(false);
+    expect(plop).not.toHaveBeenCalled();
   });
 });

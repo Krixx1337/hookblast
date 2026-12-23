@@ -80,7 +80,7 @@ function everything(arena: ArenaId): Scene {
     block('bumper', 1180, 300, 34, 200), block('bumper', 120, 220, 70, 70), block('bumper', 760, 330, 150, 28), weight, raft,
   );
   round.geysers = [{ id: 1, x: 290, y: 668, width: 62, height: 420, phase: 'idle', progress: 0 }];
-  round.crates = [{ id: 1, weapon: 'scatter', position: { x: 520, y: 150 }, falling: true }, { id: 2, weapon: 'vortex', position: { x: 690, y: 504 }, falling: false }];
+  round.crates = [{ id: 1, weapon: 'scatter', position: { x: 520, y: 150 }, falling: true }, { id: 2, weapon: 'vortex', position: { x: 690, y: 504 }, falling: false }, { id: 3, weapon: 'boomerang', position: { x: 180, y: 340 }, falling: false }];
   let shot = 0;
   return {
     round, looks: you,
@@ -230,7 +230,51 @@ function tiles(): Scene {
   };
 }
 
+/** Every state of a boomerang: thrown, coming back, on the floor, in the hand, away, winding up, a clash, and a cut. */
+function boomerangs(): Scene {
+  const spots = [[300, 401], [620, 401], [960, 401], [1300, 401], [300, 689], [700, 689], [1200, 689], [1560, 689]];
+  const players = spots.map(([x, y], seat) => player(seat, x, y, { weapon: 'boomerang', aim: { x: 1, y: -0.05 } }));
+  const round = blank('dry', 'grove', players);
+  round.rules.oneHit = true;
+  round.water = 1008;
+  round.blocks = [block('solid', 160, 416, 1600, 64), block('solid', 160, 704, 800, 64), ...Array.from({ length: 22 }, (_, i) => block('brittle', 1024 + i * 32, 704, 32, 32, { tough: i > 15 }))];
+  const [, half, full, , thrower, caller, dropped, victim] = players;
+  const looks = spots.map((_, seat) => (seat ? SEAT_LOOKS[seat % 4] : you[0]));
+  return {
+    round, looks,
+    tick(t) {
+      const at = t % 240;
+      const events: RoundEvent[] = [];
+      half.charge = 0.5;
+      full.charge = Math.min(1, at / 42);
+      full.aim = { x: -0.8, y: -0.6 };
+      const [out, back] = [(at % 60) / 60, 1 - (at % 60) / 60];
+      victim.out = at >= 150 ? { tick: 1, place: 4 } : undefined;
+      victim.position = at >= 150 ? { x: 1560, y: round.water! } : { x: 1560, y: 689 };
+      round.shots = [
+        { id: 1, kind: 'boomerang', owner: 4, charge: 1, age: at % 60, position: { x: 340 + out * 480, y: 600 - Math.sin(out * 3) * 70 }, velocity: { x: 1200, y: 0 } },
+        { id: 2, kind: 'boomerang', owner: 5, charge: 0.4, age: 60, returning: true, position: { x: 740 + back * 420, y: 560 + out * 110 }, velocity: { x: -1100, y: 200 } },
+        { id: 3, kind: 'boomerang', owner: 6, age: 90, resting: true, position: { x: 1390, y: 690 }, velocity: { x: 0, y: 0 } },
+        { id: 4, kind: 'boomerang', owner: 0, charge: 1, age: 20, position: { x: 1300 + (at - 130) * 13, y: 401 + (at - 130) * 14 }, velocity: { x: 780, y: 840 } },
+      ].filter(({ id }) => id !== 4 || (at > 130 && at < 170)) as Round['shots'];
+      const tell = (seat: number, action: Extract<RoundEvent, { type: 'boomerang' }>['action'], x: number, y: number) => events.push({ type: 'boomerang', seat, action, position: { x, y } });
+      if (at % 60 === 0) {
+        events.push({ type: 'fire', seat: 4, weapon: 'boomerang', position: thrower.position, aim: thrower.aim, charge: 1 });
+        tell(5, 'catch', caller.position.x + 30, caller.position.y);
+      }
+      if (at === 20) tell(6, 'drop', 1390, 690);
+      if (at === 40) tell(6, 'recall', 1390, 690);
+      if (at === 60) tell(6, 'pickup', dropped.position.x, dropped.position.y);
+      if (at === 80) tell(3, 'bounce', 1700, 300);
+      if (at === 100) tell(0, 'clash', 460, 250);
+      if (at === 120) tell(0, 'lost', 1000, 1008);
+      if (at === 150) events.push({ type: 'splash', seat: 7, by: 0, how: 'cut', position: { x: 1560, y: 689 } });
+      return events;
+    },
+  };
+}
+
 export const scenes: Record<string, () => Scene> = {
-  moods, volley, finale, edges, tiles,
-  ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'cake', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
+  moods, volley, finale, edges, tiles, boomerangs,
+  ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'cake', 'grove', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
 };
