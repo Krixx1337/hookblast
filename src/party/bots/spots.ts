@@ -67,6 +67,9 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   for (const { x: jet, y: foot, width: wide, height, phase } of round.geysers) {
     if (Math.abs(jet - x) < wide / 2 + 25 && y > foot - height) score -= phase === 'idle' ? 0.3 : 2;
   }
+  for (const meteor of round.meteors ?? []) {
+    if (Math.abs(meteor.x - x) < 110) score -= 2.5;
+  }
   for (const vortex of round.vortexes) if (distance(vortex.position, spot) < vortex.radius + 50) score -= 2;
   for (const block of round.blocks) {
     if (block.kind === 'weight' && distance({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, spot) < 130) score -= 0.5;

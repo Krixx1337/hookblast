@@ -10,7 +10,7 @@ export const HEIGHT = 1080;
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'playground';
-export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'court' | 'dome' | 'playground';
+export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'court' | 'dome' | 'playground';
 export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
@@ -108,6 +108,14 @@ export interface Crate {
   falling: boolean;
 }
 
+export interface Meteor {
+  id: number;
+  x: number;
+  y: number;
+  /** Ticks of warning telegraph before the meteor falls. */
+  warn: number;
+}
+
 export interface Geyser {
   id: number;
   x: number;
@@ -185,6 +193,8 @@ export interface Round {
   vortexes: Vortex[];
   crates: Crate[];
   geysers: Geyser[];
+  /** Volcano world: telegraphed magma meteors that smash craters in the floor. */
+  meteors?: Meteor[];
   /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */
   water?: number;
   ball?: Ball;

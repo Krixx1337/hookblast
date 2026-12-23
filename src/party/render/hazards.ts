@@ -1,5 +1,5 @@
 import { Container, Graphics, GraphicsContext, Texture, TilingSprite } from 'pixi.js';
-import type { Crate, Geyser, Round, Vortex } from '../sim/types';
+import type { Crate, Geyser, Meteor, Round, Vortex } from '../sim/types';
 import type { History } from './history';
 import type { Particles } from './particles';
 import { INK, WHITE } from './style';
@@ -214,6 +214,50 @@ export class Roster<T extends { id: number }, V extends { view: Container }> {
   }
 }
 
+const meteorRock = new GraphicsContext()
+  .circle(0, 0, 26).fill(0x3a1c28).stroke({ color: INK, width: 4 })
+  .circle(0, 2, 16).fill(0xff5a1f)
+  .circle(-4, -2, 8).fill(0xffe066);
+
+class MeteorView {
+  readonly view = new Container();
+  private readonly beam = this.view.addChild(new Graphics());
+  private readonly sign = this.view.addChild(new Graphics());
+  private readonly rock = this.view.addChild(new Graphics(meteorRock));
+
+  constructor() {
+    this.beam.rect(-28, 0, 56, 1080).fill({ color: 0xff451f, alpha: 0.16 })
+      .rect(-6, 0, 12, 1080).fill({ color: 0xffd23f, alpha: 0.25 });
+    this.sign.poly([-24, -18, 24, -18, 0, 20]).fill(0xff451f).stroke({ color: INK, width: 4, join: 'round' })
+      .circle(0, -4, 6).fill(0xffe066);
+  }
+
+  update(meteor: Meteor, time: number, dt: number, sparks: Particles): void {
+    const warning = meteor.warn > 0;
+    this.beam.visible = warning;
+    this.sign.visible = warning;
+    this.rock.visible = !warning;
+    if (warning) {
+      const urgency = 1 - Math.min(1, meteor.warn / 78);
+      const pulse = 0.5 + 0.5 * Math.sin(time * (12 + urgency * 26));
+      this.beam.position.set(meteor.x, 0);
+      this.beam.alpha = 0.35 + pulse * (0.35 + urgency * 0.3);
+      this.sign.position.set(meteor.x, 58 + Math.sin(time * 16) * 6);
+      this.sign.scale.set(0.95 + pulse * 0.22);
+    } else {
+      this.rock.position.set(meteor.x, meteor.y);
+      this.rock.rotation = time * 10;
+      if (Math.random() < dt * 75) {
+        sparks.add({
+          look: 'puff', x: meteor.x + (Math.random() - 0.5) * 24, y: meteor.y - 16,
+          vx: (Math.random() - 0.5) * 90, vy: -180 - Math.random() * 140,
+          drag: 3, life: 0.32, size: 22, end: 5, color: Math.random() < 0.5 ? 0xffa62b : 0xff451f,
+        });
+      }
+    }
+  }
+}
+
 export class Hazards {
   readonly behind = new Container();
   readonly front = new Container();
@@ -221,15 +265,17 @@ export class Hazards {
   private readonly jets = new Roster((g: Geyser) => new Jet(g, this.texture));
   private readonly parcels = new Roster((c: Crate) => new Parcel(c));
   private readonly whirls = new Roster((_: Vortex) => new Whirl());
+  private readonly meteors = new Roster((_: Meteor) => new MeteorView());
   private readonly spot = { x: 0, y: 0 };
 
   constructor() {
     this.behind.addChild(this.whirls.view, this.jets.view);
-    this.front.addChild(this.parcels.view);
+    this.front.addChild(this.parcels.view, this.meteors.view);
   }
 
   update(round: Round, history: History, alpha: number, time: number, dt: number, sparks: Particles): void {
     this.jets.update(round.geysers, (jet, g) => jet.update(g, time, dt, sparks));
+    this.meteors.update(round.meteors ?? [], (view, m) => view.update(m, time, dt, sparks));
     this.parcels.update(round.crates, (parcel, crate) => {
       history.at('c' + crate.id, crate.position, alpha, this.spot);
       parcel.view.position.set(this.spot.x, this.spot.y);
