@@ -26,6 +26,8 @@ export const BLAST_TICKS = 16;
 export const SELF_BLAST = 640;
 /** A blast breaks brittle tiles this close to it: a bite three or four wide and two deep. */
 export const BREAK_REACH = 48;
+/** How long floor shakes before it falls by itself. */
+export const CRUMBLE_TICKS = 45;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };

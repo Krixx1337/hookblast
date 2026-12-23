@@ -1,5 +1,5 @@
 import { alive, emit, random, type State } from '../state';
-import { breakBlocks, strandedBy } from '../terrain';
+import { damageBlocks } from '../terrain';
 import { DT } from '../tuning';
 import type { Geyser } from '../types';
 
@@ -33,8 +33,7 @@ export function stepGeysers(round: State): void {
     if (geyser.phase === 'erupting' && jet.from === round.tick) {
       const covered = round.blocks.filter(({ kind, broken, x, y, width }) => kind === 'brittle' && !broken
         && x < geyser.x + geyser.width / 2 && x + width > geyser.x - geyser.width / 2 && y < geyser.y && y > geyser.y - geyser.height);
-      covered.push(...strandedBy(round.blocks, covered));
-      breakBlocks(round, covered, { x: geyser.x, y: covered[0]?.y ?? geyser.y });
+      damageBlocks(round, covered, { x: geyser.x, y: covered[0]?.y ?? geyser.y });
     }
     geyser.progress = (round.tick - jet.from) / (jet.until - jet.from);
     if (geyser.phase !== 'erupting') return;

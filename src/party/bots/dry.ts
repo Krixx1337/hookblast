@@ -157,8 +157,8 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   }
   // Too far for any chain of hops: one big swing may still do it.
   const next = wayTo(round, here, goal, mind.barred) ?? goal;
-  // Nothing to fall into here, so the way down is over the edge.
-  const down = round.paint ? wayDown(here, next, self.position.x) : 0;
+  // With floor all the way under the edge, the way down is over it.
+  const down = round.paint || next.left < here.right && next.right > here.left ? wayDown(here, next, self.position.x) : 0;
   if (down) return { move: down, jump: false };
   const takeoff = takeoffFor(here, next, self.position.x);
   const far = Math.abs(takeoff - self.position.x);
