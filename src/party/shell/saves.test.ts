@@ -16,6 +16,9 @@ describe('settings', () => {
 
   it('keeps Teeworlds numbers as they are, within reason', () => {
     expect(parseSettings({ mouseSens: 137, mouseDistance: 650 })).toMatchObject({ mouseSens: 137, mouseDistance: 650 });
+    expect(parseSettings({ zoom: 130 }).zoom).toBe(130);
+    expect(parseSettings({ zoom: 5 }).zoom).toBe(70);
+    expect(parseSettings({}).zoom).toBe(100);
     expect(parseSettings({ mouseSens: -3, mouseDistance: 'far' })).toMatchObject({ mouseSens: 1, mouseDistance: 400 });
   });
 

@@ -57,7 +57,7 @@ export class Effects {
   private readonly crumbling = new Set<number>();
 
   constructor(
-    textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean },
+    textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean; zoom?: number },
   ) {
     this.callouts = new Callouts(cast.frame);
     this.sparks = new Particles(textures);
@@ -275,6 +275,7 @@ export class Effects {
     this.cuttings.advance(world);
     this.callouts.advance(dt);
     this.warp.advance(dt);
+    this.camera.close = this.options.zoom ?? 1;
     this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players);
   }
 

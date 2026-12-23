@@ -9,11 +9,10 @@ const REACH = 420;
 /** And how much room it keeps beyond them. */
 const ROOM = 70;
 
-/** Following one player keeps them dead in the middle, always. Closer in, so it shows less of what lies past the walls. */
-const CLOSE = 1.25;
-
 /** The view is fixed, but opens up for players off the sides. This adds a short kick, and a slight push-in on the last knockout. */
 export class Camera {
+  /** While following one player, who is always dead in the middle. 1 shows as much as the whole arena. */
+  close = 1;
   readonly focus = { x: WIDTH / 2, y: HEIGHT / 2 };
   readonly offset = { x: 0, y: 0 };
   zoom = 1;
@@ -36,7 +35,7 @@ export class Camera {
   advance(dt: number, drama: number, strength: number, { left, top, right, bottom }: Frame, follow?: Vec2, players: readonly Vec2[] = []): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 2.6 * dt);
-    const targetZoom = (follow ? CLOSE : 1) + 0.16 * drama;
+    const targetZoom = (follow ? this.close : 1) + 0.16 * drama;
     this.push += (targetZoom - this.push) * (1 - Math.exp(-9 * dt));
     const wide = (past: (x: number) => number) => Math.max(0, ...players.map(({ x }) => Math.min(REACH, past(x) + ROOM)));
     const ease = 1 - Math.exp(-7 * dt);

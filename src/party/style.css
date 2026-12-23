@@ -230,7 +230,7 @@ kbd svg { height: 1.2em }
 .enter .lilo { animation: rise .5s var(--bounce) backwards } .enter .lilo.yellow { animation-delay: .08s }
 .loafer { position: absolute; z-index: 1; width: 104px; top: -92px; left: 34px; rotate: -7deg; animation: bob 2.8s ease-in-out infinite }
 .loafer.right { left: auto; right: 38px; rotate: 8deg; animation-delay: -1.3s }
-.setting { width: 484px; height: 55px; padding: 0 18px; border-radius: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 #0006; cursor: pointer; transition: transform .16s var(--bounce) }
+.setting { width: 484px; height: 51px; padding: 0 18px; border-radius: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 #0006; cursor: pointer; transition: transform .16s var(--bounce) }
 .setting.is-focused, .bind.is-focused { background: #ffffff38; outline: 5px solid white; transform: scale(1.03) }
 .bubbles { display: flex }
 .bubbles i { width: 27px; height: 44px; display: grid; place-items: center }
@@ -246,6 +246,7 @@ kbd svg { height: 1.2em }
 .bind.waiting { background: var(--pink); animation: breathe .7s infinite }
 .fixed { opacity: .7 }
 .gauge-row { grid-template-columns: 152px 1fr 60px; border-radius: 18px; cursor: pointer; transition: transform .16s var(--bounce) }
+.pink .gauge-row { grid-template-columns: 166px 1fr 66px; padding: 0 6px; font-size: 25px }
 .gauge-row.is-focused { background: #ffffff38; outline: 5px solid white; transform: scale(1.03) }
 .track { position: relative; height: 44px; margin: 0 14px; touch-action: none }
 .track::before { content: ''; position: absolute; inset: 50% -8px auto; height: 26px; box-sizing: border-box; translate: 0 -50%; border: 4px solid var(--ink); border-radius: 12px; background: linear-gradient(90deg, var(--yellow) calc(var(--at) * 100%), #0c3f8c 0) }

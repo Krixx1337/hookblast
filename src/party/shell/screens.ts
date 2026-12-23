@@ -113,7 +113,7 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, ca
   const loafer = (id: number, mood: Mood, place: string) => `<span class="loafer ${place}" style="${tint(cast[id].look)}">${portrait(cast[id].look, mood)}</span>`;
   return `<div class="settings">${WAVES}${heading(wobbly('Settings'))}<div class="columns">
     <section class="lilo pink">${loafer(0, settings.muted ? 'sulk' : 'joy', 'on-top')}${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
-      ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}${toggle('followCamera', 'Follow camera (solo)')}</section>
+      ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}${toggle('followCamera', 'Follow camera (solo)')}${gauge('zoom')}</section>
     <section class="lilo yellow">${loafer(1, waiting ? 'panic' : 'smug', 'on-top right')}<div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
       ${(['mouseSens', 'mouseDistance'] as const).map(gauge).join('')}</section></div>
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;

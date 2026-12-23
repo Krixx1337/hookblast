@@ -36,6 +36,8 @@ export interface Settings {
   mouseSens: number;
   /** How far the crosshair gets from the player, as `cl_mouse_max_distance` in Teeworlds. */
   mouseDistance: number;
+  /** How close the follow camera is, in percent. */
+  zoom: number;
   keys: Keys;
   buttons: Buttons;
 }
@@ -44,7 +46,7 @@ export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true,
-  mouseSens: 200, mouseDistance: 400, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
+  mouseSens: 200, mouseDistance: 400, zoom: 100, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
 /** Every field is checked alone, so one bad value doesn't cost the player the rest. */
@@ -62,7 +64,7 @@ export function parseSettings(raw: unknown): Settings {
   return {
     master: level('master'), music: level('music'), effects: level('effects'), shake: level('shake'),
     muted: flag('muted'), flashes: flag('flashes'), followCamera: flag('followCamera'),
-    mouseSens: gauge('mouseSens'), mouseDistance: gauge('mouseDistance'),
+    mouseSens: gauge('mouseSens'), mouseDistance: gauge('mouseDistance'), zoom: gauge('zoom'),
     keys: parseBindings(saved.keys, DEFAULT_KEYS, canBindKey),
     buttons: parseBindings(saved.buttons, DEFAULT_BUTTONS, canBindButton),
   };

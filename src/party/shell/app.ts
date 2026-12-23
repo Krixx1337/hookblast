@@ -611,6 +611,7 @@ export class App {
     this.renderer.options.shake = this.settings.shake;
     this.renderer.options.flashes = this.settings.flashes;
     this.renderer.options.followCamera = this.settings.followCamera;
+    this.renderer.options.zoom = this.settings.zoom / 100;
     this.store.write(SETTINGS_KEY, this.settings);
   }
 

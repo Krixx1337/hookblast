@@ -10,8 +10,9 @@ function view(x: number, frame = frameFor(WIDTH, HEIGHT)) {
   return { left: camera.focus.x - halfX, right: camera.focus.x + halfX, bottom: camera.focus.y + halfY, zoom: camera.zoom };
 }
 
-function following(x: number, y: number, frame = frameFor(WIDTH, HEIGHT)) {
+function following(x: number, y: number, close = 1, frame = frameFor(WIDTH, HEIGHT)) {
   const camera = new Camera();
+  camera.close = close;
   for (let i = 0; i < 240; i++) camera.advance(1 / 60, 0, 1, frame, { x, y });
   const [halfX, halfY] = [(frame.right - frame.left) / 2 / camera.zoom, (frame.bottom - frame.top) / 2 / camera.zoom];
   return { x: camera.focus.x, left: camera.focus.x - halfX, right: camera.focus.x + halfX, top: camera.focus.y - halfY, bottom: camera.focus.y + halfY };
@@ -23,7 +24,12 @@ describe('following one player', () => {
       const { left, right, top, bottom } = following(x, y);
       expect((left + right) / 2).toBeCloseTo(x);
       expect((top + bottom) / 2).toBeCloseTo(y);
-      expect(right - left).toBeLessThan(WIDTH);
+    }
+  });
+  it('shows as much as they asked for', () => {
+    for (const close of [0.7, 1, 1.6]) {
+      const { left, right } = following(500, 500, close);
+      expect(right - left).toBeCloseTo(WIDTH / close);
     }
   });
 });

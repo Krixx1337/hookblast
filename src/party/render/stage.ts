@@ -66,7 +66,7 @@ export class Stage {
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number },
     private readonly frame: Frame,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
