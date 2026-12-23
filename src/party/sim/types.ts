@@ -124,6 +124,10 @@ export interface Shot {
   resting?: boolean;
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
+  /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. */
+  sentBy?: Seat;
+  /** Boomerangs: an extra one of a triple. It is gone once it stops or gets back. */
+  extra?: boolean;
   /** Boomerangs: circling its owner, who holds the button. */
   orbiting?: boolean;
   /** Boomerangs: how hard it bends by itself, −1 to 1. Positive is clockwise on screen. */
