@@ -294,8 +294,9 @@ export class Gummy {
       let x = side * 8.5 + step * 6 * run;
       let y = 9.5 - Math.max(0, Math.cos(phase + i * Math.PI)) * 6 * run;
       if (!player.grounded && !flail) {
-        x += side * 2 - Math.min(4, speed / 200);
-        y += player.velocity.y < 0 ? 6 : 3.5;
+        x -= Math.min(4, speed / 200);
+        // Low enough to see whether they are dark.
+        y += player.velocity.y < 0 ? 5 : 3;
       }
       if (flail) {
         x += side * 4 + Math.cos(time * 34 + i * 2.4) * 8;
@@ -307,10 +308,6 @@ export class Gummy {
       }
       front.position.set(x, y);
       back.position.set(x, y);
-      // Dangling in the air they are bigger, so everyone sees whether they are dark.
-      const size = player.grounded || player.out ? 1 : 1.35;
-      front.scale.set(size);
-      back.scale.set(size);
     });
 
     this.torso.y = this.haloTorso.y = -LEGS - Math.abs(Math.sin(phase)) * 2.5 * run;
