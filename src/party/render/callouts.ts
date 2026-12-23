@@ -15,6 +15,7 @@ export const words = {
   smash: ['SMASH!', 'BOOM!', 'SPIKED!'],
   body: ['STRIKE!', 'BOWLED OVER!', 'DOMINO!', 'BODY SLAM!', 'INCOMING!'],
   hit: ['BONK!', 'POW!', 'WHAM!', 'BOING!'],
+  caught: ['CAUGHT!', 'GOTCHA!', 'BAGGED!', 'ZAPPED!'],
   rising: ['WATER RISING!'],
 };
 

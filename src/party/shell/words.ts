@@ -9,7 +9,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
   fuse: { name: 'Bomb Tag', goal: 'Bonk someone to pass the ticking bomb. Don’t blow up!' },
   football: { name: 'Hook Football', goal: 'Hook it, blast it, score. First to three.' },
-  catch: { name: 'zCatch', goal: 'One hit catches. Catch everyone.' },
+  catch: { name: 'zCatch', goal: 'One laser hit catches. Hold everyone at once.' },
   paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };

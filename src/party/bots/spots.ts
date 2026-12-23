@@ -4,6 +4,7 @@ import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { hunting, richness } from './paint';
+import { vantage } from './snipe';
 import { floorAt, floorsOf, inside, nameOf, type Floor } from './survey';
 
 const STRIDE = 75;
@@ -47,7 +48,8 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
       const holder = round.players[round.bomb.holder].position;
       score += Math.min(700, distance(holder, spot)) / 180;
     }
-  } else if (target !== undefined) {
+  } else if (self.weapon === 'laser') score += vantage(round, mind, spot);
+  else if (target !== undefined) {
     const rival = round.players[target].position;
     const range = { grenade: style.range, scatter: 100, vortex: 380, hammer: 75, blade: 340 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;

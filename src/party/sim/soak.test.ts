@@ -27,10 +27,10 @@ function masher(seed: number): () => Input {
 
 function check(round: State): void {
   const terrain = terrainOf(round);
-  for (const { position, velocity, out, wobble, holding, heldBy, seat } of round.players) {
+  for (const { position, velocity, out, wobble, holding, heldBy, seat, caught } of round.players) {
     const numbers = [position.x, position.y, velocity.x, velocity.y, wobble];
     if (!numbers.every(Number.isFinite)) throw new Error(`Seat ${seat} is at ${numbers}`);
-    if (!out && terrain.overlapsBox(position, TUNING.bodyHalfSize)) throw new Error(`Seat ${seat} is inside a block at ${numbers}`);
+    if (!out && !caught && terrain.overlapsBox(position, TUNING.bodyHalfSize)) throw new Error(`Seat ${seat} is inside a block at ${numbers}`);
     if (holding !== undefined && round.players[holding].heldBy !== seat) throw new Error(`Seat ${seat} holds a rival who is free`);
     if (heldBy !== undefined && round.players[heldBy].holding !== seat) throw new Error(`Seat ${seat} is held by nobody`);
   }

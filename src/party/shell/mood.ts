@@ -2,7 +2,7 @@ import type { Mood } from '../../momentum/shell/music/player';
 import type { Round, RoundEvent } from '../sim/types';
 
 /** Louder things get the band going for longer. */
-const ENERGY: Partial<Record<RoundEvent['type'], number>> = { blast: 0.05, hit: 0.08, grab: 0.07, splash: 0.35, vortex: 0.15, touch: 0.05, point: 0.4, pickup: 0.1 };
+const ENERGY: Partial<Record<RoundEvent['type'], number>> = { blast: 0.05, hit: 0.08, grab: 0.07, splash: 0.35, vortex: 0.15, touch: 0.05, point: 0.4, pickup: 0.1, caught: 0.25 };
 const CALM_DOWN = 0.13;
 
 /** How excited the music should be. */

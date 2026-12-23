@@ -26,6 +26,10 @@ export const floorBelow = (round: Round, position: Vec2): boolean => floorUnder(
 /** What this player stands on right now. */
 export const standingOn = (round: Round, seat: Seat): Block | undefined => supportOf(round, round.players[seat].position, 5);
 
+/** zCatch: everyone this player has caught, first one first. */
+export const catchesOf = (round: Round, seat: Seat): Seat[] => round.players
+  .filter(({ caught }) => caught?.by === seat).sort((a, b) => a.caught!.tick - b.caught!.tick).map(player => player.seat);
+
 export interface ShotTrace {
   /** Where it goes off, and after how many ticks. */
   position: Vec2;
@@ -85,7 +89,7 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
   let caught: Seat | undefined;
   if (round.setup.event !== 'volley') {
     for (const rival of round.players as State['players']) {
-      if (rival.seat === seat || rival.out || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+      if (rival.seat === seat || rival.out || rival.caught || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
       const still = { start: rival.position, end: rival.position };
       const contact = movingCircleContact({ start: position, end: to }, still, HOOK_GRAB_RADIUS);
       if (contact !== undefined && contact * TUNING.hookLength < first) [caught, first] = [rival.seat, contact * TUNING.hookLength];

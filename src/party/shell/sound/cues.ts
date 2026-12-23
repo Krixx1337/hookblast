@@ -54,6 +54,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.weapon === 'vortex') return [cue('bwoop', 0.6 * near, event.position, { priority: 2 })];
       if (event.weapon === 'hammer') return [cue('whoosh', 0.62 * near, event.position, { priority: 2, rate: 1.25 })];
       if (event.weapon === 'blade') return [cue('whoosh', 0.52 * near, event.position, { priority: 2, rate: 1.65 })];
+      // The beam has its own.
+      if (event.weapon === 'laser') return [];
       return round.players[event.seat].out
         ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]
         : [cue('pop', 0.42 * near, event.position)];
@@ -170,6 +172,20 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     case 'hurry': return [event.seconds > 3
       ? cue('horn', 0.5, undefined, { priority: 4 })
       : cue('bop', 0.5, undefined, { priority: 4, rate: 1.6 - event.seconds * 0.15 })];
+    case 'beam': return [
+      cue('zip', 0.55 * closeness(event.seat), event.points[0], { priority: 2, rate: 1.7 }),
+      cue('cannon', 0.22 * closeness(event.seat), event.points[0], { priority: 1, rate: 2.2 }),
+    ];
+    case 'caught': return [
+      cue('strike', 0.7 * closeness(event.seat, event.by), event.position, { priority: 4, rate: 1.2 }),
+      cue('pop', 0.6 * closeness(event.seat, event.by), event.position, { priority: 3, rate: 0.8 }),
+      say('yelp', event.seat, 0.45, { delay: 0.06, gap: 0.2 }),
+      say('giggle', event.by, 0.4, { delay: 0.3 }),
+    ];
+    case 'freed': return [
+      cue('boing', 0.45 * closeness(event.seat), event.position, { priority: 3, rate: 1.3 }),
+      say('phew', event.seat, 0.4, { delay: 0.15 }),
+    ];
     case 'over': return [cue('cheer', 0.55, undefined, { delay: 0.1, priority: 5 })];
   }
 }

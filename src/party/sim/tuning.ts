@@ -43,6 +43,8 @@ export const HITS = {
   vortex: { base: 620, gain: 1450, wobble: 0.28 },
   hammer: { base: 1480, gain: 1400, wobble: 0.65 },
   blade: { base: 540, gain: 1450, wobble: 0.28 },
+  // Catches instead of pushing.
+  laser: { base: 0, gain: 0, wobble: 0 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
@@ -78,6 +80,8 @@ export const FUSE = {
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
 export const PAINT = { seconds: 45, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
+export const LASER = { reload: 48, reach: 1500, radius: 18, bounces: 1 };
+export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
 export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 

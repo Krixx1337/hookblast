@@ -34,6 +34,7 @@ export class Feelings {
         if (event.victim === seat && event.speed > LAUNCH) this.launch();
         break;
       case 'fire': if (event.seat === seat) this.shout = 9; break;
+      case 'caught': if (event.by === seat) this.smug = 80; break;
       case 'splash': if (event.by === seat && event.seat !== seat) this.smug = 100; break;
       case 'save': if (event.seat === seat) this.phew = 60; break;
       case 'point': if (event.seat === seat) this.smug = 100; break;
@@ -54,6 +55,7 @@ export class Feelings {
   mood(player: Player, round: Round): Mood {
     if (round.over && round.winners.includes(player.seat)) return 'joy';
     if (player.out) return this.smug || this.shout ? 'scheming' : 'sulk';
+    if (player.caught) return 'sulk';
     if (player.heldBy !== undefined) return 'terrified';
     if (this.ouch > 6) return 'ouch';
     const doomed = round.water !== undefined && player.velocity.y > 380 && round.water - player.position.y < 170;

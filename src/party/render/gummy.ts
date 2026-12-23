@@ -334,14 +334,14 @@ export class Gummy {
       this.figure.setChildIndex(gun, this.figure.getChildIndex(this.spinner));
     }
     const panicking = player.heldBy !== undefined;
-    gun.visible = !afloat;
+    gun.visible = !afloat && !player.caught;
     gun.scale.set(GUN * (1 + pop * 0.35), GUN * facing * (1 + pop * 0.35));
     arms[1].scale.set(GUN);
     gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);
     // Held a little low so it doesn't hide the face; the barrel still lies along the aim.
     gun.position.set(aim.x * (kick + reach), aim.y * (kick + reach) + GRIP);
     const arm = arms[1];
-    arm.visible = !afloat;
+    arm.visible = !afloat && !player.caught;
     arm.rotation = angle - Math.PI / 2;
     // The near hand grips under the barrel.
     arm.position.set(aim.x * (6 + kick) - aim.y * facing * 6, aim.y * (6 + kick) + aim.x * facing * 6 + GRIP);

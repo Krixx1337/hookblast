@@ -21,7 +21,14 @@ const dry = ({ round }: Moment): boolean => round.setup.event !== 'volley';
 const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
   round.tick > round.startsAt + seconds * 60 && people.some((seat) => !round.players[seat].out);
 
+const catching = ({ round }: Moment): boolean => round.setup.event === 'catch';
+
 const HINTS: readonly Hint[] = [
+  {
+    id: 'caught', text: 'Caught! You’re free as soon as someone gets them',
+    when: (moment) => catching(moment) && moment.people.some((seat) => moment.round.players[seat].caught),
+  },
+  { id: 'laser', text: 'One hit catches. Beams bounce off walls once', when: (moment) => catching(moment) && settled(0.5)(moment) },
   {
     id: 'duck', text: 'You’re a duck now! Lob balloons with <k fire>',
     when: ({ round, people }) => people.some((seat) => round.players[seat].out),
@@ -53,7 +60,7 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'blast', text: 'Shoot the floor under you to blast off',
-    when: (moment) => dry(moment) && settled(4)(moment),
+    when: (moment) => dry(moment) && !catching(moment) && settled(4)(moment),
     done: (event, people) => event.type === 'hit' && event.by === event.seat && by(event, people),
   },
   {

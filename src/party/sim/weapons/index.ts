@@ -4,6 +4,7 @@ import type { Input, WeaponId } from '../types';
 import { blade } from './blade';
 import { grenade } from './grenade';
 import { hammer } from './hammer';
+import { laser } from './laser';
 import { scatter } from './scatter';
 import { vortex } from './vortex';
 
@@ -15,14 +16,14 @@ export interface Weapon {
   fire(round: State, player: Body): void;
 }
 
-export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, vortex, hammer, blade };
+export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, vortex, hammer, blade, laser };
 
 export function useWeapons(round: State, inputs: readonly Input[]): void {
   for (const player of round.players) {
     const input = inputs[player.seat];
     if (length(input.aim) > 0) player.aim = normalizeOrZero(input.aim);
     if (player.cooldown > 0) player.cooldown -= 1;
-    if (player.out || !input.fire || player.cooldown) continue;
+    if (player.out || player.caught || !input.fire || player.cooldown) continue;
     const { weapon, position, aim } = player;
     const { reload, fire } = WEAPONS[weapon];
     player.cooldown = player.reload = reload;
