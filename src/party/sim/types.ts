@@ -9,8 +9,8 @@ export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const SEATS = 4;
 
-export type EventId = 'dry' | 'volley' | 'fuse' | 'playground';
-export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'court' | 'dome' | 'playground';
+export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
+export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'blade';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
@@ -178,6 +178,9 @@ export type RoundEvent =
   | { type: 'serve'; team: Team }
   | { type: 'point'; team: Team; seat?: Seat; position: Vec2 }
   | { type: 'over' };
+
+/** Events played two against two. */
+export const isTeamEvent = (event: EventId): boolean => event === 'volley' || event === 'football';
 
 /** Seats 0 and 1 play left, 2 and 3 right. */
 export type Team = 0 | 1;

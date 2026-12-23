@@ -1,7 +1,10 @@
 import type { State } from '../state';
 import type { EventId } from '../types';
+import { catching } from './catch';
 import { dry } from './dry';
+import { football } from './football';
 import { fuse } from './fuse';
+import { paint } from './paint';
 import { playground } from './playground';
 import { volley } from './volley';
 
@@ -16,4 +19,4 @@ export interface GameEvent {
   epilogue?(round: State): void;
 }
 
-export const EVENTS: Readonly<Record<EventId, GameEvent>> = { dry, volley, fuse, playground };
+export const EVENTS: Readonly<Record<EventId, GameEvent>> = { dry, volley, fuse, football, catch: catching, paint, playground };

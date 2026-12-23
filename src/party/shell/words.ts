@@ -8,6 +8,9 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
   fuse: { name: 'Bomb Tag', goal: 'Bonk someone to pass the ticking bomb. Don’t blow up!' },
+  football: { name: 'Hook Football', goal: 'Hook it, blast it, score. First to three.' },
+  catch: { name: 'zCatch', goal: 'One hit catches. Catch everyone.' },
+  paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
 
@@ -16,6 +19,9 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Hammers only. Pass the ticking bomb!' },
+  { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
+  { mode: 'catch', name: 'zCatch', line: 'Prototype. One laser hit and you’re caught.' },
+  { mode: 'paint', name: 'Paint Fight', line: 'Prototype. Cover the place in your colour.' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
 
@@ -35,6 +41,9 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
+  pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },
+  range: { name: 'The Range', twist: 'Beams bounce off walls' },
+  canvas: { name: 'The Canvas', twist: 'Nothing breaks. Everything stains' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };
 

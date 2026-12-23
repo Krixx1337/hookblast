@@ -1,6 +1,6 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { HEIGHT, isTeamEvent, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { AimGuide } from './aim';
 import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
@@ -59,9 +59,9 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.water = new Water(this.look.water);
     this.shots = new Roster((shot: Shot) => new ShotView(shot, looks[shot.owner].color));
-    const volley = round.setup.event === 'volley';
+    const teams = isTeamEvent(round.setup.event);
     this.actors = looks.map((look, seat) => ({
-      look, gummy: new Gummy(look, volley ? (seat < 2 ? 0 : 1) : undefined),
+      look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {

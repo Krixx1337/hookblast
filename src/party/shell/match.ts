@@ -51,12 +51,18 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
     dry: arenaOrder('dry', next, opening),
     volley: arenaOrder('volley', next),
     fuse: arenaOrder('fuse', next),
+    football: arenaOrder('football', next),
+    catch: arenaOrder('catch', next),
+    paint: arenaOrder('paint', next),
     playground: arenaOrder('playground', next),
   };
   const seating: Record<EventId, () => Contestant[]> = {
     dry: drySeats(next),
     volley: volleySeats(next),
     fuse: drySeats(next),
+    football: volleySeats(next),
+    catch: drySeats(next),
+    paint: drySeats(next),
     playground: () => [0, 1, 2, 3],
   };
   let champion: Contestant | undefined;

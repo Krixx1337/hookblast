@@ -15,7 +15,7 @@ import { stepShots } from './shots';
 import { createBody, random, type State } from './state';
 import { GRAB_GRACE_TICKS } from './tuning';
 import { moveBlocks } from './terrain';
-import type { ArenaId, EventId, Input, Player, Round, RoundSetup } from './types';
+import { isTeamEvent, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { useWeapons } from './weapons';
 import { stepVortexes } from './weapons/vortex';
 
@@ -48,7 +48,7 @@ export function createRound(setup: RoundSetup): Round {
   round.geysers = (layout.geysers ?? []).map(({ x, y, height, width }) => createGeyser(round, x, y, height, width));
 
   const spawns = [...layout.spawns];
-  if (setup.event === 'dry' || setup.event === 'fuse') {
+  if (!isTeamEvent(setup.event) && setup.event !== 'playground') {
     for (let i = spawns.length - 1; i > 0; i--) {
       const j = Math.floor(random(round) * (i + 1));
       [spawns[i], spawns[j]] = [spawns[j], spawns[i]];

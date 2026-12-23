@@ -1,6 +1,6 @@
 import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
-import type { Round } from '../sim/types';
+import { isTeamEvent, type Round } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { portrait, weaponIcon } from './portrait';
@@ -46,7 +46,7 @@ export class Hud {
   startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
     this.seats = seats;
     // In volley the badges stand on their owner's side of the net.
-    const teamEvent = event === 'volley';
+    const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = event === 'playground' ? '' : order.map((id) => {
       const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
@@ -88,7 +88,7 @@ export class Hud {
   update(round: Round, hint: { id: string; text: string } | undefined, skip: number | undefined): void {
     this.updateCount(round);
     this.stepAside(round);
-    if (round.setup.event === 'volley') {
+    if (isTeamEvent(round.setup.event)) {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(round.score[0]));
       setText(right, String(round.score[1]));
