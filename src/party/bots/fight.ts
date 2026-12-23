@@ -1,7 +1,7 @@
 import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
-import { blockDistance, strandedBy } from '../sim/terrain';
+import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
 import { BALLOON, BLADE, BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -106,7 +106,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
-    spot = mind.atFloor ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
+    // From underneath there is only the floor to hit.
+    spot = mind.atFloor || self.position.y > floor.y + BODY_RADIUS ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
   const wanted = melee || weapon === 'blade' ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
@@ -124,24 +125,32 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   mind.fireAt = round.tick + GRENADE.reload + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
   mind.miss = wander(mind) * skill.error;
   mind.lead = 1 + wander(mind) * skill.misjudge;
-  mind.atFloor = roll(mind) < style.floorShots;
+  // Floor with cracks in it is worth finishing.
+  const cracked = !!floor && tilesOf(round).some(tile => tile.cracked && !tile.broken && tile.y === floor.y && Math.abs(middle(tile) - spot.x) < 50);
+  mind.atFloor = roll(mind) < style.floorShots + (cracked ? 0.35 : 0);
   return { hook: false, fire: true, aim };
 }
 
-/** Where to hit the ground to take away the most floor, best of all the piece somebody is about to stand on. */
+/**
+ * Where to hit the ground to take away the most floor, best of all the piece somebody is about to stand on.
+ * Works from underneath too.
+ */
 function undermine(round: Round, y: number, victim: Vec2, from: Vec2): Vec2 {
   const ground = tilesOf(round).filter(tile => tile.kind === 'brittle' && !tile.broken
     && Math.abs(middle(tile) - victim.x) < 200 && tile.y >= y - 1 && tile.y < y + 100);
   let best = { x: victim.x, y: y + 2 };
   let most = 0;
-  for (const { x: left, y: top, width } of ground) {
-    const point = { x: left + width / 2, y: top + 2 };
+  for (const { x: left, y: top, width, height } of ground) {
+    const point = { x: left + width / 2, y: from.y > top + height ? top + height - 2 : top + 2 };
     if (top > y + 1 || Math.abs(point.x - victim.x) > 85) continue;
-    const gone = ground.filter(tile => blockDistance(tile, point) < BREAK_REACH);
+    const struck = ground.filter(tile => blockDistance(tile, point) < BREAK_REACH);
+    const gone = struck.filter(isWeak);
     gone.push(...strandedBy(ground, gone));
     const support = ground.some(tile => Math.abs(middle(tile) - victim.x) < tile.width / 2 && !gone.includes(tile)) ? 0 : 3;
     // From the near side, and not right under them: that would toss them clear of the hole.
-    const value = gone.length * 0.5 + support + (Math.abs(point.x - victim.x) > 30 ? 0.5 : 0)
+    // Cracks are only half the work, and floor that shakes goes without help.
+    const value = gone.filter(({ crumbleAt }) => crumbleAt === undefined).length * 0.5
+      + struck.filter(tile => !gone.includes(tile)).length * 0.2 + support + (Math.abs(point.x - victim.x) > 30 ? 0.5 : 0)
       + ((from.x - victim.x) * (point.x - victim.x) > 0 ? 0.3 : 0);
     if (value > most) [most, best] = [value, point];
   }

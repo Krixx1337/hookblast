@@ -1,8 +1,10 @@
 import { distance, type Vec2 } from '@hookblast/physics';
 import { SHOTS } from '../sim/shots';
-import { DT } from '../sim/tuning';
-import type { Round } from '../sim/types';
+import { supportOf } from '../sim/terrain';
+import { CRUMBLE_TICKS, DT } from '../sim/tuning';
+import type { Player, Round } from '../sim/types';
 import { roll, type Mind } from './mind';
+import { tilesOf } from './scene';
 
 /** Something to get away from, and which way: −1 or 1. `jump` when running alone won't do. */
 export interface Threat {
@@ -27,6 +29,8 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
       return { way: from(spot.x), jump: true };
     }
   }
+  const way = offShaking(round, round.players[seat], skill.reaction);
+  if (way) return { way, jump: false };
   for (const { owner, position: center, radius, openedAt } of round.vortexes) {
     if (owner !== seat && round.tick - openedAt > skill.reaction && distance(center, position) < radius + 30) {
       return { way: from(center.x), jump: true };
@@ -42,6 +46,19 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
     if (distance(spot, position) < width / 2 + 45) return { way: from(x + width / 2), jump: false };
   }
   return undefined;
+}
+
+/** The way to floor that holds, for somebody who has noticed theirs shaking. 0 when it isn't, or when all of it is. */
+function offShaking(round: Round, { position, grounded }: Player, reaction: number): number {
+  if (!grounded) return 0;
+  const tiles = tilesOf(round);
+  const under = supportOf({ ...round, blocks: [...tiles] }, position);
+  if (under?.crumbleAt === undefined || under.crumbleAt - round.tick > CRUMBLE_TICKS - reaction) return 0;
+  const sound = tiles.filter(({ kind, broken, y, crumbleAt }) => kind !== 'anchor' && kind !== 'weight' && !broken && y === under.y && crumbleAt === undefined);
+  const gaps = sound.map(({ x, width }) => (x > position.x ? x - position.x : Math.min(0, x + width - position.x)));
+  const nearest = gaps.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+  // Too far to make it: better to stay calm and drop.
+  return nearest !== undefined && Math.abs(nearest) < 160 ? Math.sign(nearest) : 0;
 }
 
 /** The nearest a flying shot comes within the next third of a second, if that is too near. */

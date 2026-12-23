@@ -1,9 +1,10 @@
 import { distance, type Vec2 } from '@hookblast/physics';
 import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Player, type Round } from '../sim/types';
+import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { hunting, richness } from './paint';
+import { tilesOf } from './scene';
 import { vantage } from './snipe';
 import { floorAt, floorsOf, inside, nameOf, type Floor } from './survey';
 
@@ -14,20 +15,27 @@ export function chooseSpot(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   let best = -Infinity;
   let spot: Vec2 | undefined;
+  const shaky = tilesOf(round).filter(({ broken, cracked, crumbleAt }) => !broken && (cracked || crumbleAt !== undefined));
   for (const floor of floorsOf(round)) {
     const y = floor.y - BODY_RADIUS;
     const places: number[] = [];
     for (let x = inside(floor, floor.left); x <= inside(floor, floor.right); x += STRIDE) places.push(x);
     for (const crate of round.crates) if (floorUnder(round, crate.position)?.y === floor.y) places.push(inside(floor, crate.position.x));
     for (const x of places) {
-      const score = appeal(round, mind, self, floor, { x, y }) + roll(mind) * 0.6;
+      const score = appeal(round, mind, self, floor, { x, y }, shaky) + roll(mind) * 0.6;
       if (score > best) [best, spot] = [score, { x, y }];
     }
   }
   return spot;
 }
 
-function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2): number {
+/** What every floor to fall on is worth. */
+const HIGH_GROUND = 1;
+/** How many floors there are to land on under this one. */
+const below = (round: Round, { y }: Floor, x: number): number =>
+  floorsOf(round).filter(floor => floor.y > y + 60 && floor.left < x && floor.right > x).length;
+
+function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2, shaky: readonly Block[]): number {
   const { style, target } = mind;
   const { x, y } = spot;
   const width = floor.right - floor.left;
@@ -35,6 +43,11 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   // The tide does not care how good the view is.
   const dry = (round.water ?? HEIGHT) - floor.y;
   score -= Math.max(0, 150 - dry) / 50;
+  // Floor that can go is as safe as what lies under it.
+  if (round.setup.event === 'dry' && floorUnder(round, spot)?.block.kind === 'brittle') score += below(round, floor, x) * HIGH_GROUND;
+  for (const { x: left, y: top, width: wide, crumbleAt } of shaky) {
+    if (top === floor.y && Math.abs(left + wide / 2 - x) < 50) score -= crumbleAt === undefined ? 0.1 : 1.5;
+  }
   // Drifting out of the picture.
   const soon = x + (floor.velocity?.x ?? 0) * 1.5;
   if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;

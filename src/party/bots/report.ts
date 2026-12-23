@@ -111,6 +111,6 @@ if (child) {
       });
     }
   };
-  await Promise.all([1, 2, 3, 4].map(work));
+  await Promise.all([1, 2, 3].map(work));
   console.log(output.sort().join(''));
 }
