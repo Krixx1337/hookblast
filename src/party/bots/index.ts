@@ -10,9 +10,10 @@ import { playVolley } from './volley';
 export function think(round: Round, seat: Seat): Input {
   const input = decide(round, seat);
   const mind = mindOf(round, seat);
-  // Swings, saves and scares lift a bot's finger. With a boomerang wound up that would throw it.
-  const { charge, out } = round.players[seat];
-  return mind.last = !out && charge !== undefined && mind.toss?.winding ? { ...input, fire: true } : input;
+  // Swings, saves and scares lift a bot's finger. With a boomerang wound up that would throw it, and with one circling fling it.
+  const { charge, out, hand } = round.players[seat];
+  const holds = charge !== undefined ? mind.toss?.winding : hand === 0 && mind.toss?.spinning && mind.last.fire;
+  return mind.last = !out && holds ? { ...input, fire: true } : input;
 }
 
 function decide(round: Round, seat: Seat): Input {

@@ -92,9 +92,9 @@ export interface Outcome {
 
 /**
  * Play the rest of a move out in the mind: the real movement on a copy of the body, with everybody else standing
- * still. What a practised player feels without thinking.
+ * still. What a practised player feels without thinking. With a `spy` it sees every position, and goes on past the landing.
  */
-export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, horizon = 75): Outcome {
+export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, horizon = 75, spy?: (position: Vec2, ticks: number) => void): Outcome {
   const real = round.players[seat] as Body;
   const body: Body = {
     ...real, position: { ...real.position }, velocity: { ...real.velocity },
@@ -144,7 +144,8 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       shot = undefined;
     }
     if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };
-    if (body.grounded && ticks > lastJump + 1 && run.rope !== 'out' && run.fired) return { end: 'landed', position: body.position, ticks };
+    spy?.(body.position, ticks);
+    if (!spy && body.grounded && ticks > lastJump + 1 && run.rope !== 'out' && run.fired) return { end: 'landed', position: body.position, ticks };
   }
   const hanging = body.hook.phase === 'attached' && distance(body.hook.position, body.position) < TUNING.hookDragMinDistance + 40;
   return { end: hanging ? 'hanging' : 'flying', position: body.position, ticks: horizon };

@@ -1,20 +1,17 @@
 import { distance, dot, normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
-import { inSight, traceBeam } from '../sim/beam';
-import { discOf, type Disc } from '../sim/boomerangs';
-import { BOOMERANG, DT } from '../sim/tuning';
-import type { Input, Player, Round } from '../sim/types';
+import { inSight } from '../sim/beam';
+import { discOf, flyingBombs, type Disc } from '../sim/boomerangs';
+import { canHurt } from '../sim/rules';
+import { BODY_RADIUS, BOOMERANG, CURVE, DT, ORBIT, POWERS, SLASH } from '../sim/tuning';
+import type { Input, Player, Round, Seat } from '../sim/types';
+import { swordplay } from './blade';
+import { cutsBetween, fellOn, fells, throughTo } from './carve';
 import { expect } from './fight';
-import { pointing, turnTo } from './hand';
+import { pointing, turnBetween, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
+import { menaces } from './reads';
 import { gripFor } from './threats';
-
-/** A way to hit somebody who is not in plain sight. */
-interface Trick {
-  aim: Vec2;
-  /** Where to aim once it flies: always this way, or along with it until it has bounced. */
-  steer: Vec2 | 'bank';
-  until: number;
-}
+import { curveTo, findCurve, findTrick, reachAt, speedAt, turned, whipFor, type Trick } from './tricks';
 
 /** What a bot keeps in mind about its boomerang. */
 export interface Toss {
@@ -23,25 +20,49 @@ export interface Toss {
   /** Ticks it has had its target lined up. */
   steady: number;
   trick?: Trick;
+  /** Letting go of a curveball: ticks left, and how far the aim turns in each. */
+  whip?: { left: number; turn: number };
   /** When to look for another trick. */
   lookAt: number;
   /** Winding up a throw it means to aim. Nothing but its own decision lifts its finger until then. */
   winding: boolean;
+  /** The finger went down for a slash, and comes up on the next tick. */
+  tapping: boolean;
+  /** Whoever it could slash, and when it gets round to it. */
+  near?: Seat;
+  nerveAt: number;
+  /** Whose wind-up it has seen, and until when it waits for the throw instead of throwing itself. */
+  guard?: { seat: Seat; until: number };
+  /** Bamboo in its way, to be cut with a swing. */
+  carve?: Vec2;
+  /** Stepping in for a slash until then, and when to think about that again. */
+  rushUntil: number;
+  rushAt: number;
   /** Whether it was out a tick ago. */
   out: boolean;
+  /** Keeps its distance this time while its hand is empty. */
+  wary: boolean;
+  /** Which trip home it has thought about, and whether it holds on to make it circle. */
+  trip?: number;
+  spinning: boolean;
+  /** When it lets go of the circling one. */
+  flingAt: number;
   /** When it calls a dropped one, once it has seen it drop. */
   callAt?: number;
   /** Whether it steers this throw by where that is, not by where it stands itself, and thinks of calling it back early into somebody's back. */
   sly: boolean;
+  /** Where it has been hanging about, and since when. */
+  camp?: { spot: Vec2; since: number };
+  /** When it last had anybody in view. */
+  sawAt: number;
 }
 
 /** Everyone finds their feet before the first throw. */
-const OPENING = 160;
+export const OPENING = 200;
 
-export const tossOf = (mind: Mind): Toss => mind.toss ??= { charge: 0, steady: 0, lookAt: 0, winding: false, out: false, sly: false };
-
-const speedAt = (charge: number): number => BOOMERANG.slow + (BOOMERANG.fast - BOOMERANG.slow) * charge;
-const reachAt = (charge: number): number => speedAt(charge) * (BOOMERANG.near + (BOOMERANG.far - BOOMERANG.near) * charge) * DT;
+export const tossOf = (mind: Mind): Toss => mind.toss ??= {
+  charge: 0, steady: 0, lookAt: 0, winding: false, tapping: false, nerveAt: 0, rushUntil: 0, rushAt: 0, out: false, wary: false, spinning: false, flingAt: 0, sly: false, sawAt: 0,
+};
 
 /** The least wind-up that gets there, and past it a little. */
 function chargeFor(reach: number): number {
@@ -50,102 +71,164 @@ function chargeFor(reach: number): number {
   return Math.min(1, charge);
 }
 
-const turned = ({ x, y }: Vec2, angle: number): Vec2 =>
-  ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) });
+/** Closer than this there is no time to wind up. */
+const TIGHT = 190;
+/** The shortest wind-up that throws, with a tick to spare. */
+const THROWS = (SLASH.tap + 2) / BOOMERANG.windUp;
 
-/** Wind up, aim, let go, steer and call back. */
-export function toss(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'hook'> {
+type Hands = Pick<Input, 'aim' | 'fire' | 'hook'>;
+
+/** Everything a hand does with a boomerang: slash, parry, wind up, let go, steer, call back and keep it circling. */
+export function toss(round: Round, mind: Mind): Hands {
   const self = round.players[mind.seat];
   const { target, skill, style, sights } = mind;
   const state = tossOf(mind);
   const wait = { fire: false, hook: false };
-  const disc = discOf(round, mind.seat);
+  const swung = swordplay(round, mind);
+  if (swung) return swung;
   const aside = swingAside(round, mind, self);
   if (aside) return { ...aside, fire: self.charge !== undefined };
-  if (disc) {
+  const disc = discOf(round, mind.seat);
+  if (flyingBombs(round, mind.seat).length) return light(round, mind);
+  if (!self.hand) {
+    if (!state.out) state.wary = roll(mind) < 0.3 + skill.tricks * 0.6;
     state.out = true;
-    return follow(round, mind, disc);
+    if (disc) return follow(round, mind, disc);
+    state.spinning = false;
+    return { ...wait, aim: look(round, mind) };
   }
+  state.spinning = false;
   if (state.out) {
     state.out = false;
     state.callAt = undefined;
     // Back in hand: a breather before the next one.
-    mind.fireAt = round.tick + 15 + Math.min(skill.rest, 70) * 0.9 * style.rest * (0.4 + roll(mind) * 1.2);
+    mind.fireAt = round.tick + 20 + skill.rest * 2.4 * style.rest * (0.4 + roll(mind) * 1.2);
   }
   if (target === undefined) return { ...wait, aim: self.aim };
-  if (!mind.fireAt) mind.fireAt = round.tick + OPENING * (1 + roll(mind) * 0.8);
+  if (!mind.fireAt) mind.fireAt = round.tick + OPENING * (1 + roll(mind));
 
   const sight = sights[0][target];
   const reach = distance(self.position, sight.position);
   const spot = expect(round, sight, sights.length + reach / speedAt(state.charge) / DT, mind.lead);
   const open = inSight(round, self.position, spot);
-  if (open) state.trick = undefined;
-  else if (self.charge !== undefined && round.tick >= state.lookAt) {
+  if (state.whip) return whip(mind, state);
+  if (open && !state.trick?.curve) state.trick = undefined;
+  else if (!open && self.charge !== undefined && round.tick >= state.lookAt) {
     state.lookAt = round.tick + 20;
-    if (roll(mind) < 0.1 + skill.tricks * 0.6) state.trick = findTrick(round, mind, spot);
+    state.trick = (fells(mind) ? fellOn(round, mind, sight.position) : undefined) ?? throughTo(round, mind, spot);
+    if (!state.trick && roll(mind) < 0.1 + skill.tricks * 0.6) state.trick = findTrick(round, mind, spot);
   }
+  if (state.carve && self.charge !== undefined && !open) {
+    // The finger is down already: the bamboo in the way gets the throw.
+    const aim = normalizeOrZero(sub(state.carve, self.position));
+    state.trick = { aim, steer: aim, until: round.tick + 2 };
+    state.charge = Math.min(state.charge, 0.5);
+  }
+  state.carve = undefined;
   const trick = state.trick && round.tick < state.trick.until ? state.trick : undefined;
-  const wanted = trick?.aim ?? sub(spot, self.position);
+  const wanted = trick ? trick.curve ? turned(trick.aim, -whipFor(trick.curve)) : trick.aim : sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
   if (self.charge === undefined) {
-    if (self.cooldown || round.tick < mind.fireAt) return { ...wait, aim };
-    state.charge = Math.min(1, chargeFor(reach) + roll(mind) * 0.3);
+    if (self.cooldown || mind.last.fire || !style.likes.throw || round.tick < Math.max(mind.fireAt, state.rushUntil)) return { ...wait, aim };
+    const menace = rivalsOf(round, mind.seat).find(({ seat }) => menaces(round, mind, seat))?.seat;
+    if (menace === undefined) state.guard = undefined;
+    else {
+      if (state.guard?.seat !== menace) state.guard = { seat: menace, until: roll(mind) < style.likes.parry * (0.1 + skill.tricks * 0.8) ? round.tick + 90 : 0 };
+      if (round.tick < state.guard.until) {
+        turnTo(mind, sub(sights[0][menace].position, self.position), skill.turn);
+        return { ...wait, aim: pointing(mind) };
+      }
+    }
+    if (open && reach < TIGHT && roll(mind) < 0.6 * style.likes.slash) {
+      // Too close for that: step in instead.
+      state.rushUntil = mind.fireAt = round.tick + 45;
+      return { ...wait, aim };
+    }
+    state.trick = undefined;
+    if (open && reach > 300 && roll(mind) < style.likes.curve * skill.tricks * 0.5) state.trick = findCurve(round, mind, spot);
+    else if (open && fells(mind)) state.trick = fellOn(round, mind, sight.position);
+    state.charge = state.trick?.curve ? 1 : Math.min(1, Math.max(THROWS, chargeFor(reach)) + roll(mind) * 0.3);
     state.steady = 0;
     state.winding = true;
-    mind.miss = wander(mind) * (skill.error * 0.8 + 0.07);
+    mind.miss = wander(mind) * (skill.error * 0.8 + 0.12);
     mind.lead = 1 + wander(mind) * skill.misjudge;
     return { hook: false, fire: true, aim };
   }
   state.steady = off < 0.1 && (open || trick) ? state.steady + 1 : 0;
+  // No time to be picky, and no way to miss.
+  const snap = open && reach < TIGHT && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
   // Slower to notice is slower to let go.
-  if (self.charge < state.charge || off > 0.05 || state.steady < 4 + skill.reaction || reachAt(self.charge) < Math.min(reach, reachAt(1))) {
+  if (!snap && (self.charge < state.charge || off > 0.05 || state.steady < 4 + skill.reaction || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
     // It got further away in the meantime.
     if (self.charge >= state.charge) state.charge = Math.max(state.charge, chargeFor(reach));
     return { hook: false, fire: true, aim };
   }
-  state.winding = false;
-  state.sly = roll(mind) < skill.tricks * 0.6;
+  if (trick?.curve) {
+    if (self.charge < 1) return { hook: false, fire: true, aim };
+    const final = curveTo(round, mind, spot, trick.curve);
+    if (final) {
+      state.trick = { ...trick, aim: final, steer: final, until: round.tick + 90 };
+      state.whip = { left: CURVE.window, turn: turnBetween(mind.angle, Math.atan2(final.y, final.x) + mind.miss) / CURVE.window };
+      return whip(mind, state);
+    }
+    state.trick = undefined;
+    return { hook: false, fire: true, aim };
+  }
+  release(mind, state);
   return { ...wait, aim };
 }
 
-/** An arc over or under what is in between, or off a wall. */
-function findTrick(round: Round, mind: Mind, spot: Vec2): Trick | undefined {
-  const { position } = round.players[mind.seat];
-  const until = round.tick + 40;
-  const ahead = normalizeOrZero(sub(spot, position));
-  const reach = distance(position, spot);
-  // Starts this far to one side and bends back across: a piece of a circle with both ends on the line.
-  const lean = BOOMERANG.bend * reach / speedAt(1) / 2;
-  if (reach < reachAt(1)) {
-    for (const side of roll(mind) < 0.5 ? [1, -1] : [-1, 1]) {
-      const middle = reach / 2 * Math.tan(lean / 2) * side;
-      const top = { x: (position.x + spot.x) / 2 - ahead.y * middle, y: (position.y + spot.y) / 2 + ahead.x * middle };
-      if (inSight(round, position, top) && inSight(round, top, spot)) return { aim: turned(ahead, lean * side), steer: turned(ahead, -1.3 * side), until };
-    }
-  }
-  const from = roll(mind) * Math.PI * 2;
-  for (let i = 0; i < 40; i++) {
-    const angle = from + i * Math.PI / 20;
-    const aim = { x: Math.cos(angle), y: Math.sin(angle) };
-    const { hit, points: [start, wall, end] } = traceBeam(round, mind.seat, aim);
-    if (hit !== mind.target || !end) continue;
-    // Not so squarely that it would drop.
-    const turn = dot(normalizeOrZero(sub(wall, start)), normalizeOrZero(sub(end, wall)));
-    if (turn > -0.55 && distance(start, wall) + distance(wall, end) < reachAt(1) * 0.85) return { aim, steer: 'bank', until };
-  }
-  return undefined;
+function release(mind: Mind, state: Toss): void {
+  state.winding = false;
+  state.whip = undefined;
+  state.sly = roll(mind) < mind.skill.tricks * 0.6;
 }
 
-/** While it is out: steer it, and call it when that helps. */
-function follow(round: Round, mind: Mind, disc: Disc): Pick<Input, 'aim' | 'fire' | 'hook'> {
+/** Bring the aim round, and let go as it gets there. */
+function whip(mind: Mind, state: Toss): Hands {
+  mind.angle += state.whip!.turn;
+  if (--state.whip!.left <= 0) release(mind, state);
+  return { hook: false, fire: state.winding, aim: pointing(mind) };
+}
+
+/** Keep an eye on whoever it is after. */
+function look(round: Round, mind: Mind): Vec2 {
+  const { target, sights, skill, seat } = mind;
+  if (target !== undefined) turnTo(mind, sub(sights[0][target].position, round.players[seat].position), skill.turn);
+  return pointing(mind);
+}
+
+/** Where somebody is by now, judging from how they looked. */
+const now = (round: Round, { sights }: Mind, seat: Seat): Vec2 => expect(round, sights[0][seat], sights.length, 1);
+
+const rivalsOf = (round: Round, seat: Seat): Player[] => round.players.filter(({ seat: rival, out, caught }) => !out && !caught && canHurt(round, seat, rival));
+
+/** A bomb is out: steer it, and press when it is as near to somebody as it gets. */
+function light(round: Round, mind: Mind): Hands {
+  const { seat, skill, last } = mind;
+  const [bomb] = flyingBombs(round, seat);
+  steerTo(round, mind, bomb);
+  const sure = POWERS.blast * (0.45 + skill.tricks * 0.3);
+  const caught = bomb.age > skill.reaction / 2 && rivalsOf(round, seat).some(({ seat: rival }) => {
+    const offset = sub(now(round, mind, rival), bomb.position);
+    const away = Math.hypot(offset.x, offset.y);
+    // Either close enough already, or it won't get any closer.
+    return away < POWERS.blast * 0.8 && (away < sure * 0.6 || away < sure && dot(offset, bomb.velocity) <= 0)
+      && inSight(round, bomb.position, sights(offset, bomb.position));
+  });
+  return { aim: pointing(mind), fire: caught && !last.fire, hook: false };
+}
+const sights = (offset: Vec2, from: Vec2): Vec2 => ({ x: from.x + offset.x, y: from.y + offset.y });
+
+function steerTo(round: Round, mind: Mind, disc: Disc): Vec2 | undefined {
   const self = round.players[mind.seat];
-  const { target, skill, sights } = mind;
+  const { target, skill } = mind;
   const state = tossOf(mind);
-  const spot = target === undefined ? undefined : expect(round, sights[0][target], sights.length, 1);
+  const spot = target === undefined ? undefined : now(round, mind, target);
   let wanted = spot ? sub(spot, self.position) : self.aim;
-  if (!disc.returning && !disc.resting) {
+  if (!disc.returning && !disc.resting && !disc.orbiting) {
     const steer = state.trick?.steer;
     if (steer === 'bank' && !disc.bounces) wanted = disc.velocity;
     else if (steer && steer !== 'bank') wanted = steer;
@@ -156,19 +239,62 @@ function follow(round: Round, mind: Mind, disc: Disc): Pick<Input, 'aim' | 'fire
     }
   }
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
-  turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
+  state.steady = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn) < 0.08 ? state.steady + 1 : 0;
+  return spot;
+}
 
+/** While it is out: steer it, call it when that helps, and keep it circling when somebody is close. */
+function follow(round: Round, mind: Mind, disc: Disc): Hands {
+  const self = round.players[mind.seat];
+  const { skill, last } = mind;
+  const state = tossOf(mind);
+  const spot = steerTo(round, mind, disc);
+  const aim = pointing(mind);
+  if (disc.orbiting) {
+    state.spinning = !flings(round, mind, spot);
+    return { aim, fire: state.spinning, hook: false };
+  }
+  if (disc.returning) {
+    if (state.trip !== disc.turnAt) {
+      state.trip = disc.turnAt;
+      state.spinning = circles(round, mind);
+    }
+    return { aim, fire: state.spinning && (last.fire || distance(disc.position, self.position) < ORBIT.enter + 200), hook: false };
+  }
+  state.spinning = false;
   let fire = false;
-  const clear = inSight(round, disc.position, self.position);
+  const clear = inSight(round, disc.position, self.position) || disc.resting && cutsBetween(round, disc.position, self.position) <= 3;
   if (disc.resting) {
     state.callAt ??= round.tick + skill.reaction + 8 + roll(mind) * 25;
     // If walking doesn't open the way in a while, maybe the disc finds one.
-    fire = round.tick >= state.callAt + (clear ? 0 : 200);
+    fire = round.tick >= state.callAt + (clear ? 0 : 110);
     if (fire) state.callAt = round.tick + 60;
-  } else if (!disc.returning && state.sly && spot && disc.age > skill.reaction && clear) {
+  } else if (state.sly && spot && disc.age > skill.reaction && clear) {
     fire = distance(spot, disc.position) > 60 && offLine(spot, disc.position, self.position) < 45;
   }
-  return { aim: pointing(mind), fire, hook: false };
+  return { aim, fire: fire && !last.fire, hook: false };
+}
+
+/** Whether to let the one on its way back circle: somebody is close, or it is flying at them on a rope. */
+function circles(round: Round, mind: Mind): boolean {
+  const { position, hook } = round.players[mind.seat];
+  const near = Math.min(...rivalsOf(round, mind.seat).map(({ seat }) => distance(mind.sights[0][seat].position, position)));
+  const swinging = hook.phase === 'attached';
+  const share = near < 380 ? 0.35 + mind.skill.tricks * 0.6 : near < 750 ? 0.1 + mind.skill.tricks * 0.25 : 0;
+  return roll(mind) < share * mind.style.likes.orbit * (swinging ? 1.5 : 1);
+}
+
+/** Whether to let go of the circling one at somebody: out of its reach, in plain view, and lined up. */
+function flings(round: Round, mind: Mind, spot: Vec2 | undefined): boolean {
+  const self = round.players[mind.seat];
+  const state = tossOf(mind);
+  const disc = discOf(round, mind.seat)!;
+  const age = disc.age - (disc.turnAt - ORBIT.ticks);
+  if (age <= 1) state.flingAt = round.tick + SLASH.tap + 6 + roll(mind) * 50;
+  if (!spot || round.tick < state.flingAt || state.steady < 5) return false;
+  const reach = distance(spot, self.position);
+  const near = reach < ORBIT.radius + 150 && round.tick < state.rushUntil && age < ORBIT.ticks - 10;
+  return !near && reach > ORBIT.radius + BOOMERANG.reach && reach < reachAt(1) * 0.85 && inSight(round, self.position, spot);
 }
 
 /** How far a spot is from the straight way between two others. */
@@ -189,31 +315,54 @@ function swingAside(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' |
   return { aim: pointing(mind), hook: self.hook.phase === 'flying' || off < 0.1 && !self.previousHook };
 }
 
-/** Hooked together there is no missing: a short wind-up and off it goes. Returns what the finger does. */
+/** Hooked together there is no missing: a swing once they are close, or else a short wind-up and off it goes. Returns what the finger does. */
 export function flick(round: Round, mind: Mind, off: number): boolean {
-  const { charge, cooldown } = round.players[mind.seat];
-  if (cooldown || discOf(round, mind.seat)) return false;
-  return tossOf(mind).winding = charge === undefined || charge < 0.15 || off > 0.15;
+  const { charge, cooldown, hand, position, holding, heldBy } = round.players[mind.seat];
+  const state = tossOf(mind);
+  if (cooldown || !hand || round.tick < round.startsAt + OPENING || charge === undefined && mind.last.fire) return false;
+  if (charge === undefined) return state.winding = true;
+  const close = distance(round.players[holding ?? heldBy!].position, position) < SLASH.reach && off < 0.8;
+  return state.winding = !close && (charge < THROWS || off > 0.15);
+}
+
+/** Notice standing about, and seeing nobody. */
+export function restless(round: Round, mind: Mind): void {
+  const state = tossOf(mind);
+  const { position } = round.players[mind.seat];
+  if (!state.camp || distance(state.camp.spot, position) > 90) state.camp = { spot: { ...position }, since: round.tick };
+  if (round.tick % 10 === mind.seat && rivalsOf(round, mind.seat).some(rival => inSight(round, position, rival.position))) state.sawAt = round.tick;
 }
 
 /** How good a stand is: in view with a boomerang in hand, near a dropped one, and out of the way without. */
 export function stance(round: Round, mind: Mind, spot: Vec2): number {
   const { seat, target, style } = mind;
+  const self = round.players[seat];
   const disc = discOf(round, seat);
-  if (disc?.resting && !inSight(round, disc.position, round.players[seat].position)) {
+  const state = tossOf(mind);
+  if (!self.hand && disc?.resting && !inSight(round, disc.position, self.position)) {
     return (inSight(round, spot, disc.position) ? 2 : 1) - distance(spot, disc.position) / 260;
   }
+  const armed = !!self.hand || !!disc?.orbiting;
+  const rushing = round.tick < state.rushUntil || !style.likes.throw;
+  // Nobody in view for a while: go and look for them.
+  const eager = Math.min(1, Math.max(0, round.tick - Math.max(state.sawAt, round.startsAt) - 60) / 180);
   let score = 0;
-  for (const { seat: other, out, caught, position, charge } of round.players) {
-    if (other === seat || out || caught) continue;
+  for (const { seat: other, out, caught, position, charge, hand } of round.players) {
+    if (other === seat || out || caught || !canHurt(round, other, seat)) continue;
     const away = distance(spot, position);
     const seen = inSight(round, spot, position);
-    // Up close nobody can dodge, whoever throws first.
-    score -= Math.max(0, 340 - away) / 170;
-    if (!disc && other === target) {
-      const range = Math.min(680, 340 + style.range * 0.7);
-      score += (seen ? 1.2 : 0) - Math.abs(away - range) / 300 * style.drive;
-    } else if (seen && !discOf(round, other)) score -= (disc ? 0.7 : 0.2 + style.caution * 0.2) + (charge ?? 0) * 0.3;
+    if (armed && other === target) {
+      const range = rushing ? 60 : Math.min(620, 320 + style.range * 0.7) * (1 - eager * 0.6);
+      score += (seen ? 1.2 + eager : 0) - Math.abs(away - range) / 300 * (style.drive + eager);
+      if (rushing) continue;
+    } else if (seen && hand) score -= (disc ? 0.7 : 0.2 + style.caution * 0.2) + (charge ?? 0) * 0.3;
+    // Up close it is all swords, and one that circles its owner reaches further.
+    const circling = discOf(round, other)?.orbiting;
+    const keep = !armed || circling ? 340 : 400 - style.likes.slash * 60;
+    score -= Math.max(0, keep - away) / 110;
   }
-  return score;
+  // Long enough in one place.
+  const { camp } = state;
+  const stale = camp ? Math.min(3, Math.max(0, round.tick - camp.since - 100) / 60) : 0;
+  return stale && distance(camp!.spot, spot) < 170 + BODY_RADIUS ? score - stale : score;
 }

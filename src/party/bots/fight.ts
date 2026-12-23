@@ -5,8 +5,10 @@ import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
 import { BODY_RADIUS, BREAK_REACH, CRATE, DT, GRENADE, HAMMER, SCATTER, TUNING, VORTEX } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
+import { lootFor } from './loot';
 import { roll, wander, type Mind, type Sight } from './mind';
 import { chooseRival, hunting, splash } from './paint';
+import { incoming as noticed } from './reads';
 import { tilesOf } from './scene';
 import { snipe } from './snipe';
 import { floorAt } from './survey';
@@ -85,8 +87,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
 
   const { weapon } = self;
   if (weapon === 'laser') return snipe(round, mind);
-  if (weapon === 'boomerang') return toss(round, mind);
-  const gift = free && weapon === 'grenade' ? wantedCrate(round, mind) : undefined;
+  const busy = self.charge !== undefined || !!mind.toss?.spinning || !!mind.toss?.tapping || noticed(round, mind) !== undefined;
+  const gift = free && (weapon === 'grenade' || weapon === 'boomerang' && !busy) ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
     const hook = off < 0.05 && !self.previousHook;
@@ -96,6 +98,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     }
     return { aim: pointing(mind), fire: false, hook };
   }
+  if (weapon === 'boomerang') return toss(round, mind);
   const melee = weapon === 'scatter' || weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
     ? round.shots.find(({ owner, position, age, resting }) => owner !== mind.seat && !resting && age > skill.reaction && distance(position, self.position) < (weapon === 'hammer' ? HAMMER.range : 170)) : undefined;
@@ -187,7 +190,7 @@ export function nearVoid(round: Round, { position }: Player): boolean {
 function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   if (round.tick < mind.crateAt || self.hook.phase !== 'idle') return undefined;
-  const crate = round.crates.find(({ position }) => {
+  const crate = lootFor(round, self).find(({ position }) => {
     const reach = distance(position, self.position);
     return reach < TUNING.hookLength - 60 && reach > CRATE.reach * 2 && position.y > 30;
   });
@@ -204,7 +207,7 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   if (!round.rules.hook) return false;
   const self = round.players[mind.seat];
   // No use pulling somebody in with empty hands.
-  if (self.weapon === 'boomerang' && self.charge === undefined) return false;
+  if (self.weapon === 'boomerang' && !self.hand) return false;
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
   // The rules allow hooking someone over and over. Bots don't, or three of them would never let you play.

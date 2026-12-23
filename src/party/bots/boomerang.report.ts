@@ -20,11 +20,16 @@ interface Numbers {
   how: Tally;
   tricks: Tally;
   by: Record<string, Tally>;
+  /** By map layout: how long, how much bamboo was cut, and rounds in which somebody stood about. */
+  layouts: Record<string, { seconds: number[]; cut: number[]; still: number }>;
 }
+
+/** Standing about: this long without getting this far away. */
+const STILL = { ticks: 300, radius: 60 };
 
 function measure(from: number, every: number): Numbers {
   const { rules } = createMatch('boomerang', 1).next();
-  const all: Numbers = { seconds: [], firsts: [], total: {}, how: {}, tricks: {}, by: {} };
+  const all: Numbers = { seconds: [], firsts: [], total: {}, how: {}, tricks: {}, by: {}, layouts: {} };
   const { seconds, firsts, total, how, tricks, by } = all;
   for (let seed = from; seed <= Number(rounds); seed += every) {
     const cast = BOTS.map((_, i) => BOTS[(i + seed) % 4]);
@@ -35,6 +40,9 @@ function measure(from: number, every: number): Numbers {
       event: 'dry', arena: 'grove', seed, difficulty: difficulty as Difficulty, rules,
       drivers: cast.map((bot, i) => (i === 0 && who !== 'bots' ? { kind: 'human' } : { kind: 'bot', bot })),
     });
+    const layout = all.layouts[`${round.blocks.length} blocks`] ??= { seconds: [], cut: [], still: 0 };
+    const camps = round.players.map(({ position }) => ({ spot: position, since: round.startsAt }));
+    let still = false;
     const inputs: (Input | undefined)[] = [];
     const count = (seat: number, key: string) => { add(total, key); add(by[names[seat]] ??= {}, key); };
     const since = () => (round.tick - round.startsAt) / 60;
@@ -44,6 +52,11 @@ function measure(from: number, every: number): Numbers {
       step(round, inputs);
       add(total, 'thinking', performance.now() - began);
       add(total, 'ticks');
+      round.players.forEach(({ position, out }, seat) => {
+        const { spot, since } = camps[seat];
+        if (out || Math.hypot(position.x - spot.x, position.y - spot.y) > STILL.radius) camps[seat] = { spot: { ...position }, since: Math.max(round.tick, round.startsAt) };
+        else if (round.tick - since > STILL.ticks) { still = true; if (round.tick - since === STILL.ticks + 1) count(seat, 'still'); }
+      });
       for (const event of round.events) {
         if (event.type === 'fire') { count(event.seat, 'throw'); add(total, 'charge', event.charge); }
         if (event.type === 'slash') count(event.seat, 'slash');
@@ -62,6 +75,10 @@ function measure(from: number, every: number): Numbers {
     }
     if (!round.over) add(total, 'endless');
     seconds.push(since());
+    layout.seconds.push(since());
+    const bamboo = round.blocks.filter(({ kind }) => kind === 'brittle');
+    layout.cut.push(bamboo.filter(({ broken }) => broken).length / bamboo.length);
+    if (still) layout.still++;
     if (round.winners.length > 1) add(total, 'ties');
     names.forEach((name, seat) => {
       add(by[name] ??= {}, 'rounds');
@@ -93,7 +110,13 @@ function print(parts: Numbers[]): void {
   const a = (key: string) => ((total[key] ?? 0) / count).toFixed(1);
   console.log(`  a round: ${['throw', 'slash', 'parry', 'orbit', 'fling', 'recall', 'catch', 'pickup', 'drop', 'bounce', 'clash', 'lost', 'stray', 'steal', 'triple', 'giant', 'bomb', 'break', 'grab'].map(key => `${key} ${a(key)}`).join('  ')}`);
   console.log(`  charge ${(total.charge / total.throw).toFixed(2)}  ${(total.thinking / total.ticks).toFixed(3)}ms a step`);
-  const columns = ['throw', 'slash', 'parry', 'orbit', 'fling', 'steal', 'triple', 'giant', 'bomb', 'cut plain', 'cut slash', 'cut parry', 'cut orbit', 'cut curve', 'cut bank', 'cut back'];
+  for (const key of [...new Set(parts.flatMap(one => Object.keys(one.layouts)))].sort()) {
+    const all = parts.flatMap(one => one.layouts[key] ?? []);
+    const lengths = all.flatMap(one => one.seconds);
+    const cut = all.flatMap(one => one.cut);
+    console.log(`  ${key}: ${lengths.length} rounds  ${spread(lengths)}  bamboo cut ${percent(cut.reduce((sum, one) => sum + one, 0), cut.length)}  somebody stood about in ${percent(all.reduce((sum, one) => sum + one.still, 0), lengths.length)}`);
+  }
+  const columns = ['still', 'throw', 'slash', 'parry', 'orbit', 'fling', 'steal', 'triple', 'giant', 'bomb', 'cut plain', 'cut slash', 'cut parry', 'cut orbit', 'cut curve', 'cut bank', 'cut back'];
   console.log(`  each, a round  ${columns.join(' | ')}`);
   names.forEach((name, i) => console.log(`  ${name.padEnd(13)}  ${columns.map(key => ((by[i][key] ?? 0) / by[i].rounds).toFixed(2).padStart(Math.max(4, key.length))).join(' | ')}`));
 }

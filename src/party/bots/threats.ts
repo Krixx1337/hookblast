@@ -1,11 +1,15 @@
-import { add, distance, dot, length, lengthSquared, scale, sub, type Vec2 } from '@hookblast/physics';
+import { add, distance, dot, length, scale, sub, type Vec2 } from '@hookblast/physics';
 import { inSight } from '../sim/beam';
-import type { Disc } from '../sim/boomerangs';
+import { reachOf } from '../sim/boomerangs';
+import { floorBelow } from '../sim/queries';
 import { SHOTS } from '../sim/shots';
 import { supportOf } from '../sim/terrain';
-import { CRUMBLE_TICKS, DT, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, BOOMERANG, CRUMBLE_TICKS, DT, TUNING } from '../sim/tuning';
 import type { Player, Round } from '../sim/types';
+import { timberOver } from './carve';
 import { roll, type Mind } from './mind';
+import { begin, rehearse, type Move } from './moves';
+import { incoming } from './reads';
 import { tilesOf } from './scene';
 import { gripOn } from './survey';
 
@@ -20,8 +24,10 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
   const { seat, skill, judged } = mind;
   const { position } = round.players[seat];
   const from = (x: number) => Math.sign(position.x - x) || (roll(mind) < 0.5 ? 1 : -1);
-  const disc = discAt(round, mind);
-  if (disc) return disc;
+  const windUp = aimedAt(round, mind);
+  if (windUp) return windUp;
+  const timber = timberOver(round, mind);
+  if (timber) return timber;
 
   for (const shot of round.shots) {
     if (shot.owner === seat || shot.kind === 'boomerang' || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
@@ -53,34 +59,59 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
   return undefined;
 }
 
-/** Ticks ahead that a boomerang on its way here worries anyone. */
-const AHEAD = 34;
-
-/** Somebody's boomerang on its way here. Thrown and coming back are two chances to notice it. */
-export function discAt(round: Round, mind: Mind): Threat | undefined {
-  const { seat, skill, judged } = mind;
-  const { position } = round.players[seat];
-  for (const shot of round.shots) {
-    if (shot.kind !== 'boomerang' || shot.owner === seat || shot.resting) continue;
-    const { id, velocity, age, turnAt, returning } = shot as Disc;
-    const key = returning ? -id : id;
-    if (judged.has(key) || (returning ? age - turnAt : age) < skill.reaction) continue;
-    const ticks = dot(sub(position, shot.position), velocity) / (lengthSquared(velocity) || 1) / DT;
-    if (ticks < 1 || ticks > AHEAD) continue;
-    const pass = add(shot.position, scale(velocity, ticks * DT));
-    if (distance(pass, position) > 60) continue;
-    judged.set(key, false);
-    if (roll(mind) > 0.25 + skill.tricks * 0.7) return undefined;
-    // Out of the line of a steep one; over a level one, and towards it to be past it sooner. Not up into a high one.
-    if (Math.abs(velocity.y) > Math.abs(velocity.x) * 1.5) return { way: Math.sign(position.x - pass.x) || 1, jump: false };
-    if (ticks > 12 && roll(mind) < skill.tricks * 0.3) mind.ropeUntil = round.tick + 24;
-    return { way: -Math.sign(velocity.x) || 1, jump: pass.y > position.y - 16 };
+/** Get out of the way of a boomerang, whichever way it would miss by most. On the floor, in the air or off a rope. */
+export function evade(round: Round, mind: Mind): void {
+  const threat = incoming(round, mind);
+  if (threat?.read.answer !== 'dodge') return;
+  const { disc, read, ticks } = threat;
+  read.answer = 'let';
+  const self = round.players[mind.seat];
+  const { x } = self.position;
+  const canJump = self.grounded || self.airJumpsUsed < TUNING.allowedAirJumps;
+  const horizon = Math.min(45, Math.ceil(ticks) + 12);
+  const enough = reachOf(disc) + BODY_RADIUS + 12;
+  const gapOf = (move: Move): number => {
+    let gap = Infinity;
+    const { end, position } = rehearse(round, mind.seat, begin(move, mind), mind.skill.turn, horizon, (spot, age) => {
+      const time = (age + read.slip) * DT;
+      gap = Math.min(gap, distance(spot, add(disc.position, scale(disc.velocity, time))));
+    });
+    return end === 'lost' || !floorBelow(round, position) ? 0 : gap;
+  };
+  const jumps = canJump ? [[0], [], [8]] : [[]];
+  const ways = roll(mind) < 0.5 ? [1, -1] : [-1, 1];
+  let best: { move: Move; gap: number } | undefined;
+  for (const move of jumps.flatMap(when => ways.map((way): Move => ({ to: x + way * 300, jumps: when })))) {
+    const gap = gapOf(move);
+    if (!best || gap > best.gap) best = { move, gap };
+    if (gap > enough) break;
   }
+  if (best!.gap < enough * 0.7) {
+    if (ticks > 12 && roll(mind) < mind.skill.tricks * 0.5) mind.ropeUntil = round.tick + 24;
+    return;
+  }
+  const { move } = best!;
+  if (self.grounded && !move.jumps.length) {
+    mind.dodgeWay = Math.sign(move.to - x);
+    mind.dodgeUntil = round.tick + Math.ceil(ticks) + 4;
+    mind.run = undefined;
+    return;
+  }
+  mind.run = begin(move, mind);
+  mind.hopeful = true;
+  mind.saving = false;
+  mind.planAt = round.tick + Math.ceil(ticks);
+}
+
+/** Somebody winding up at this bot. */
+export function aimedAt(round: Round, mind: Mind): Threat | undefined {
+  const { seat, skill } = mind;
+  const { position } = round.players[seat];
   // Somebody close is winding up and looking this way: don't stand there.
   for (const { seat: other, charge = 0, position: from, aim, out } of round.players) {
     const offset = sub(position, from);
-    if (other === seat || out || charge < 0.2 || length(offset) > 600 || dot(aim, offset) < length(offset) * 0.985 || !inSight(round, from, position)) continue;
-    if (roll(mind) < skill.tricks * 0.08) return { way: roll(mind) < 0.5 ? 1 : -1, jump: true };
+    if (other === seat || out || charge * BOOMERANG.windUp < Math.max(8, skill.reaction) || length(offset) > 600 || dot(aim, offset) < length(offset) * 0.985 || !inSight(round, from, position)) continue;
+    if (roll(mind) < skill.tricks * (length(offset) < 330 ? 0.3 : 0.15)) return { way: roll(mind) < 0.5 ? 1 : -1, jump: true };
   }
   return undefined;
 }

@@ -18,6 +18,7 @@ export const pip: Personality = {
   floorShots: 0.1,
   rest: 0.8,
   blasts: 1,
+  likes: { throw: 1, slash: 1.7, parry: 0.8, curve: 0.3, orbit: 1.1 },
   prey(round, self, rival) {
     const rivals = round.players.filter(player => player !== self && !player.out);
     return strength(round, rival) >= Math.max(...rivals.map(player => strength(round, player))) - 0.02 ? 1 : 0;

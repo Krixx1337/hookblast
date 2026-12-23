@@ -2,6 +2,7 @@ import { distance, type Vec2 } from '@hookblast/physics';
 import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
+import { lootFor, type Loot } from './loot';
 import { roll, type Mind } from './mind';
 import { hunting, richness } from './paint';
 import { tilesOf } from './scene';
@@ -16,14 +17,15 @@ export function chooseSpot(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   let best = -Infinity;
   let spot: Vec2 | undefined;
+  const loot = self.weapon === 'boomerang' ? lootFor(round, self) : round.crates;
   const shaky = tilesOf(round).filter(({ broken, cracked, crumbleAt }) => !broken && (cracked || crumbleAt !== undefined));
   for (const floor of floorsOf(round)) {
     const y = floor.y - BODY_RADIUS;
     const places: number[] = [];
     for (let x = inside(floor, floor.left); x <= inside(floor, floor.right); x += STRIDE) places.push(x);
-    for (const crate of round.crates) if (floorUnder(round, crate.position)?.y === floor.y) places.push(inside(floor, crate.position.x));
+    for (const crate of loot) if (floorUnder(round, crate.position)?.y === floor.y) places.push(inside(floor, crate.position.x));
     for (const x of places) {
-      const score = appeal(round, mind, self, floor, { x, y }, shaky) + roll(mind) * 0.6;
+      const score = appeal(round, mind, self, floor, { x, y }, shaky, loot) + roll(mind) * 0.6;
       if (score > best) [best, spot] = [score, { x, y }];
     }
   }
@@ -36,7 +38,7 @@ const HIGH_GROUND = 1;
 const below = (round: Round, { y }: Floor, x: number): number =>
   floorsOf(round).filter(floor => floor.y > y + 60 && floor.left < x && floor.right > x).length;
 
-function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2, shaky: readonly Block[]): number {
+function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2, shaky: readonly Block[], loot: readonly Loot[]): number {
   const { style, target } = mind;
   const { x, y } = spot;
   const width = floor.right - floor.left;
@@ -78,8 +80,8 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   for (const player of round.players) {
     if (player !== self && !player.out && player.seat !== target && distance(player.position, spot) < 120) score -= 0.3;
   }
-  for (const crate of round.crates) {
-    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && self.weapon === 'grenade') {
+  for (const crate of loot) {
+    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang')) {
       score += 0.3 + style.crates * 1.8 - Math.max(0, y - crate.position.y) / 500;
     }
   }

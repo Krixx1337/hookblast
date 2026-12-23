@@ -11,5 +11,6 @@ export const zest: Personality = {
   floorShots: 1,
   rest: 0.75,
   blasts: 0.4,
+  likes: { throw: 1, slash: 0.7, parry: 0.8, curve: 1.7, orbit: 0.7 },
   prey: (round, _self, { position }) => (floorUnder(round, position)?.block.kind === 'brittle' ? 0.6 : 0.1),
 };
