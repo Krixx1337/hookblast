@@ -150,9 +150,10 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   const step = footwork(round, mind);
   if (step) return { move: guard(round, self, here, step.move), jump: step.jump };
 
-  const name = nameOf(here);
-  if (name !== mind.barredFrom) {
-    mind.barredFrom = name;
+  // A crossing that failed here can work once gravity changes.
+  const from = `${nameOf(here)},${physicsAt(round, self.position).move.gravity}`;
+  if (from !== mind.barredFrom) {
+    mind.barredFrom = from;
     mind.barred.clear();
   }
   if (!mind.spot || round.tick >= mind.spotUntil) {

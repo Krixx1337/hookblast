@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, deck, anchor } from '../sim/arenas/arena';
 import { room, run } from '../sim/fixtures';
+import { LOW_GRAVITY } from '../sim/tuning';
 import { WIDTH, type BotId, type Difficulty, type Round, type RoundSetup } from '../sim/types';
 import { mindOf } from './mind';
 import { strength } from './personalities/pip';
@@ -53,6 +54,27 @@ describe('getting back to safety', () => {
     }
     expect(saved).toBeGreaterThanOrEqual(14);
   });
+});
+
+it('retries failed crossings when gravity changes', () => {
+  const spot = vec(300, 486);
+  const round = alone('pip', 1, spot);
+  round.players[0].grounded = true;
+  const mind = mindOf(round, 0);
+  Object.assign(mind, { spot, spotUntil: round.tick + 10, hopAt: round.tick + 10 });
+  run(round, 1);
+
+  const barred = '1100,500';
+  mind.barred.add(barred);
+  round.spell = { change: LOW_GRAVITY, from: round.tick + 2, until: round.tick + 3 };
+  run(round, 1);
+  expect(mind.barred.has(barred)).toBe(true);
+  run(round, 1);
+  expect(mind.barred.size).toBe(0);
+
+  mind.barred.add(barred);
+  run(round, 1);
+  expect(mind.barred.size).toBe(0);
 });
 
 it.each(BOTS)('%s never walks off a ledge by itself', bot => {
