@@ -1,6 +1,6 @@
 import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
-import type { Rules } from '../sim/rules';
+import { isTeamEvent, type Rules } from '../sim/rules';
 import { random, shuffled, type Random } from './random';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -21,6 +21,16 @@ const RECIPES = {
 
 export type MixId = keyof typeof RECIPES;
 export type MatchMode = 'quick' | MixId | EventId;
+
+type QuickMode = Exclude<MatchMode, 'quick' | 'playground'>;
+/** What Quick Play deals. Every one comes up before any comes back. */
+const QUICK: readonly QuickMode[] = ['dry', 'cake', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
+
+/** Maps made for something else that an event is fun on too. */
+const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
+
+/** What comes up next: modes under `quick`, maps under their mode. Hand the same one to the next match and it carries on from there. */
+export type Turns = Partial<Record<MatchMode, string[]>>;
 
 const isMix = (mode: MatchMode): mode is MixId => mode in RECIPES;
 const recipeOf = (mode: MatchMode): Recipe | undefined => (isMix(mode) ? RECIPES[mode] : undefined);
@@ -66,21 +76,10 @@ export interface Match {
 /** Every pair of partners, each shown by its left team. */
 const TEAMS: readonly (readonly [Contestant, Contestant])[] = [[0, 1], [0, 2], [0, 3]];
 
-export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): Match {
+export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, turns: Turns = {}): Match {
   const next = random(seed);
   const points = Array.from({ length: SEATS }, () => 0);
   const fixtures: Fixture[] = [];
-  const recipe = recipeOf(mode);
-  const events = eventOrder(mode, next);
-  const arenas: Record<EventId, () => ArenaId> = {
-    dry: arenaOrder('dry', next, opening),
-    volley: arenaOrder('volley', next),
-    fuse: arenaOrder('fuse', next),
-    football: arenaOrder('football', next),
-    catch: arenaOrder('catch', next),
-    paint: arenaOrder('paint', next),
-    playground: arenaOrder('playground', next),
-  };
   const seating: Record<EventId, () => Contestant[]> = {
     dry: drySeats(next),
     volley: volleySeats(next),
@@ -90,7 +89,14 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
     paint: drySeats(next),
     playground: () => [0, 1, 2, 3],
   };
-  const mixed = recipe?.arenas && takeTurns(recipe.arenas, next);
+  const deal = (): Exclude<MatchMode, 'quick'> => (mode === 'quick' ? take(turns, 'quick', QUICK, next, alike) : mode);
+  const arenaFor = (played: Exclude<MatchMode, 'quick'>): ArenaId => {
+    if (opening && played === 'dry' && !turns.dry) {
+      turns.dry = shuffled(arenasOf('dry').filter((arena) => arena !== opening), next);
+      return opening;
+    }
+    return take(turns, played, arenasOf(played), next);
+  };
   let champion: Contestant | undefined;
 
   const leaders = (): Contestant[] => {
@@ -104,13 +110,15 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
     next() {
       const tied = mode === 'playground' ? [] : leaders();
       const isDecider = tied.length > 1;
-      const event = isDecider ? 'dry' : events();
-      const twist = mode === 'quick' && !isDecider && fixtures.length >= 1 && next() < TWIST_ODDS ? pickTwist(event, next) : undefined;
+      const played = isDecider && !isMix(mode) ? 'dry' : deal();
+      const recipe = recipeOf(played);
+      const event = recipe?.event ?? played as EventId;
+      const twist = mode === 'quick' && !isDecider && !recipe && fixtures.length >= 1 && next() < TWIST_ODDS ? pickTwist(event, next) : undefined;
       const fixture: Fixture = {
-        event, arena: mixed ? mixed() : arenas[event](), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
+        event, arena: arenaFor(played), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
         ...(isDecider && { decider: tied }),
         ...(twist && { twist }),
-        ...(isMix(mode) && { mix: mode }),
+        ...(isMix(played) && { mix: played }),
         ...(recipe?.rules && { rules: recipe.rules }),
       };
       fixtures.push(fixture);
@@ -157,43 +165,31 @@ function pickTwist(event: EventId, next: Random): TwistId | undefined {
   return undefined;
 }
 
-/** Two dry rounds for every pair of team events, opening randomly and never putting two team events in a row. */
-function eventOrder(mode: MatchMode, next: Random): () => EventId {
-  if (mode !== 'quick') return () => recipeOf(mode)?.event ?? mode as EventId;
-  let queue: EventId[] = [];
-  let last: EventId | undefined;
-  return () => {
-    if (queue.length === 0) {
-      const [a, b]: [EventId, EventId] = next() < 0.5 ? ['volley', 'fuse'] : ['fuse', 'volley'];
-      if (last === undefined) {
-        const roll = next();
-        queue = roll < 1 / 3 ? ['dry', a, 'dry', b] : roll < 2 / 3 ? [a, 'dry', b, 'dry'] : [b, 'dry', a, 'dry'];
-      } else {
-        queue = last === 'dry' ? [a, 'dry', b, 'dry'] : ['dry', a, 'dry', b];
-      }
-    }
-    last = queue.shift()!;
-    return last;
+const arenasOf = (mode: MatchMode): readonly ArenaId[] => recipeOf(mode)?.arenas
+  ?? [...ARENAS.filter(({ event, alone }) => event === mode && !alone).map(({ id }) => id), ...GUESTS[mode as EventId] ?? []];
+
+/** Too much of the same in a row: two fights to stay dry, or two ball games. */
+function alike(a: QuickMode, b: QuickMode): boolean {
+  const kind = (mode: QuickMode) => {
+    const event = recipeOf(mode)?.event ?? mode as EventId;
+    return isTeamEvent(event) ? 'teams' : event;
   };
+  return kind(a) === kind(b);
 }
 
-const arenaOrder = (event: EventId, next: Random, opening?: ArenaId): (() => ArenaId) =>
-  takeTurns(ARENAS.filter((arena) => arena.event === event && !arena.alone).map(({ id }) => id), next, opening);
-
-/** Every arena once before any comes back, and never the same one twice in a row. */
-function takeTurns(arenas: readonly ArenaId[], next: Random, opening?: ArenaId): () => ArenaId {
-  let queue: ArenaId[] = [];
-  let last: ArenaId | undefined;
-  return () => {
-    if (queue.length === 0) {
-      queue = shuffled(arenas, next);
-      const first = last === undefined && opening ? opening : undefined;
-      if (first) queue = [first, ...queue.filter((arena) => arena !== first)];
-      else if (queue.length > 1 && queue[0] === last) queue.push(queue.shift()!);
-    }
-    last = queue.shift()!;
-    return last;
-  };
+/** Everything once, in any order, before any of it comes back. Neighbours are never `alike`. */
+function take<T extends string>(turns: Turns, key: MatchMode, all: readonly T[], next: Random, alike = (a: T, b: T) => a === b): T {
+  // A saved queue may know things that are gone by now.
+  const queue = (turns[key] ?? []).filter((entry): entry is T => all.includes(entry as T));
+  // Always one ahead, so the next turn knows what it follows, even in the next match.
+  if (queue.length < 2) {
+    let more = shuffled(all, next);
+    const clashes = () => [...queue, ...more].some((entry, i, row) => i > 0 && alike(row[i - 1], entry));
+    while (all.length > 1 && clashes()) more = shuffled(all, next);
+    queue.push(...more);
+  }
+  turns[key] = queue;
+  return queue.shift()!;
 }
 
 /** Everyone gets every starting spot equally often. */

@@ -31,6 +31,11 @@ describe('profile', () => {
     expect(parseProfile({ stats: { wins: -4, matches: 1.5, streak: '3', bestStreak: 6 } }).stats).toMatchObject({ wins: 0, matches: 0, streak: 0, bestStreak: 6 });
   });
 
+  it('keeps what comes up next, and only names', () => {
+    expect(parseProfile({ turns: { quick: ['dry', 3, 'paint'], dry: 'raft' } }).turns).toEqual({ quick: ['dry', 'paint'], dry: [] });
+    expect(parseProfile({ turns: 7 }).turns).toEqual({});
+  });
+
   it('keeps the best streak after it ends', () => {
     const { stats } = parseProfile(undefined);
     for (const won of [true, true, false, true]) countMatch(stats, won);

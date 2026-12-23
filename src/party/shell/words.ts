@@ -14,8 +14,9 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
 
-/** Mixed modes that aren't won the way their event says. */
-export const MIXES: Partial<Record<MixId, { name: string; goal: string }>> = {
+/** Mixed modes by their own name, and what to do in them. */
+export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
+  cake: { name: 'Layer Cake', goal: 'Shoot the floor out from under them. Stay out of the water.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Duck, it comes back!' },
 };
 

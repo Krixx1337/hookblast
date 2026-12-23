@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, POINTS_TO_WIN, type Fixture, type Match } from './match';
+import { createMatch, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
 
@@ -17,18 +17,45 @@ function award(match: Match, fixture: Fixture, winners: readonly number[], bount
 const play = (match: Match, rounds: number) => Array.from({ length: rounds }, () => match.next());
 
 describe('Quick Play', () => {
-  it('opens randomly across dry, volley, and fuse, and never puts two team events back-to-back', () => {
-    const isTeam = (event: string) => event === 'volley' || event === 'fuse';
+  const nameOf = ({ mix, event }: Fixture) => mix ?? event;
+  const EIGHT = ['boomerang', 'cake', 'catch', 'dry', 'football', 'fuse', 'paint', 'volley'];
+
+  it('plays all eight modes before any comes back, and never two of a kind in a row', () => {
     const openers = new Set<string>();
     for (const seed of seeds) {
-      const events = play(createMatch('quick', seed), 32).map(({ event }) => event);
-      openers.add(events[0]);
-      expect(events.filter((event) => event === 'dry')).toHaveLength(16);
-      expect(events.filter((event) => event === 'volley')).toHaveLength(8);
-      expect(events.filter((event) => event === 'fuse')).toHaveLength(8);
-      expect(events.some((event, index) => isTeam(event) && isTeam(events[index + 1]))).toBe(false);
+      const rounds = play(createMatch('quick', seed), 32);
+      openers.add(nameOf(rounds[0]));
+      for (let turn = 0; turn < 32; turn += 8) expect(rounds.slice(turn, turn + 8).map(nameOf).sort()).toEqual(EIGHT);
+      const kinds = rounds.map(({ event }) => (event === 'volley' || event === 'football' ? 'teams' : event));
+      expect(kinds.some((kind, i) => kind === kinds[i + 1])).toBe(false);
     }
-    expect(openers).toEqual(new Set(['dry', 'volley', 'fuse']));
+    expect(openers.size).toBeGreaterThan(5);
+  });
+
+  it('carries on in the next match with what the last one left, also after a reload', () => {
+    for (const seed of seeds) {
+      const turns: Turns = {};
+      const first = play(createMatch('quick', seed, undefined, turns), 5);
+      const second = play(createMatch('quick', seed, undefined, JSON.parse(JSON.stringify(turns))), 11);
+      const names = [...first, ...second].map(nameOf);
+      expect(names.slice(0, 8).sort()).toEqual(EIGHT);
+      expect(names.slice(8).sort()).toEqual(EIGHT);
+    }
+  });
+
+  it('gets over saved modes and maps that are gone', () => {
+    const rounds = play(createMatch('quick', 3, undefined, { quick: ['gone', 'dry', 'paint'], dry: ['nowhere'] }), 2);
+    expect(rounds.map(nameOf)).toEqual(['dry', 'paint']);
+  });
+
+  it('plays a recipe by its own rules, without a twist', () => {
+    const rounds = seeds.flatMap((seed) => play(createMatch('quick', seed), 24));
+    for (const { mix, arena, rules, twist } of rounds) {
+      if (!mix) expect(rules).toBeUndefined();
+      else expect(twist).toBeUndefined();
+      if (mix === 'boomerang') expect([arena, rules?.oneHit]).toEqual(['grove', true]);
+      if (mix === 'cake') expect(arena).toBe('cake');
+    }
   });
 
   it('applies fitting round twists starting from round 2', () => {
@@ -56,9 +83,9 @@ describe('Quick Play', () => {
 
   it('never repeats a dry arena before seeing the others', () => {
     for (const seed of seeds) {
-      const arenas = play(createMatch('quick', seed), 45).filter(({ event }) => event === 'dry').map(({ arena }) => arena);
+      const arenas = play(createMatch('quick', seed), 64).filter(({ event, mix }) => event === 'dry' && !mix).map(({ arena }) => arena);
       arenas.slice(1).forEach((arena, index) => expect(arena).not.toBe(arenas[index]));
-      expect(new Set(arenas.slice(0, 5)).size).toBe(5);
+      expect(new Set(arenas).size).toBe(8);
     }
   });
 
@@ -97,11 +124,12 @@ describe('seating', () => {
       for (const { seats } of rounds) expect([...seats].sort()).toEqual([0, 1, 2, 3]);
     }
   });
-  it('plays bomb tag (fuse) in the enclosed Bounce Box dome and rotates seats evenly', () => {
+  it('plays Bomb Tag on five maps by turns and rotates seats evenly', () => {
     const rounds = play(createMatch('fuse', 3), 8);
+    expect(new Set(rounds.slice(0, 5).map(({ arena }) => arena)).size).toBe(5);
     for (const { event, arena, twist } of rounds) {
       expect(event).toBe('fuse');
-      expect(arena).toBe('dome');
+      expect(['dome', 'bumper', 'swing', 'towers', 'grove']).toContain(arena);
       expect(twist).toBeUndefined();
     }
     for (let id = 0; id < 4; id += 1) {
@@ -180,7 +208,7 @@ it('never keeps score in the playground', () => {
   expect(match.points).toEqual([0, 0, 0, 0]);
 });
 
-it('plays Layer Cake on its own map only, and keeps it out of everything else', () => {
+it('plays Layer Cake on its own map only, and nowhere else', () => {
   expect(play(createMatch('cake', 3), 6).map(({ event, arena }) => `${event} ${arena}`)).toEqual(Array(6).fill('dry cake'));
-  for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena }) => arena === 'cake')).toBe(false);
+  for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena, mix }) => arena === 'cake' && !mix)).toBe(false);
 });

@@ -145,10 +145,10 @@ export function intro({ event, arena, seats, decider, twist, mix }: Fixture, cas
   else if (teamEvent) faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;
   const rival = cast[seats.find((id) => cast[id].human === undefined) ?? seats[seats.length - 1]];
   const heroes = teamEvent || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
-  const words = (mix && MIXES[mix]) ?? EVENTS[event];
+  const words = mix ? MIXES[mix] : EVENTS[event];
   const goal = decider ? 'All tied up! Whoever lasts longest takes it all.' : first ? words.goal : '';
   const twistBadge = twist ? `<div class="twist-badge"><b>★ ${TWISTS[twist].name}</b><span>${TWISTS[twist].line}</span></div>` : '';
-  return `<div class="intro ${decider ? 'showdown' : words === EVENTS[event] ? event : mix}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : words.name}</h2>
+  return `<div class="intro ${decider ? 'showdown' : mix ?? event}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : words.name}</h2>
     ${goal && `<p>${goal}</p>`}${twistBadge}${faces && `<div class="faces">${faces}</div>`}</div>
     <div class="place"><b>${ARENAS[arena].name}</b><span>${ARENAS[arena].twist}</span></div></div>`;
 }

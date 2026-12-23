@@ -331,7 +331,7 @@ kbd svg { height: 1.2em }
   background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
-.intro.dry { --fill: var(--pink) } .intro.boomerang { --fill: #c42f4b } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.showdown { --fill: #ee3150 }
+.intro.dry { --fill: var(--pink) } .intro.cake { --fill: #a8653c } .intro.boomerang { --fill: #c42f4b } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.catch { --fill: #3f7bff } .intro.paint { --fill: #e0439f } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
 .twist-badge {
   display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 7px 24px 9px;
