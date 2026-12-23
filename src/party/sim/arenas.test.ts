@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, floorUnder, holdersOf, loadOver } from '.';
 import { ARENAS } from './arenas';
 import { inSight } from './beam';
-import { cutOff, DRY, explore, groundsOf, layoutsOf } from './explore';
+import { cutOff, DRY, explore, groundsOf, layoutsOf, odds } from './explore';
 import { run, setup } from './fixtures';
 import type { State } from './state';
 import { terrainOf } from './terrain';
@@ -34,6 +34,28 @@ describe.each(ARENAS)('$id', ({ id, event }) => {
   });
 });
 
+describe.each(ARENAS.filter(({ event }) => event !== 'dry'))('getting around $id', ({ id }) => {
+  it('takes jumps and hooks to every floor and back', () => {
+    for (const round of layoutsOf(id)) {
+      expect(cutOff(round, 120).map(({ left, y }) => `${left / TILE}, ${y / TILE}`)).toEqual([]);
+    }
+  }, 30_000);
+});
+
+it.each(ARENAS.map(({ id }) => id))('hangs every lamp of %s where one jump is enough to hook it', id => {
+  const jump = TUNING.groundJumpImpulse ** 2 / TUNING.gravity / 2;
+  for (const round of layoutsOf(id)) {
+    const grounds = groundsOf(round);
+    for (const { kind, x, y, width, height } of round.blocks) {
+      if (kind !== 'anchor') continue;
+      const near = Math.min(...grounds.filter(ground => ground.y > y).map(({ left, right, y: floor }) => Math.hypot(
+        Math.max(0, left - x - width, x - right), Math.max(0, floor - 14 - jump - y - height),
+      )));
+      expect(near, `${x / TILE}, ${y / TILE}`).toBeLessThan(TUNING.hookLength - 40);
+    }
+  }
+});
+
 describe.each(DRY)('getting around %s', id => {
   // The other way round is the same arena in a mirror.
   const shape = ({ blocks }: State) => blocks.map(({ kind, x, y, width }) => `${kind} ${y} ${Math.abs(x + width / 2 - 960)}`).sort().join();
@@ -53,6 +75,14 @@ describe.each(DRY)('getting around %s', id => {
     for (const round of layouts) {
       const lost = cutOff(round, 120).map(({ left, y }) => `${left / TILE}, ${y / TILE}`);
       expect(lost, `${round.blocks.length} blocks`).toEqual([]);
+    }
+  }, 30_000);
+
+  it('leaves a way back from off the side', () => {
+    for (const round of layouts) {
+      const grounds = groundsOf(round);
+      const tries = [-1, 1].flatMap(side => [300, 500, 700].map(y => odds(round, { x: 960 + side * 1160, y }, { x: side * 250, y: 60 }, grounds, 60)));
+      expect(tries.reduce((sum, share) => sum + share, 0) / tries.length, `${round.blocks.length} blocks`).toBeGreaterThan(0.05);
     }
   }, 30_000);
 

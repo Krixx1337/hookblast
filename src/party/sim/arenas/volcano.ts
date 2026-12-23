@@ -16,7 +16,7 @@ const CALDERAS: (() => Layout)[] = [
   // The arch: two basalt decks with a bridge of cooled slag between them.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 19), slab(4, 16, 11), hold(12, 9), hold(1, 20)]),
+      ...both([slab(4, 25, 19), slab(4, 16, 11), hold(6, 10), hold(1, 20)]),
       ...mass(23, 25, 14, 2), slab(23, 16, 14), hold(29, 7),
     ],
     spawns: [on(11, 25), on(19, 25), on(40, 25), on(48, 25), on(26, 16), on(33, 16)],

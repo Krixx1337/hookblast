@@ -21,8 +21,8 @@ export const dome: Arena = {
       box('bumper', 2, 28, 3, 3),
       box('bumper', 55, 28, 3, 3),
       // Hook anchors for fast high-flying chases and escapes.
-      hold(15, 11),
-      hold(44, 11),
+      hold(15, 14),
+      hold(44, 14),
       hold(29, 7),
       hold(29, 24),
     ],

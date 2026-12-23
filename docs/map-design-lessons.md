@@ -24,6 +24,7 @@ Timeless guidelines for Hookblast arenas. Distilled while building semantic Kenn
 - Prefer open traversals over fiddly ledges that kill momentum.
 - Symmetry (mirror across the arena center) keeps spawns and routes fair in multiplayer.
 - Density should feel comparable to sibling maps: enough layered routes for vertical play, not a sparse obstacle course.
+- A hook is 380 long, twelve tiles. Hang lamps where one jump is enough to hook them, and one near each open side: that is what brings people back who went off it.
 - A center hole or shortened pillar that stops above a lower band gives intentional vertical travel without sealing the lane.
 
 ## Theme and materials

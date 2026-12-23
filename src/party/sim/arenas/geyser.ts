@@ -10,7 +10,7 @@ const FIELDS: (() => Layout)[] = [
   // The crater: a thin crust over the middle jet, and a jet outside each rim.
   () => ({
     blocks: [
-      ...both([slab(5, 24, 20), slab(8, 16, 8), ...mass(16, 16, 3, 2), slab(20, 8, 7), hold(14, 8), hold(3, 18)]),
+      ...both([slab(5, 24, 20), slab(8, 16, 8), ...mass(16, 16, 3, 2), slab(20, 8, 7), hold(7, 10), hold(3, 18)]),
       ...mass(25, 24, 10, 2),
     ],
     spawns: [on(10, 24), on(20, 24), on(39, 24), on(49, 24), on(11, 16), on(48, 16)],
@@ -21,7 +21,7 @@ const FIELDS: (() => Layout)[] = [
   () => ({
     blocks: [
       ...both([
-        slab(0, 21, 12), ...mass(12, 21, 3, 2), slab(22, 25, 5, 3), slab(0, 12, 15), slab(0, 14, 2, 7), hold(20, 8),
+        slab(0, 21, 12), ...mass(12, 21, 3, 2), slab(22, 25, 5, 3), slab(0, 12, 15), slab(0, 14, 2, 7), hold(20, 8), hold(20, 16),
       ]),
       ...mass(27, 25, 6, 3), slab(24, 14, 12),
     ],

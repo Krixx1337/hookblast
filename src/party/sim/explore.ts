@@ -2,6 +2,7 @@ import { vec, type Vec2 } from '@hookblast/physics';
 import { createRound, step } from '.';
 import { ARENAS } from './arenas';
 import { random, type State } from './state';
+import { terrainOf } from './terrain';
 import { TUNING } from './tuning';
 import type { ArenaId, Block, Input } from './types';
 
@@ -28,7 +29,7 @@ export function groundsOf(round: State): Ground[] {
   const blocks = round.blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
   for (const { id, kind, x, y, width, velocity } of blocks) {
     const covered = blocks.some(above => Math.abs(above.y + above.height - y) < 1 && above.x < x + 1 && above.x + above.width > x + width - 1);
-    if (y < 40 || covered || kind === 'bumper') continue;
+    if (y < 40 || covered || kind === 'bumper' || kind === 'net') continue;
     const known = grounds.find(ground => ground.y === y && (velocity ? ground.moving : Math.abs(ground.right - x) < 1));
     if (known) {
       known.ids.add(id);
@@ -110,13 +111,21 @@ export function explore(
   return { reached, tries: i };
 }
 
+/** Share of wild tries from here that end on any of these floors, so how easy it is rather than whether it can be done. */
+export function odds(round: State, start: Vec2, velocity: Vec2, to: readonly Ground[], tries: number): number {
+  const dice = { random: 1 };
+  let landed = 0;
+  for (let i = 0; i < tries; i++) if (attempt(round, start, velocity, to, 'hook', dice)) landed++;
+  return landed / tries;
+}
+
 /** The floors that nobody can get to, or away from, with jumps and hooks. */
 export function cutOff(round: State, tries: number): Ground[] {
   const grounds = groundsOf(round);
   const spread = (next: (from: Ground[], rest: Ground[]) => Ground | undefined): Ground[] => {
     const linked = [grounds[0]];
     let rest = grounds.slice(1);
-    for (let found = next(linked, rest); found; found = rest.length ? next(linked, rest) : undefined) {
+    for (let found = rest.length ? next(linked, rest) : undefined; found; found = rest.length ? next(linked, rest) : undefined) {
       linked.push(found);
       rest = rest.filter(ground => ground !== found);
     }
@@ -139,6 +148,8 @@ export function footholds(round: State, ground: Ground): () => Vec2 {
   const tiles = round.blocks.filter(({ id, x }) => ground.ids.has(id) && (!ground.moving || x > 200 && x < 1700));
   return () => {
     const tile = tiles[Math.floor(random(dice) * tiles.length)];
-    return { x: tile.x + tile.width / 2, y: tile.y - 15 };
+    const middle = { x: tile.x + tile.width / 2, y: tile.y - 15 };
+    // Something may stand on the middle of a long one.
+    return terrainOf(round).overlapsBox(middle, TUNING.bodyHalfSize) ? { x: tile.x + 80, y: middle.y } : middle;
   };
 }

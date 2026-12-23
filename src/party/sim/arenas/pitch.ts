@@ -13,7 +13,7 @@ export const pitch: Arena = {
         // Above the crossbar, behind the net, and the wall below it. FOOTBALL.goal has the same numbers.
         box('solid', 0, 1, 5, 18), box('solid', 0, 19, 1, 8), box('solid', 0, 27, 5, 4),
         box('solid', 14, 23, 11, 1),
-        hold(10, 11), hold(24, 9),
+        hold(10, 15), hold(24, 13),
       ]),
     ],
     // By seat: one up front and one at the back on either side.
