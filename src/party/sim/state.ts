@@ -1,5 +1,5 @@
 import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
-import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type Team, type WeaponId } from './types';
+import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type Team, type Trick, type WeaponId } from './types';
 
 /** Something a rival did that could end up knocking this player out. */
 export interface Influence {
@@ -29,6 +29,10 @@ export interface Body extends Player {
   flungAt?: number;
   /** Cut by this player's boomerang where one hit is enough: out, as soon as the event looks. */
   cutBy?: Seat;
+  /** Something heavy came down on them, cut loose by this player if anyone. Out, as soon as the event looks. */
+  crushedBy?: Seat | 'nobody';
+  /** The move that got them. */
+  trick?: Trick;
   /** The fire button. `spent` is held down, but has to come up before it does anything. */
   trigger: 'up' | 'down' | 'spent';
   influences: Influence[];

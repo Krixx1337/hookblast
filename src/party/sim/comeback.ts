@@ -5,15 +5,15 @@ import { alive, createBody, emit, type Body, type State } from './state';
 import { BODY_RADIUS } from './tuning';
 import { arm } from './weapons';
 
-/** Water knocks out, and a boomerang where one hit is enough. Off the sides you can still hook, jump or blast your way back. */
-export const isOut = (round: State, { position: { y }, cutBy }: Body): boolean => cutBy !== undefined || y + BODY_RADIUS > (round.water ?? Infinity);
+/** Water knocks out, and so do heavy things from above, and a boomerang where one hit is enough. Off the sides you can still hook, jump or blast your way back. */
+export const isOut = (round: State, { position: { y }, cutBy, crushedBy }: Body): boolean => cutBy !== undefined || crushedBy !== undefined || y + BODY_RADIUS > (round.water ?? Infinity);
 
 /** Where falling in costs nothing but time: a splash, and back to the start, or to another one that still has floor. */
 export function bringBack(round: State): void {
   for (const { seat, driver, position } of alive(round).filter(player => isOut(round, player))) {
     const player = round.players[seat];
     const credit = creditFor(round, player);
-    emit(round, { type: 'splash', seat, by: credit?.by, how: credit?.how ?? 'slip', position: { ...position } });
+    emit(round, { type: 'splash', seat, by: credit?.by, how: credit?.how ?? 'slip', ...(credit?.trick && { trick: credit.trick }), position: { ...position } });
     detach(round, player);
     const [own, ...others] = [round.spawns[seat], ...round.spawns.filter((_, i) => i !== seat && (!round.rules.teams || i >> 1 === seat >> 1))];
     const back = createBody(seat, driver, [own, ...others].find(spot => floorBelow(round, spot)) ?? own);

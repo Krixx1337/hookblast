@@ -14,6 +14,10 @@ export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint'
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'boomerang' | 'laser';
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'unstable';
+/** What a special boomerang does. It is used up by one throw. */
+export type Power = 'triple' | 'giant' | 'bomb';
+/** The move behind a knockout, for the callout. */
+export type Trick = 'slash' | 'parry' | 'bank' | 'curve' | 'back' | 'orbit';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 /** An index into Round.players, 0–3. */
@@ -60,6 +64,12 @@ export interface Player extends CharacterState {
   reload: number;
   /** 0 to 1 while winding up a boomerang throw. */
   charge?: number;
+  /** Boomerangs in hand. 0 while the only one is out there; more than 1 with a stolen one. Undefined with any other weapon. */
+  hand?: number;
+  /** What the next throw will be. */
+  power?: Power;
+  /** Tick of the last slash. */
+  slashAt?: number;
   /** Who this player's hook holds, and who holds this player. */
   holding?: Seat;
   heldBy?: Seat;
@@ -91,6 +101,12 @@ export interface Block extends Rect {
   velocity?: Vec2;
   /** Where a weight hangs from. */
   pivot?: Vec2;
+  /** Holds up whatever has the same number as `load`. Once the last stem of a number is broken, its load comes down. */
+  stem?: number;
+  load?: number;
+  /** Coming down, after `creaksUntil`. Whoever is under it is crushed. */
+  creaksUntil?: number;
+  falling?: boolean;
 }
 
 export interface Shot {
@@ -106,6 +122,13 @@ export interface Shot {
   returning?: boolean;
   /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. */
   resting?: boolean;
+  /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
+  stray?: boolean;
+  /** Boomerangs: circling its owner, who holds the button. */
+  orbiting?: boolean;
+  /** Boomerangs: how hard it bends by itself, −1 to 1. Positive is clockwise on screen. */
+  curve?: number;
+  power?: Power;
 }
 
 /** An open vortex: pulls until `until`, then pops. */
@@ -121,6 +144,8 @@ export interface Vortex {
 export interface Crate {
   id: number;
   weapon: Exclude<WeaponId, 'laser'>;
+  /** A special boomerang. */
+  power?: Power;
   position: Vec2;
   /** Hanging from its parachute, or resting. */
   falling: boolean;
@@ -188,8 +213,10 @@ export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
   | { type: 'land'; seat: Seat; speed: number }
   | { type: 'fire'; seat: Seat; weapon: WeaponId; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number }
-  /** What became of a thrown boomerang. `clash` is two of them meeting. */
-  | { type: 'boomerang'; seat: Seat; action: 'catch' | 'pickup' | 'recall' | 'bounce' | 'drop' | 'clash' | 'lost'; position: Vec2 }
+  /** A swing with the boomerang in hand. */
+  | { type: 'slash'; seat: Seat; position: Vec2; aim: Vec2 }
+  /** What became of a thrown boomerang. `clash` is two of them meeting, `parry` a slash that sent one back (`seat` slashed), `orbit` and `fling` the start and end of circling, `stray` when anybody may take it, `steal` when a rival did. */
+  | { type: 'boomerang'; seat: Seat; action: 'catch' | 'pickup' | 'recall' | 'bounce' | 'drop' | 'clash' | 'lost' | 'parry' | 'orbit' | 'fling' | 'stray' | 'steal'; position: Vec2 }
   | { type: 'hook'; seat: Seat; action: 'launch' | 'attach' | 'release' | 'miss'; position: Vec2 }
   | { type: 'grab'; seat: Seat; victim: Seat }
   /** A held player was let go or slipped out. `speed` is how fast they left. */
@@ -203,13 +230,15 @@ export type RoundEvent =
   | { type: 'crack'; blocks: readonly number[]; position: Vec2; by?: Seat }
   /** Blocks started to shake. A `break` by nobody follows when they fall. */
   | { type: 'crumble'; blocks: readonly number[] }
+  /** A load lost its last stem, starts to fall, or hits something. */
+  | { type: 'timber'; load: number; phase: 'creak' | 'fall' | 'land'; blocks: readonly number[]; position: Vec2; by?: Seat }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
   | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
-  | { type: 'pickup'; seat: Seat; weapon: WeaponId }
-  /** Out of the round. `cut` is a boomerang where one hit is enough, so it can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
-  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut'; position: Vec2 }
+  | { type: 'pickup'; seat: Seat; weapon: WeaponId; power?: Power }
+  /** Out of the round. `cut` is a boomerang where one hit is enough and `crush` something heavy, so they can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'crush'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }

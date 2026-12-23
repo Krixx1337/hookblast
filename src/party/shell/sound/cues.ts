@@ -127,6 +127,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
         case 'drop': return [cue('tock', 0.4 * near, event.position, { rate: 0.68, gap: 0.06 })];
         case 'clash': return [cue('clang', 0.5, event.position, { priority: 3, gap: 0.1 })];
         case 'lost': return [cue('plop', 0.4 * near, event.position)];
+        case 'parry': case 'orbit': case 'fling': case 'stray': case 'steal': return [];
       }
     }
     case 'crack': {
@@ -155,6 +156,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.action === 'land') return [cue('thud', 0.4, event.position)];
       return [cue('plop', 0.35, event.position)];
     }
+    case 'slash': case 'timber': return [];
     case 'pickup': return [cue('treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
     case 'splash': {
       const { seat, by } = event;

@@ -16,7 +16,7 @@ interface Recipe {
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
   cake: { event: 'dry', arenas: ['cake'] },
-  boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined } },
+  boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, oneHit: true, crates: { weapons: ['boomerang'], powers: ['triple', 'giant', 'bomb'], most: 1, first: [480, 120], gap: [600, 240], from: 70 } } },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;

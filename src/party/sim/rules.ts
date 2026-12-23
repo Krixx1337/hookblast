@@ -1,5 +1,5 @@
 import { CRATE, PAINT } from './tuning';
-import type { Crate, EventId, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
+import type { Crate, EventId, Power, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
  * The switches a mode is made of. Shared code asks these and never which mode it is, so a new mode gets every
@@ -41,6 +41,8 @@ export interface Rules {
 
 export interface CrateRules {
   weapons: readonly Crate['weapon'][];
+  /** Boomerang crates are one of these. */
+  powers?: readonly Power[];
   /** How many lie around at once. */
   most: number;
   /** Ticks to the first one and between two, each with up to how many more by chance. */

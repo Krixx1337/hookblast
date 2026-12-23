@@ -12,6 +12,7 @@ export const words = {
   slip: ['OOPS!', 'BUTTERFEET!', 'NOBODY SAW!', 'WHOOPSIE!', 'SELF-OWN!'],
   tide: ['GLUB GLUB!', 'SOGGY!', 'BATH TIME!', 'TIDE TAX!'],
   cut: ['SLICED!', 'HALVED!', 'JELLY SPLIT!', 'CHOP CHOP!', 'TWO FOR ONE!'],
+  crush: ['TIMBER!', 'SQUASHED!', 'FLAT AS A PANCAKE!'],
   back: ['IT CAME BACK!', 'BEHIND YOU!', 'RETURN TICKET!'],
   save: ['SAVE!', 'PHEW!', 'NOT TODAY!', 'STILL DRY!'],
   smash: ['SMASH!', 'BOOM!', 'SPIKED!'],

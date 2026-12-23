@@ -10,7 +10,7 @@ import { blockDistance, damageBlocks, supportOf } from './terrain';
 import {
   BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
 } from './tuning';
-import type { Seat, Shot, WeaponId } from './types';
+import type { Seat, Shot, Trick, WeaponId } from './types';
 
 /** A push this strong throws somebody off a floor, hole or no hole. */
 const LAUNCH = 1500;
@@ -33,9 +33,12 @@ export function forgetInfluences(round: State): void {
   }
 }
 
+interface Credit { by?: Seat; how: Influence['how'] | 'cut' | 'crush'; trick?: Trick }
+
 /** Who gets the knockout: whose boomerang it was, else the hook holding them now, else the strongest push, fading with age. */
-export function creditFor(round: State, victim: Body): { by: Seat; how: Influence['how'] | 'cut' } | undefined {
-  if (victim.cutBy !== undefined) return { by: victim.cutBy, how: 'cut' };
+export function creditFor(round: State, victim: Body): Credit | undefined {
+  if (victim.cutBy !== undefined) return { by: victim.cutBy, how: 'cut', trick: victim.trick };
+  if (victim.crushedBy !== undefined) return { by: victim.crushedBy === 'nobody' ? undefined : victim.crushedBy, how: 'crush' };
   if (victim.heldBy !== undefined) return { by: victim.heldBy, how: 'hook' };
   const weight = ({ strength, tick }: Influence) => strength * (1 - (round.tick - tick) / (CREDIT_TICKS * 1.5));
   // On a dead heat the later one wins; two on the same tick stay in the order they landed.

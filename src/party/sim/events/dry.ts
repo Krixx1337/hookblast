@@ -42,7 +42,8 @@ export const dry: GameEvent = {
       const { x, y } = player.position;
       const position = { x: clamp(x, -OFFSTAGE, WIDTH + OFFSTAGE), y: Math.min(y, round.water!) };
       emit(round, {
-        type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'), position,
+        type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'),
+        ...(credits[i]?.trick && { trick: credits[i]!.trick }), position,
       });
       eliminate(round, player, place);
     });
