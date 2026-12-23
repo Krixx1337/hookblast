@@ -1,0 +1,39 @@
+import type { PhysicsTuning, Vec2 } from '@hookblast/physics';
+import { BALLOON, BLAST, GRENADE, HITS, TUNING } from './tuning';
+import type { Round } from './types';
+
+/** The numbers a mode, twist or recipe may change, under `physics` in its rules. Everything else is the same everywhere. */
+export interface Physics {
+  /** Movement and hook. */
+  move: Readonly<PhysicsTuning>;
+  grenade: Readonly<typeof GRENADE>;
+  balloon: Readonly<typeof BALLOON>;
+  /** A grenade's blast. */
+  blast: Readonly<typeof BLAST>;
+  /** How hard each weapon throws. `Rules.knock` turns all of them up or down. */
+  hits: Readonly<typeof HITS>;
+}
+
+/** Maps, weapons and tiles are built around the size of a body, so that and how two of them bump stays. */
+type Fixed = 'bodyHalfSize' | 'referenceTickRate' | `characterCollision${string}`;
+const FIXED = /^(bodyHalfSize|referenceTickRate|characterCollision)/;
+type Some<T> = { readonly [K in Exclude<keyof T, Fixed>]?: T[K] extends number ? number : Some<T[K]> };
+/** Only what is different: `{ move: { gravity: 500 } }`. */
+export type PhysicsChange = Some<Physics>;
+
+/** What Party plays with: Teeworlds, and what `tuning.ts` does differently. */
+export const PARTY: Physics = { move: TUNING, grenade: GRENADE, balloon: BALLOON, blast: BLAST, hits: HITS };
+
+/** The same numbers with some replaced. */
+export function changed<T extends object>(numbers: T, change: object): T {
+  const result = { ...numbers } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(change)) {
+    const old = result[key];
+    if (typeof old !== typeof value || FIXED.test(key)) throw new Error(`physics has no ${key} to change`);
+    result[key] = typeof value === 'object' ? changed(old as object, value) : value;
+  }
+  return result as T;
+}
+
+/** The numbers that count at this spot, now. Always ask here, never `round.physics` or the constants behind it. */
+export const physicsAt = ({ physics }: Pick<Round, 'physics'>, _spot: Vec2): Physics => physics;

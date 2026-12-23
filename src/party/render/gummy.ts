@@ -1,7 +1,7 @@
 import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { hasWeapon } from '../sim/rules';
-import { TUNING } from '../sim/tuning';
+import { physicsAt } from '../sim/physics';
 import type { Player, Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
@@ -231,7 +231,7 @@ export class Gummy {
     body.scale.set(facing * size / Math.sqrt(tall), size * Math.sqrt(tall) * Math.sqrt(tall));
     body.skew.x = Math.sin(time * 11.3) * 0.16 * loose;
 
-    this.limbs(player, mood, facing, at, speed);
+    this.limbs(player, round, mood, facing, at, speed);
     // A swing that hands over the bomb is still seen through.
     const holding = hasWeapon(round, player.seat) || player.cooldown > player.reload / 2;
     this.hands(player, round, at, facing, dt, afloat, holding);
@@ -278,7 +278,7 @@ export class Gummy {
     destroyBody(this.art);
   }
 
-  private limbs(player: Player, mood: string, facing: number, at: Vec2, speed: number): void {
+  private limbs(player: Player, round: Round, mood: string, facing: number, at: Vec2, speed: number): void {
     const { time, feet, arms } = this;
     const flail = mood === 'panic' || mood === 'terrified';
     const run = player.grounded ? clamp01(Math.abs(player.velocity.x) / 260) : 0;
@@ -286,7 +286,7 @@ export class Gummy {
     const { hook } = player;
     const reach = hook.phase === 'attached' && !player.grounded && !player.out && player.holding === undefined
       ? normalizeOrZero({ x: (hook.position.x - at.x) * facing, y: hook.position.y - at.y }) : undefined;
-    const tired = !player.out && player.airJumpsUsed >= TUNING.allowedAirJumps;
+    const tired = !player.out && player.airJumpsUsed >= physicsAt(round, player.position).move.allowedAirJumps;
     feet.forEach(({ back, front }, i) => {
       front.tint = tired ? TIRED : WHITE;
       const side = i ? 1 : -1;

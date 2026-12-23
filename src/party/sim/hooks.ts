@@ -1,6 +1,7 @@
 import { add, distance, length, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
+import { physicsAt } from './physics';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
@@ -77,7 +78,7 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
     emit(round, { type: 'hook', seat: player.seat, action: phase === 'attached' ? 'attach' : 'miss', position: { ...position } });
   }
 
-  const pulls: { body: Body; x: number; y: number }[] = [];
+  const pulls: { body: Body; limit: number; x: number; y: number }[] = [];
   for (const player of round.players) {
     if (player.holding === undefined) continue;
     const victim = round.players[player.holding];
@@ -95,19 +96,19 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
       player.hook.position = { ...victim.position };
       if (reach <= TUNING.characterCollisionSize * 1.5) continue;
       const direction = normalizeOrZero(rope);
-      const force = TUNING.hookDragAcceleration * Math.min(1, reach / 380) * DT;
-      pulls.push({ body: victim, ...scale(direction, force * 1.5) }, { body: player, ...scale(direction, force * -0.25) });
+      const { hookDragAcceleration, hookDragSpeed: limit, hookLength } = physicsAt(round, player.position).move;
+      const force = hookDragAcceleration * Math.min(1, reach / hookLength) * DT;
+      pulls.push({ body: victim, limit, ...scale(direction, force * 1.5) }, { body: player, limit, ...scale(direction, force * -0.25) });
     }
   }
-  for (const { body, x, y } of pulls) {
-    body.velocity.x = pull(body.velocity.x, x);
-    body.velocity.y = pull(body.velocity.y, y);
+  for (const { body, limit, x, y } of pulls) {
+    body.velocity.x = pull(body.velocity.x, x, limit);
+    body.velocity.y = pull(body.velocity.y, y, limit);
   }
 }
 
 /** The rope speeds a body up to drag speed, and never slows one that is already faster. */
-function pull(speed: number, change: number): number {
-  const limit = TUNING.hookDragSpeed;
+function pull(speed: number, change: number, limit: number): number {
   if (change < 0) return speed < -limit ? speed : Math.max(-limit, speed + change);
   return speed > limit ? speed : Math.min(limit, speed + change);
 }

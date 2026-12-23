@@ -6,7 +6,7 @@ import { cutOff, DRY, explore, groundsOf, layoutsOf, odds } from './explore';
 import { run, setup } from './fixtures';
 import type { State } from './state';
 import { terrainOf } from './terrain';
-import { TILE, TUNING } from './tuning';
+import { BODY_HALF, TILE, TUNING } from './tuning';
 
 describe.each(ARENAS)('$id', ({ id, event }) => {
   it('starts everybody on a floor, in every layout, and keeps them there through the countdown', () => {
@@ -14,7 +14,7 @@ describe.each(ARENAS)('$id', ({ id, event }) => {
       const round = createRound(setup(event, id, seed)) as State;
       for (const { position } of round.players) {
         expect(floorUnder(round, position)?.gap, `seed ${seed} at ${position.x}`).toBeLessThan(5);
-        expect(terrainOf(round).overlapsBox(position, TUNING.bodyHalfSize)).toBe(false);
+        expect(terrainOf(round).overlapsBox(position, BODY_HALF)).toBe(false);
       }
       run(round, Math.max(60, round.startsAt));
       expect(round.players.every(({ grounded, out }) => grounded && !out), `seed ${seed}`).toBe(true);

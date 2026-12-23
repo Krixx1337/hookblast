@@ -1,7 +1,7 @@
 import { clamp, distance, sub, type Vec2 } from '@hookblast/physics';
+import { physicsAt } from '../sim/physics';
 import { aimAt, traceShot } from '../sim/queries';
 import { FACING, hurried, splashed, splashRadius } from '../sim/paint';
-import { GRENADE } from '../sim/tuning';
 import type { Input, PaintEdge, Player, Round, Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
@@ -50,12 +50,13 @@ export function chooseRival(round: Round, mind: Mind): Seat {
 }
 
 /** Whether an arc from here meets this edge from its open side. A shot that is already coming down paints no ceiling. */
-function lands(from: Vec2, edge: PaintEdge): boolean {
-  const aim = aimAt(from, edge);
+function lands(round: Round, from: Vec2, edge: PaintEdge): boolean {
+  const aim = aimAt(round, from, edge);
   if (!aim) return false;
-  const time = distance(from, edge) / GRENADE.speed;
+  const { speed, gravity } = physicsAt(round, from).grenade;
+  const time = distance(from, edge) / speed;
   const way = FACING[edge.side];
-  return aim.x * way.x + (aim.y + GRENADE.gravity * time / GRENADE.speed) * way.y < 0;
+  return aim.x * way.x + (aim.y + gravity * time / speed) * way.y < 0;
 }
 
 /** The shot that would change the most edges, among as many as this bot thinks of. */
@@ -69,7 +70,7 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
     const { x, y, side } = edges[edge];
     const reach = distance(edges[edge], position);
     const way = FACING[side];
-    if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10 || !lands(position, edges[edge])) continue;
+    if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10 || !lands(round, position, edges[edge])) continue;
     let value = coveredFrom(round, edge).reduce((sum, near) => sum + gain(round, mind, near, leader), 0);
     // Two birds: a rival standing there gets knocked away as well.
     if (round.players.some(({ seat, position: at }) => seat !== mind.seat && distance(at, edges[edge]) < 80)) value += mind.style.drive;
@@ -78,7 +79,7 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
   ideas.sort((a, b) => b.value - a.value);
   return ideas.slice(0, 14).find(({ edge, value }) => {
     if (value < 1.5) return false;
-    const aim = aimAt(position, edges[edge]);
+    const aim = aimAt(round, position, edges[edge]);
     return aim && distance(traceShot(round, mind.seat, aim).position, edges[edge]) < 40;
   })?.edge;
 }
@@ -97,7 +98,7 @@ export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | '
   }
   if (mind.mark === undefined) return { aim: self.aim, fire: false, hook: false };
   const spot = round.paint!.edges[mind.mark];
-  const wanted = aimAt(self.position, spot) ?? sub(spot, self.position);
+  const wanted = aimAt(round, self.position, spot) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
@@ -105,7 +106,7 @@ export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | '
   mind.mark = undefined;
   mind.lookAt = 0;
   mind.miss = wander(mind) * skill.error;
-  mind.fireAt = round.tick + GRENADE.reload + skill.rest * style.rest * roll(mind);
+  mind.fireAt = round.tick + physicsAt(round, self.position).grenade.reload + skill.rest * style.rest * roll(mind);
   // Now and then somebody is worth more trouble than a wall.
   if (roll(mind) < 0.1 * style.drive) mind.huntUntil = round.tick + 100;
   return { aim, fire: true, hook: false };

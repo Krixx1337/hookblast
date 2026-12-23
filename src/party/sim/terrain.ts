@@ -3,7 +3,7 @@ import {
 } from '@hookblast/physics';
 import { loosen, squeeze } from './hazards/timber';
 import { emit, type Body, type State } from './state';
-import { BODY_RADIUS, CRUMBLE_TICKS, DT, TUNING } from './tuning';
+import { BODY_HALF, BODY_RADIUS, CRUMBLE_TICKS, DT } from './tuning';
 import type { Block, Round, Seat } from './types';
 
 /** Whole tiles as few big rectangles, so mass costs little however many tiles it has. */
@@ -221,7 +221,7 @@ export function moveBlocks(round: State): void {
     }
     let terrain = refreshTerrain(round);
     for (const { player, velocity } of riders) {
-      player.position = terrain.moveBox(player.position, velocity, TUNING.bodyHalfSize, DT).position;
+      player.position = terrain.moveBox(player.position, velocity, BODY_HALF, DT).position;
     }
     const falling = moving.filter(block => block.falling);
     if (falling.length) {
@@ -242,7 +242,7 @@ export function moveBlocks(round: State): void {
 /** Push a body out of any block that moved into it, the shortest way that is really open. */
 export function free(terrain: Terrain, player: Pick<Body, 'position' | 'velocity'>): void {
   const { position } = player;
-  const half = TUNING.bodyHalfSize;
+  const half = BODY_HALF;
   if (!terrain.overlapsBox(position, half)) return;
   const exits = terrain.bodies.rectangles
     .filter(({ x, y, width, height }) => position.x + half.x > x && position.x - half.x < x + width

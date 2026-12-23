@@ -5,10 +5,27 @@ import { TEE_PHYSICS_TUNING, type PhysicsTuning } from '@hookblast/physics';
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 
-export const TUNING: Readonly<PhysicsTuning> = {
-  ...TEE_PHYSICS_TUNING, hookLength: 380, maxFallSpeed: 1800, maxVelocity: 2400,
+/** Real Teeworlds. Movement and hook are in `TEE_PHYSICS_TUNING`. */
+const TEEWORLDS = {
+  move: TEE_PHYSICS_TUNING,
+  grenade: { speed: 1000, gravity: 1400, radius: 6, reload: 30 },
+  blast: { radius: 135, core: 48, self: 600 },
 };
-export const BODY_RADIUS = TUNING.bodyHalfSize.x;
+
+// What Party does differently is whatever stands behind the dots. A round gets its numbers from `physicsAt`, not from here.
+/** Movement and hook. */
+export const TUNING: Readonly<PhysicsTuning> = { ...TEEWORLDS.move, maxFallSpeed: 1800, maxVelocity: 2400 };
+export const GRENADE = { ...TEEWORLDS.grenade, life: 120 };
+/**
+ * A grenade's blast. Full strength up to `core` from its centre, nothing from `radius` on. `self` is the speed it
+ * always adds to yourself, so rocket jumps can be learned. It breaks brittle tiles as near as `bite`: a hole three
+ * or four wide and two deep.
+ */
+export const BLAST = { ...TEEWORLDS.blast, bite: 48 };
+
+/** The size of a body. The same in every mode. */
+export const BODY_HALF = TUNING.bodyHalfSize;
+export const BODY_RADIUS = BODY_HALF.x;
 /** How near the middle of a body a shot has to get, on top of its own size. As in Teeworlds, and about what is on screen. */
 export const HURT_RADIUS = 28;
 
@@ -20,15 +37,7 @@ export const COUNTDOWN_TICKS = 120;
 
 /** Grenades leave the hand this far ahead of the middle of the body, so a rival right in front doesn't set them off inside the shooter. */
 export const MUZZLE = 21;
-/** All as in Teeworlds, the blast too. */
-export const GRENADE = { speed: 1000, gravity: 1400, radius: 6, life: 120, reload: 30 };
-/**
- * A grenade's blast. Full strength up to `core` from its centre, nothing from `radius` on. `self` is the speed it
- * always adds to yourself, so rocket jumps can be learned. It breaks brittle tiles as near as `bite`: a hole three
- * or four wide and two deep.
- */
-export const BLAST = { radius: 135, core: 48, self: 600, bite: 48 };
-/** The same blast as balls feel it. Both ball games are tuned to this. */
+/** A grenade's blast as balls feel it. Both ball games are tuned to this. */
 export const BALL_BLAST = { radius: 150, core: 36 };
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;

@@ -2,9 +2,10 @@ import {
   add, clamp, dot, length, movingCircleContact, normalizeOrZero, scale, stepCharacter, sub,
   type PhysicsTuning, type Vec2,
 } from '@hookblast/physics';
+import { physicsAt } from './physics';
 import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
-import { DT, SKY, STAGGER, TUNING } from './tuning';
+import { BODY_HALF, DT, SKY, STAGGER, TUNING } from './tuning';
 import type { Input } from './types';
 
 /** Where a hook head travelled this tick, for grabbing rivals. */
@@ -16,19 +17,19 @@ export interface Sweep {
 
 // Six ticks of grace either way. Gravity is added here because the shared
 // character step applies it before jumping, then lets that step handle the hook.
-function jump(round: State, player: Body, pressed: boolean, terrain: Terrain): void {
-  const grounded = terrain.isGrounded(player.position, TUNING.bodyHalfSize, 5);
+function jump(round: State, player: Body, pressed: boolean, terrain: Terrain, move: Readonly<PhysicsTuning>): void {
+  const grounded = terrain.isGrounded(player.position, BODY_HALF, 5);
   if (grounded) player.coyote = 6;
   if (pressed) player.jumpBuffer = 7;
-  const gravity = TUNING.gravity * DT;
+  const gravity = move.gravity * DT;
   if (player.jumpBuffer && player.coyote) {
     // Add to a blast instead of replacing it.
-    player.velocity.y = Math.min(0, player.velocity.y + gravity) - TUNING.groundJumpImpulse - gravity;
+    player.velocity.y = Math.min(0, player.velocity.y + gravity) - move.groundJumpImpulse - gravity;
     player.coyote = 0;
     player.jumpBuffer = 0;
     emit(round, { type: 'jump', seat: player.seat, air: false });
-  } else if (pressed && player.airJumpsUsed < TUNING.allowedAirJumps) {
-    player.velocity.y = Math.min(player.velocity.y - 250, -TUNING.airJumpImpulse - gravity);
+  } else if (pressed && player.airJumpsUsed < move.allowedAirJumps) {
+    player.velocity.y = Math.min(player.velocity.y - 250, -move.airJumpImpulse - gravity);
     player.airJumpsUsed += 1;
     player.jumpBuffer = 0;
     emit(round, { type: 'jump', seat: player.seat, air: true });
@@ -42,15 +43,15 @@ function jump(round: State, player: Body, pressed: boolean, terrain: Terrain): v
  * Teeworlds air control cancels 600 px/s in ten ticks, which makes every hit feel weightless. After a
  * strong one it fades back in over a moment. Jump, hook and trigger always work.
  */
-function tuningFor(player: Body): Readonly<PhysicsTuning> {
-  if (!player.tumble) return TUNING;
+function tuningFor(player: Body, move: Readonly<PhysicsTuning>): Readonly<PhysicsTuning> {
+  if (!player.tumble) return move;
   const loss = clamp(player.tumble / 14, 0, 1) * 0.88;
   return {
-    ...TUNING,
-    groundControlAcceleration: TUNING.groundControlAcceleration * (1 - loss),
-    airControlAcceleration: TUNING.airControlAcceleration * (1 - loss),
-    groundFriction: TUNING.groundFriction + (0.94 - TUNING.groundFriction) * loss,
-    airFriction: TUNING.airFriction + (0.995 - TUNING.airFriction) * loss,
+    ...move,
+    groundControlAcceleration: move.groundControlAcceleration * (1 - loss),
+    airControlAcceleration: move.airControlAcceleration * (1 - loss),
+    groundFriction: move.groundFriction + (0.94 - move.groundFriction) * loss,
+    airFriction: move.airFriction + (0.995 - move.airFriction) * loss,
   };
 }
 
@@ -67,7 +68,8 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
 
   for (const player of movers) {
     const input = inputs[player.seat];
-    jump(round, player, input.jump && !player.previousJump, terrain);
+    const { move } = physicsAt(round, player.position);
+    jump(round, player, input.jump && !player.previousJump, terrain, move);
     // A hooked rival, crate or football comes to you, so there is nothing to be dragged towards.
     if (player.holding !== undefined || player.reeling !== undefined || player.hauling !== undefined) player.hook.position = { ...player.position };
     const wasFlying = player.hook.phase === 'flying';
@@ -75,7 +77,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const from = wasFlying ? { ...player.hook.position } : { ...player.position };
     const falling = player.velocity.y;
     const events = stepCharacter(
-      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player), DT,
+      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move), DT,
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));
@@ -125,7 +127,7 @@ export function collide(players: readonly Body[], starts: readonly Vec2[], terra
     if (stops[i] === 1) return;
     const stop = add(starts[i], scale(sub(ends[i], starts[i]), stops[i]));
     // The straight line back can cut a corner the body slid around.
-    player.position = terrain.overlapsBox(stop, TUNING.bodyHalfSize) ? starts[i] : stop;
+    player.position = terrain.overlapsBox(stop, BODY_HALF) ? starts[i] : stop;
   });
 
   for (let a = 0; a < players.length; a++) {

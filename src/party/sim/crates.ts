@@ -6,7 +6,7 @@ import { floorBelow } from './queries';
 import type { CrateRules } from './rules';
 import { alive, emit, random, type Body, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
-import { CRATE, DT, SIDE_MARGIN, TUNING } from './tuning';
+import { BODY_HALF, CRATE, DT, SIDE_MARGIN } from './tuning';
 import { WIDTH, type Crate } from './types';
 import { equip, WEAPONS } from './weapons';
 
@@ -65,7 +65,7 @@ export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
     else {
       const pull = scale(normalizeOrZero(sub(player.position, item.position)), CRATE.reelSpeed);
       const crate = 'falling' in item;
-      const half = crate ? { x: CRATE.radius, y: CRATE.radius } : TUNING.bodyHalfSize;
+      const half = crate ? { x: CRATE.radius, y: CRATE.radius } : BODY_HALF;
       item.position = terrainOf(round).bodies.moveBox(item.position, pull, half, DT).position;
       if (crate) item.falling = true;
       else item.velocity = { x: 0, y: 0 };

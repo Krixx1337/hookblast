@@ -1,5 +1,6 @@
 import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
-import { BODY_RADIUS, DT, GRENADE, HAMMER, TILE, TUNING, VOLLEY } from '../sim/tuning';
+import { physicsAt } from '../sim/physics';
+import { BODY_RADIUS, DT, HAMMER, TILE, VOLLEY } from '../sim/tuning';
 import { aimAt, rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
@@ -11,7 +12,6 @@ const MIDDLE = WIDTH / 2;
 /** Heights of a standing player, and of a ball resting on their head. */
 const standing = (round: Round): number => round.blocks[0].y - BODY_RADIUS;
 const bumping = (round: Round): number => standing(round) - VOLLEY.radius - BODY_RADIUS;
-const RUN = TUNING.groundControlSpeed * DT;
 
 const forward = (seat: Seat): number => (seat < 2 ? 1 : -1);
 const homeSide = (seat: Seat, x: number): boolean => (x < MIDDLE) === (seat < 2);
@@ -82,7 +82,7 @@ function dropOf(round: Round): Drop {
 
 /** Ticks a player needs to get under a spot, coming down first when in the air. */
 const need = (round: Round, { position }: Player, x: number): number =>
-  Math.max(0, Math.abs(position.x - x) - 32) / (RUN * 0.9) + Math.max(0, standing(round) - position.y) / 9;
+  Math.max(0, Math.abs(position.x - x) - 32) / (physicsAt(round, position).move.groundControlSpeed * DT * 0.9) + Math.max(0, standing(round) - position.y) / 9;
 const reaches = (round: Round, player: Player, { x, ticks }: Drop): boolean => need(round, player, x) < ticks;
 
 /** Whether this ball is mine. People get first call on what they can reach and go for. */
@@ -188,8 +188,8 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const dist = distance(ball.position, self.position);
   if (self.weapon === 'grenade') {
     if (dist > 650) return { ...wait, aim: pointing(mind) };
-    const lead = path[Math.min(path.length - 1, Math.round(dist / GRENADE.speed / DT))];
-    const wanted = aimAt(self.position, { x: lead.x - way * 22, y: lead.y + 18 });
+    const lead = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position).grenade.speed / DT))];
+    const wanted = aimAt(round, self.position, { x: lead.x - way * 22, y: lead.y + 18 });
     if (!wanted) return { ...wait, aim: pointing(mind) };
     const off = turnTo(mind, wanted, skill.turn);
     const aim = pointing(mind);

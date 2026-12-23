@@ -1,8 +1,9 @@
 import { distance, length, sub, type Vec2 } from '@hookblast/physics';
+import { physicsAt } from '../sim/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BLAST, BODY_RADIUS, CRATE, DT, GRENADE, HAMMER, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, CRATE, DT, HAMMER } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { lootFor } from './loot';
@@ -52,7 +53,7 @@ export function expect(round: Round, { position, velocity, grounded, hanging }: 
   const time = ticks * DT * lead;
   const x = position.x + velocity.x * time;
   if (grounded) return { x, y: position.y };
-  const y = position.y + velocity.y * time + TUNING.gravity * time * time / 2;
+  const y = position.y + velocity.y * time + physicsAt(round, position).move.gravity * time * time / 2;
   const floor = floorUnder(round, { x, y: Math.min(y, position.y) });
   return { x, y: floor ? Math.min(y, floor.y - BODY_RADIUS) : y };
 }
@@ -67,6 +68,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const self = round.players[mind.seat];
   // A boomerang paints nothing.
   if (round.paint && self.weapon !== 'boomerang' && !hunting(round, mind)) return splash(round, mind);
+  const { grenade } = physicsAt(round, self.position);
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };
   const sight = sights[0][target];
@@ -108,13 +110,13 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     return { aim: pointing(mind), fire: off < 0.55, hook: false };
   }
   const reach = distance(self.position, sight.position);
-  let spot = expect(round, sight, late + (melee ? 2 : reach / GRENADE.speed / DT), mind.lead);
+  let spot = expect(round, sight, late + (melee ? 2 : reach / grenade.speed / DT), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
     // From underneath there is only the floor to hit.
     spot = mind.atFloor || self.position.y > floor.y + BODY_RADIUS ? undermine(round, floor.y, spot, self.position) : { x: spot.x, y: spot.y - 5 };
   }
-  const wanted = melee ? sub(spot, self.position) : aimAt(self.position, spot, weapon) ?? sub(spot, self.position);
+  const wanted = melee ? sub(spot, self.position) : aimAt(round, self.position, spot, weapon) ?? sub(spot, self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const aim = pointing(mind);
@@ -127,7 +129,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   // A duel gets hotter than a brawl.
   const duel = round.players.filter(({ out }) => !out).length === 2 ? 0.6 : 1;
-  mind.fireAt = round.tick + GRENADE.reload + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
+  mind.fireAt = round.tick + grenade.reload + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
   mind.miss = wander(mind) * skill.error;
   mind.lead = 1 + wander(mind) * skill.misjudge;
   // Floor with cracks in it is worth finishing.
@@ -143,12 +145,13 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
 function undermine(round: Round, y: number, victim: Vec2, from: Vec2): Vec2 {
   const ground = tilesOf(round).filter(tile => tile.kind === 'brittle' && !tile.broken
     && Math.abs(middle(tile) - victim.x) < 200 && tile.y >= y - 1 && tile.y < y + 100);
+  const { bite } = physicsAt(round, victim).blast;
   let best = { x: victim.x, y: y + 2 };
   let most = 0;
   for (const { x: left, y: top, width, height } of ground) {
     const point = { x: left + width / 2, y: from.y > top + height ? top + height - 2 : top + 2 };
     if (top > y + 1 || Math.abs(point.x - victim.x) > 85) continue;
-    const struck = ground.filter(tile => blockDistance(tile, point) < BLAST.bite);
+    const struck = ground.filter(tile => blockDistance(tile, point) < bite);
     const gone = struck.filter(isWeak);
     gone.push(...strandedBy(ground, gone));
     const support = ground.some(tile => Math.abs(middle(tile) - victim.x) < tile.width / 2 && !gone.includes(tile)) ? 0 : 3;
@@ -176,7 +179,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
 }
 
 /** Rivals move while the hook flies, so not from the very end of it. */
-const GRAB = TUNING.hookLength - 40;
+const grabRange = (round: Round, { position }: Player): number => physicsAt(round, position).move.hookLength - 40;
 
 /** A crate close enough to reel in instead of walking over. */
 function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
@@ -184,7 +187,7 @@ function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
   if (round.tick < mind.crateAt || self.hook.phase !== 'idle') return undefined;
   const crate = lootFor(round, self).find(({ position }) => {
     const reach = distance(position, self.position);
-    return reach < TUNING.hookLength - 60 && reach > CRATE.reach * 2 && position.y > 30;
+    return reach < grabRange(round, self) - 20 && reach > CRATE.reach * 2 && position.y > 30;
   });
   if (!crate) return undefined;
   // Not everybody thinks of it every time.
@@ -206,10 +209,10 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   if (round.tick - ((round.players[target!] as Body).flungAt ?? -Infinity) < MERCY_TICKS) return false;
   if (round.bomb) {
     if (round.bomb.holder !== mind.seat) return false;
-    return reach < GRAB && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;
+    return reach < grabRange(round, self) && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;
   }
   if (round.tick < mind.grabAt) return false;
-  if (reach > GRAB || reach < 90 || round.players[target!].heldBy !== undefined) return false;
+  if (reach > grabRange(round, self) || reach < 90 || round.players[target!].heldBy !== undefined) return false;
   // With one hit enough, being pulled in is the end of it. Now and then is plenty.
   if (self.weapon === 'boomerang' && roll(mind) > 0.2) {
     mind.grabAt = round.tick + 90;
@@ -241,7 +244,7 @@ export function drag(round: Round, mind: Mind): Input {
   const room = floor ? (away > 0 ? floor.right - self.position.x : self.position.x - floor.left) : 0;
   const held = round.tick - (self as Body).grabbedAt;
   const passing = held > 8 && distance(self.position, victim.position) < 105;
-  const doomed = !floorBelow(round, coast(victim, 24));
+  const doomed = !floorBelow(round, coast(round, victim, 24));
   // Too long, and they slip out by themselves without the throw.
   const thrown = length(victim.velocity) > 330 && passing && (doomed || room > 420) || held > 62;
   // Swing the free gun around for the follow-up.

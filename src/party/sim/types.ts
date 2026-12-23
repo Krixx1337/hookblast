@@ -1,5 +1,6 @@
 import type { CharacterState, Rect, Vec2 } from '@hookblast/physics';
-import type { Rules } from './rules';
+import type { Physics } from './physics';
+import type { Changes, Rules } from './rules';
 
 /**
  * What the simulation, bots, renderer, shell and sound share. Positions are world pixels in a fixed
@@ -42,8 +43,8 @@ export interface RoundSetup {
   /** One per seat. The playground may have fewer. */
   drivers: readonly Driver[];
   difficulty: Difficulty;
-  /** Switches to turn, on top of what the event and twist say. */
-  rules?: Partial<Rules>;
+  /** Switches to turn and physics to change, on top of what the event and twist say. */
+  rules?: Changes;
   /** Match points per seat, so bots know who is winning. */
   standings?: readonly number[];
   /** Optional round twist modifier. */
@@ -258,6 +259,8 @@ export type Team = 0 | 1;
 export interface Round {
   readonly setup: RoundSetup;
   readonly rules: Rules;
+  /** The usual numbers of this round. Ask `physicsAt` for those that count somewhere. */
+  readonly physics: Physics;
   tick: number;
   /** Nobody can act until this tick: time for the 3-2-1. */
   startsAt: number;

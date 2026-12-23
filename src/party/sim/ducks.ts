@@ -1,8 +1,9 @@
 import { applyImpulse, clamp, clampLength, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { blastFalloff, influence } from './combat';
 import { stagger } from './motion';
+import { physicsAt } from './physics';
 import { addShot, alive, emit, type State } from './state';
-import { BALLOON, DT } from './tuning';
+import { DT } from './tuning';
 import { WIDTH, type Input, type Shot } from './types';
 
 const DUCK = { speed: 330, acceleration: 900 };
@@ -20,19 +21,21 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };
     if (!fire || player.cooldown) continue;
-    player.cooldown = player.reload = BALLOON.reload;
+    const { reload, speed } = physicsAt(round, player.position).balloon;
+    player.cooldown = player.reload = reload;
     // Always thrown upwards: the water is right below.
     const aim = normalizeOrZero({ x: player.aim.x, y: Math.min(player.aim.y, -0.25) });
-    addShot(round, 'balloon', player.seat, { x, y: player.position.y - 24 }, scale(aim, BALLOON.speed));
+    addShot(round, 'balloon', player.seat, { x, y: player.position.y - 24 }, scale(aim, speed));
   }
 }
 
 /** A shove without wobble or broken floor, so ducks can meddle but not decide a round alone. */
 export function popBalloon(round: State, { owner, position }: Shot): void {
-  emit(round, { type: 'blast', position: { ...position }, radius: BALLOON.blast, weapon: 'balloon', owner });
+  const { blast: radius, core, push } = physicsAt(round, position).balloon;
+  emit(round, { type: 'blast', position: { ...position }, radius, weapon: 'balloon', owner });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
-    const power = BALLOON.push * blastFalloff(length(offset), { radius: BALLOON.blast, core: BALLOON.core });
+    const power = push * blastFalloff(length(offset), { radius, core });
     if (!power) continue;
     const direction = normalizeOrZero(offset);
     applyImpulse(player, clampLength({ x: direction.x * power, y: Math.min(direction.y, -0.3) * power }, power));

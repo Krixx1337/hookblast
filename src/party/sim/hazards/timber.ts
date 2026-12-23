@@ -1,7 +1,7 @@
 import { influence } from '../combat';
 import { alive, emit, type State, type Timber } from '../state';
 import { SOLID, smashBlocks, supportOf, terrainOf } from '../terrain';
-import { BODY_RADIUS, DT, TIMBER, TUNING } from '../tuning';
+import { BODY_HALF, BODY_RADIUS, DT, TIMBER } from '../tuning';
 import { HEIGHT, type Block, type Round, type RoundEvent, type Seat } from '../types';
 
 /**
@@ -144,7 +144,7 @@ export function squeeze(round: State, pieces: readonly Block[]): void {
       && y + height - speed!.y * DT < top + 2);
     if (!over.length) continue;
     const terrain = terrainOf(round);
-    const open = (spot: { x: number; y: number }) => !terrain.overlapsBox(spot, TUNING.bodyHalfSize);
+    const open = (spot: { x: number; y: number }) => !terrain.overlapsBox(spot, BODY_HALF);
     if (!over.some(({ x, width }) => position.x >= x && position.x <= x + width)) {
       const aside = over.flatMap(({ x, width }) => [x - BODY_RADIUS - 0.01, x + width + BODY_RADIUS + 0.01])
         .filter(x => Math.abs(x - position.x) <= BODY_RADIUS + 0.02 && open({ x, y: position.y }));

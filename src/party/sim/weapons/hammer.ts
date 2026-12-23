@@ -8,7 +8,7 @@ import { BODY_RADIUS, HAMMER } from '../tuning';
 import type { Weapon } from '.';
 
 export const hammer: Weapon = {
-  reload: HAMMER.reload,
+  reload: () => HAMMER.reload,
   shots: HAMMER.shots,
   fire(round, player) {
     const { bodies } = terrainOf(round);

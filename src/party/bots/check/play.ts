@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
-import type { Rules } from '../../sim/rules';
+import type { Changes } from '../../sim/rules';
 import type { ArenaId, BotId, Difficulty, EventId, Input, Round } from '../../sim/types';
 import { TILE } from '../../sim/tuning';
 import { imitate, type Person } from '../people';
@@ -9,7 +9,7 @@ import { imitate, type Person } from '../people';
 export interface Fixture {
   event: EventId;
   arena: ArenaId;
-  rules?: Partial<Rules>;
+  rules?: Changes;
   seed: number;
   level: Difficulty;
   who: Person | 'bots';

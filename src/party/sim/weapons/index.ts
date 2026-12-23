@@ -1,6 +1,7 @@
 import { length, normalizeOrZero } from '@hookblast/physics';
 import { keepHand, noteTurn } from '../boomerangs';
 import { alive, emit, type Body, type State } from '../state';
+import { physicsAt, type Physics } from '../physics';
 import { hasWeapon } from '../rules';
 import type { Input, WeaponId } from '../types';
 import { boomerang } from './boomerang';
@@ -10,7 +11,7 @@ import { laser } from './laser';
 
 export interface Weapon {
   /** Ticks until the next shot. */
-  reload: number;
+  reload(physics: Physics): number;
   /** Shots in a crate. */
   shots: number;
   fire(round: State, player: Body): void;
@@ -37,7 +38,7 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
     const { weapon, position, aim } = player;
     const { reload, fire, hold } = WEAPONS[weapon];
     if (hold ? !hold(round, player, pressed) : !input.fire || player.cooldown) continue;
-    player.cooldown = player.reload = reload;
+    player.cooldown = player.reload = reload(physicsAt(round, position));
     emit(round, { type: 'fire', seat: player.seat, weapon, position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
     fire(round, player);
     // What comes back is not used up yet.

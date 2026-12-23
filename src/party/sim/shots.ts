@@ -6,14 +6,18 @@ import { stepBoomerangs } from './boomerangs';
 import { explode } from './combat';
 import { popBalloon } from './ducks';
 import { bounceSpeed } from './hazards/bumpers';
+import { physicsAt } from './physics';
 import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
 import { blockAt, terrainOf } from './terrain';
-import { BALLOON, BOOMERANG, DT, GRENADE, HURT_RADIUS, MUZZLE, TUNING } from './tuning';
-import type { Seat, Shot } from './types';
+import { BOOMERANG, DT, HURT_RADIUS, MUZZLE } from './tuning';
+import type { Round, Seat, Shot } from './types';
 
-export const SHOTS = { grenade: GRENADE, balloon: BALLOON, boomerang: { speed: BOOMERANG.fast, gravity: 0, radius: BOOMERANG.radius, life: BOOMERANG.far } };
+const DISC = { speed: BOOMERANG.fast, gravity: 0, radius: BOOMERANG.radius, life: BOOMERANG.far };
+
+/** How this kind of shot flies here. */
+export const shotNumbers = (round: Round, spot: Vec2, kind: Shot['kind']): Readonly<typeof DISC> => (kind === 'boomerang' ? DISC : physicsAt(round, spot)[kind]);
 
 /** Enough for the slowest shot to leave the biggest weight. */
 const ESCAPE_TICKS = 6;
@@ -22,8 +26,8 @@ const ESCAPE_TICKS = 6;
 const OPEN = new RectCollisionWorld([]);
 
 /** A grenade as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
-export const grenadeFrom = (owner: Seat, position: Vec2, aim: Vec2): Shot =>
-  ({ id: -1, kind: 'grenade', owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), GRENADE.speed), age: 0, fresh: true });
+export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2): Shot =>
+  ({ id: -1, kind: 'grenade', owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position).grenade.speed), age: 0, fresh: true });
 
 /** The point of a line that is nearest to a spot. */
 export function nearestOn(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
@@ -48,7 +52,7 @@ function struckOn(from: Vec2, to: Vec2, radius: number, targets: readonly Dynami
  * Teeworlds: it goes off where this tick's path is nearest to them. On a ball it goes off where they touch.
  */
 export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircleCollider[]): boolean {
-  const { gravity, radius, life } = SHOTS[shot.kind];
+  const { gravity, radius, life } = shotNumbers(round, shot.position, shot.kind);
   // Bodies pass through weights, so a shot fired from inside one has to get out. A weight that swings
   // over a shot in flight is a hit.
   const inside = shot.age < ESCAPE_TICKS && round.pendulums.length && blockAt(round, shot.position, 'weight');
@@ -68,7 +72,7 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
   }
   const from = { ...body.position };
   const { impact, expired } = ended ?? stepBallistic(
-    body, world, { gravity, dynamicCollisionRadius: radius, maxVelocity: TUNING.maxVelocity }, DT, balls,
+    body, world, { gravity, dynamicCollisionRadius: radius, maxVelocity: physicsAt(round, shot.position).move.maxVelocity }, DT, balls,
   );
   const struck = struckOn(from, body.position, radius, targets.filter(({ id }) => id >= 0));
   shot.position = struck ?? body.position;

@@ -1,6 +1,7 @@
 import { distance, type Vec2 } from '@hookblast/physics';
+import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
-import { BLAST, BODY_RADIUS, DT, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, DT } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { begin, rehearse, type Move, type Outcome } from './moves';
@@ -13,12 +14,13 @@ interface Grip {
 
 /** Hookable spots within reach, nearest to where the bot wants to be first. */
 function grips(round: Round, { position }: Player, goal: Vec2, count: number): Grip[] {
+  const { hookLength } = physicsAt(round, position).move;
   return round.blocks
     .filter(({ kind, y }) => kind !== 'net' && y < (round.water ?? HEIGHT))
     .map(block => ({ block, spot: gripOn(block, position) }))
     .filter(({ spot }) => {
       const reach = distance(spot, position);
-      return reach < TUNING.hookLength - 25 && reach > 50 && spot.y < position.y + 40;
+      return reach < hookLength - 25 && reach > 50 && spot.y < position.y + 40;
     })
     .map(grip => ({
       ...grip, cost: distance(grip.spot, goal) + (grip.spot.y > position.y ? 150 : 0) - (grip.block.kind === 'anchor' ? 80 : 0),
@@ -45,7 +47,7 @@ function ways(round: Round, mind: Mind, hanging: boolean): Move[] {
         + (adrift(floor, inside(floor, x)) ? 500 : 0),
     }))
     .sort((a, b) => a.cost - b.cost).slice(0, 3).map(({ floor }) => floor);
-  const canJump = self.grounded || self.airJumpsUsed < TUNING.allowedAirJumps;
+  const canJump = self.grounded || self.airJumpsUsed < physicsAt(round, self.position).move.allowedAirJumps;
   const plain = floors.flatMap(floor =>
     (canJump ? [[0], [], [12], [26]] : [[]]).map((jumps): Move => ({ to: inside(floor, x), jumps, drift: floor.velocity?.x })));
   const home = floors[0] ? { x: inside(floors[0], x), y: floors[0].y } : { x: WIDTH / 2, y: HEIGHT / 3 };
@@ -55,7 +57,7 @@ function ways(round: Round, mind: Mind, hanging: boolean): Move[] {
   const showy: Move[] = [];
   if (self.cooldown < 20 && self.weapon === 'grenade') {
     const away = Math.sign(x - home.x) || 1;
-    const below = BLAST.radius * 0.6;
+    const below = physicsAt(round, self.position).blast.radius * 0.6;
     showy.push(...[0.6, 0.2].map(side => ({ to: home.x, jumps: [], blast: { aim: { x: away * side, y: 1 }, below } })));
     if (canJump) showy.push({ to: home.x, jumps: [30], blast: { aim: { x: away * 0.5, y: 1 }, below } });
   }

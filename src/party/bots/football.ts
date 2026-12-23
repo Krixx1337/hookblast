@@ -1,9 +1,10 @@
 import { distance, length, sub, vec, type Vec2 } from '@hookblast/physics';
 import { blasted, goalFor, rollBall, wallsOf, type Flying } from '../sim/beachball';
+import { physicsAt, type Physics } from '../sim/physics';
 import { aimAt } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
-import { BODY_RADIUS, DT, FOOTBALL, GRENADE, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, DT, FOOTBALL } from '../sim/tuning';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
@@ -11,9 +12,6 @@ import { steer } from './moves';
 import { toss } from './toss';
 
 const REACH = FOOTBALL.radius + BODY_RADIUS;
-/** Pixels a runner covers in a tick. */
-const RUN = TUNING.groundControlSpeed * DT * 0.92;
-const HOOK_SPEED = TUNING.hookFireSpeed * DT;
 /** How far ahead a bot pictures the ball, and what comes of a shot. */
 const AHEAD = 75;
 const AFTER = 70;
@@ -101,7 +99,7 @@ export function playFootball(round: Round, mind: Mind): Input {
   }
   const danger = worth(path, way) < -2000;
   const close = Math.abs(at.x - self.position.x) < 230 && (at.x - self.position.x) * way > 0 && (at.x - own) * way < 520;
-  const run = mind.chasing || danger || close && mate.driver.kind !== 'human' ? pursue(self, mind, path, way) : guard(self, at, own, way);
+  const run = mind.chasing || danger || close && mate.driver.kind !== 'human' ? pursue(round, self, mind, path, way) : guard(self, at, own, way);
   return { ...input, ...run, jump: run.jump && !self.previousJump, ...hands(round, mind, self, path, way, danger) };
 }
 
@@ -116,21 +114,24 @@ function guard(self: Player, at: Vec2, own: number, way: number): Feet {
   return { move: steer(self, to), jump: high && self.grounded };
 }
 
-/** Ticks until a jump gets this high. Two jumps reach about 300 pixels. */
-function rise(height: number): number {
-  const top = TUNING.groundJumpImpulse ** 2 / 2 / TUNING.gravity;
-  const climb = (impulse: number, up: number) => (impulse - Math.sqrt(Math.max(0, impulse ** 2 - 2 * TUNING.gravity * up))) / TUNING.gravity / DT;
+/** Ticks until a jump gets this high. Two jumps usually reach about 300 pixels. */
+function rise(height: number, { gravity, groundJumpImpulse, airJumpImpulse }: Physics['move']): number {
+  const top = groundJumpImpulse ** 2 / 2 / gravity;
+  const climb = (impulse: number, up: number) => (impulse - Math.sqrt(Math.max(0, impulse ** 2 - 2 * gravity * up))) / gravity / DT;
   if (height <= 0) return 0;
-  return height < top ? climb(TUNING.groundJumpImpulse, height) : TUNING.groundJumpImpulse / TUNING.gravity / DT + climb(TUNING.airJumpImpulse, height - top);
+  return height < top ? climb(groundJumpImpulse, height) : groundJumpImpulse / gravity / DT + climb(airJumpImpulse, height - top);
 }
 
 /** Meet the ball from the side of the own net, and run through it. */
-function pursue(self: Player, mind: Mind, path: readonly Flying[], way: number): Feet {
+function pursue(round: Round, self: Player, mind: Mind, path: readonly Flying[], way: number): Feet {
   const { x, y } = self.position;
+  const { move } = physicsAt(round, self.position);
+  /** Pixels a runner covers in a tick. */
+  const pace = move.groundControlSpeed * DT * 0.92;
   const reading = (tick: number) => mind.misread * Math.min(1, tick / 50);
   let tick = path.findIndex(({ position }, i) => {
     const up = y - position.y - 24;
-    return up < 290 && Math.max(Math.abs(position.x + reading(i) - way * 45 - x) / RUN, rise(up)) <= i + 1;
+    return up < 290 && Math.max(Math.abs(position.x + reading(i) - way * 45 - x) / pace, rise(up, move)) <= i + 1;
   });
   if (tick < 0) tick = path.length - 1;
   const meet = path[tick].position;
@@ -143,7 +144,7 @@ function pursue(self: Player, mind: Mind, path: readonly Flying[], way: number):
   }
   const up = y - meet.y - 24;
   const near = Math.abs(spot - x) < 170;
-  const lift = up > 34 && near && (self.grounded ? tick <= rise(up) + 3 : !self.airJumpsUsed && self.velocity.y > -120);
+  const lift = up > 34 && near && (self.grounded ? tick <= rise(up, move) + 3 : !self.airJumpsUsed && self.velocity.y > -120);
   const early = tick > 14 && near && up > 60;
   return { move: steer(self, early ? spot - way * 70 : spot + way * 40), jump: lift };
 }
@@ -152,6 +153,7 @@ function pursue(self: Player, mind: Mind, path: readonly Flying[], way: number):
 function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], way: number, danger: boolean): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { skill } = mind;
   const rest = { fire: false, hook: false };
+  const { move, grenade } = physicsAt(round, self.position);
   const now = path[0];
   const gap = distance(now.position, self.position);
   if (self.hauling !== undefined) {
@@ -166,14 +168,14 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
   // From beyond the ball, the rope pulls it away from the own net.
   const wrongSide = (self.position.x - now.position.x) * way > 40;
   const jammed = length(now.velocity) < 60 && (now.position.x - WIDTH / 2) * way > 560;
-  if ((wrongSide || jammed) && gap > REACH + 30 && gap < TUNING.hookLength && round.tick >= Math.max(mind.grabAt, self.haulAgainAt ?? 0) && self.hook.phase === 'idle') {
+  if ((wrongSide || jammed) && gap > REACH + 30 && gap < move.hookLength && round.tick >= Math.max(mind.grabAt, self.haulAgainAt ?? 0) && self.hook.phase === 'idle') {
     if (mind.grabUntil < mind.grabAt) {
       // Not every bot thinks of it every time.
       mind.grabUntil = round.tick;
       if (roll(mind) > 0.25 + skill.tricks * 0.75 + (danger ? 0.2 : 0)) mind.grabAt = round.tick + skill.think;
     }
     if (round.tick >= mind.grabAt) {
-      const lead = path[Math.min(path.length - 1, Math.round(gap / HOOK_SPEED))].position;
+      const lead = path[Math.min(path.length - 1, Math.round(gap / (move.hookFireSpeed * DT)))].position;
       const off = turnTo(mind, turned(sub(lead, self.position), mind.miss), skill.turn);
       const hook = off < 0.07 && !self.previousHook;
       if (hook) mind.grabAt = round.tick + 30 + skill.rest;
@@ -193,7 +195,7 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
   }
   const off = turnTo(mind, turned(aim, mind.miss), skill.turn);
   if (off > 0.05) return { ...rest, aim: pointing(mind) };
-  mind.fireAt = round.tick + GRENADE.reload + Math.round(skill.rest * (0.4 + roll(mind) * 0.8) * (danger ? 0.5 : 1));
+  mind.fireAt = round.tick + grenade.reload + Math.round(skill.rest * (0.4 + roll(mind) * 0.8) * (danger ? 0.5 : 1));
   mind.miss = wander(mind) * skill.error;
   mind.misread = wander(mind) * skill.misread * 0.5;
   return { ...rest, fire: true, aim: pointing(mind) };
@@ -213,7 +215,7 @@ function markOf(round: Round, self: Player): Seat {
 /** A hit makes a rival drop the ball. */
 function carrier(round: Round, self: Player): Vec2 | undefined {
   const rival = (round.players as Body[]).find(({ seat, hauling }) => hauling !== undefined && seat >> 1 !== self.seat >> 1);
-  return rival && distance(rival.position, self.position) < 600 ? aimAt(self.position, rival.position) : undefined;
+  return rival && distance(rival.position, self.position) < 600 ? aimAt(round, self.position, rival.position) : undefined;
 }
 
 /** Where to blast the ball: behind it, or under it to lift it. In its own half a bot takes any clearance. */
@@ -221,16 +223,17 @@ function shotAt(round: Round, self: Player, path: readonly Flying[], way: number
   if (distance(path[0].position, self.position) > 800) return undefined;
   const before = worth(path.slice(0, AFTER), way);
   const places = [vec(0, 0), vec(-way * 34, 38), ...(tricks > 0.3 ? [vec(-way * 70, 45), vec(-way * 38, 0)] : [])];
+  const { speed } = physicsAt(round, self.position).grenade;
   let best: Vec2 | undefined;
   let gain = danger ? 60 : 190;
   for (const place of places) {
     let ticks = 0;
     for (let i = 0; i < 3; i++) {
       const spot = path[Math.min(path.length - 1, ticks)].position;
-      ticks = Math.round(distance(spot, self.position) / GRENADE.speed / DT);
+      ticks = Math.round(distance(spot, self.position) / speed / DT);
     }
     const spot = path[Math.min(path.length - 1, ticks)].position;
-    const aim = aimAt(self.position, { x: spot.x + place.x, y: spot.y + place.y });
+    const aim = aimAt(round, self.position, { x: spot.x + place.x, y: spot.y + place.y });
     const better = aim ? outcome(round, self, aim, path, way) - before : -Infinity;
     if (better > gain) [best, gain] = [aim, better];
   }
@@ -239,7 +242,7 @@ function shotAt(round: Round, self: Player, path: readonly Flying[], way: number
 
 /** Fire this shot in the mind and follow the ball. */
 function outcome(round: Round, self: Player, aim: Vec2, path: readonly Flying[], way: number): number {
-  const shot = grenadeFrom(self.seat, self.position, aim);
+  const shot = grenadeFrom(round, self.seat, self.position, aim);
   for (let tick = 1; tick < path.length; tick++) {
     const ball = path[tick];
     if (!flyShot(round as State, shot, [{ id: -1, position: ball.position, radius: FOOTBALL.radius }])) continue;

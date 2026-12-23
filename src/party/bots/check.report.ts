@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { createMatch, MODES, type MatchMode } from '../shell/match';
 import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
-import { rulesOf, type Rules } from '../sim/rules';
+import { physicsOf, rulesOf, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
 import { turn, type Settings } from './check/knobs';
 import type { Fixture, Played } from './check/play';
@@ -15,6 +15,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   npm run bots -- boomerang                         one mode, with details
   npm run bots -- boomerang --full                  160 rounds; stops after the first 32 if something is broken
   npm run bots -- fuse@grove --rules '{"oneHit":true}'  any mix of event, map and rules
+  npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'   and physics, of which physics.ts has the list
 
   --level easy,normal,hard     --who bots,idle,weak,decent,thrower,slasher     --rounds 60
   --set habits.sly.tricks=0.8,pip.drive=2     against the same rounds without it
@@ -46,10 +47,11 @@ if (!(all > 0)) stop('--rounds wants a number');
 
 /** The maps and rules a mode deals by itself, or the ones asked for. */
 function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] {
-  const extra = values.rules ? JSON.parse(values.rules) as Partial<Rules> : undefined;
-  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && key !== 'crates');
-  if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')}`);
-  const mixed = (rules?: Partial<Rules>) => (rules || extra ? { rules: { ...rules, ...extra } } : {});
+  const extra = values.rules ? JSON.parse(values.rules) as Changes : undefined;
+  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && key !== 'crates' && key !== 'physics');
+  if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')} physics`);
+  try { physicsOf({ event: 'dry', rules: extra }); } catch (error) { stop((error as Error).message); }
+  const mixed = (rules?: Changes) => (rules || extra ? { rules: { ...rules, ...extra } } : {});
   if (mode.includes('@')) {
     const [event, arena] = mode.split('@');
     if (!(event in EVENTS) || !ARENAS.some(({ id }) => id === arena)) stop(`events: ${Object.keys(EVENTS).join(' ')}\nmaps: ${ARENAS.map(({ id }) => id).join(' ')}`);

@@ -21,10 +21,10 @@ it.each([vec(1, -0.2), vec(1, -1), vec(-0.4, -1), vec(0.3, 1)])('traces a grenad
 it('aims a grenade so that it lands on the target, up or down', () => {
   for (const target of [vec(700, 606), vec(620, 200), vec(100, 420)]) {
     const round = room([vec(400, 450), target], []);
-    const trace = traceShot(round, 0, aimAt(vec(400, 450), target)!);
+    const trace = traceShot(round, 0, aimAt(round, vec(400, 450), target)!);
     expect(trace.hits).toBe(1);
   }
-  expect(aimAt(vec(0, 600), vec(1200, -900))).toBeUndefined();
+  expect(aimAt(room([vec(400, 450)]), vec(0, 600), vec(1200, -900))).toBeUndefined();
 });
 
 it.each([vec(1, 0), vec(0.05, -1), vec(-1, -1)])('names what a hook really catches (aim %j)', aim => {
@@ -48,7 +48,7 @@ it('finds the floor below, but not broken floor or water', () => {
 
 it('coasts like a body in free fall', () => {
   const round = room([vec(300, 100), vec(900, 606)]);
-  const guess = coast(round.players[0], 30);
+  const guess = coast(round, round.players[0], 30);
   run(round, 30);
   expect(distance(guess, round.players[0].position)).toBeLessThan(8);
 });

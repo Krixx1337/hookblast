@@ -25,7 +25,7 @@ describe('wobble', () => {
       expect(hits[0].wobble).toBe(victim.wobble);
       powers.push(hits[0].power);
     }
-    expect(powers[0]).toBeCloseTo(hitPower('grenade', 0));
+    expect(powers[0]).toBeCloseTo(hitPower(round, { ...victim, wobble: 0 }, 'grenade'));
     for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(HITS.grenade.gain * victim.wobble / 4);
   });
 
@@ -281,7 +281,7 @@ describe('ducks', () => {
     run(round, 60);
     const duck = round.players[2];
     expect(duck.out?.place).toBe(3);
-    const events = run(round, 60, [idle, idle, { ...shoot, aim: aimAt(duck.position, vec(500, 496), 'balloon')! }]);
+    const events = run(round, 60, [idle, idle, { ...shoot, aim: aimAt(round, duck.position, vec(500, 496), 'balloon')! }]);
     const hits = only(events, 'hit');
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every(({ weapon, wobble, by }) => weapon === 'balloon' && wobble === 0 && by === 2)).toBe(true);

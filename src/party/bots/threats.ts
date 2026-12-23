@@ -1,10 +1,11 @@
 import { add, distance, dot, length, scale, sub, type Vec2 } from '@hookblast/physics';
 import { inSight } from '../sim/beam';
 import { reachOf } from '../sim/boomerangs';
+import { physicsAt } from '../sim/physics';
 import { floorBelow } from '../sim/queries';
-import { SHOTS } from '../sim/shots';
+import { shotNumbers } from '../sim/shots';
 import { supportOf } from '../sim/terrain';
-import { BODY_RADIUS, BOOMERANG, CRUMBLE_TICKS, DT, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, BOOMERANG, CRUMBLE_TICKS, DT } from '../sim/tuning';
 import type { Player, Round } from '../sim/types';
 import { timberOver } from './carve';
 import { roll, type Mind } from './mind';
@@ -31,7 +32,7 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
 
   for (const shot of round.shots) {
     if (shot.owner === seat || shot.kind === 'boomerang' || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
-    const spot = closest(position, shot.position, shot.velocity, SHOTS[shot.kind].gravity);
+    const spot = closest(position, shot.position, shot.velocity, shotNumbers(round, shot.position, shot.kind).gravity);
     if (!spot) continue;
     // Decided once per shot: sometimes it just isn't quick enough.
     if (!judged.has(shot.id)) judged.set(shot.id, roll(mind) < 0.15 + skill.tricks * 0.65);
@@ -62,7 +63,7 @@ export function evade(round: Round, mind: Mind): void {
   read.answer = 'let';
   const self = round.players[mind.seat];
   const { x } = self.position;
-  const canJump = self.grounded || self.airJumpsUsed < TUNING.allowedAirJumps;
+  const canJump = self.grounded || self.airJumpsUsed < physicsAt(round, self.position).move.allowedAirJumps;
   const horizon = Math.min(45, Math.ceil(ticks) + 12);
   const enough = reachOf(disc) + BODY_RADIUS + 12;
   const gapOf = (move: Move): number => {
@@ -113,8 +114,9 @@ export function aimedAt(round: Round, mind: Mind): Threat | undefined {
 
 /** Something overhead to swing up on. */
 export function gripFor(round: Round, { position }: Player): Vec2 | undefined {
+  const { hookLength } = physicsAt(round, position).move;
   return round.blocks.filter(({ kind }) => kind !== 'net').map(block => gripOn(block, position))
-    .filter(spot => spot.y < position.y - 90 && distance(spot, position) < TUNING.hookLength - 40)
+    .filter(spot => spot.y < position.y - 90 && distance(spot, position) < hookLength - 40)
     .sort((a, b) => distance(a, position) - distance(b, position))[0];
 }
 

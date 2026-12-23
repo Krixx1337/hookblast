@@ -3,11 +3,12 @@ import { batAway, type Disc } from './boomerangs';
 import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
 import { stagger } from './motion';
+import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BLAST, BOWL, DEFLECT_SPEED, HIT_LIFT, HITS, STAGGER, TUNING,
+  BOWL, DEFLECT_SPEED, HIT_LIFT, STAGGER, TUNING,
 } from './tuning';
 import type { Seat, Shot, Trick, WeaponId } from './types';
 
@@ -51,8 +52,9 @@ export function creditFor(round: State, victim: Body): Credit | undefined {
 }
 
 /** The speed and wobble one full-strength hit adds. */
-export function hitPower(weapon: WeaponId, wobble: number): number {
-  return HITS[weapon].base + HITS[weapon].gain * wobble;
+export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: WeaponId): number {
+  const { base, gain } = physicsAt(round, position).hits[weapon];
+  return base + gain * wobble;
 }
 
 export function blastFalloff(distance: number, { radius, core }: { radius: number; core: number }): number {
@@ -61,7 +63,7 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
 export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
-  knock(round, victim, by, weapon, direction, hitPower(weapon, victim.wobble) * strength * round.rules.knock, HITS[weapon].wobble * (0.35 + 0.65 * strength));
+  knock(round, victim, by, weapon, direction, hitPower(round, victim, weapon) * strength * round.rules.knock, physicsAt(round, victim.position).hits[weapon].wobble * (0.35 + 0.65 * strength));
 }
 
 export function knock(
@@ -116,10 +118,9 @@ export function bowl(round: State, before: readonly Vec2[]): void {
 interface Charge { radius: number; core: number; /** Speed for its owner. */ self: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
 /** A blast this near the middle of a body has no side to push from. Only point-blank shots get there. */
 const INSIDE = 10;
-const GRENADE_CHARGE: Charge = { ...BLAST, strength: 1, deadly: false };
 
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge = GRENADE_CHARGE, way?: Vec2): void {
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge: Charge = { ...physicsAt(round, center).blast, strength: 1, deadly: false }, way?: Vec2): void {
   const { radius, bite, strength: force, deadly } = charge;
   const position = { ...center };
   emit(round, { type: 'blast', position, radius, weapon, owner });

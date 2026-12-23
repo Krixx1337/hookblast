@@ -4,9 +4,10 @@ import {
 import { blasted, goalFor, rollBall, wallsOf } from '../beachball';
 import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
+import { physicsAt } from '../physics';
 import { emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE, TUNING } from '../tuning';
+import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
 import { WIDTH, type Team } from '../types';
 import { finish } from './volley';
 import type { GameEvent } from '.';
@@ -128,7 +129,7 @@ function play(round: State): void {
     // Pinned against a wall, the ball holds its ground.
     const offset = sub(player.position, ball.position);
     const depth = TOUCHING - length(offset);
-    if (depth > 0.5) player.position = terrain.moveBox(player.position, scale(normalizeOrZero(offset), depth / DT), TUNING.bodyHalfSize, DT).position;
+    if (depth > 0.5) player.position = terrain.moveBox(player.position, scale(normalizeOrZero(offset), depth / DT), BODY_HALF, DT).position;
   }
   for (const [player, closing] of bumped) touch(round, player.seat, closing, false);
 }
@@ -182,7 +183,7 @@ export function hookBall(round: State, sweeps: readonly Sweep[]): void {
       ball.velocity = clampLength(scale(ball.velocity, FOOTBALL.fling), FOOTBALL.fastest);
       const speed = length(ball.velocity);
       touch(round, player.seat, speed, speed > SMASH);
-    } else if (!live || round.tick - player.hauling >= HOLD_TICKS || reach > TUNING.hookLength + 60) {
+    } else if (!live || round.tick - player.hauling >= HOLD_TICKS || reach > physicsAt(round, player.position).move.hookLength + 60) {
       dropHook(round, player);
       emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...ball.position } });
     } else {
@@ -196,6 +197,6 @@ export function hookBall(round: State, sweeps: readonly Sweep[]): void {
     // It speeds up towards the hooker and keeps its sideways swing.
     const room = FOOTBALL.haulSpeed - dot(velocity, along);
     if (room > 0) ball.velocity = add(ball.velocity, scale(along, Math.min(force, room)));
-    if (dot(player.velocity, along) > -TUNING.hookDragSpeed) player.velocity = sub(player.velocity, scale(along, force * 0.2));
+    if (dot(player.velocity, along) > -physicsAt(round, player.position).move.hookDragSpeed) player.velocity = sub(player.velocity, scale(along, force * 0.2));
   }
 }

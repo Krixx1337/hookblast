@@ -2,11 +2,12 @@ import { clamp, distance, length, normalizeOrZero, scale, sub, type Vec2 } from 
 import { blastFalloff } from '../sim/combat';
 import { bouncePlayers } from '../sim/hazards/bumpers';
 import { movePlayers } from '../sim/motion';
+import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BLAST, BODY_RADIUS, DT, HAMMER, TUNING } from '../sim/tuning';
+import { BODY_RADIUS, DT, HAMMER } from '../sim/tuning';
 import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
@@ -122,22 +123,23 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
         if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
         push(body, scale(body.aim, HAMMER.lunge));
       } else if (body.weapon === 'grenade') {
-        shot = grenadeFrom(seat, body.position, body.aim);
+        shot = grenadeFrom(stage, seat, body.position, body.aim);
       }
     }
     const before = { ...body.velocity };
     movePlayers(stage, inputs);
     bouncePlayers(stage, { [seat]: before } as unknown as Vec2[]);
     if (shot && flyShot(stage, shot, [])) {
+      const { blast } = physicsAt(stage, shot.position);
       const offset = sub(body.position, shot.position);
-      push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, BLAST.self * blastFalloff(length(offset), BLAST)));
+      push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, blast.self * blastFalloff(length(offset), blast)));
       shot = undefined;
     }
     if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };
     spy?.(body.position, ticks);
     if (!spy && body.grounded && ticks > lastJump + 1 && run.rope !== 'out' && run.fired) return { end: 'landed', position: body.position, ticks };
   }
-  const hanging = body.hook.phase === 'attached' && distance(body.hook.position, body.position) < TUNING.hookDragMinDistance + 40;
+  const hanging = body.hook.phase === 'attached' && distance(body.hook.position, body.position) < physicsAt(stage, body.position).move.hookDragMinDistance + 40;
   return { end: hanging ? 'hanging' : 'flying', position: body.position, ticks: horizon };
 }
 

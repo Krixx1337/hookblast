@@ -1,9 +1,10 @@
 import { vec, type Vec2 } from '@hookblast/physics';
 import { createRound, step } from '.';
 import { ARENAS } from './arenas';
+import { physicsAt } from './physics';
 import { random, type State } from './state';
 import { terrainOf } from './terrain';
-import { TUNING } from './tuning';
+import { BODY_HALF } from './tuning';
 import type { ArenaId, Block, Input } from './types';
 
 /** Finds out what a player can really reach, by trying it in the simulation. For tests. */
@@ -81,7 +82,7 @@ function attempt(from: State, start: Vec2, velocity: Vec2, to: readonly Ground[]
     if (means === 'hook' && flown > hookFrom && hooked < hookFor) {
       const target = spotOn(grip, along);
       input.aim = vec(target.x - x, target.y - y);
-      if (hooked || Math.hypot(input.aim.x, input.aim.y) < TUNING.hookLength + 10) {
+      if (hooked || Math.hypot(input.aim.x, input.aim.y) < physicsAt(round, player.position).move.hookLength + 10) {
         input.hook = true;
         hooked++;
       }
@@ -150,6 +151,6 @@ export function footholds(round: State, ground: Ground): () => Vec2 {
     const tile = tiles[Math.floor(random(dice) * tiles.length)];
     const middle = { x: tile.x + tile.width / 2, y: tile.y - 15 };
     // Something may stand on the middle of a long one.
-    return terrainOf(round).overlapsBox(middle, TUNING.bodyHalfSize) ? { x: tile.x + 80, y: middle.y } : middle;
+    return terrainOf(round).overlapsBox(middle, BODY_HALF) ? { x: tile.x + 80, y: middle.y } : middle;
   };
 }

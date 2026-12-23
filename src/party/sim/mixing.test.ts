@@ -4,7 +4,8 @@ import { ARENAS, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { explode, hit } from './combat';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
-import { rulesOf } from './rules';
+import { PARTY } from './physics';
+import { physicsOf, rulesOf } from './rules';
 import type { State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRUMBLE_TICKS, TILE, TIMBER } from './tuning';
@@ -101,6 +102,26 @@ describe('switches', () => {
     expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ weapon: 'hammer', endless: true, spareJump: true });
     expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { weapon: 'boomerang' } }).weapon).toBe('boomerang');
     expect(createRound({ ...setup('dry', 'raft'), rules: { weapon: 'laser' } }).players.every(({ weapon }) => weapon === 'laser')).toBe(true);
+  });
+
+  it('change physics too, but only what they name and never the size of a body', () => {
+    expect(physicsOf({ event: 'dry' })).toBe(PARTY);
+    const { physics, rules } = createRound({ ...setup('dry', 'raft'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
+    expect(physics).toEqual({ ...PARTY, move: { ...PARTY.move, gravity: 500 }, grenade: { ...PARTY.grenade, reload: 90 } });
+    expect(rules).toEqual(rulesOf({ event: 'dry' }));
+    // @ts-expect-error Maps are built around it.
+    expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { bodyHalfSize: { x: 20, y: 20 } } } } })).toThrow();
+    // @ts-expect-error A typing mistake.
+    expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { gravty: 1 } } } })).toThrow();
+  });
+
+  it.each(EVENTS)('let %s shoot at the pace its physics say', event => {
+    const round = createRound({ ...setup(event, 'raft'), rules: { weapon: 'grenade', endless: true, carrierOnly: false, crates: undefined, physics: { grenade: { reload: 50, speed: 700 } } } }) as State;
+    round.tick = round.startsAt;
+    const [first] = only(run(round, 1, [shoot]), 'fire');
+    expect(Math.round(Math.hypot(round.shots[0].velocity.x, round.shots[0].velocity.y) / 10)).toBe(70);
+    expect(first.seat).toBe(0);
+    expect(round.players[0]).toMatchObject({ cooldown: 50, reload: 50 });
   });
 
   it('turn hooking rivals off in any mode', () => {

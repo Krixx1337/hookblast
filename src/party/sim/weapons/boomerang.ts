@@ -4,7 +4,7 @@ import type { Weapon } from '.';
 
 /** Tap to slash, hold to wind up and let go to throw. With an empty hand, a press calls back all that are out. */
 export const boomerang: Weapon = {
-  reload: BOOMERANG.reload,
+  reload: () => BOOMERANG.reload,
   shots: BOOMERANG.shots,
   hold(round, player, pressed) {
     if (pressed) player.woundAt = round.tick;

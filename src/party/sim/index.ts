@@ -14,7 +14,7 @@ import { stepTimber } from './hazards/timber';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
 import { movePlayers } from './motion';
-import { rulesOf } from './rules';
+import { physicsOf, rulesOf } from './rules';
 import { stepShots } from './shots';
 import { keepSides } from './sides';
 import { createBody, random, type State } from './state';
@@ -36,7 +36,7 @@ export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const rules = rulesOf(setup);
   const round: State = {
-    setup, rules, tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [],
+    setup, rules, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [],
     water: arena.water, score: [0, 0], events: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],

@@ -1,11 +1,12 @@
 import {
   add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
-import { flyShot, grenadeFrom, shotTargets, SHOTS } from './shots';
+import { physicsAt } from './physics';
+import { flyShot, grenadeFrom, shotTargets, shotNumbers } from './shots';
 import { mates } from './rules';
 import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
-import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, TUNING, VOLLEY } from './tuning';
+import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
 
 export { dropOf, holdersOf, loadOver, type Drop, type Overhead } from './hazards/timber';
@@ -43,37 +44,39 @@ export interface ShotTrace {
 }
 
 /** Where a shot fired now would go. Costs about as much as `maxTicks` ticks of one grenade. */
-export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'] = 'grenade', maxTicks: number = SHOTS[kind].life): ShotTrace {
+export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'] = 'grenade', maxTicks?: number): ShotTrace {
   // Its own event list keeps bounces out of the real one.
   const state = { ...round, events: [] } as unknown as State;
   shareTerrain(round, state);
   const { position } = round.players[seat];
-  const shot: Shot = kind === 'grenade' ? grenadeFrom(seat, position, aim)
-    : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), SHOTS[kind].speed) };
+  const { speed, radius, life } = shotNumbers(round, position, kind);
+  const longest = maxTicks ?? life;
+  const shot: Shot = kind === 'grenade' ? grenadeFrom(round, seat, position, aim)
+    : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), speed) };
   const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
   const path = [{ ...position }];
-  for (let ticks = 1; ticks <= maxTicks; ticks++) {
+  for (let ticks = 1; ticks <= longest; ticks++) {
     const done = flyShot(state, shot, targets);
     path.push({ ...shot.position });
     if (!done) continue;
-    const reach = HURT_RADIUS + SHOTS[kind].radius;
+    const reach = HURT_RADIUS + radius;
     const hits = targets.find(target => target.id >= 0 && distance(target.position, shot.position) < reach)?.id;
     return { position: { ...shot.position }, ticks, hits, path };
   }
-  return { position: { ...shot.position }, ticks: maxTicks, path };
+  return { position: { ...shot.position }, ticks: longest, path };
 }
 
 /** Aim that lands a shot on a spot, allowing for its drop. Undefined when out of reach. */
-export function aimAt(from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec2 | undefined {
-  let aim = arcTo(from, to, kind);
+export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec2 | undefined {
+  const { speed, gravity } = shotNumbers(round, from, kind);
+  let aim = arcTo(from, to, speed, gravity);
   if (kind !== 'grenade' || distance(from, to) < MUZZLE * 2) return aim;
   // It starts dropping at the muzzle, and where that is depends on the aim. Two rounds are plenty.
-  for (let i = 0; i < 2 && aim; i++) aim = arcTo(add(from, scale(aim, MUZZLE)), to, kind);
+  for (let i = 0; i < 2 && aim; i++) aim = arcTo(add(from, scale(aim, MUZZLE)), to, speed, gravity);
   return aim;
 }
 
-function arcTo(from: Vec2, to: Vec2, kind: Shot['kind']): Vec2 | undefined {
-  const { speed, gravity } = SHOTS[kind];
+function arcTo(from: Vec2, to: Vec2, speed: number, gravity: number): Vec2 | undefined {
   const x = to.x - from.x;
   const y = to.y - from.y;
   // Solve for the flight time of the flatter arc.
@@ -95,18 +98,19 @@ export const rallyPace = (round: Round): number =>
 /** What a hook thrown now would catch, with everyone standing still. */
 export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | undefined {
   const { position } = round.players[seat];
+  const { hookLaunchOffset, hookLength } = physicsAt(round, position).move;
   const direction = normalizeOrZero(aim);
-  const from = add(position, scale(direction, TUNING.hookLaunchOffset));
-  const to = add(position, scale(direction, TUNING.hookLength));
+  const from = add(position, scale(direction, hookLaunchOffset));
+  const to = add(position, scale(direction, hookLength));
   const wall = terrainOf(round).hooks.castSegment(from, to);
-  let first = wall ? TUNING.hookLaunchOffset + wall.distance : Infinity;
+  let first = wall ? hookLaunchOffset + wall.distance : Infinity;
   let caught: Seat | undefined;
   if (round.rules.hook) {
     for (const rival of round.players as State['players']) {
       if (rival.seat === seat || mates(round, seat, rival.seat) || rival.out || rival.caught || rival.immuneUntil > round.tick) continue;
       const still = { start: rival.position, end: rival.position };
       const contact = movingCircleContact({ start: position, end: to }, still, HOOK_GRAB_RADIUS);
-      if (contact !== undefined && contact * TUNING.hookLength < first) [caught, first] = [rival.seat, contact * TUNING.hookLength];
+      if (contact !== undefined && contact * hookLength < first) [caught, first] = [rival.seat, contact * hookLength];
     }
   }
   if (caught !== undefined) {
@@ -118,7 +122,7 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
 }
 
 /** Where a body ends up if it stops steering, ignoring walls. */
-export function coast({ position, velocity }: { position: Vec2; velocity: Vec2 }, ticks: number): Vec2 {
+export function coast(round: Round, { position, velocity }: { position: Vec2; velocity: Vec2 }, ticks: number): Vec2 {
   const time = ticks * DT;
-  return { x: position.x + velocity.x * time, y: position.y + velocity.y * time + TUNING.gravity * time * time / 2 };
+  return { x: position.x + velocity.x * time, y: position.y + velocity.y * time + physicsAt(round, position).move.gravity * time * time / 2 };
 }

@@ -1,5 +1,5 @@
 import { createCharacterState, type Vec2 } from '@hookblast/physics';
-import { rulesOf } from '../sim/rules';
+import { physicsOf, rulesOf } from '../sim/rules';
 import type { ArenaId, Block, BlockKind, EventId, Player, Round, RoundEvent, Shot } from '../sim/types';
 import { SEAT_LOOKS, type SeatLook } from './style';
 
@@ -24,7 +24,7 @@ const block = (kind: BlockKind, x: number, y: number, width: number, height: num
 function blank(event: EventId, arena: ArenaId, players: Player[]): Round {
   return {
     setup: { event, arena, seed: 1, drivers: players.map(p => p.driver), difficulty: 'normal' },
-    rules: rulesOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [],
+    rules: rulesOf({ event }), physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [],
     score: [0, 0], events: [], over: false, winners: [],
   };
 }

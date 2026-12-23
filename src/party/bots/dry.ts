@@ -1,6 +1,6 @@
 import { distance } from '@hookblast/physics';
 import { discOf } from '../sim/boomerangs';
-import { TUNING } from '../sim/tuning';
+import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round } from '../sim/types';
@@ -112,7 +112,8 @@ function falling(round: Round, mind: Mind): boolean {
   const { position, velocity } = round.players[mind.seat];
   const under = floorUnder(round, position);
   if (under) {
-    const fall = (Math.sqrt(Math.max(0, velocity.y ** 2 + 2 * TUNING.gravity * under.gap)) - velocity.y) / TUNING.gravity;
+    const { gravity } = physicsAt(round, position).move;
+    const fall = (Math.sqrt(Math.max(0, velocity.y ** 2 + 2 * gravity * under.gap)) - velocity.y) / gravity;
     const x = position.x + (velocity.x - (under.block.velocity?.x ?? 0)) * fall * 0.7;
     if (x > 0 && x < WIDTH && floorUnder(round, { x, y: position.y })) return false;
   }

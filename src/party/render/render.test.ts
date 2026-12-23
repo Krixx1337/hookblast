@@ -1,6 +1,6 @@
 import { createCharacterState } from '@hookblast/physics';
 import { describe, expect, it, vi } from 'vitest';
-import { rulesOf } from '../sim/rules';
+import { physicsOf, rulesOf } from '../sim/rules';
 import { BOOMERANG } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { calloutPose, createPicker, findSpot, words } from './callouts';
@@ -25,7 +25,7 @@ const player = (extra: Partial<Player> = {}): Player => ({
   wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: 0, ...extra,
 });
 const round = (extra: Partial<Round> = {}): Round => ({
-  setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],
+  setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), physics: physicsOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],
   blocks: [], shots: [], crates: [], geysers: [], water: 680, score: [0, 0], events: [], over: false, winners: [], ...extra,
 });
 

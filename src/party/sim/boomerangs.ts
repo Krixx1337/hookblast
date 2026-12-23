@@ -3,11 +3,12 @@ import {
 } from '@hookblast/physics';
 import { explode, hit, influence } from './combat';
 import { stagger } from './motion';
+import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
 import { blockAt, blockDistance, damageBlocks, free, isWeak, supportOf, terrainOf } from './terrain';
-import { BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, TUNING } from './tuning';
+import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH } from './tuning';
 import { WIDTH, type Block, type Player, type Round, type Seat, type Shot, type Trick } from './types';
 import { arm, equip } from './weapons';
 
@@ -238,7 +239,7 @@ function fly(round: State, disc: Disc): void {
   // Like any shot, it has to get out of a weight it was thrown inside of.
   const inside = disc.age < 6 && round.pendulums.length && blockAt(round, disc.position, 'weight');
   const body = { position: disc.position, velocity: disc.velocity, age: 0, lifetime: Infinity };
-  const { impact } = stepBallistic(body, terrainOf(round)[inside ? 'bodies' : 'shots'], { gravity: 0, maxVelocity: TUNING.maxVelocity }, DT);
+  const { impact } = stepBallistic(body, terrainOf(round)[inside ? 'bodies' : 'shots'], { gravity: 0, maxVelocity: physicsAt(round, disc.position).move.maxVelocity }, DT);
   disc.position = body.position;
   if (impact) meetWall(round, disc, impact);
 }
@@ -330,8 +331,9 @@ function lie(round: State, disc: Disc): void {
   const terrain = terrainOf(round);
   free(terrain, disc);
   const carrier = supportOf(round, disc.position)?.velocity;
-  const fall = { x: carrier?.x ?? disc.velocity.x, y: Math.min(TUNING.maxFallSpeed, disc.velocity.y + TUNING.gravity * DT) };
-  const moved = terrain.moveBox(disc.position, fall, TUNING.bodyHalfSize, DT);
+  const { gravity, maxFallSpeed } = physicsAt(round, disc.position).move;
+  const fall = { x: carrier?.x ?? disc.velocity.x, y: Math.min(maxFallSpeed, disc.velocity.y + gravity * DT) };
+  const moved = terrain.moveBox(disc.position, fall, BODY_HALF, DT);
   disc.position = moved.position;
   disc.velocity = moved.grounded ? { x: 0, y: 0 } : moved.velocity;
   if (disc.stray || disc.age - disc.turnAt < BOOMERANG.stray) return;
@@ -359,7 +361,7 @@ function startCircle(round: State, disc: Disc, owner: Body): void {
 function circle(round: State, disc: Disc): void {
   const owner = ownerOf(round, disc);
   // Somebody who starts over from their spot leaves it behind.
-  if (!owner || round.over || distance(owner.position, disc.position) > ORBIT.radius * 2 + TUNING.maxVelocity * DT) return turnBack(disc);
+  if (!owner || round.over || distance(owner.position, disc.position) > ORBIT.radius * 2 + physicsAt(round, owner.position).move.maxVelocity * DT) return turnBack(disc);
   if (owner.trigger === 'up') {
     // Just a tap to call it: they only want it back.
     if (round.tick - owner.woundAt! <= SLASH.tap) {

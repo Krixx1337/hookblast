@@ -1,8 +1,9 @@
 import { clamp, length, normalizeOrZero, sub } from '@hookblast/physics';
 import { influence } from '../combat';
 import { stagger } from '../motion';
+import { physicsAt } from '../physics';
 import { alive, emit, type State } from '../state';
-import { BODY_RADIUS, DT, TUNING } from '../tuning';
+import { BODY_RADIUS, DT } from '../tuning';
 import type { Block } from '../types';
 
 const GRAVITY = 1300;
@@ -46,7 +47,7 @@ export function bumpWeights(round: State): void {
       player.velocity.y += normal.y * push;
       stagger(player, wanted);
       if (pushedBy && round.tick - pushedBy.tick < 180) influence(round, player, pushedBy.by, 'blast', wanted);
-      emit(round, { type: 'bounce', block: id, position: { ...player.position }, strength: Math.min(wanted, TUNING.maxVelocity) });
+      emit(round, { type: 'bounce', block: id, position: { ...player.position }, strength: Math.min(wanted, physicsAt(round, player.position).move.maxVelocity) });
     }
   }
 }

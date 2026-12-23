@@ -1,3 +1,4 @@
+import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
 import { CRATE, PAINT } from './tuning';
 import type { Crate, EventId, Power, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
@@ -61,7 +62,10 @@ const BASE: Rules = {
   weapon: 'grenade', endless: false, carrierOnly: false, catching: false, oneHit: false, deadly: false, crates: CRATES,
 };
 
-const MODES: Readonly<Record<EventId, Partial<Rules>>> = {
+/** What a mode, twist or recipe turns: switches and physics. Whatever comes later wins. */
+export type Changes = Partial<Rules> & { physics?: PhysicsChange };
+
+const MODES: Readonly<Record<EventId, Changes>> = {
   dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0] } },
   volley: {
     teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, weapon: 'hammer', endless: true,
@@ -75,13 +79,21 @@ const MODES: Readonly<Record<EventId, Partial<Rules>>> = {
 };
 
 /** Twists that only turn switches. The rest of them live with their event. */
-const TWISTS: Readonly<Partial<Record<TwistId, Partial<Rules>>>> = {
+const TWISTS: Readonly<Partial<Record<TwistId, Changes>>> = {
   hammers: { weapon: 'hammer', endless: true, crates: undefined },
   crates: { crates: { ...CRATES, first: [11, 0], gap: [130, 0] } },
 };
 
-export const rulesOf = ({ event, twist, rules }: Pick<RoundSetup, 'event' | 'twist' | 'rules'>): Rules =>
-  ({ ...BASE, ...MODES[event], ...(twist && TWISTS[twist]), ...rules });
+type Mix = Pick<RoundSetup, 'event' | 'twist' | 'rules'>;
+const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (twist && TWISTS[twist]) ?? {}, rules ?? {}];
+
+export function rulesOf(mix: Mix): Rules {
+  const { physics: _, ...rules }: Rules & Changes = Object.assign({}, BASE, ...layersOf(mix));
+  return rules;
+}
+
+/** Teeworlds, then Party, then the mode, the twist and the recipe. */
+export const physicsOf = (mix: Mix): Physics => layersOf(mix).reduce((so, { physics }) => (physics ? changed(so, physics) : so), PARTY);
 
 /** Events played two against two. */
 export const isTeamEvent = (event: EventId): boolean => rulesOf({ event }).teams;

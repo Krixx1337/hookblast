@@ -1,6 +1,6 @@
 import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
-import { isTeamEvent, type Rules } from '../sim/rules';
+import { isTeamEvent, type Changes } from '../sim/rules';
 import { random, shuffled, type Random } from './random';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -10,7 +10,7 @@ interface Recipe {
   event: EventId;
   /** Only these maps, whatever they were made for. */
   arenas?: readonly ArenaId[];
-  rules?: Partial<Rules>;
+  rules?: Changes;
 }
 
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
@@ -51,7 +51,7 @@ export interface Fixture {
   twist?: TwistId;
   /** The recipe this round came from, for its own name and goal. */
   mix?: MixId;
-  rules?: Partial<Rules>;
+  rules?: Changes;
 }
 
 /** What a finished round means for the match. `lasted` is by seat; more is better. */
