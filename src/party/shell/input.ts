@@ -3,7 +3,7 @@ import { bindKeyboardMouse, readPads } from '../../momentum/devices';
 import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
 import { DEFAULT_SETTINGS as HEIST_SETTINGS } from '../../momentum/shell/settings';
 import type { Vec2 } from '@hookblast/physics';
-import type { CameraView } from '../render';
+import type { CameraView, Crosshair } from '../render';
 import { frameFor } from '../render/frame';
 import { HEIGHT, WIDTH, type Input } from '../sim/types';
 import { MouseLock } from './mouseLock';
@@ -44,7 +44,7 @@ export class PlayerInputs {
         (typeof device === 'object' ? device.pad === index : device === 'any' && this.main.removePad(index)));
       if (inUse) options.onLost();
     });
-    this.lock = new MouseLock(canvas, onMouseLost);
+    this.lock = new MouseLock(canvas, settings, onMouseLost);
     this.mouse = bindKeyboardMouse({
       hub: this.main, canvas, playerScreen: this.screen, playing, mayCapture: inMatch, onPause,
       settings: () => ({ ...HEIST_SETTINGS, aimMode: 'free', keys: heistKeys(settings().keys) }),
@@ -111,9 +111,14 @@ export class PlayerInputs {
       const sy = HEIGHT / 2 + oy + (player.y - fy) * zoom;
       this.screen.x = left + (sx - frame.left) * frame.scale;
       this.screen.y = top + (sy - frame.top) * frame.scale;
-      const { cursor } = this.lock;
-      if (cursor) hub.keyboard.setCursor(cursor.x, cursor.y);
-      hub.keyboard.followCursor(this.screen);
+      const { cursor, locked, crosshair } = this.lock;
+      if (locked) {
+        hub.keyboard.clearCursor();
+        hub.keyboard.pointAimAt(crosshair.x, crosshair.y);
+      } else if (cursor) {
+        hub.keyboard.setCursor(cursor.x, cursor.y);
+        hub.keyboard.followCursor(this.screen);
+      }
     }
     const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');
     const length = Math.hypot(aim.x, aim.y) || 1;
@@ -128,10 +133,12 @@ export class PlayerInputs {
     return padStyle(this.padsOf(human)[0]?.id ?? '');
   }
 
-  /** World position of the mouse cursor for a keyboard+mouse player, or undefined for gamepad players. */
-  cursorWorld(human: number, camera?: CameraView): Vec2 | undefined {
+  /** Where to draw a keyboard+mouse player's crosshair, or undefined for gamepad players. */
+  crosshair(human: number, camera?: CameraView): Crosshair | undefined {
     const hub = this.hubs[human];
-    if (!hub || hub !== this.main || hub.active.kind !== 'keyboard' || !this.lock.cursor) return undefined;
+    if (!hub || hub !== this.main || hub.active.kind !== 'keyboard') return undefined;
+    if (this.lock.locked) return { ...this.lock.crosshair, fromPlayer: true };
+    if (!this.lock.cursor) return undefined;
     const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
     if (!width || !height) return undefined;
     const frame = frameFor(width, height);

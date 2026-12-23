@@ -4,6 +4,7 @@ import { isTeamEvent, type Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
 import type { Human } from './couch';
+import { GAUGES, shareOf, type Gauge } from './gauge';
 import { tint } from './hud';
 import type { Device } from './input';
 import { OLDER_GAMES } from './links';
@@ -98,6 +99,7 @@ export function bubblesFor(value: number): string {
 /** `waiting` is the binding that takes the next press, like `key jump`. */
 export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, cast: readonly Contender[], waiting?: string): string {
   const slider = (level: Level) => `<div class="setting" data-nav data-do="level" data-range="${level}" data-value="${level}"><span>${LEVEL_NAMES[level]}</span><span class="bubbles">${bubblesFor(settings[level])}</span></div>`;
+  const gauge = (id: Gauge) => `<div class="bind-row gauge-row" data-nav data-range="${id}"><span>${GAUGES[id].name}</span><span class="track" style="--at:${shareOf(id, settings[id])}"></span><b>${settings[id]}</b></div>`;
   const toggle = (key: 'muted' | 'flashes' | 'followCamera', name: string) =>
     button('toggle', `<span>${name}</span><span class="switch ${settings[key] ? 'on' : ''}"></span>`, 'setting', key);
   const bind = (id: string, shown: string) =>
@@ -112,7 +114,7 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, ca
     <section class="lilo pink">${loafer(0, settings.muted ? 'sulk' : 'joy', 'on-top')}${(['master', 'music', 'effects', 'shake'] as const).map(slider).join('')}
       ${toggle('muted', 'Mute everything')}${toggle('flashes', 'Bright flashes')}${toggle('followCamera', 'Follow camera (solo)')}</section>
     <section class="lilo yellow">${loafer(1, waiting ? 'panic' : 'smug', 'on-top right')}<div class="bind-row head"><span>Controls</span><span>Keyboard</span><span>Controller</span></div>${rows}
-      <div class="bind-row"><span>Aim</span><span class="fixed"><kbd>Mouse</kbd></span><span class="fixed"><kbd>Right stick</kbd></span></div></section></div>
+      ${(['mouseSens', 'mouseDistance'] as const).map(gauge).join('')}</section></div>
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;
 }
 

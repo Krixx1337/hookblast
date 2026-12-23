@@ -14,6 +14,9 @@ export type { CharacterId, SeatLook } from './style';
 /** A picture bigger than this costs more than it shows. */
 const MOST_PIXELS = 6e6;
 
+/** In the world, or measured from the player it belongs to. */
+export interface Crosshair extends Vec2 { fromPlayer?: boolean }
+
 export interface CameraView { focus: Readonly<Vec2>; offset: Readonly<Vec2>; zoom: number }
 
 export interface PartyRenderer {
@@ -22,7 +25,7 @@ export interface PartyRenderer {
   /** Call once per simulation step, after it, so no event is missed. */
   observe(round: Round): void;
   /** Draw. `alpha` 0–1 interpolates between the previous and current step. `dt` is real seconds. */
-  draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void;
+  draw(round: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void;
   /** How fast the simulation should run right now, 0–1: hit-stop and the final-knockout slow motion. */
   timeScale(): number;
   /** Current camera transform for screen-to-world mouse aiming. */

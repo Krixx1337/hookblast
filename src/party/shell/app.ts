@@ -1,14 +1,14 @@
-import type { Vec2 } from '@hookblast/physics';
 import { rebind, type PadStyle } from '../../momentum/shell/bindings';
 import { MenuNav } from '../../momentum/shell/nav';
 import { SafeStore } from '../../momentum/shell/storage';
-import { createPartyRenderer, type PartyRenderer } from '../render';
+import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
 import type { ArenaId, EventId, Input, Round, Seat } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
 import { Couch, type Human } from './couch';
+import { clampGauge, GAUGES, shareOf, valueAt, type Gauge } from './gauge';
 import { matchHeadline, roundHeadline } from './headlines';
 import { Hints } from './hints';
 import { Hud } from './hud';
@@ -226,13 +226,13 @@ export class App {
     });
   }
 
-  private aimPoints(): (Vec2 | undefined)[] | undefined {
+  private aimPoints(): (Crosshair | undefined)[] | undefined {
     if (!this.game || !this.playing) return undefined;
     const { cast, fixture } = this.game;
     const camera = this.renderer.camera();
     return this.round.players.map(({ seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.cursorWorld(human, camera);
+      return human === undefined ? undefined : this.inputs.crosshair(human, camera);
     });
   }
 
@@ -430,7 +430,8 @@ export class App {
     const root = this.layer('screen');
     this.show('screen', this.screenHtml());
     root.dataset.screen = this.screen;
-    for (const range of root.querySelectorAll<HTMLElement>('[data-range]')) {
+    for (const row of root.querySelectorAll<HTMLElement>('.gauge-row')) this.bindGauge(row);
+    for (const range of root.querySelectorAll<HTMLElement>('.setting[data-range]')) {
       range.addEventListener('nav-step', (event) => this.changeLevel(range, (event as CustomEvent<number>).detail));
     }
     this.mount(focus ?? '.first');
@@ -620,6 +621,39 @@ export class App {
 
   private changeLevel(range: HTMLElement, step: number): void {
     this.setLevel(range, this.settings[range.dataset.range as Level] + step / screens.LEVEL_STEPS);
+  }
+
+  /** The wheel is for hitting an exact number. */
+  private bindGauge(row: HTMLElement): void {
+    const gauge = row.dataset.range as Gauge;
+    const track = row.querySelector<HTMLElement>('.track')!;
+    const slide = ({ clientX }: PointerEvent) => {
+      const { left, width } = track.getBoundingClientRect();
+      this.setGauge(row, valueAt(gauge, (clientX - left) / width));
+    };
+    track.addEventListener('pointerdown', (event) => {
+      track.setPointerCapture(event.pointerId);
+      slide(event);
+    });
+    track.addEventListener('pointermove', (event) => { if (track.hasPointerCapture(event.pointerId)) slide(event); });
+    row.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      if (event.deltaY) this.changeGauge(row, -Math.sign(event.deltaY));
+    }, { passive: false });
+    row.addEventListener('nav-step', (event) => this.changeGauge(row, (event as CustomEvent<number>).detail));
+  }
+
+  private changeGauge(row: HTMLElement, steps: number): void {
+    const gauge = row.dataset.range as Gauge;
+    this.setGauge(row, clampGauge(gauge, this.settings[gauge] + steps * GAUGES[gauge].step));
+  }
+
+  private setGauge(row: HTMLElement, value: number): void {
+    const gauge = row.dataset.range as Gauge;
+    this.settings[gauge] = value;
+    row.querySelector<HTMLElement>('.track')!.style.setProperty('--at', `${shareOf(gauge, value)}`);
+    row.querySelector('b')!.textContent = `${value}`;
+    this.applySettings();
   }
 
   private setLevel(range: HTMLElement, value: number): void {

@@ -25,20 +25,42 @@ beforeEach(() => {
   document.exitPointerLock = () => lockTo(null);
 });
 
-it('carries on from the real cursor and keeps its own inside the game', () => {
-  const lock = new MouseLock(canvas, lost);
-  move({ clientX: 700, clientY: 100 });
+it('moves the crosshair like Teeworlds: counts times sens, around the player, on a leash', () => {
+  const feel = { mouseSens: 200, mouseDistance: 400 };
+  const lock = new MouseLock(canvas, () => feel, lost);
+  move({ clientX: 700, clientY: 100, movementX: 90 });
+  expect(lock.cursor).toEqual({ x: 700, y: 100 });
   lockTo(canvas);
-  move({ clientX: 700, clientY: 100, movementX: -50, movementY: 20 });
-  expect(lock.cursor).toEqual({ x: 650, y: 120 });
-  move({ movementX: 400, movementY: -400 });
-  expect(lock.cursor).toEqual({ x: 800, y: 0 });
+  Object.assign(lock.crosshair, { x: 0, y: 0 });
+  move({ clientX: 700, clientY: 100, movementX: 30, movementY: -20 });
+  expect(lock.crosshair).toEqual({ x: 60, y: -40 });
+  feel.mouseSens = 50;
+  move({ movementX: -20, movementY: 80 });
+  expect(lock.crosshair).toEqual({ x: 50, y: 0 });
+  // A flick with a fast mouse, all in one event.
+  move({ movementX: 3000, movementY: 4000 });
+  expect(Math.hypot(lock.crosshair.x, lock.crosshair.y)).toBeCloseTo(400);
+  expect(lock.crosshair.y).toBeGreaterThan(300);
+});
+
+it('goes without raw input where there is none, and then ignores impossible jumps', async () => {
+  const options: unknown[] = [];
+  canvas.requestPointerLock = async (wanted?: PointerLockOptions) => {
+    options.push(wanted);
+    if (wanted) throw new DOMException('no raw input', 'NotSupportedError');
+  };
+  const lock = new MouseLock(canvas, () => ({ mouseSens: 100, mouseDistance: 400 }), lost);
+  lock.hold(0);
+  await Promise.resolve().then(() => {}).then(() => {});
+  lock.hold(1000);
+  expect(options).toEqual([{ unadjustedMovement: true }, undefined]);
+  lockTo(canvas);
   move({ movementX: -5000 });
-  expect(lock.cursor).toEqual({ x: 800, y: 0 });
+  expect(lock.crosshair).toEqual({ x: 200, y: 0 });
 });
 
 it('tells Escape apart from letting go for a menu', () => {
-  const lock = new MouseLock(canvas, lost);
+  const lock = new MouseLock(canvas, () => ({ mouseSens: 200, mouseDistance: 400 }), lost);
   lockTo(canvas);
   lock.release();
   expect(lost).not.toHaveBeenCalled();
@@ -48,7 +70,7 @@ it('tells Escape apart from letting go for a menu', () => {
 });
 
 it('asks again after a refusal, but not every frame, and not while locked', () => {
-  const lock = new MouseLock(canvas, lost);
+  const lock = new MouseLock(canvas, () => ({ mouseSens: 200, mouseDistance: 400 }), lost);
   for (let now = 0; now < 1000; now += 16) lock.hold(now);
   expect(asked).toHaveBeenCalledTimes(3);
   lockTo(canvas);

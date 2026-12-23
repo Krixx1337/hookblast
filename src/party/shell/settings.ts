@@ -1,6 +1,7 @@
 import {
   canBindButton, canBindKey, DEFAULT_PAD as HEIST_PAD, parseBindings, type PadBindings,
 } from '../../momentum/shell/bindings';
+import { clampGauge, type Gauge } from './gauge';
 
 export const ACTIONS = ['left', 'right', 'jump', 'fire', 'hook'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -31,6 +32,10 @@ export interface Settings {
   muted: boolean;
   flashes: boolean;
   followCamera: boolean;
+  /** Crosshair units per 100 counts of the mouse, as `inp_mousesens` in Teeworlds. */
+  mouseSens: number;
+  /** How far the crosshair gets from the player, as `cl_mouse_max_distance` in Teeworlds. */
+  mouseDistance: number;
   keys: Keys;
   buttons: Buttons;
 }
@@ -38,7 +43,8 @@ export interface Settings {
 export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: false, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
+  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: false,
+  mouseSens: 200, mouseDistance: 400, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
 /** Every field is checked alone, so one bad value doesn't cost the player the rest. */
@@ -48,10 +54,15 @@ export function parseSettings(raw: unknown): Settings {
     const value = saved[key];
     return typeof value === 'number' && Number.isFinite(value) ? clampLevel(value) : DEFAULT_SETTINGS[key];
   };
+  const gauge = (key: Gauge): number => {
+    const value = saved[key];
+    return typeof value === 'number' && Number.isFinite(value) ? clampGauge(key, value) : DEFAULT_SETTINGS[key];
+  };
   const flag = (key: 'muted' | 'flashes' | 'followCamera') => (typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]);
   return {
     master: level('master'), music: level('music'), effects: level('effects'), shake: level('shake'),
     muted: flag('muted'), flashes: flag('flashes'), followCamera: flag('followCamera'),
+    mouseSens: gauge('mouseSens'), mouseDistance: gauge('mouseDistance'),
     keys: parseBindings(saved.keys, DEFAULT_KEYS, canBindKey),
     buttons: parseBindings(saved.buttons, DEFAULT_BUTTONS, canBindButton),
   };

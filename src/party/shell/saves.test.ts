@@ -14,6 +14,11 @@ describe('settings', () => {
     expect(saved).toMatchObject({ master: 1, music: DEFAULT_SETTINGS.music, shake: 0.2, flashes: false, keys: DEFAULT_KEYS });
   });
 
+  it('keeps Teeworlds numbers as they are, within reason', () => {
+    expect(parseSettings({ mouseSens: 137, mouseDistance: 650 })).toMatchObject({ mouseSens: 137, mouseDistance: 650 });
+    expect(parseSettings({ mouseSens: -3, mouseDistance: 'far' })).toMatchObject({ mouseSens: 1, mouseDistance: 400 });
+  });
+
   it('keeps rebound keys through a save', () => {
     const keys = { ...DEFAULT_KEYS, jump: ['KeyK'] };
     expect(parseSettings(JSON.parse(JSON.stringify({ ...DEFAULT_SETTINGS, keys }))).keys).toEqual(keys);

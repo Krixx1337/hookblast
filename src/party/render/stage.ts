@@ -1,6 +1,7 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { HEIGHT, isTeamEvent, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import type { Crosshair } from '.';
 import { AimGuide } from './aim';
 import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
@@ -100,7 +101,7 @@ export class Stage {
     this.lasers.observe(round);
   }
 
-  draw(round: Round, alpha: number, dt: number, aims?: readonly (Vec2 | undefined)[]): void {
+  draw(round: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void {
     const { effects, history, actors } = this;
     const { warp, camera, sparks } = effects;
     const world = dt * warp.scale;
@@ -189,7 +190,7 @@ export class Stage {
     }
   }
 
-  private act(player: Player, round: Round, alpha: number, dt: number, world: number, cursor?: Vec2): void {
+  private act(player: Player, round: Round, alpha: number, dt: number, world: number, crosshair?: Crosshair): void {
     const { gummy, rope, marker, aim, feelings, at, hook } = this.actors[player.seat];
     if (player.holding !== undefined) {
       const held = this.actors[player.holding].at;
@@ -203,7 +204,14 @@ export class Stage {
     if (player.caught) gummy.view.scale.set(0.68);
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.frame);
-    aim.update(player, round, at, cursor);
+    aim.update(player, round, at, this.sight(), crosshair);
+  }
+
+  /** The part of the world on screen, as the camera last stood. */
+  private sight(): Frame {
+    const { frame: { left, top, right, bottom, scale }, effects: { camera: { focus, zoom } } } = this;
+    const [halfX, halfY] = [(right - left) / 2 / zoom, (bottom - top) / 2 / zoom];
+    return { left: focus.x - halfX, right: focus.x + halfX, top: focus.y - halfY, bottom: focus.y + halfY, scale };
   }
 
   private ambience(round: Round, world: number): void {

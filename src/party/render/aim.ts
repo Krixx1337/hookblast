@@ -1,11 +1,21 @@
 import type { Vec2 } from '@hookblast/physics';
+import type { Crosshair } from '.';
 import { Container, Graphics } from 'pixi.js';
 import type { Player, Round } from '../sim/types';
-import { ZOOM } from './frame';
+import { ZOOM, type Frame } from './frame';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
 const ORBIT = 155;
+/** The crosshair stays this far inside the picture. */
+const MARGIN = 20;
+
+/** A player near the edge of the picture gets the crosshair closer, still where the shot goes. */
+export function withinSight(at: Vec2, { x, y }: Vec2, { left, top, right, bottom }: Frame): Vec2 {
+  const room = (offset: number, before: number, after: number) => (offset ? Math.max(0, offset < 0 ? before : after) / Math.abs(offset) : Infinity);
+  const share = Math.min(1, room(x, at.x - left - MARGIN, right - MARGIN - at.x), room(y, at.y - top - MARGIN, bottom - MARGIN - at.y));
+  return { x: at.x + x * share, y: at.y + y * share };
+}
 
 /** Crisp world-space crosshair cursor for a human player (mouse or controller). */
 export class AimGuide {
@@ -30,18 +40,18 @@ export class AimGuide {
     this.view.addChild(this.reticle);
   }
 
-  update(player: Player, round: Round, at: Vec2, cursor?: Vec2): void {
+  update(player: Player, round: Round, at: Vec2, sight: Frame, crosshair?: Crosshair): void {
     const show = player.driver.kind === 'human' && !round.over;
     this.view.visible = show;
     if (!show) return;
 
     const { aim } = player;
-    const tx = cursor ? cursor.x : at.x + aim.x * ORBIT;
-    const ty = cursor ? cursor.y : at.y + aim.y * ORBIT;
+    const { x, y } = crosshair ? crosshair.fromPlayer ? withinSight(at, crosshair, sight) : crosshair
+      : { x: at.x + aim.x * ORBIT, y: at.y + aim.y * ORBIT };
 
     const reloading = player.cooldown > 0 && player.reload > 0 ? clamp01(player.cooldown / player.reload) : 0;
     const scale = ZOOM * (1 - reloading * 0.14);
-    this.reticle.position.set(tx, ty);
+    this.reticle.position.set(x, y);
     this.reticle.scale.set(scale);
     this.reticle.alpha = 0.96 - reloading * 0.28;
     this.ring.alpha = 1 - reloading * 0.45;
