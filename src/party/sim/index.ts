@@ -5,6 +5,7 @@ import { bowl } from './combat';
 import { reelCrates, stepCrates } from './crates';
 import { stepDucks } from './ducks';
 import { EVENTS } from './events';
+import { hookBall } from './events/football';
 import { tugBall } from './events/volley';
 import { bouncePlayers } from './hazards/bumpers';
 import { createGeyser, stepGeysers } from './hazards/geysers';
@@ -96,6 +97,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   bumpWeights(round);
   reelCrates(round, sweeps);
   tugBall(round, sweeps);
+  hookBall(round, sweeps);
   hookRivals(round, sweeps);
   stepGeysers(round);
   stepVortexes(round);

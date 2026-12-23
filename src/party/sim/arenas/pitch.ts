@@ -1,12 +1,22 @@
 import type { Arena } from './arena';
-import { box, on } from './grid';
+import { both, box, hold, on } from './grid';
 
+/** One big room with a net in either side wall, four tiles up. Nothing breaks, nobody can fall out. */
 export const pitch: Arena = {
   id: 'pitch',
   name: 'The Pitch',
   event: 'football',
   build: () => ({
-    blocks: [box('solid', 0, 31, 60, 3), box('solid', 0, 0, 60, 1), box('solid', 0, 1, 1, 30), box('solid', 59, 1, 1, 30)],
+    blocks: [
+      box('solid', 0, 31, 60, 3), box('solid', 0, 0, 60, 1),
+      ...both([
+        // Above the crossbar, behind the net, and the wall below it. FOOTBALL.goal has the same numbers.
+        box('solid', 0, 1, 5, 18), box('solid', 0, 19, 1, 8), box('solid', 0, 27, 5, 4),
+        box('solid', 14, 23, 11, 1),
+        hold(10, 11), hold(24, 9),
+      ]),
+    ],
+    // By seat: one up front and one at the back on either side.
     spawns: [on(20, 31), on(10, 31), on(39, 31), on(49, 31)],
   }),
 };

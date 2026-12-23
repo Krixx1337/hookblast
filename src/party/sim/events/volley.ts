@@ -63,7 +63,7 @@ function serve(round: State, team: Team, at: number): void {
   emit(round, { type: 'serve', team });
 }
 
-function finish(round: State): void {
+export function finish(round: State): void {
   round.over = true;
   const lead = round.score[0] - round.score[1];
   round.winners = lead ? round.players.map(({ seat }) => seat).filter(seat => teamOf(seat) === (lead > 0 ? 0 : 1)) : [];
@@ -167,7 +167,7 @@ function touch(round: State, seat: number, smash: boolean): void {
  */
 export function tugBall(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
-  if (!ball || round.over || round.tick < ball.servedAt) return;
+  if (round.setup.event !== 'volley' || !ball || round.over || round.tick < ball.servedAt) return;
   const { rally } = round;
   if (rally.tugged !== undefined && (ball.position.x - WIDTH / 2) * forward(rally.tugged) > 0) rally.tugged = undefined;
   for (const { player, from, to } of sweeps) {
@@ -207,7 +207,7 @@ export function spikeBall(round: State, player: Body): boolean {
 /** A blast takes over the ball's flight: it goes where the blast sends it. */
 export function smashBall(round: State, center: Vec2, owner: number): void {
   const { ball } = round;
-  if (!ball || round.over || round.tick < ball.servedAt) return;
+  if (round.setup.event !== 'volley' || !ball || round.over || round.tick < ball.servedAt) return;
   const offset = sub(ball.position, center);
   const strength = blastFalloff(length(offset) - ball.radius / 2);
   if (!strength) return;

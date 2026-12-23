@@ -1,7 +1,7 @@
 import { add, distance, length, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
-import { alive, emit, type Body, type State } from './state';
+import { alive, emit, mates, type Body, type State } from './state';
 import { terrainOf } from './terrain';
 import { DT, FLING_GAIN, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
 
@@ -18,11 +18,19 @@ export function letGo(round: State, player: Body): void {
   emit(round, { type: 'fling', seat: player.seat, victim: victim.seat, speed });
 }
 
+/** Take the football off a hook. The same player has to wait a moment before hooking it again. */
+export function dropBall(round: State, player: Body): void {
+  if (player.hauling === undefined) return;
+  player.hauling = undefined;
+  player.haulAgainAt = round.tick + HOOK_IMMUNITY_TICKS;
+}
+
 /** End a hook from outside. The button must be pressed again to use it. */
 export function dropHook(round: State, player: Body): void {
   letGo(round, player);
   player.hookedTo = undefined;
   player.reeling = undefined;
+  dropBall(round, player);
   if (player.hook.phase !== 'idle') player.hook.phase = 'retracting';
 }
 
@@ -36,7 +44,7 @@ function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]
   let best: Body | undefined;
   let first = Infinity;
   for (const rival of rivals) {
-    if (player.reeling !== undefined || rival === player || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+    if (player.reeling !== undefined || player.hauling !== undefined || rival === player || mates(round, player.seat, rival.seat) || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
     const still = { start: rival.position, end: rival.position };
     const contact = movingCircleContact({ start: from, end: to }, still, HOOK_GRAB_RADIUS);
     if (contact !== undefined && contact < first) [best, first] = [rival, contact];

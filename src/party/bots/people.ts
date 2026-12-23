@@ -23,6 +23,14 @@ const DECENT: Skill = { ...SKILLS.normal, reaction: 13, error: 0.05, rest: 55, m
 function weak(round: Round, seat: Seat): Input {
   const self = round.players[seat];
   const { position: { x, y }, velocity } = self;
+  if (round.ball && round.setup.event === 'football') {
+    // Runs at the ball from wherever it stands and shoots straight at it.
+    const to = sub(round.ball.position, self.position);
+    return {
+      move: Math.abs(to.x) > 20 ? Math.sign(to.x) : 0, jump: to.y < -90 && Math.abs(to.x) < 160 && round.tick % 25 === 0,
+      hook: round.tick % 200 < 40, fire: round.tick % 90 < 3, aim: to,
+    };
+  }
   if (round.ball) {
     // Runs to where the ball is now, not to where it comes down.
     const left = round.ball.position.x - x;

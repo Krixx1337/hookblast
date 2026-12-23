@@ -1,8 +1,9 @@
 import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
-import { alive, emit, type Body, type Influence, type State } from './state';
+import { alive, emit, mates, type Body, type Influence, type State } from './state';
 import { blockDistance, breakBlocks, strandedBy, supportOf } from './terrain';
 import {
   BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, HOOK_LOCK_TICKS, SELF_BLAST, TUNING,
@@ -94,7 +95,7 @@ export function bowl(round: State, before: readonly Vec2[]): void {
     const thrower = player.tumble ? creditFor(round, player)?.by : undefined;
     if (thrower === undefined) continue;
     for (const other of alive(round)) {
-      if (other === player || other.seat === thrower) continue;
+      if (other === player || other.seat === thrower || mates(round, other.seat, thrower)) continue;
       const offset = sub(other.position, player.position);
       const direction = normalizeOrZero(offset);
       const approach = dot(sub(before[player.seat], before[other.seat]), direction);
@@ -115,7 +116,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     if (!strength) continue;
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, SELF_BLAST * strength));
-    else if (round.setup.event !== 'volley') hit(round, player, owner, weapon, direction, strength);
+    else if (round.setup.event !== 'volley' && !mates(round, player.seat, owner)) hit(round, player, owner, weapon, direction, strength);
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || shot.kind === 'balloon') continue;
@@ -124,6 +125,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
   smashBall(round, position, owner);
+  blastBall(round, position, owner);
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);

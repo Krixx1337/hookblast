@@ -68,6 +68,8 @@ export interface Mind extends Hand {
   runUp: boolean;
   /** The flight it has read last: touches so far, and the serve. */
   read: string;
+  /** Football: whether it goes for the ball or stays back. */
+  chasing?: boolean;
   last: Input;
 }
 
