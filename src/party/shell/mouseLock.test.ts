@@ -11,8 +11,8 @@ const lockTo = (next: Element | null) => {
   element = next;
   document.dispatchEvent(new Event('pointerlockchange'));
 };
-const move = (values: Partial<Record<'clientX' | 'clientY' | 'movementX' | 'movementY', number>>) =>
-  window.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: 0, clientY: 0, movementX: 0, movementY: 0, ...values }));
+const move = (values: Partial<Record<'clientX' | 'clientY' | 'movementX' | 'movementY', number>> & { getCoalescedEvents?: () => unknown[] }) =>
+  ['pointermove', 'mousemove'].forEach((type) => window.dispatchEvent(Object.assign(new Event(type), { clientX: 0, clientY: 0, movementX: 0, movementY: 0, ...values })));
 
 beforeEach(() => {
   element = null;
@@ -38,12 +38,12 @@ it('moves the crosshair like Teeworlds: counts times sens, around the player, on
   move({ movementX: -20, movementY: 80 });
   expect(lock.crosshair).toEqual({ x: 50, y: 0 });
   // A flick with a fast mouse, all in one event.
-  move({ movementX: 3000, movementY: 4000 });
+  move({ movementX: 3000, movementY: 4000, getCoalescedEvents: () => Array(40).fill({ movementX: 75, movementY: 100 }) });
   expect(Math.hypot(lock.crosshair.x, lock.crosshair.y)).toBeCloseTo(400);
   expect(lock.crosshair.y).toBeGreaterThan(300);
 });
 
-it('goes without raw input where there is none, and then ignores a jump right after locking', async () => {
+it('goes without raw input where there is none, and then ignores jumps no hand makes', async () => {
   const options: unknown[] = [];
   canvas.requestPointerLock = async (wanted?: PointerLockOptions) => {
     options.push(wanted);
@@ -57,9 +57,6 @@ it('goes without raw input where there is none, and then ignores a jump right af
   lockTo(canvas);
   move({ movementX: -5000 });
   expect(lock.crosshair).toEqual({ x: 200, y: 0 });
-  // The same later on is just a fast flick.
-  move({ movementX: -5000 });
-  expect(lock.crosshair.x).toBeCloseTo(-400);
 });
 
 it('tells Escape apart from letting go for a menu', () => {
@@ -90,4 +87,17 @@ it('asks for raw input only when that is wanted, from the next lock on', () => {
   feel.rawMouse = true;
   lock.hold(1000);
   expect(options).toEqual([undefined, { unadjustedMovement: true }]);
+});
+
+it('stays put when the browser puts the hidden cursor back in the middle', () => {
+  const lock = new MouseLock(canvas, () => ({ mouseSens: 200, mouseDistance: 400, rawMouse: false }), lost);
+  lockTo(canvas);
+  for (let i = 0; i < 40; i++) move({ movementX: 30 });
+  expect(lock.crosshair.x).toBeCloseTo(400);
+  // Late: a jump out that the leash would swallow, and the same one back.
+  move({ movementX: innerWidth * 0.36 });
+  move({ movementX: innerWidth * -0.36 });
+  expect(lock.crosshair.x).toBeCloseTo(400);
+  move({ movementX: -10 });
+  expect(lock.crosshair.x).toBeCloseTo(380);
 });

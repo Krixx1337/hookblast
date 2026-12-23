@@ -118,6 +118,8 @@ export class PlayerInputs {
       } else if (cursor) {
         hub.keyboard.setCursor(cursor.x, cursor.y);
         hub.keyboard.followCursor(this.screen);
+        const size = frame.scale * zoom;
+        this.lock.aimAt((cursor.x - this.screen.x) / size, (cursor.y - this.screen.y) / size);
       }
     }
     const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');

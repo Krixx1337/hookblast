@@ -1,9 +1,22 @@
 import type { Vec2 } from '@hookblast/physics';
 
-/** Without raw input some browsers report one huge jump right after locking. Later on a real flick can be this far in one event. */
-const MAX_STEP = 600;
+/**
+ * Without raw input Chromium on Windows puts the hidden cursor back in the middle whenever it is within 15% of the
+ * window's edge. When that lands late, the page hears of a jump out and one back, each over a third of the window.
+ * The leash swallows the first, so the second would throw the crosshair across. This share of the window is no hand.
+ */
+const WARP = 0.3;
 /** Milliseconds between tries. Browsers refuse a new lock for about a second after Escape ended the last one. */
 const RETRY = 400;
+
+/** One event holds every movement since the last frame. Taken apart, a slow frame doesn't make a flick look like a warp. */
+function partsOf(event: PointerEvent): readonly PointerEvent[] {
+  const parts = event.getCoalescedEvents?.() ?? [];
+  const sum = (axis: 'movementX' | 'movementY') => parts.reduce((total, part) => total + part[axis], 0);
+  // Not every browser fills these in.
+  const whole = Math.abs(sum('movementX') - event.movementX) + Math.abs(sum('movementY') - event.movementY) <= parts.length;
+  return parts.length && whole ? parts : [event];
+}
 
 /** Teeworlds' numbers: `inp_mousesens` and `cl_mouse_max_distance`. */
 export interface MouseFeel { mouseSens: number; mouseDistance: number; /** Asks for the mouse without the system's speed and acceleration. */ rawMouse: boolean }
@@ -23,24 +36,21 @@ export class MouseLock {
   private canRaw = true;
   /** What the last lock was asked with. */
   private raw = false;
-  /** Locked, but not moved yet. */
-  private fresh = false;
 
   /** `onLost` runs when the player or the browser ended it, which is how Escape shows up while locked. */
   constructor(private readonly canvas: HTMLCanvasElement, private readonly feel: () => MouseFeel, onLost: () => void) {
-    window.addEventListener('mousemove', ({ clientX, clientY, movementX, movementY }) => {
+    window.addEventListener('mousemove', ({ clientX, clientY }) => {
       if (!this.locked) this.cursor = { x: clientX, y: clientY };
-      else {
-        const jumped = this.fresh && !this.raw && Math.hypot(movementX, movementY) > MAX_STEP;
-        this.fresh = false;
-        if (!jumped) this.move(movementX, movementY);
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (!this.locked) return;
+      for (const { movementX, movementY } of this.raw ? [event] : partsOf(event)) {
+        const warped = !this.raw && (Math.abs(movementX) > innerWidth * WARP || Math.abs(movementY) > innerHeight * WARP);
+        if (!warped) this.move(movementX, movementY);
       }
     });
     document.addEventListener('pointerlockchange', () => {
-      if (this.locked) {
-        this.fresh = true;
-        return;
-      }
+      if (this.locked) return;
       if (!this.releasing) onLost();
       this.releasing = false;
     });
@@ -69,11 +79,21 @@ export class MouseLock {
     document.exitPointerLock();
   }
 
+  /** Where the free cursor aims, from the player, so that locking doesn't make the crosshair jump. */
+  aimAt(x: number, y: number): void {
+    this.crosshair.x = x;
+    this.crosshair.y = y;
+    this.leash();
+  }
+
   private move(x: number, y: number): void {
-    const { mouseSens, mouseDistance } = this.feel();
+    const { mouseSens } = this.feel();
+    this.aimAt(this.crosshair.x + x * mouseSens / 100, this.crosshair.y + y * mouseSens / 100);
+  }
+
+  private leash(): void {
+    const { mouseDistance } = this.feel();
     const { crosshair } = this;
-    crosshair.x += x * mouseSens / 100;
-    crosshair.y += y * mouseSens / 100;
     const reach = Math.hypot(crosshair.x, crosshair.y);
     if (reach <= mouseDistance) return;
     crosshair.x *= mouseDistance / reach;
