@@ -1,6 +1,6 @@
 import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import type { Player, Round } from '../sim/types';
+import { hasWeapon, type Player, type Round } from '../sim/types';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import type { Feelings } from './feelings';
@@ -222,7 +222,9 @@ export class Gummy {
     body.skew.x = Math.sin(time * 11.3) * 0.16 * loose;
 
     this.limbs(player, mood, facing, at, speed);
-    this.hands(player, facing, dt, afloat);
+    // A swing that hands over the bomb is still seen through.
+    const holding = hasWeapon(round, player.seat) || player.cooldown > player.reload / 2;
+    this.hands(player, facing, dt, afloat, holding);
 
     // A light edge lifts everyone off the backdrop, strongest for humans. It turns hot when the next hit will send them flying.
     const danger = wobble >= 0.95 && !afloat;
@@ -314,7 +316,7 @@ export class Gummy {
     free.scale.set(1.15, this.armLength);
   }
 
-  private hands(player: Player, facing: number, dt: number, afloat: boolean): void {
+  private hands(player: Player, facing: number, dt: number, afloat: boolean, holding: boolean): void {
     const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
     const art = weaponArt[player.weapon];
     if (gun.context !== art) {
@@ -334,7 +336,7 @@ export class Gummy {
       this.figure.setChildIndex(gun, this.figure.getChildIndex(this.spinner));
     }
     const panicking = player.heldBy !== undefined;
-    gun.visible = !afloat && !player.caught;
+    gun.visible = holding && !afloat && !player.caught;
     gun.scale.set(GUN * (1 + pop * 0.35), GUN * facing * (1 + pop * 0.35));
     arms[1].scale.set(GUN);
     gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);

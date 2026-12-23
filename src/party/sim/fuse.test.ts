@@ -9,7 +9,7 @@ import type { BotId, RoundSetup } from './types';
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 
 describe('Bomb Tag (fuse)', () => {
-  it('equips everyone with infinite hammers and passes the bomb on a hammer bonk', () => {
+  it('passes the bomb on a hammer bonk', () => {
     const round = room([vec(300, 606), vec(385, 606), vec(700, 606)], undefined, 'fuse');
     round.bomb = { holder: 0, fuse: 300, fuseMax: 300, cooldown: 0 };
     expect(round.players.every(player => player.weapon === 'hammer' && player.ammo === Infinity)).toBe(true);
@@ -19,6 +19,17 @@ describe('Bomb Tag (fuse)', () => {
     expect(round.bomb?.cooldown).toBe(FUSE.passCooldown);
     expect(round.players[0].weapon).toBe('hammer');
     expect(round.players[0].ammo).toBe(Infinity);
+  });
+
+  it('gives nobody but the bomb carrier a swing, until the bomb is theirs', () => {
+    const round = room([vec(300, 606), vec(385, 606), vec(900, 606)], undefined, 'fuse');
+    round.bomb = { holder: 2, fuse: 600, fuseMax: 600, cooldown: 0 };
+    const events = run(round, 30, [shoot, idle, idle]);
+    expect([...only(events, 'fire'), ...only(events, 'hit')]).toEqual([]);
+    expect(round.bomb.holder).toBe(2);
+
+    round.bomb.holder = 0;
+    expect(only(run(round, 1, [shoot, idle, idle]), 'hit')).toMatchObject([{ by: 0, seat: 1, weapon: 'hammer' }]);
   });
 
   it('detonates when the fuse reaches 0, eliminates the holder, and hands a new bomb to a survivor', () => {

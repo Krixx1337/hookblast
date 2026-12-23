@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { Round, RoundEvent } from '../sim/types';
 import { Hints } from './hints';
 
-function game(event: 'dry' | 'volley' = 'dry') {
+function game(event: 'dry' | 'volley' | 'fuse' = 'dry') {
   const learned: string[] = [];
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
@@ -56,4 +56,15 @@ it('swaps a tip about playing for the one about ducks as soon as everyone is out
   round.players[1].out = { tick: 40, place: 4 };
   expect(run(2)).toBe('duck');
   expect(learned).toEqual([]);
+});
+
+it('tells the bomb carrier to bonk and everyone else to run', () => {
+  const chased = game('fuse');
+  chased.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
+  expect(chased.run(40)).toBe('run');
+
+  const carrier = game('fuse');
+  carrier.round.bomb = { holder: 1, fuse: 500, fuseMax: 500, cooldown: 0 };
+  expect(carrier.run(40)).toBe('bomb');
+  expect(carrier.run(1, { type: 'hit', seat: 2, by: 1, power: 500, wobble: 0.2, weapon: 'hammer' })).toBeUndefined();
 });

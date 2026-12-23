@@ -1,6 +1,6 @@
 import { length, normalizeOrZero } from '@hookblast/physics';
 import { emit, type Body, type State } from '../state';
-import type { Input, WeaponId } from '../types';
+import { hasWeapon, type Input, type WeaponId } from '../types';
 import { blade } from './blade';
 import { grenade } from './grenade';
 import { hammer } from './hammer';
@@ -23,7 +23,7 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
     const input = inputs[player.seat];
     if (length(input.aim) > 0) player.aim = normalizeOrZero(input.aim);
     if (player.cooldown > 0) player.cooldown -= 1;
-    if (player.out || player.caught || !input.fire || player.cooldown) continue;
+    if (player.out || player.caught || !input.fire || player.cooldown || !hasWeapon(round, player.seat)) continue;
     const { weapon, position, aim } = player;
     const { reload, fire } = WEAPONS[weapon];
     player.cooldown = player.reload = reload;

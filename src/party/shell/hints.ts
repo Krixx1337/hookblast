@@ -23,7 +23,15 @@ const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
 
 const catching = ({ round }: Moment): boolean => round.setup.event === 'catch';
 
+const tagging = ({ round }: Moment): boolean => round.setup.event === 'fuse';
+
 const HINTS: readonly Hint[] = [
+  {
+    id: 'bomb', text: 'You have the bomb! Bonk someone with <k fire>, fast',
+    when: (moment) => tagging(moment) && moment.people.some((seat) => moment.round.bomb?.holder === seat),
+    done: (event, people) => event.type === 'hit' && event.weapon === 'hammer' && people.includes(event.by),
+  },
+  { id: 'run', text: 'Only the bomb carrier has a hammer. Keep away!', when: (moment) => tagging(moment) && settled(0.5)(moment) },
   {
     id: 'caught', text: 'Caught! You’re free as soon as someone gets them',
     when: (moment) => catching(moment) && moment.people.some((seat) => moment.round.players[seat].caught),
@@ -64,7 +72,7 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'blast', text: 'Shoot the floor under you to blast off',
-    when: (moment) => dry(moment) && !catching(moment) && settled(4)(moment),
+    when: (moment) => dry(moment) && !catching(moment) && !tagging(moment) && settled(4)(moment),
     done: (event, people) => event.type === 'hit' && event.by === event.seat && by(event, people),
   },
   {

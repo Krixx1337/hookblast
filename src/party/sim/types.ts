@@ -211,6 +211,9 @@ export type RoundEvent =
 /** Events played two against two. */
 export const isTeamEvent = (event: EventId): boolean => event === 'volley' || event === 'football';
 
+/** Whether this player may use what they hold. In Bomb Tag only the bomb carrier has a hammer; the rest run. */
+export const hasWeapon = (round: Pick<Round, 'setup' | 'bomb'>, seat: Seat): boolean => round.setup.event !== 'fuse' || round.bomb?.holder === seat;
+
 /** Seats 0 and 1 play left, 2 and 3 right. */
 export type Team = 0 | 1;
 

@@ -7,7 +7,7 @@ import type { MatchMode } from './match';
 export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> = {
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
-  fuse: { name: 'Bomb Tag', goal: 'Bonk someone to pass the ticking bomb. Don’t blow up!' },
+  fuse: { name: 'Bomb Tag', goal: 'Got the bomb? Bonk someone! No bomb? Run!' },
   football: { name: 'Hook Football', goal: 'Hook it, blast it, score. First to three.' },
   catch: { name: 'zCatch', goal: 'One laser hit catches. Hold everyone at once.' },
   paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
@@ -18,7 +18,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
-  { mode: 'fuse', name: 'Bomb Tag', line: 'Hammers only. Pass the ticking bomb!' },
+  { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
   { mode: 'catch', name: 'zCatch', line: 'Prototype. One laser hit and you’re caught.' },
   { mode: 'paint', name: 'Paint Fight', line: 'Prototype. Cover the place in your colour.' },

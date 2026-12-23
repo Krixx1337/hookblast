@@ -49,7 +49,7 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
   }
 }
 
-/** Bomb Tag: everyone has hammers and hooks; pass the ticking bomb before it blows! */
+/** Bomb Tag: whoever carries the ticking bomb has a hammer to pass it on, everyone else has a hook and their legs. */
 export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {

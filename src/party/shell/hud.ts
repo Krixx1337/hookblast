@@ -1,6 +1,6 @@
 import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
-import { isTeamEvent, type Round } from '../sim/types';
+import { hasWeapon, isTeamEvent, type Round } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { showCatches } from './catches';
@@ -124,7 +124,7 @@ export class Hud {
       }
       const player = round.players[seat];
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
-      const held = player.weapon === 'grenade' || player.out ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;
+      const held = player.weapon === 'grenade' || player.out || !hasWeapon(round, seat) ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;
       if ((badge.dataset.toy ?? '') === held) continue;
       badge.dataset.toy = held;
       badge.querySelector('.toy')!.innerHTML = held && `${weaponIcon(player.weapon)}${Number.isFinite(player.ammo) ? '<i></i>'.repeat(player.ammo) : ''}`;
