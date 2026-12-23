@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { Round, RoundEvent } from '../sim/types';
+import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
 
 function game(event: 'dry' | 'volley' | 'fuse' = 'dry') {
@@ -82,4 +82,27 @@ it('says how to fall and how to climb on Layer Cake, and nowhere else', () => {
   cake.learned.push('blast', 'hook', 'grab');
   cake.round.players[1].position.y = 400;
   expect(cake.run(110)).toBe('climb');
+});
+
+it('teaches the boomerang when it matters, and not the rocket jump', () => {
+  const { round, run, learned } = game();
+  const shot = { kind: 'boomerang', owner: 1, age: 30 } as Shot;
+  round.players[1].weapon = 'boomerang';
+  round.shots = [];
+  expect(run(40)).toBe('charge');
+  expect(run(1, { type: 'fire', seat: 1, weapon: 'boomerang', position: { x: 0, y: 0 }, aim: { x: 1, y: 0 }, charge: 0.9 })).toBeUndefined();
+  round.shots = [{ ...shot, returning: true }];
+  // Already on its way: nothing to call back.
+  expect(run(110)).not.toBe('recall');
+  learned.push('jump');
+  run(110);
+  round.shots = [shot];
+  expect(run(110)).toBe('recall');
+  expect(run(1, { type: 'boomerang', seat: 1, action: 'recall', position: { x: 0, y: 0 } })).toBeUndefined();
+  round.shots = [{ ...shot, resting: true }];
+  expect(run(110)).toBe('pickup');
+  run(1, { type: 'boomerang', seat: 1, action: 'pickup', position: { x: 0, y: 0 } });
+  round.shots = [];
+  run(1500);
+  expect(learned).not.toContain('blast');
 });

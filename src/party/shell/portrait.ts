@@ -3,7 +3,7 @@ import { createBody } from '../render/characters';
 import { createFace } from '../render/face';
 import type { Mood } from '../render/feelings';
 import type { SeatLook } from '../render/style';
-import { weaponArt } from '../render/weapons';
+import { boomerangArt, HELD, weaponArt } from '../render/weapons';
 import type { WeaponId } from '../sim/types';
 
 const cache = new Map<string, string>();
@@ -45,6 +45,9 @@ export function portrait(look: SeatLook, mood: Mood = 'ready'): string {
   });
 }
 
-export function weaponIcon(weapon: WeaponId): string {
+/** Boomerangs wear their owner's colour here too. */
+export function weaponIcon(weapon: WeaponId, { color }: Pick<SeatLook, 'color'>): string {
+  // It is taller than the others.
+  if (weapon === 'boomerang') return remember(`${weapon} ${color}`, () => `<svg viewBox="-9 -27 66 54" aria-hidden="true">${piece(boomerangArt(color, HELD))}</svg>`);
   return remember(weapon, () => `<svg viewBox="0 -16 44 32" aria-hidden="true">${piece(weaponArt[weapon])}</svg>`);
 }

@@ -19,9 +19,11 @@ const RECIPES = {
   boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined } },
 } satisfies Record<string, Recipe>;
 
-export type MatchMode = 'quick' | keyof typeof RECIPES | EventId;
+export type MixId = keyof typeof RECIPES;
+export type MatchMode = 'quick' | MixId | EventId;
 
-const recipeOf = (mode: MatchMode): Recipe | undefined => (RECIPES as Partial<Record<MatchMode, Recipe>>)[mode];
+const isMix = (mode: MatchMode): mode is MixId => mode in RECIPES;
+const recipeOf = (mode: MatchMode): Recipe | undefined => (isMix(mode) ? RECIPES[mode] : undefined);
 
 export const POINTS_TO_WIN = 5;
 /** Share of Quick Play rounds with a twist, after the first. */
@@ -37,6 +39,8 @@ export interface Fixture {
   decider?: readonly Contestant[];
   /** Optional round twist modifier. */
   twist?: TwistId;
+  /** The recipe this round came from, for its own name and goal. */
+  mix?: MixId;
   rules?: Partial<Rules>;
 }
 
@@ -106,6 +110,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId): M
         event, arena: mixed ? mixed() : arenas[event](), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
         ...(isDecider && { decider: tied }),
         ...(twist && { twist }),
+        ...(isMix(mode) && { mix: mode }),
         ...(recipe?.rules && { rules: recipe.rules }),
       };
       fixtures.push(fixture);

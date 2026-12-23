@@ -1,5 +1,5 @@
-import { BrowserAdapter, DOMAdapter } from 'pixi.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { fakeCanvas } from '../render/fakeCanvas';
 import { SEAT_LOOKS } from '../render/style';
 import { portrait } from './portrait';
 
@@ -7,13 +7,7 @@ const names = (svg: string) => [...svg.matchAll(/ id="([^"]+)"/g)].map((match) =
 const uses = (svg: string) => [...svg.matchAll(/url\(#([^)]+)\)/g)].map((match) => match[1]);
 
 describe('portraits', () => {
-  // Gradients paint themselves on a canvas, which there is none of here. The exported picture doesn't use it.
-  beforeAll(() => {
-    const context = { createLinearGradient: () => ({ addColorStop() {} }), fillRect() {}, translate() {}, rotate() {}, scale() {} };
-    const canvas = { width: 0, height: 0, getContext: () => context };
-    DOMAdapter.set({ ...BrowserAdapter, createCanvas: () => canvas as unknown as HTMLCanvasElement });
-  });
-  afterAll(() => DOMAdapter.set(BrowserAdapter));
+  fakeCanvas();
 
   it('never shares a gradient between two pictures on a page, even of the same gummy', () => {
     const drawn = [...SEAT_LOOKS, ...SEAT_LOOKS].map((look) => portrait(look));

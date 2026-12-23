@@ -1,5 +1,5 @@
 import { isTeamEvent } from '../sim/rules';
-import type { Round, RoundEvent, Seat } from '../sim/types';
+import type { Round, RoundEvent, Seat, Shot } from '../sim/types';
 
 interface Moment {
   round: Round;
@@ -28,6 +28,13 @@ const tagging = ({ round }: Moment): boolean => round.setup.event === 'fuse';
 
 const layered = ({ round }: Moment): boolean => round.setup.arena === 'cake';
 
+/** What happened to the boomerang of someone playing: true if any of theirs is out there like this. */
+const thrown = ({ round, people }: Moment, like: (shot: Shot) => boolean): boolean =>
+  people.some((seat) => round.players[seat].weapon === 'boomerang' && round.shots.some((shot) => shot.kind === 'boomerang' && shot.owner === seat && like(shot)));
+const did = (event: RoundEvent, people: readonly Seat[], ...actions: string[]): boolean =>
+  event.type === 'boomerang' && actions.includes(event.action) && by(event, people);
+const throwing = ({ round, people }: Moment): boolean => people.some((seat) => round.players[seat].weapon === 'boomerang');
+
 /** Standing somewhere below a floor that is still partly there. */
 const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
   const { out, grounded, position } = players[seat];
@@ -50,6 +57,21 @@ const HINTS: readonly Hint[] = [
     id: 'duck', text: 'You’re a duck now! Lob balloons with <k fire>',
     when: ({ round, people }) => people.some((seat) => round.players[seat].out),
     done: (event, people) => event.type === 'blast' && event.weapon === 'balloon' && people.includes(event.owner),
+  },
+  {
+    id: 'pickup', text: 'Walk over your boomerang, or hook it, to get it back',
+    when: (moment) => settled(0)(moment) && thrown(moment, ({ resting }) => !!resting),
+    done: (event, people) => did(event, people, 'pickup'),
+  },
+  {
+    id: 'recall', text: 'Press <k fire> again to call it back',
+    when: (moment) => settled(0)(moment) && thrown(moment, ({ age, returning }) => age > 20 && !returning),
+    done: (event, people) => did(event, people, 'recall'),
+  },
+  {
+    id: 'charge', text: 'Hold <k fire> to wind up, let go to throw',
+    when: (moment) => throwing(moment) && settled(0.5)(moment),
+    done: (event, people) => event.type === 'fire' && (event.charge ?? 0) > 0.5 && by(event, people),
   },
   { id: 'tide', text: 'Water’s coming up. So should you!', when: ({ round }) => round.events.some(({ type }) => type === 'tide') },
   {
@@ -90,7 +112,7 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'blast', text: 'Shoot the floor under you to blast off',
-    when: (moment) => dry(moment) && !catching(moment) && !tagging(moment) && settled(4)(moment),
+    when: (moment) => dry(moment) && !catching(moment) && !tagging(moment) && !throwing(moment) && settled(4)(moment),
     done: (event, people) => event.type === 'hit' && event.by === event.seat && by(event, people),
   },
   {

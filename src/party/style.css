@@ -178,7 +178,7 @@ kbd svg { height: 1.2em }
 .modes .card .art { width: 124px }
 .modes .card b { font-size: 26px }
 .modes .card small { font-size: 16px }
-.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
+.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.boomerang { --fill: #c42f4b } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
 .ink { stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; fill: none }
 .ink.yellow { fill: var(--yellow) } .ink.white { fill: white } .ink.red { fill: #ff4557 } .ink.blue { fill: #43b7ff } .ink.green { fill: #7ddb2b } .ink.dark { fill: #3b2d63 }
 .spray { fill: none; stroke: white; stroke-width: 6; stroke-linecap: round }
@@ -289,7 +289,7 @@ kbd svg { height: 1.2em }
 .badge.team-0 { box-shadow: 0 0 0 3px #2f7bff } .badge.team-1 { box-shadow: 0 0 0 3px #ff4557 }
 .toy { position: absolute; left: 44px; top: 55px; display: flex; align-items: center; gap: 3px; border-radius: 14px; background: #1a2f6ad0 }
 .toy:not(:empty) { padding: 2px 9px 2px 4px; animation: pop .3s var(--bounce) }
-.toy svg { width: 42px } .toy i { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow) }
+.toy svg { width: 42px } .toy.gone svg { opacity: .3; filter: grayscale(1) } .toy i { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow) }
 
 .middle { transition: opacity .2s; position: absolute; top: 6px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 16px }
 .middle b { font-size: 50px; line-height: 1; min-width: 40px; text-align: center }
@@ -331,7 +331,7 @@ kbd svg { height: 1.2em }
   background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
-.intro.dry { --fill: var(--pink) } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.showdown { --fill: #ee3150 }
+.intro.dry { --fill: var(--pink) } .intro.boomerang { --fill: #c42f4b } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
 .twist-badge {
   display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 7px 24px 9px;

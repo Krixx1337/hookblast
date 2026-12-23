@@ -15,7 +15,7 @@ import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
 import { cap, keyLabel, withCaps } from './prompts';
 import { ACTION_NAMES, ACTIONS, BUTTON_ACTIONS, type Level, type Settings } from './settings';
-import { ARENAS, DIFFICULTY_NAMES, EVENTS, GUMMIES, MODES, TWISTS } from './words';
+import { ARENAS, DIFFICULTY_NAMES, EVENTS, GUMMIES, MIXES, MODES, TWISTS } from './words';
 
 /** Every screen as HTML. `data-do` names what a button does; app.ts decides what that means. */
 
@@ -135,7 +135,7 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
 }
 
 /** `first` is the first time this event comes up in a match, which explains the goal. */
-export function intro({ event, arena, seats, decider, twist }: Fixture, cast: readonly Contender[], points: readonly number[], first: boolean): string {
+export function intro({ event, arena, seats, decider, twist, mix }: Fixture, cast: readonly Contender[], points: readonly number[], first: boolean): string {
   const face = (id: Contestant) => `<span class="mini" style="${tint(cast[id].look)}">${portrait(cast[id].look, 'scheming')}<small>${cast[id].look.name}</small></span>`;
   const versus = '<em>vs</em>';
   const teamEvent = isTeamEvent(event);
@@ -145,9 +145,10 @@ export function intro({ event, arena, seats, decider, twist }: Fixture, cast: re
   else if (teamEvent) faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;
   const rival = cast[seats.find((id) => cast[id].human === undefined) ?? seats[seats.length - 1]];
   const heroes = teamEvent || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
-  const goal = decider ? 'All tied up! Whoever stays dry longest takes it all.' : first ? EVENTS[event].goal : '';
+  const words = (mix && MIXES[mix]) ?? EVENTS[event];
+  const goal = decider ? 'All tied up! Whoever lasts longest takes it all.' : first ? words.goal : '';
   const twistBadge = twist ? `<div class="twist-badge"><b>★ ${TWISTS[twist].name}</b><span>${TWISTS[twist].line}</span></div>` : '';
-  return `<div class="intro ${decider ? 'showdown' : event}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : EVENTS[event].name}</h2>
+  return `<div class="intro ${decider ? 'showdown' : words === EVENTS[event] ? event : mix}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : words.name}</h2>
     ${goal && `<p>${goal}</p>`}${twistBadge}${faces && `<div class="faces">${faces}</div>`}</div>
     <div class="place"><b>${ARENAS[arena].name}</b><span>${ARENAS[arena].twist}</span></div></div>`;
 }

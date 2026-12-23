@@ -1,6 +1,6 @@
 import type { CharacterId } from '../render/style';
 import type { ArenaId, BotId, Difficulty, EventId, TwistId } from '../sim/types';
-import type { MatchMode } from './match';
+import type { MatchMode, MixId } from './match';
 
 /** `<k jump>` in any text becomes the key or button the player has for it. */
 
@@ -14,11 +14,16 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
 
+/** Mixed modes that aren't won the way their event says. */
+export const MIXES: Partial<Record<MixId, { name: string; goal: string }>> = {
+  boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Duck, it comes back!' },
+};
+
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Shoot the floor. Drop your friends.' },
-  { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. One hit and you’re out.' },
+  { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. One hit slices. Mind the way back.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
@@ -44,7 +49,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   pier: { name: 'The Pier', twist: 'Two bridges. Both break' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
-  grove: { name: 'Bamboo Grove', twist: 'It comes back. So do they' },
+  grove: { name: 'Bamboo Grove', twist: 'Bank it off the bamboo' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },
