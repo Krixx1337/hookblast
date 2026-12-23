@@ -18,11 +18,18 @@ const [glow, core] = [lens(230, 40), lens(190, 20)];
 const SLASH = 0.17;
 
 interface Half { view: Container; seat: Seat; vx: number; vy: number; spin: number; age: number }
+/** `floor` is where the feet were. */
+interface Flat { view: Container; seat: Seat; floor: number; age: number }
+/** Seconds a flattened gummy sticks to the floor, and how long after that it takes to flutter off. */
+const STUCK = 0.55;
+const FLUTTER = 0.75;
+const FEET = 14;
 
 /** A sliced gummy: the half with the eyes and the half with the mouth hop apart and plop into the water. */
 export class Halves {
   readonly view = new Container();
   private live: Half[] = [];
+  private flats: Flat[] = [];
   private slashes: { view: Container; age: number }[] = [];
 
   /** The flash of the cut itself. */
@@ -69,9 +76,27 @@ export class Halves {
     }
   }
 
+  /** Squashed by something heavy: flat as a pancake, then off the floor like a sheet of paper. */
+  flatten(seat: Seat, art: Body, { x, y }: Vec2): void {
+    const view = this.view.addChild(new Container());
+    const face = createFace();
+    face.show('dizzy', false);
+    face.view.scale.set(1.42, 1.28);
+    face.view.y = -2.5;
+    const piece = (context: Body['context'], at = { x: 0, y: 0 }) => {
+      const g = new Graphics(context);
+      g.position.set(at.x, at.y);
+      return g;
+    };
+    view.addChild(...art.dangles.map(d => piece(d.halo, d)), piece(art.halo), ...art.dangles.map(d => piece(d.context, d)), piece(art.context), face.view);
+    view.pivot.y = FEET;
+    view.position.set(x, y + FEET);
+    this.flats.push({ view, seat, floor: y + FEET, age: 0 });
+  }
+
   /** While somebody is in pieces they aren't sitting on their duck yet. */
   has(seat: Seat): boolean {
-    return this.live.some(half => half.seat === seat);
+    return this.live.some(half => half.seat === seat) || this.flats.some(flat => flat.seat === seat);
   }
 
   /** `plop` is told where one falls in. */
@@ -81,6 +106,26 @@ export class Halves {
       if (left <= 0) teardown(slash.view);
       else slash.view.scale.set(1.25 - 0.25 * left, left);
       return left > 0;
+    });
+    this.flats = this.flats.filter(flat => {
+      const { view } = flat;
+      flat.age += dt;
+      const loose = flat.age - STUCK;
+      // Squashed in an instant, with a wobble in the pancake.
+      const wobble = Math.max(0, 1 - flat.age / STUCK) * Math.sin(flat.age * 46) * 0.22;
+      view.scale.set(2.3 + wobble, 0.3 - wobble * 0.25);
+      if (loose <= 0) return true;
+      if (loose >= FLUTTER) {
+        if (water !== undefined) plop(view.x);
+        teardown(view);
+        return false;
+      }
+      // Peels off, then swings down to the water.
+      const t = loose / FLUTTER;
+      const end = water ?? flat.floor + 260;
+      view.y = flat.floor - Math.sin(Math.min(1, t * 2.4) * Math.PI) * 40 + (end - flat.floor) * t * t;
+      view.rotation = Math.sin(t * 9) * 0.55;
+      return true;
     });
     this.live = this.live.filter(half => {
       const { view } = half;

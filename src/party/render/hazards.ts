@@ -1,9 +1,9 @@
 import { Container, Graphics, GraphicsContext, Texture, TilingSprite } from 'pixi.js';
-import type { Crate, Geyser, Meteor, Round, Vortex } from '../sim/types';
+import type { Crate, Geyser, Meteor, Power, Round, Vortex } from '../sim/types';
 import type { History } from './history';
 import type { Particles } from './particles';
 import { INK, WHITE } from './style';
-import { weaponArt } from './weapons';
+import { boomerangArt, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 function jetTexture(): Texture {
@@ -110,15 +110,21 @@ const chute = new GraphicsContext()
   .quadraticCurveTo(0, -50, -11, -42).quadraticCurveTo(-23, -50, -34, -42).stroke({ color: INK, width: 3, join: 'round' });
 const glow = new GraphicsContext().star(0, 0, 12, 40, 27).fill({ color: 0xfff7c4, alpha: 0.9 });
 
+const boxArt = (main: number, light: number, dark: number): GraphicsContext =>
+  new GraphicsContext().roundRect(-19, -16, 38, 32, 7).fill(main).roundRect(-19, 7, 38, 9, 5).fill(dark)
+    .roundRect(-14, -12, 28, 4, 2).fill(light).roundRect(-19, -16, 38, 32, 7).stroke({ color: INK, width: 3 });
+
 function crateArt(weapon: Crate['weapon']): GraphicsContext {
   const [main, light, dark] = weapon === 'scatter' ? [0xff8fa0, 0xffd3d9, 0xd9405c]
     : weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
     : weapon === 'boomerang' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
     : weapon === 'grenade' ? [0xff8c42, 0xffd6a5, 0xc94214]
     : [0x9f7bff, 0xd8c9ff, 0x5f36cf];
-  return new GraphicsContext().roundRect(-19, -16, 38, 32, 7).fill(main).roundRect(-19, 7, 38, 9, 5).fill(dark)
-    .roundRect(-14, -12, 28, 4, 2).fill(light).roundRect(-19, -16, 38, 32, 7).stroke({ color: INK, width: 3 });
+  return boxArt(main, light, dark);
 }
+const specials: Record<Power, GraphicsContext> = {
+  triple: boxArt(0x3be0d6, 0xb8fff9, 0x169aa0), giant: boxArt(0xa77bff, 0xe0ceff, 0x6a3fd0), bomb: boxArt(0xff6a4d, 0xffc2ad, 0xc22f22),
+};
 const crates: Record<Crate['weapon'], GraphicsContext> = {
   grenade: crateArt('grenade'), scatter: crateArt('scatter'), vortex: crateArt('vortex'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'),
 };
@@ -131,10 +137,12 @@ class Parcel {
   private open = 1;
 
   constructor(crate: Crate) {
-    const icon = new Graphics(weaponArt[crate.weapon]);
-    icon.scale.set(0.72);
-    icon.position.set(-14, 1);
-    this.box.addChild(new Graphics(crates[crate.weapon]), icon);
+    const { weapon, power } = crate;
+    const icon = new Graphics(power ? boomerangArt(0xffcf33, 0, power) : weaponArt[weapon]);
+    // What is special about it sticks out of the box.
+    icon.scale.set(power ? 0.95 : 0.72);
+    icon.position.set(power === 'bomb' ? -6 : power ? 0 : -14, power ? -3 : 1);
+    this.box.addChild(new Graphics(power ? specials[power] : crates[weapon]), icon);
   }
 
   update(crate: Crate, time: number, dt: number): void {

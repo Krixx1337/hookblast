@@ -8,6 +8,7 @@ import type { Feelings } from './feelings';
 import { BODY } from './frame';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
+import { SLASH } from './slash';
 import { boomerangArt, emptyHanded, HELD, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
@@ -85,6 +86,8 @@ export class Gummy {
   private readonly bombGlow = new Graphics(bombRing);
   private readonly bombSpark = new Graphics(bombSpark);
   private readonly gun = new Graphics(weaponArt.grenade);
+  /** Stolen boomerangs, on the back. */
+  private readonly spares = [0, 1].map(() => new Graphics());
   private readonly stars = [0, 1, 2, 3].map(() => new Graphics(star));
   private readonly duckBack = new Graphics(duckArt.back);
   private readonly duckHead = new Graphics(duckArt.head);
@@ -151,7 +154,7 @@ export class Gummy {
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.bombGlow, this.raft, this.spinner, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars);
+    this.figure.addChild(this.bombGlow, this.raft, this.spinner, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -322,7 +325,7 @@ export class Gummy {
 
   private hands(player: Player, round: Round, at: Vec2, facing: number, dt: number, afloat: boolean, holding: boolean): void {
     const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
-    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD) : weaponArt[player.weapon];
+    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD, player.power) : weaponArt[player.weapon];
     const empty = emptyHanded(round, player);
     if (gun.context !== art) {
       gun.context = art;
@@ -336,7 +339,10 @@ export class Gummy {
     const kick = this.bump.advance(dt) * 7;
     // Winding up swings the arm back over the shoulder.
     const { charge = 0 } = player;
-    const angle = Math.atan2(aim.y, aim.x) - facing * 1.9 * charge;
+    // A slash swings it through, from one end of the crescent to the other.
+    const since = player.slashAt === undefined ? Infinity : round.tick - player.slashAt;
+    const swing = since >= 0 && since < SLASH.ticks + 3 ? SLASH.half * (2 * Math.min(1, since / SLASH.ticks) - 1) : 0;
+    const angle = Math.atan2(aim.y, aim.x) - facing * (1.9 * charge - swing);
     const [x, y] = [Math.cos(angle), Math.sin(angle)];
     // Aiming up, the gun goes behind the head and a little further out, so it never covers the face.
     const above = aim.y < -0.4 || charge > 0;
@@ -352,6 +358,18 @@ export class Gummy {
     gun.rotation = angle + (panicking ? Math.sin(this.time * 45) * 0.25 : 0);
     // Held a little low so it doesn't hide the face; the barrel still lies along the aim.
     gun.position.set(x * (kick + reach), y * (kick + reach) + GRIP);
+    // The others hang on the back, clear of the body.
+    const extra = gun.visible && player.weapon === 'boomerang' ? (player.hand ?? 1) - 1 : 0;
+    this.spares.forEach((spare, i) => {
+      spare.visible = i < extra;
+      if (!spare.visible) return;
+      const one = boomerangArt(this.look.color);
+      if (spare.context !== one) spare.context = one;
+      const [out, up, turn] = i ? [39, 38, 0.95] : [48, 2, 0.1];
+      spare.position.set(-facing * out, -up);
+      spare.scale.set(-facing * 1.25, 1.25);
+      spare.rotation = facing * turn;
+    });
     const arm = arms[1];
     arm.visible = !afloat && !player.caught;
     arm.rotation = angle - Math.PI / 2;

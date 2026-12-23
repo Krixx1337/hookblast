@@ -1,6 +1,6 @@
-import { createCharacterState } from '@hookblast/physics';
+import { createCharacterState, type Vec2 } from '@hookblast/physics';
 import { rulesOf } from '../sim/rules';
-import type { ArenaId, Block, BlockKind, EventId, Player, Round, RoundEvent } from '../sim/types';
+import type { ArenaId, Block, BlockKind, EventId, Player, Round, RoundEvent, Shot } from '../sim/types';
 import { SEAT_LOOKS, type SeatLook } from './style';
 
 /** Hand-made rounds for looking at the drawing without playing. Each scene scripts its own ticks. */
@@ -230,51 +230,157 @@ function tiles(): Scene {
   };
 }
 
-/** Every state of a boomerang: thrown, coming back, on the floor, in the hand, away, winding up, a clash, and a cut. */
+/**
+ * Every state of a boomerang, three shelves of them. Top: in the hand, winding up, special, several. Middle: slash, parry,
+ * orbit, fling, a cut. Bottom: flying straight, bent, coming back, giant, bomb, lying about, grey.
+ */
 function boomerangs(): Scene {
-  const spots = [[300, 401], [620, 401], [960, 401], [1300, 401], [300, 689], [700, 689], [1200, 689], [1560, 689]];
-  const players = spots.map(([x, y], seat) => player(seat, x, y, { weapon: 'boomerang', aim: { x: 1, y: -0.05 } }));
+  const top = [140, 350, 560, 770, 980, 1190, 1400, 1610, 1800];
+  const players = [
+    ...top.map((x, seat) => player(seat, x, 291, { weapon: 'boomerang', hand: 1, aim: { x: 1, y: -0.05 } })),
+    ...[180, 560, 900, 1240, 1640].map((x, i) => player(top.length + i, x, 625, { weapon: 'boomerang', hand: i === 2 ? 0 : 1, aim: { x: 1, y: -0.05 } })),
+    ...[100, 1180].map((x, i) => player(top.length + 5 + i, x, 961, { weapon: 'boomerang', hand: 0, aim: { x: 1, y: -0.05 } })),
+  ];
   const round = blank('dry', 'grove', players);
   round.rules.oneHit = true;
-  round.water = 1008;
-  round.blocks = [block('solid', 160, 416, 1600, 64), block('solid', 160, 704, 800, 64), ...Array.from({ length: 22 }, (_, i) => block('brittle', 1024 + i * 32, 704, 32, 32, { tough: i > 15 }))];
-  const [, half, full, , thrower, caller, dropped, victim] = players;
-  const looks = spots.map((_, seat) => (seat ? SEAT_LOOKS[seat % 4] : you[0]));
+  round.water = 1040;
+  round.blocks = [block('solid', 40, 306, 1840, 48), block('solid', 40, 640, 1840, 48), block('solid', 40, 976, 1840, 48)];
+  round.crates = (['triple', 'giant', 'bomb'] as const).map((power, i) => ({ id: 90 + i, weapon: 'boomerang', power, position: { x: 1000 + i * 110, y: 150 }, falling: i === 1 }));
+  const [, half, full, triple, giant, bomb, two, three, tripleWinding] = players;
+  const [slasher, parrier, spinner, slicer, victim] = players.slice(top.length);
+  const thrower = top.length + 5;
+  half.charge = 0.5;
+  Object.assign(triple, { power: 'triple', charge: 0.7, aim: { x: 0.9, y: -0.4 } });
+  Object.assign(giant, { power: 'giant' });
+  Object.assign(bomb, { power: 'bomb', charge: 0.6 });
+  two.hand = 2;
+  three.hand = 3;
+  Object.assign(tripleWinding, { power: 'triple', aim: { x: -1, y: 0 } });
+  const looks = players.map((_, seat) => (seat ? SEAT_LOOKS[seat % 4] : you[0]));
   return {
     round, looks,
     tick(t) {
       const at = t % 240;
       const events: RoundEvent[] = [];
-      half.charge = 0.5;
+      const tell = (seat: number, action: Extract<RoundEvent, { type: 'boomerang' }>['action'], position: Vec2) => events.push({ type: 'boomerang', seat, action, position });
       full.charge = Math.min(1, at / 42);
       full.aim = { x: -0.8, y: -0.6 };
-      const [out, back] = [(at % 60) / 60, 1 - (at % 60) / 60];
-      victim.out = at >= 150 ? { tick: 1, place: 4 } : undefined;
-      victim.position = at >= 150 ? { x: 1560, y: round.water! } : { x: 1560, y: 689 };
-      round.shots = [
-        { id: 1, kind: 'boomerang', owner: 4, charge: 1, age: at % 60, position: { x: 340 + out * 480, y: 600 - Math.sin(out * 3) * 70 }, velocity: { x: 1200, y: 0 } },
-        { id: 2, kind: 'boomerang', owner: 5, charge: 0.4, age: 60, returning: true, position: { x: 740 + back * 420, y: 560 + out * 110 }, velocity: { x: -1100, y: 200 } },
-        { id: 3, kind: 'boomerang', owner: 6, age: 90, resting: true, position: { x: 1390, y: 690 }, velocity: { x: 0, y: 0 } },
-        { id: 4, kind: 'boomerang', owner: 0, charge: 1, age: 20, position: { x: 1300 + (at - 130) * 13, y: 401 + (at - 130) * 14 }, velocity: { x: 780, y: 840 } },
-      ].filter(({ id }) => id !== 4 || (at > 130 && at < 170)) as Round['shots'];
-      const tell = (seat: number, action: Extract<RoundEvent, { type: 'boomerang' }>['action'], x: number, y: number) => events.push({ type: 'boomerang', seat, action, position: { x, y } });
-      if (at % 60 === 0) {
-        events.push({ type: 'fire', seat: 4, weapon: 'boomerang', position: thrower.position, aim: thrower.aim, charge: 1 });
-        tell(5, 'catch', caller.position.x + 30, caller.position.y);
+      const beat = at % 60;
+      // Slashes come every second, and the parry when the boomerang gets there.
+      if (beat === 20) for (const { seat, position, aim } of [slasher, parrier]) {
+        players[seat].slashAt = round.tick + 1;
+        events.push({ type: 'slash', seat, position, aim });
       }
-      if (at === 20) tell(6, 'drop', 1390, 690);
-      if (at === 40) tell(6, 'recall', 1390, 690);
-      if (at === 60) tell(6, 'pickup', dropped.position.x, dropped.position.y);
-      if (at === 80) tell(3, 'bounce', 1700, 300);
-      if (at === 100) tell(0, 'clash', 460, 250);
-      if (at === 120) tell(0, 'lost', 1000, 1008);
-      if (at === 150) events.push({ type: 'splash', seat: 7, by: 0, how: 'cut', position: { x: 1560, y: 689 } });
+      const met = { x: parrier.position.x + 62, y: parrier.position.y - 6 };
+      if (beat === 21) tell(parrier.seat, 'parry', met);
+      const turn = at / 9;
+      const saw = { x: spinner.position.x + Math.cos(turn) * 80, y: spinner.position.y + Math.sin(turn) * 80 };
+      const spinning = at < 200;
+      if (at === 0) tell(spinner.seat, 'orbit', saw);
+      if (at === 200) tell(spinner.seat, 'fling', saw);
+      victim.out = at >= 150 ? { tick: 1, place: 4 } : undefined;
+      victim.position = at >= 150 ? { x: 1640, y: round.water! } : { x: 1640, y: 625 };
+      if (at === 150) events.push({ type: 'splash', seat: victim.seat, by: slicer.seat, how: 'cut', trick: (['bank', 'curve', 'orbit', 'parry'] as const)[Math.floor(t / 240) % 4], position: { x: 1640, y: 625 } });
+      if (at === 60) tell(1, 'steal', players[1].position);
+      if (at === 90) events.push({ type: 'pickup', seat: 4, weapon: 'boomerang', power: 'giant' });
+      const flying = (id: number, x: number, y: number, vx: number, vy: number, extra: Partial<Shot> = {}): Shot =>
+        ({ id, kind: 'boomerang', owner: thrower, charge: 1, age: 20, position: { x, y }, velocity: { x: vx, y: vy }, ...extra });
+      const out = beat / 60;
+      const bend = out * 1.9 - 0.95;
+      round.shots = [
+        flying(1, 160 + out * 420, 790, 420, 0, { age: beat }),
+        flying(2, 640 + Math.sin(bend) * 230, 920 - Math.cos(bend) * 170, Math.cos(bend) * 420, Math.sin(bend) * 320, { curve: 0.9, age: beat }),
+        flying(3, 1270 - out * 300, 750, -300, 0, { returning: true }),
+        flying(4, 1000 + out * 200, 880, 200, 0, { power: 'giant', owner: thrower + 1 }),
+        flying(5, 1360 + out * 220, 750, 220, 0, { power: 'bomb', owner: 2 }),
+        flying(6, 1400, 962, 0, 0, { resting: true, owner: 1 }),
+        flying(7, 1560, 962, 0, 0, { resting: true, stray: true, owner: 1 }),
+        flying(8, 1740, 962, 0, 0, { resting: true, stray: true, power: 'giant', owner: 1 }),
+        beat < 21 ? flying(9, met.x + (21 - beat) * 12, met.y, -720, 0, { owner: 1 })
+          : flying(9, met.x + (beat - 21) * 5, met.y - (beat - 21) * 2, 300, -120, { owner: 1, sentBy: parrier.seat }),
+        spinning ? flying(10, saw.x, saw.y, -Math.sin(turn) * 700, Math.cos(turn) * 700, { owner: spinner.seat, orbiting: true })
+          : flying(10, saw.x + (at - 200) * 14, spinner.position.y - 130, 840, 0, { owner: spinner.seat }),
+        ...(at > 130 && at < 170 ? [flying(11, 1640 + (at - 150) * 18, 620, 1080, 0, { owner: slicer.seat })] : []),
+      ];
+      return events;
+    },
+  };
+}
+
+/** Bamboo thin and thick, cut every which way, and loads that creak, fall and land on somebody. Stone doesn't care. */
+function bamboo(arena: ArenaId): Scene {
+  const players = [player(0, 300, 961), player(1, 700, 961), player(2, 1220, 961), player(3, 1700, 721)];
+  for (const p of players) Object.assign(p, { weapon: 'boomerang', hand: 1 });
+  const round = blank('dry', arena, players);
+  round.rules.oneHit = true;
+  round.water = 1050;
+  const T = 32;
+  const cells = (x: number, y: number, cols: number, rows: number, extra: Partial<Block> = {}) =>
+    Array.from({ length: cols * rows }, (_, i) => block('brittle', x + (i % cols) * T, y + Math.floor(i / cols) * T, T, T, extra));
+  const ground = block('solid', 64, 976, 1792, 104);
+  const thin = cells(544, 720, 1, 8, { stem: 1 });
+  const thick = cells(800, 720, 1, 8, { stem: 1, tough: true });
+  const heavy = block('solid', 512, 656, 352, 64, { load: 1 });
+  const loneStem = cells(1200, 784, 1, 6, { stem: 2 });
+  const board = block('solid', 1104, 752, 224, 32, { load: 2 });
+  const wall = [...cells(160, 720, 1, 8), ...cells(224, 720, 1, 8, { tough: true })];
+  const bridge = [...cells(1504, 736, 6, 1), ...cells(1696, 736, 4, 1, { tough: true })];
+  round.blocks = [
+    ground, block('solid', 0, 32, 64, 1048), block('solid', 1856, 32, 64, 1048), block('solid', 1440, 736, 64, 240), block('solid', 1824, 736, 32, 240),
+    block('solid', 128, 656, 160, 64), heavy, board, ...thin, ...thick, ...loneStem, ...wall, ...bridge,
+  ];
+  const ids = (blocks: Block[]) => blocks.map(({ id }) => id);
+  const start = new Map(round.blocks.map(b => [b, b.y]));
+  return {
+    round, looks: you,
+    tick(t) {
+      const at = t % 420;
+      const events: RoundEvent[] = [];
+      const cut = (blocks: Block[], by = 0) => {
+        for (const b of blocks) b.broken = true;
+        events.push({ type: 'break', blocks: ids(blocks), position: { x: blocks[0].x - 20, y: blocks[0].y + 16 }, by });
+      };
+      const fall = (load: Block, from: number, floor: number, victim: Player | undefined) => {
+        const position = { x: load.x + load.width / 2, y: load.y + load.height / 2 };
+        const tell = (phase: 'creak' | 'fall' | 'land') => events.push({ type: 'timber', load: load.load!, phase, blocks: [load.id], position, by: 0 });
+        if (at === from) {
+          load.creaksUntil = round.tick + 46;
+          tell('creak');
+        }
+        if (at === from + 46) {
+          load.falling = true;
+          cut(round.blocks.filter(({ stem, broken }) => stem === load.load && !broken));
+          tell('fall');
+        }
+        if (!load.falling) return;
+        load.y = Math.min(floor - load.height, load.y + (at - from - 46) * 0.8);
+        if (load.y < floor - load.height) return;
+        load.falling = false;
+        tell('land');
+        if (!victim) return;
+        events.push({ type: 'splash', seat: victim.seat, by: 0, how: 'crush', position: { ...victim.position } });
+        victim.out = { tick: round.tick, place: 4 };
+        victim.position = { x: victim.position.x, y: round.water! };
+      };
+      if (at === 0) {
+        for (const b of round.blocks) Object.assign(b, { broken: false, cracked: false, creaksUntil: undefined, falling: false, y: start.get(b)! });
+        Object.assign(players[1], { out: undefined, position: { x: 700, y: 961 } });
+      }
+      if (at === 30) {
+        for (const b of [thick[4], wall[11]]) b.cracked = true;
+        events.push({ type: 'crack', blocks: [thick[4].id, wall[11].id], position: { x: 800, y: 860 }, by: 0 });
+      }
+      if (at === 60) cut([thin[3], wall[3], bridge[2]]);
+      if (at === 90) cut([thick[4], wall[11], bridge[8]]);
+      if (at === 210) cut([loneStem[2]], 2);
+      fall(heavy, 92, 976, players[1]);
+      fall(board, 212, 976, undefined);
       return events;
     },
   };
 }
 
 export const scenes: Record<string, () => Scene> = {
-  moods, volley, finale, edges, tiles, boomerangs,
+  moods, volley, finale, edges, tiles, boomerangs, bamboo: () => bamboo('grove'), 'bamboo:raft': () => bamboo('raft'),
   ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'cake', 'grove', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
 };

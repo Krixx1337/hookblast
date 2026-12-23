@@ -1,6 +1,7 @@
 import { createCharacterState } from '@hookblast/physics';
 import { describe, expect, it, vi } from 'vitest';
 import { rulesOf } from '../sim/rules';
+import { BOOMERANG } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { calloutPose, createPicker, findSpot, words } from './callouts';
 import { createBody } from './characters';
@@ -10,6 +11,8 @@ import { frameFor } from './frame';
 import { Halves } from './halves';
 import { History } from './history';
 import { edgeArrow } from './markers';
+import { shotView } from './shots';
+import { SLASH, slashPose } from './slash';
 import { fade } from './particles';
 import { Spring } from './spring';
 import { mix, SEAT_LOOKS } from './style';
@@ -251,6 +254,49 @@ describe('boomerangs', () => {
     expect(emptyHanded(round(), { ...holder, cooldown: 20 })).toBe(true);
     // Reloading anything else doesn't take it out of the hand.
     expect(emptyHanded(round(), player({ cooldown: 20 }))).toBe(false);
+  });
+
+  it('count what is in the hand, where the round says so', () => {
+    const holder = player({ weapon: 'boomerang', hand: 1, cooldown: 12 });
+    // One of two is out there, and the other can still be used.
+    expect(emptyHanded(round({ shots: [mine()] }), holder)).toBe(false);
+    expect(emptyHanded(round(), { ...holder, hand: 0 })).toBe(true);
+  });
+
+  it('look exactly as big as they cut, whatever they are up to', () => {
+    const states: Partial<Shot>[] = [{}, { charge: 1 }, { returning: true }, { orbiting: true }, { sentBy: 1 }, { power: 'bomb' }, { power: 'giant' }, { power: 'giant', sentBy: 1 }];
+    for (const state of states) {
+      const shot = mine({ age: 30, velocity: { x: 900, y: 0 }, ...state });
+      const view = shotView(shot, [0xff0000, 0x00ff00]);
+      view.update(shot, 0);
+      const { minX, maxX, minY, maxY } = view.view.getBounds();
+      const reach = BOOMERANG.reach * (state.power === 'giant' ? 2 : 1);
+      const seen = Math.max(-minX, maxX, -minY, maxY);
+      expect(seen, JSON.stringify(state)).toBeGreaterThan(reach * 0.93);
+      expect(seen, JSON.stringify(state)).toBeLessThan(reach * 1.1);
+    }
+  });
+
+  it('slash at full size for as long as it cuts, and are gone soon after', () => {
+    const poses = Array.from({ length: 14 }, (_, tick) => slashPose(tick));
+    expect(poses.slice(0, SLASH.ticks).every(pose => pose === 1)).toBe(true);
+    expect(poses[SLASH.ticks + 1]).toBeLessThan(1);
+    expect(poses.at(-1)).toBeUndefined();
+    expect(slashPose(Infinity)).toBeUndefined();
+  });
+
+  it('flatten a gummy that falls in once, a moment after', () => {
+    const halves = new Halves();
+    halves.flatten(1, createBody(SEAT_LOOKS[1]), { x: 400, y: 300 });
+    const plops: number[] = [];
+    let seconds = 0;
+    while (halves.has(1) && seconds < 5) {
+      halves.advance(1 / 60, 700, x => plops.push(x));
+      seconds += 1 / 60;
+    }
+    expect(plops).toEqual([400]);
+    expect(seconds).toBeGreaterThan(0.5);
+    expect(seconds).toBeLessThan(1.7);
   });
 
   it('cut a gummy in two halves that each fall in once, and only then it is whole again', () => {

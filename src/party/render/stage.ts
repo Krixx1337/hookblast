@@ -21,6 +21,8 @@ import { Marker } from './markers';
 import { PaintView } from './paint';
 import { Rope } from './ropes';
 import { shotView } from './shots';
+import { Slashes, Tracks } from './slash';
+import { DangerZones } from './timber';
 import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { Water } from './water';
@@ -52,6 +54,9 @@ export class Stage {
   private readonly history = new History();
   private readonly lasers;
   private readonly windup: Windup;
+  private readonly slashes: Slashes;
+  private readonly tracks: Tracks;
+  private readonly danger = new DangerZones();
   private readonly veil: Veil;
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
@@ -70,7 +75,8 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
     this.water = new Water(this.look.water);
-    this.shots = new Roster((shot: Shot) => shotView(shot, looks[shot.owner].color));
+    const colors = looks.map(({ color }) => color);
+    this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),
@@ -82,15 +88,17 @@ export class Stage {
 
     this.lasers = new Lasers(looks);
     this.windup = new Windup(looks);
+    this.slashes = new Slashes(looks);
+    this.tracks = new Tracks(looks);
     this.veil = new Veil(round);
 
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
-      this.effects.blasts.view, this.effects.trails.view, this.lasers.strings, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
-      this.lasers.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
+      this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view,
     );
     this.history.start(round);
@@ -101,6 +109,7 @@ export class Stage {
     for (const event of round.events) {
       for (const { feelings } of this.actors) feelings.react(event);
       if (event.type === 'tide') this.rising = true;
+      if (event.type === 'slash') this.slashes.start(event.seat, event.aim);
       this.effects.react(event, round);
     }
     for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
@@ -130,7 +139,11 @@ export class Stage {
     for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
     this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
-    this.windup.draw(round, seat => actors[seat].at, this.time);
+    const at = (seat: number) => actors[seat].at;
+    this.windup.draw(round, at, this.time);
+    this.slashes.draw(round, at, alpha);
+    this.tracks.draw(round, at, this.time);
+    this.danger.update(round, this.time, world, sparks);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);
       view.view.position.set(this.spot.x, this.spot.y);

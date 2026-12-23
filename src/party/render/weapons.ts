@@ -1,5 +1,5 @@
 import { GraphicsContext } from 'pixi.js';
-import type { Player, Round, WeaponId } from '../sim/types';
+import type { Player, Power, Round, WeaponId } from '../sim/types';
 import { BODY } from './frame';
 import { INK, mix, WHITE } from './style';
 
@@ -7,28 +7,45 @@ const edge = { color: INK, width: 2.4, join: 'round' } as const;
 
 const boomerangs = new Map<string, GraphicsContext>();
 
-/** A fat foam boomerang around its own middle, elbow to the right. `x` moves it, for in the hand. */
-export function boomerangArt(color: number, x = 0): GraphicsContext {
-  const key = `${color} ${x}`;
+/**
+ * A fat foam boomerang around its own middle, elbow to the right. `x` moves it, for in the hand. Special ones have a shape
+ * of their own: three in a row, a huge one with studs, or one with a bomb in its elbow.
+ */
+export function boomerangArt(color: number, x = 0, power?: Power): GraphicsContext {
+  const key = `${color} ${x} ${power}`;
   let g = boomerangs.get(key);
   if (g) return g;
   boomerangs.set(key, g = new GraphicsContext());
-  const bent = (lift: number) => g.moveTo(x - 9, -16 + lift).lineTo(x + 2, -7 + lift).quadraticCurveTo(x + 11, lift, x + 2, 7 + lift).lineTo(x - 9, 16 + lift);
+  if (power === 'triple') for (const step of [-12, 0, 12]) bent(g, color, x + step, 0.85);
+  else bent(g, color, x, power === 'giant' ? 1.5 : 1);
+  if (power === 'giant') for (const [along, aside] of [[7, 0], [-4, -13], [-4, 13]]) g.circle(x + along, aside, 4.2).fill(0xffe23d).stroke({ color: INK, width: 2.2 });
+  if (power === 'bomb') {
+    g.moveTo(x + 13, -9).quadraticCurveTo(x + 17, -20, x + 24, -17).stroke({ color: INK, width: 5.5, cap: 'round' });
+    g.moveTo(x + 13, -9).quadraticCurveTo(x + 17, -20, x + 24, -17).stroke({ color: 0xe6b87d, width: 2.4, cap: 'round' });
+    g.circle(x + 9, 0, 11.5).fill(0x23263a).stroke({ color: INK, width: 3 }).circle(x + 5, -4, 3.2).fill({ color: WHITE, alpha: 0.65 });
+    g.star(x + 25, -17, 6, 7.5, 3.5).fill(0xffe23d).stroke({ color: 0xff4526, width: 2 });
+  }
+  return g;
+}
+
+function bent(g: GraphicsContext, color: number, x: number, k: number): void {
+  const path = (lift: number) => g.moveTo(x - 9 * k, (-16 + lift) * k).lineTo(x + 2 * k, (-7 + lift) * k)
+    .quadraticCurveTo(x + 11 * k, lift * k, x + 2 * k, (7 + lift) * k).lineTo(x - 9 * k, (16 + lift) * k);
   const round = { cap: 'round', join: 'round' } as const;
-  bent(0).stroke({ color: INK, width: 18, ...round });
-  bent(0).stroke({ color: mix(color, INK, 0.28), width: 12, ...round });
-  bent(-1).stroke({ color, width: 9.5, ...round });
+  path(0).stroke({ color: INK, width: 18 * k, ...round });
+  path(0).stroke({ color: mix(color, INK, 0.28), width: 12 * k, ...round });
+  path(-1).stroke({ color, width: 9.5 * k, ...round });
   // White tips, so the spinning reads.
-  for (const side of [-1, 1]) g.moveTo(x - 9, side * 16).lineTo(x - 6, side * 13.5).stroke({ color: WHITE, width: 11.5, ...round });
-  return g.moveTo(x, -10).quadraticCurveTo(x + 7, -4, x + 6, 0).stroke({ color: WHITE, width: 2.8, alpha: 0.85, cap: 'round' });
+  for (const side of [-1, 1]) g.moveTo(x - 9 * k, side * 16 * k).lineTo(x - 6 * k, side * 13.5 * k).stroke({ color: WHITE, width: 11.5 * k, ...round });
+  g.moveTo(x, -10 * k).quadraticCurveTo(x + 7 * k, -4 * k, x + 6 * k, 0).stroke({ color: WHITE, width: 2.8 * k, alpha: 0.85, cap: 'round' });
 }
 
 /** Where the hand holds one, from the middle of the body. */
 export const HELD = 27;
 
-/** Their boomerang is still out there, or the new one isn't here yet. Until then they can't attack. */
-export const emptyHanded = ({ shots }: Pick<Round, 'shots'>, { seat, weapon, cooldown }: Pick<Player, 'seat' | 'weapon' | 'cooldown'>): boolean =>
-  weapon === 'boomerang' && (cooldown > 0 || shots.some(({ kind, owner }) => kind === 'boomerang' && owner === seat));
+/** Every one they have is still out there, or the new one isn't here yet. Until then they can't attack. */
+export const emptyHanded = ({ shots }: Pick<Round, 'shots'>, { seat, weapon, cooldown, hand }: Pick<Player, 'seat' | 'weapon' | 'cooldown' | 'hand'>): boolean =>
+  weapon === 'boomerang' && (hand !== undefined ? hand <= 0 : cooldown > 0 || shots.some(({ kind, owner }) => kind === 'boomerang' && owner === seat));
 
 /** Drawn pointing right from the middle of the body, so the muzzle sits on the line of fire. */
 export const weaponArt: Record<WeaponId, GraphicsContext> = {
