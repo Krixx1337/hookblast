@@ -2,13 +2,12 @@ import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec
 import { batAway, type Disc } from './boomerangs';
 import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
-import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { canHurt } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, SELF_BLAST, TUNING,
+  BLAST_CORE, BLAST_RADIUS, BOWL, BREAK_REACH, DEFLECT_SPEED, HIT_LIFT, HITS, SELF_BLAST, TUNING,
 } from './tuning';
 import type { Seat, Shot, Trick, WeaponId } from './types';
 
@@ -76,7 +75,6 @@ export function knock(
   victim.footing = 0;
   if (victim.charge) victim.charge = 0;
   stagger(victim, power);
-  if (power >= HOOK_BREAK) dropHook(round, victim);
   influence(round, victim, by, 'blast', power);
   emit(round, { type: 'hit', seat: victim.seat, by, power, wobble: victim.wobble, weapon });
 }

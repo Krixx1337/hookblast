@@ -5,7 +5,7 @@ import { createRound } from '.';
 import { FLOOR, idle, only, room, run, setup } from './fixtures';
 import { hit } from './combat';
 import type { State } from './state';
-import { FLING_GAIN, HOLD_TICKS } from './tuning';
+import { FLING, HOLD_TICKS, TUNING } from './tuning';
 
 const hookRight = { ...idle, hook: true };
 const hookLeft = { ...idle, hook: true, aim: vec(-1, 0) };
@@ -36,7 +36,7 @@ describe('hooking rivals', () => {
       run(round, 12, [hookRight]);
       return only(run(round, 1), 'fling')[0].speed;
     });
-    expect(wobbly).toBeCloseTo(fresh * (1 + FLING_GAIN), 0);
+    expect(wobbly).toBeCloseTo(fresh * (1 + FLING.gain), 0);
   });
 
   it('ends by itself, and can start again right away', () => {
@@ -104,13 +104,26 @@ describe('hooking rivals', () => {
     expect(round.players[0].hook.phase).toBe('attached');
   });
 
-  it('is shaken off by a strong hit on the holder', () => {
-    const round = room([vec(300, 606), vec(500, 606), vec(120, 606)]);
-    round.players[0].wobble = 0.5;
+  it('survives any hit on the holder, as in Teeworlds', () => {
+    const round = room([vec(300, 606), vec(500, 606), vec(900, 606)]);
     run(round, 8, [hookRight]);
+    hit(round, round.players[0], 2, 'grenade', vec(-1, 0), 1);
+    run(round, 5, [hookRight]);
+    expect(round.players[0]).toMatchObject({ holding: 1, tumble: expect.any(Number) });
     expect(round.players[1].heldBy).toBe(0);
-    run(round, 14, [hookRight, idle, { ...idle, fire: true, aim: vec(1, -0.05) }]);
-    expect(round.players[1].heldBy).toBeUndefined();
+  });
+
+  it('leaves the one on it their full steering', () => {
+    const steered = [idle, { ...idle, move: 1 }].map(input => {
+      const round = room([vec(300, 400), vec(550, 400)], [FLOOR]);
+      run(round, 6, [hookRight]);
+      const [, victim] = round.players;
+      victim.velocity.x = 0;
+      expect(victim).toMatchObject({ heldBy: 0, tumble: 0 });
+      run(round, 1, [hookRight, input]);
+      return victim.velocity.x;
+    });
+    expect(steered[1] - steered[0]).toBeGreaterThan(0.95 * TUNING.airControlAcceleration / 60);
   });
 });
 
@@ -164,14 +177,12 @@ describe('moving blocks', () => {
   });
 });
 
-it('a direct hit knocks someone off an anchor, and a new press hooks it again', () => {
+it('a direct hit leaves someone on their anchor', () => {
   const round = room([vec(400, 400), vec(900, 606)], [FLOOR, block('solid', 300, 100, 200, 40)]);
   const up = [{ ...idle, aim: vec(0, -1), hook: true }];
   run(round, 20, up);
   expect(round.players[0].hook.phase).toBe('attached');
   hit(round, round.players[0], 1, 'grenade', vec(1, 0), 1);
-  const launches = (events: ReturnType<typeof run>) => only(events, 'hook').filter(({ action }) => action === 'launch').length;
-  expect(launches(run(round, 5, up))).toBe(0);
-  run(round, 1);
-  expect(launches(run(round, 1, up))).toBe(1);
+  run(round, 5, up);
+  expect(round.players[0].hook.phase).toBe('attached');
 });

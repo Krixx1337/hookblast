@@ -1,10 +1,9 @@
 import { applyImpulse, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { blastFalloff } from '../combat';
-import { dropHook } from '../hooks';
 import { stagger } from '../motion';
 import { alive, emit, random, type State } from '../state';
 import { blockDistance, damageBlocks, terrainOf } from '../terrain';
-import { BREAK_REACH, HOOK_BREAK } from '../tuning';
+import { BREAK_REACH } from '../tuning';
 import type { Arena, Layout } from './arena';
 import { both, hold, mass, on, over, pick, slab } from './grid';
 
@@ -49,7 +48,6 @@ function meteorImpact(round: State, x: number, y: number): void {
     player.hitAt = round.tick;
     player.footing = 0;
     stagger(player, power);
-    if (power >= HOOK_BREAK) dropHook(round, player);
   }
   const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < BREAK_REACH * 1.25);
   damageBlocks(round, struck, position);

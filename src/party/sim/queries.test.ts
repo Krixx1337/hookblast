@@ -28,7 +28,7 @@ it('aims a grenade so that it lands on the target, up or down', () => {
 });
 
 it.each([vec(1, 0), vec(0.05, -1), vec(-1, -1)])('names what a hook really catches (aim %j)', aim => {
-  const round = room([vec(400, 606), vec(600, 606)], [FLOOR, anchor(420, 200), ...deck(100, 300, 96)]);
+  const round = room([vec(400, 606), vec(600, 606)], [FLOOR, anchor(420, 300), ...deck(150, 400, 96)]);
   const target = hookTarget(round, 0, aim);
   run(round, 9, [{ ...idle, hook: true, aim }]);
   const [player] = round.players;

@@ -43,9 +43,8 @@ function jump(round: State, player: Body, pressed: boolean, terrain: Terrain): v
  * strong one it fades back in over a moment. Jump, hook and trigger always work.
  */
 function tuningFor(player: Body): Readonly<PhysicsTuning> {
-  const held = player.heldBy !== undefined;
-  if (!player.tumble && !held) return TUNING;
-  const loss = Math.max(clamp(player.tumble / 14, 0, 1) * 0.88, held ? 0.45 : 0);
+  if (!player.tumble) return TUNING;
+  const loss = clamp(player.tumble / 14, 0, 1) * 0.88;
   return {
     ...TUNING,
     groundControlAcceleration: TUNING.groundControlAcceleration * (1 - loss),

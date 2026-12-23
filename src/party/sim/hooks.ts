@@ -4,7 +4,7 @@ import { stagger, type Sweep } from './motion';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, FLING_DAZE, FLING_GAIN, FLING_REST_TICKS, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
+import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
@@ -15,13 +15,13 @@ export function letGo(round: State, player: Body): void {
   victim.heldBy = round.players.find(({ holding }) => holding === victim.seat)?.seat;
   const speed = length(victim.velocity);
   // Half the daze of a blast: a throw leaves a fresh rival time to hook back.
-  if (rested(round, victim)) stagger(victim, speed * FLING_DAZE);
+  if (rested(round, victim)) stagger(victim, speed * FLING.daze);
   victim.flungAt = round.tick;
   influence(round, victim, player.seat, 'hook', 250 + speed * 0.6);
   emit(round, { type: 'fling', seat: player.seat, victim: victim.seat, speed });
 }
 
-const rested = (round: State, { flungAt = -Infinity }: Body): boolean => round.tick - flungAt >= FLING_REST_TICKS;
+const rested = (round: State, { flungAt = -Infinity }: Body): boolean => round.tick - flungAt >= FLING.rest;
 
 /** Take the football off a hook. The same player has to wait a moment before hooking it again. */
 export function dropBall(round: State, player: Body): void {
@@ -85,7 +85,7 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
     const reach = length(rope);
     if (player.hook.phase === 'idle') {
       // Letting go on purpose is a throw, and a wobbly rival flies further.
-      if (rested(round, victim)) victim.velocity = scale(victim.velocity, 1 + FLING_GAIN * Math.min(1.5, victim.wobble));
+      if (rested(round, victim)) victim.velocity = scale(victim.velocity, 1 + FLING.gain * Math.min(1.5, victim.wobble));
       letGo(round, player);
     }
     else if (round.tick - player.grabbedAt >= HOLD_TICKS) {

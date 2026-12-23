@@ -186,6 +186,9 @@ export function nearVoid(round: Round, { position }: Player): boolean {
   return [-150, 150].some(dx => !floorBelow(round, { x: position.x + dx, y: position.y }));
 }
 
+/** Rivals move while the hook flies, so not from the very end of it. */
+const GRAB = TUNING.hookLength - 40;
+
 /** A crate close enough to reel in instead of walking over. */
 function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
@@ -214,10 +217,10 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   if (round.tick - ((round.players[target!] as Body).flungAt ?? -Infinity) < MERCY_TICKS) return false;
   if (round.bomb) {
     if (round.bomb.holder !== mind.seat) return false;
-    return reach < 470 && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;
+    return reach < GRAB && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;
   }
   if (round.tick < mind.grabAt) return false;
-  if (reach > 470 || reach < 90 || round.players[target!].heldBy !== undefined) return false;
+  if (reach > GRAB || reach < 90 || round.players[target!].heldBy !== undefined) return false;
   // With one hit enough, being pulled in is the end of it. Now and then is plenty.
   if (self.weapon === 'boomerang' && roll(mind) > 0.2) {
     mind.grabAt = round.tick + 90;
@@ -262,7 +265,7 @@ export function drag(round: Round, mind: Mind): Input {
   };
 }
 
-/** Held by a rival: blast them off, or at least pull the other way. */
+/** Held by a rival: shoot them, and pull the other way. */
 export function struggle(round: Round, mind: Mind, steer: number): Input {
   const self = round.players[mind.seat];
   const holder = round.players[self.heldBy!];

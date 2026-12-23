@@ -6,7 +6,7 @@ export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 
 export const TUNING: Readonly<PhysicsTuning> = {
-  ...TEE_PHYSICS_TUNING, hookLength: 540, maxFallSpeed: 1800, maxVelocity: 2400,
+  ...TEE_PHYSICS_TUNING, hookLength: 380, maxFallSpeed: 1800, maxVelocity: 2400,
 };
 export const BODY_RADIUS = TUNING.bodyHalfSize.x;
 
@@ -92,17 +92,15 @@ export const HITS = {
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
-/** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
-export const HOOK_BREAK = 450;
 
-/** Extra speed of a throw per point of the victim's wobble. */
-export const FLING_GAIN = 0.6;
-/** Share of a throw that counts as a hit for losing air control. */
-export const FLING_DAZE = 0.5;
+/**
+ * Letting go of a rival. `gain` is the extra speed per point of their wobble: 0 is Teeworlds, where they just keep
+ * their speed. `daze` is the share of it that counts as a hit for losing air control. `rest` is how many ticks
+ * apart those two have to be, or tapping the hook would stack them up.
+ */
+export const FLING = { gain: 0.6, daze: 0.5, rest: 45 };
 /** Hooking works as in Teeworlds: a hold lasts this long, and then you may hook again right away. */
 export const HOLD_TICKS = 72;
-/** Only the extra speed and daze of a throw need this long a break, or tapping the hook would stack them up. */
-export const FLING_REST_TICKS = 45;
 /** Before the same player can hook the football again. */
 export const HAUL_REST_TICKS = 45;
 /** A player thrown this fast into somebody else knocks them flying too. */
