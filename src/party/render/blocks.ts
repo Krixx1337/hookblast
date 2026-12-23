@@ -2,7 +2,7 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { HEIGHT, WIDTH, type Block, type Round } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
-import { Bamboo, isBamboo, stone } from './bamboo';
+import { Bamboo, isBamboo, isLog, stone } from './bamboo';
 import { edgeFade, Floors } from './floors';
 import { BEYOND } from './frame';
 import type { History } from './history';
@@ -114,12 +114,9 @@ function net(g: Graphics, w: number, h: number) {
   g.roundRect(-4, -3, w + 8, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3 });
 }
 
-/** Logs on ropes, where a floor would only fall down with whatever holds it up. */
-const isTimber = ({ kind, load }: Block): boolean => load !== undefined && (kind === 'solid' || kind === 'brittle');
-
 function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, blocks: readonly Block[]): void {
   const { width: w, height: h } = block;
-  if (isTimber(block)) {
+  if (isLog(block)) {
     timber(g, w, h, hungBy(block, blocks));
     if (block.cracked) g.poly([w * 0.4, 0, w * 0.6, 0, w * 0.5, h * 0.5, w * 0.62, h, w * 0.44, h, w * 0.36, h * 0.5]).fill(0xfff3d2).stroke({ color: INK, width: 2.5, join: 'round' });
     return;
@@ -161,7 +158,7 @@ export class Blocks {
   private time = 0;
 
   constructor(round: Round, private readonly look: ArenaLook) {
-    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isTimber(block)), look.brittle);
+    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isLog(block)), look.brittle);
     this.bamboo = new Bamboo(round.blocks, look.garden);
     this.view.addChild(this.floors.view, this.bamboo.view);
   }
@@ -179,14 +176,14 @@ export class Blocks {
     const { ropes, spot } = this;
     ropes.clear();
     this.floors.update(history, alpha, dt);
-    this.bamboo.update(history, alpha, dt);
+    this.bamboo.update(history, alpha, dt, round.tick);
     this.time += dt;
     // Loads are drawn again when something broke, as it may have been holding one.
     let broken = 0;
     for (const block of round.blocks) if (block.broken) broken++;
     for (const block of round.blocks) {
       const { load } = block;
-      if (block.kind === 'brittle' && load === undefined) continue;
+      if (block.kind === 'brittle' && !isLog(block)) continue;
       let view = this.views.get(block.id);
       const key = block.kind + block.width + 'x' + block.height + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
       if (!view || view.key !== key) {

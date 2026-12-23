@@ -1,4 +1,5 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import { TRUNK } from '../sim/arenas/grid';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
@@ -12,9 +13,13 @@ export const THICK: Vinyl = { light: 0x7fe08a, main: 0x2f9d55, dark: 0x14623d, e
 /** The inside, wherever it was cut. */
 const PITH = 0xfff6d6;
 
+/** Whether this is drawn as logs: whatever hangs there to come down, except for bamboo with something above it. */
+export const isLog = ({ kind, stem, load }: Pick<Block, 'kind' | 'stem' | 'load'>): boolean =>
+  (kind === 'solid' || kind === 'brittle') && load !== undefined && Math.abs(load) < TRUNK && stem === undefined;
+
 /** Whether this is drawn as bamboo: anything breakable in a garden, and whatever holds up a load anywhere. */
-export const isBamboo = ({ kind, stem, load }: Pick<Block, 'kind' | 'stem' | 'load'>, garden = false): boolean =>
-  kind === 'brittle' && load === undefined && (garden || stem !== undefined);
+export const isBamboo = (block: Pick<Block, 'kind' | 'stem' | 'load'>, garden = false): boolean =>
+  block.kind === 'brittle' && !isLog(block) && (garden || block.stem !== undefined || block.load !== undefined);
 
 /** How a piece ends: grown on into the next, against something solid, tied to its load, sliced off, or in the open. */
 export type End = 'joined' | 'butt' | 'tied' | 'cut' | 'open';
@@ -36,14 +41,15 @@ const beside = (a: Block, b: Block) => near(a.x + a.width, b.x) && Math.min(a.y 
 /** Works out which way each piece grows, and its neighbours along the way. */
 export function stalksOf(blocks: readonly Block[], garden = false): Stalk[] {
   const firm = blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
-  const like = (block: Block, other?: Block) => !!other && isBamboo(other, garden) && other.stem === block.stem;
+  const like = (block: Block, other?: Block) => !!other && isBamboo(other, garden)
+    && (other.stem === block.stem || block.stem !== undefined && other.load === block.stem || other.stem !== undefined && other.stem === block.load);
   return blocks.filter(block => isBamboo(block, garden)).map(block => {
     const [above, below] = [firm.find(other => over(other, block)), firm.find(other => over(block, other))];
     const [left, right] = [firm.find(other => beside(other, block)), firm.find(other => beside(block, other))];
     const rows = Number(like(block, left)) + Number(like(block, right));
     const columns = Number(like(block, above)) + Number(like(block, below));
     // Whatever carries something stands. The rest follows its neighbours, and a loner whatever it is stuck between.
-    const upright = block.stem !== undefined || (block.width !== block.height ? block.height > block.width : columns !== rows ? columns > rows : !(left && right));
+    const upright = block.stem !== undefined || block.load !== undefined || (block.width !== block.height ? block.height > block.width : columns !== rows ? columns > rows : !(left && right));
     return upright ? { block, upright, before: above, after: below } : { block, upright, before: left, after: right };
   });
 }
@@ -139,7 +145,7 @@ export class Bamboo {
     return this.pieces.find(({ block }) => block.id === id)?.upright;
   }
 
-  update(history: History, alpha: number, dt: number): void {
+  update(history: History, alpha: number, dt: number, tick = 0): void {
     this.time += dt;
     for (const piece of this.pieces) {
       const { block, upright, art } = piece;
@@ -154,11 +160,13 @@ export class Bamboo {
         art.rotation = upright ? 0 : -Math.PI / 2;
       }
       const { spot } = this;
-      if (block.velocity) {
+      if (block.load !== undefined) history.at('b' + block.id, block, alpha, spot);
+      else if (block.velocity) {
         history.at('b' + block.id, block, alpha, spot);
         art.alpha = edgeFade(spot.x, block.width, block.width, block.velocity.x);
       } else [spot.x, spot.y] = [block.x, block.y];
-      const shake = block.crumbleAt === undefined ? 0 : 2;
+      const creaks = !block.falling && block.creaksUntil !== undefined && block.creaksUntil > tick;
+      const shake = block.crumbleAt !== undefined || creaks ? 2 : 0;
       art.position.set(spot.x + Math.sin(this.time * 61 + piece.phase) * shake, spot.y + (upright ? 0 : block.height) + Math.sin(this.time * 47 + piece.phase) * shake);
     }
   }

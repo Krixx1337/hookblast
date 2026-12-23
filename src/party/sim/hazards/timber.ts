@@ -179,6 +179,8 @@ export function sendHome(round: State, block: Block): void {
 export interface Drop {
   /** How deep its underside gets before it shatters or drowns. */
   y: number;
+  /** How far it falls until then. */
+  fall: number;
   /** What it breaks on the way. */
   through: Block[];
 }
@@ -203,14 +205,14 @@ export function dropOf(round: Round, load: number): Drop | undefined {
     speed = Math.min(TIMBER.fastest, speed + TIMBER.gravity * DT);
     while (ahead.length && ahead[0].gap - fallen <= 0.01) {
       const struck = ahead.filter(({ gap }) => gap <= ahead[0].gap + 0.01).map(({ block }) => block);
-      if (speed < TIMBER.smash || struck.some(({ kind }) => kind !== 'brittle')) return { y: bottom + fallen, through };
+      if (speed < TIMBER.smash || struck.some(({ kind }) => kind !== 'brittle')) return { y: bottom + fallen, fall: fallen, through };
       through.push(...struck);
       ahead.splice(0, struck.length);
       speed *= TIMBER.keep;
     }
     fallen = Math.min(fallen + speed * DT, ahead[0]?.gap ?? Infinity);
   }
-  return { y: bottom + deepest, through };
+  return { y: bottom + deepest, fall: Math.max(0, deepest), through };
 }
 
 export interface Overhead {

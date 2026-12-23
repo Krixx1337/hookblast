@@ -1,6 +1,7 @@
 import { Graphics } from 'pixi.js';
+import { dropOf } from '../sim/queries';
 import { TILE } from '../sim/tuning';
-import { HEIGHT, type Block, type Round } from '../sim/types';
+import type { Block, Round } from '../sim/types';
 import type { Vinyl } from './arenas/look';
 import type { Particles } from './particles';
 import { INK, mix, WHITE } from './style';
@@ -12,11 +13,13 @@ const DANGER = 0xff3d2e;
 const beside = (a: Block, b: Block) => a.load === b.load && Math.abs(a.y - b.y) < 1.5 && Math.abs(a.x + a.width - b.x) < 1.5;
 
 /** Which ends of a load are its own, and where its stems are tied on, from its left edge. */
-export interface Hung { left: boolean; right: boolean; ties: number[] }
+export interface Hung { left: boolean; right: boolean; ties: number[]; straps: number }
 
 export function hungBy(block: Block, blocks: readonly Block[]): Hung {
   const touching = (stem: Block) => Math.abs(stem.y - block.y - block.height) < 1.5 || Math.abs(stem.y + stem.height - block.y) < 1.5;
   return {
+    // Tile by tile, one in four gets a rope.
+    straps: block.width > TILE * 1.5 ? Math.max(1, Math.round(block.width / 150)) : Number(Math.round(block.x / TILE) % 4 === 2),
     left: !blocks.some(other => !other.broken && beside(other, block)), right: !blocks.some(other => !other.broken && beside(block, other)),
     ties: blocks.filter(({ stem, broken }) => stem !== undefined && stem === block.load && !broken).filter(touching)
       .map(({ x, width }) => x + width / 2 - block.x).filter(x => x > 0 && x < block.width),
@@ -24,14 +27,14 @@ export function hungBy(block: Block, blocks: readonly Block[]): Hung {
 }
 
 /** Logs from end to end, with cut faces where it ends and rope around them. */
-export function timber(g: Graphics, w: number, h: number, { left, right }: Hung): void {
+export function timber(g: Graphics, w: number, h: number, { left, right, straps }: Hung): void {
   const count = Math.max(1, Math.round(h / TILE));
   const tall = h / count;
   for (let i = 0; i < count; i++) {
     const y = i * tall;
     g.rect(0, y, w, tall).fill(WOOD.main).rect(0, y + tall * 0.62, w, tall * 0.38).fill(WOOD.dark).rect(0, y + tall * 0.12, w, tall * 0.17).fill(WOOD.light);
     // Bark.
-    for (let x = 20 + (i % 2) * 17; x < w - 22; x += 43) g.moveTo(x, y + tall * 0.5).lineTo(x + 19, y + tall * 0.5);
+    for (let x = w < 60 ? 6 : 20 + (i % 2) * 17; x < w - 18; x += 43) g.moveTo(x, y + tall * 0.5).lineTo(x + 19, y + tall * 0.5);
     g.stroke({ color: WOOD.edge, width: 2.4, alpha: 0.5, cap: 'round' });
     if (i) g.moveTo(0, y).lineTo(w, y).stroke({ color: WOOD.edge, width: 3 });
   }
@@ -45,7 +48,6 @@ export function timber(g: Graphics, w: number, h: number, { left, right }: Hung)
       g.ellipse(inside, y, 3, tall / 4).stroke({ color: WOOD.dark, width: 2 });
     }
   }
-  const straps = Math.max(1, Math.round(w / 150));
   for (let i = 0; i < straps; i++) strap(g, w * (i + 0.5) / straps, h);
 }
 
@@ -65,21 +67,28 @@ export function lash(g: Graphics, h: number, { ties }: Hung): void {
   }
 }
 
-const firm = ({ kind, broken }: Block) => !broken && kind !== 'anchor' && kind !== 'weight';
+export interface Span { x: number; width: number; y: number; load: number; falling: boolean }
 
-/** How far a load can drop before it hits something. It takes its own stems along. */
-export function dropOf(load: number, blocks: readonly Block[], water = HEIGHT): number {
-  let least = Infinity;
-  for (const part of blocks) {
-    if (part.load !== load || part.broken) continue;
-    least = Math.min(least, Math.max(0, water - part.y - part.height));
-    for (const other of blocks) {
-      if (!firm(other) || other.load === load || other.stem === load) continue;
-      if (other.x >= part.x + part.width - 1 || other.x + other.width <= part.x + 1 || other.y < part.y + part.height - 2) continue;
-      least = Math.min(least, other.y - part.y - part.height);
+/** The undersides of everything about to fall or falling, with tiles side by side joined into one. */
+export function undersides({ blocks, tick }: Pick<Round, 'blocks' | 'tick'>): Span[] {
+  const loose = blocks.filter(({ broken, load, falling, creaksUntil = -Infinity }) => !broken && load !== undefined && (falling || creaksUntil > tick));
+  const spans: Span[] = [];
+  for (const { x, y, width, height, load, falling = false } of loose.sort((a, b) => a.y + a.height - b.y - b.height || a.x - b.x)) {
+    const under = y + height;
+    // Only where nothing of it hangs lower.
+    const lower = loose.filter(other => Math.abs(other.y - under) < 1.5 && other.x < x + width && other.x + other.width > x).sort((a, b) => a.x - b.x);
+    let from = x;
+    for (const until of [...lower, undefined]) {
+      const end = until ? until.x : x + width;
+      const last = spans.at(-1);
+      if (end - from > 1.5) {
+        if (last && Math.abs(last.y - under) < 1.5 && Math.abs(last.x + last.width - from) < 1.5) last.width += end - from;
+        else spans.push({ x: from, width: end - from, y: under, load: load!, falling });
+      }
+      if (until) from = until.x + until.width;
     }
   }
-  return least === Infinity ? 0 : Math.max(0, least);
+  return spans;
 }
 
 /** Red stripes down to where it will land, thicker as time runs out. Stripes and arrows, so it reads without the colour. */
@@ -91,14 +100,9 @@ export class DangerZones {
     const g = this.view;
     if (this.drawn) g.clear();
     this.drawn = false;
-    const { blocks, tick } = round;
-    for (const block of blocks) {
-      const { load, creaksUntil, falling } = block;
-      if (load === undefined || block.broken || !falling && !(creaksUntil !== undefined && creaksUntil > tick)) continue;
-      const drop = dropOf(load, blocks, round.water);
+    for (const { x, width: w, y: from, load, falling } of undersides(round)) {
+      const drop = dropOf(round, load)?.fall ?? 0;
       this.drawn = true;
-      const { x, width: w } = block;
-      const from = block.y + block.height;
       const pulse = 0.5 + 0.5 * Math.sin(time * 22);
       if (drop > 4) {
         g.rect(x, from, w, drop).fill({ color: DANGER, alpha: 0.26 + 0.16 * pulse });

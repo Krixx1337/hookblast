@@ -19,12 +19,15 @@ export const tough = (places: readonly Place[]): Place[] => places.map(place => 
 /** Something that comes down once every bamboo ending in this number is cut. */
 export const hung = (load: number, places: readonly Place[]): Place[] => places.map(place => ({ ...place, load }));
 
+/** From here on, stems and loads are the tiles of a bamboo, each held by the one before. */
+export const TRUNK = 1000;
+
 /**
  * One bamboo, given from the end that is fixed. Cut it anywhere and the rest of it comes down, with what it holds.
- * `load` is what that is, and `on` the load it is fixed to, if not to the frame. Both below 1000: past that every tile has a number of its own.
+ * `load` is what that is, and `on` the load it is fixed to, if not to the frame. Both below `TRUNK`: past that every tile has a number of its own.
  */
 export function bamboo(places: readonly Place[], load?: number, on?: number): Place[] {
-  const own = ({ x, y }: Place) => 1000 + (y / TILE) * 60 + x / TILE;
+  const own = ({ x, y }: Place) => TRUNK + (y / TILE) * 60 + x / TILE;
   return places.map((place, i) => {
     const [stem, above] = [i < places.length - 1 ? own(place) : load, i ? own(places[i - 1]) : on];
     return { ...place, ...(stem && { stem }), ...(above && { load: above }) };

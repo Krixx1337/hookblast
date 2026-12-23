@@ -3,7 +3,7 @@ import type { Block } from '../sim/types';
 import { Bamboo, Cuttings, endOf, isBamboo, stalksOf } from './bamboo';
 import { fakeCanvas } from './fakeCanvas';
 import { History } from './history';
-import { dropOf, hungBy } from './timber';
+import { hungBy, undersides } from './timber';
 
 fakeCanvas();
 
@@ -71,18 +71,21 @@ describe('bamboo', () => {
 });
 
 describe('loads', () => {
-  it('say how far they will fall: past their own stems, onto the nearest thing under any part of them', () => {
-    const { ground, blocks } = frame();
-    expect(dropOf(1, blocks)).toBe(96);
-    const step = block('solid', 260, 190);
-    expect(dropOf(1, [...blocks, step])).toBe(58);
-    ground.broken = true;
-    expect(dropOf(1, blocks, 600)).toBe(468);
+  it('warn along their whole underside, once per piece side by side', () => {
+    const { load, blocks } = frame();
+    const beside = block('brittle', 300, 100, 32, 32, { load: 1 });
+    const hanging = block('brittle', 140, 132, 32, 32, { load: 1 });
+    expect(undersides({ blocks: [...blocks, beside], tick: 5 })).toEqual([]);
+    load.creaksUntil = beside.creaksUntil = hanging.creaksUntil = 30;
+    expect(undersides({ blocks: [...blocks, beside], tick: 5 })).toEqual([{ x: 100, width: 232, y: 132, load: 1, falling: false }]);
+    expect(undersides({ blocks: [...blocks, beside], tick: 30 })).toEqual([]);
+    // What hangs lower takes the warning over, there only.
+    expect(undersides({ blocks: [load, hanging], tick: 5 }).map(({ x, width, y }) => [x, width, y])).toEqual([[100, 40, 132], [172, 128, 132], [140, 32, 164]]);
   });
 
   it('hang on every stem that still touches them', () => {
     const { load, stems, blocks } = frame();
-    expect(hungBy(load, blocks)).toEqual({ left: true, right: true, ties: [16, 184] });
+    expect(hungBy(load, blocks)).toMatchObject({ left: true, right: true, ties: [16, 184] });
     stems[0].broken = true;
     expect(hungBy(load, blocks).ties).toEqual([184]);
   });
