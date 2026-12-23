@@ -54,6 +54,9 @@ export function expect(round: Round, { position, velocity, grounded, hanging }: 
   return { x, y: floor ? Math.min(y, floor.y - BODY_RADIUS) : y };
 }
 
+/** How long bots leave someone alone after a hook let go of them. */
+const MERCY_TICKS = 45;
+
 const nothing = { fire: false, hook: false };
 
 /** Aim, trigger and rival hook. `free` is false while the hook is busy with something else. */
@@ -190,6 +193,8 @@ function wantsToGrab(round: Round, mind: Mind, sight: Sight): boolean {
   const self = round.players[mind.seat];
   const { target, style, skill } = mind;
   const reach = distance(self.position, sight.position);
+  // The rules allow hooking someone over and over. Bots don't, or three of them would never let you play.
+  if (round.tick - ((round.players[target!] as Body).flungAt ?? -Infinity) < MERCY_TICKS) return false;
   if (round.bomb) {
     if (round.bomb.holder !== mind.seat) return false;
     return reach < 470 && reach > 110 && round.players[target!].heldBy === undefined && round.bomb.cooldown <= 12;

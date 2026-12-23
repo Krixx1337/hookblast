@@ -3,27 +3,30 @@ import { influence } from './combat';
 import { stagger, type Sweep } from './motion';
 import { alive, emit, mates, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, FLING_DAZE, FLING_GAIN, HOLD_TICKS, HOOK_GRAB_RADIUS, HOOK_IMMUNITY_TICKS, TUNING } from './tuning';
+import { DT, FLING_DAZE, FLING_GAIN, FLING_REST_TICKS, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
   if (player.holding === undefined) return;
   const victim = round.players[player.holding];
   player.holding = undefined;
-  victim.heldBy = undefined;
-  victim.immuneUntil = round.tick + HOOK_IMMUNITY_TICKS;
+  // Somebody else may still have them.
+  victim.heldBy = round.players.find(({ holding }) => holding === victim.seat)?.seat;
   const speed = length(victim.velocity);
   // Half the daze of a blast: a throw leaves a fresh rival time to hook back.
-  stagger(victim, speed * FLING_DAZE);
+  if (rested(round, victim)) stagger(victim, speed * FLING_DAZE);
+  victim.flungAt = round.tick;
   influence(round, victim, player.seat, 'hook', 250 + speed * 0.6);
   emit(round, { type: 'fling', seat: player.seat, victim: victim.seat, speed });
 }
+
+const rested = (round: State, { flungAt = -Infinity }: Body): boolean => round.tick - flungAt >= FLING_REST_TICKS;
 
 /** Take the football off a hook. The same player has to wait a moment before hooking it again. */
 export function dropBall(round: State, player: Body): void {
   if (player.hauling === undefined) return;
   player.hauling = undefined;
-  player.haulAgainAt = round.tick + HOOK_IMMUNITY_TICKS;
+  player.haulAgainAt = round.tick + HAUL_REST_TICKS;
 }
 
 /** End a hook from outside. The button must be pressed again to use it. */
@@ -38,14 +41,14 @@ export function dropHook(round: State, player: Body): void {
 /** Undo every grab a player is part of, before they leave the arena. */
 export function detach(round: State, player: Body): void {
   dropHook(round, player);
-  if (player.heldBy !== undefined) dropHook(round, round.players[player.heldBy]);
+  for (const holder of round.players) if (holder.holding === player.seat) dropHook(round, holder);
 }
 
 function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {
   let best: Body | undefined;
   let first = Infinity;
   for (const rival of rivals) {
-    if (player.reeling !== undefined || player.hauling !== undefined || rival === player || mates(round, player.seat, rival.seat) || rival.heldBy !== undefined || rival.immuneUntil > round.tick) continue;
+    if (player.reeling !== undefined || player.hauling !== undefined || rival === player || mates(round, player.seat, rival.seat) || rival.immuneUntil > round.tick) continue;
     const still = { start: rival.position, end: rival.position };
     const contact = movingCircleContact({ start: from, end: to }, still, HOOK_GRAB_RADIUS);
     if (contact !== undefined && contact < first) [best, first] = [rival, contact];
@@ -56,11 +59,10 @@ function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]
 
 /** Teeworlds player hooks: the first rival the hook head passes is pulled in, and pulls back a little. */
 export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
-  // Two hooks on one rival in the same tick: the closer hooker gets them.
   const rivals = round.setup.event === 'volley' ? [] : alive(round);
-  const grabs = sweeps.flatMap(sweep => grab(round, sweep, rivals) ?? []).sort((a, b) => a.reach - b.reach);
+  // Any number of hooks can hold the same rival. The closest one of a tick counts as their holder.
+  const grabs = sweeps.flatMap(sweep => grab(round, sweep, rivals) ?? []).sort((a, b) => b.reach - a.reach);
   for (const { player, victim } of grabs) {
-    if (victim.heldBy !== undefined) continue;
     player.holding = victim.seat;
     player.hookedTo = undefined;
     player.grabbedAt = round.tick;
@@ -82,10 +84,10 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
     const reach = length(rope);
     if (player.hook.phase === 'idle') {
       // Letting go on purpose is a throw, and a wobbly rival flies further.
-      victim.velocity = scale(victim.velocity, 1 + FLING_GAIN * Math.min(1.5, victim.wobble));
+      if (rested(round, victim)) victim.velocity = scale(victim.velocity, 1 + FLING_GAIN * Math.min(1.5, victim.wobble));
       letGo(round, player);
     }
-    else if (round.tick - player.grabbedAt >= HOLD_TICKS || reach > TUNING.hookLength + 60) {
+    else if (round.tick - player.grabbedAt >= HOLD_TICKS) {
       dropHook(round, player);
       emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...victim.position } });
     } else {

@@ -6,7 +6,7 @@ import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
 import { emit, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HOOK_IMMUNITY_TICKS, TICK_RATE, TUNING } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE, TUNING } from '../tuning';
 import { WIDTH, type Team } from '../types';
 import { finish, teamOf } from './volley';
 import type { GameEvent } from '.';
@@ -132,7 +132,7 @@ function play(round: State): void {
   for (const [player, closing] of bumped) touch(round, player.seat, closing, false);
 }
 
-const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HOOK_IMMUNITY_TICKS + PASS_TICKS > round.tick;
+const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HAUL_REST_TICKS + PASS_TICKS > round.tick;
 
 function touch(round: State, seat: number, power: number, smash: boolean): void {
   if (round.over || round.pitch!.kickoffAt !== undefined) return;

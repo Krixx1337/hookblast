@@ -5,7 +5,7 @@ import { createRound } from '.';
 import { FLOOR, idle, only, room, run, setup } from './fixtures';
 import { hit } from './combat';
 import type { State } from './state';
-import { FLING_GAIN, GRAB_GRACE_TICKS, HOLD_TICKS, HOOK_IMMUNITY_TICKS, HOOK_LOCK_TICKS } from './tuning';
+import { FLING_GAIN, HOLD_TICKS } from './tuning';
 
 const hookRight = { ...idle, hook: true };
 const hookLeft = { ...idle, hook: true, aim: vec(-1, 0) };
@@ -39,15 +39,23 @@ describe('hooking rivals', () => {
     expect(wobbly).toBeCloseTo(fresh * (1 + FLING_GAIN), 0);
   });
 
-  it('ends by itself, then leaves the victim alone for a moment', () => {
+  it('ends by itself, and can start again right away', () => {
     const round = room([vec(300, 606), vec(500, 606)]);
     const events = run(round, HOLD_TICKS + 8, [hookRight]);
     expect(only(events, 'fling')).toHaveLength(1);
     expect(round.players[0].hook.phase).toBe('retracting');
     run(round, 1);
-    expect(only(run(round, HOOK_IMMUNITY_TICKS - 12, [hookRight]), 'grab')).toHaveLength(0);
-    run(round, 14);
-    expect(only(run(round, 10, [hookRight]), 'grab')).toHaveLength(1);
+    expect(only(run(round, 6, [hookRight]), 'grab')).toHaveLength(1);
+  });
+
+  it('adds the extra speed of a throw only once when tapping the hook', () => {
+    const round = room([vec(300, 400), vec(420, 400)], [FLOOR]);
+    const [, victim] = round.players;
+    victim.wobble = 1.5;
+    let grabs = 0;
+    for (let i = 0; i < 8; i++) grabs += only(run(round, 3, [hookRight, idle]).concat(run(round, 1)), 'grab').length;
+    expect(grabs).toBeGreaterThan(2);
+    expect(Math.hypot(victim.velocity.x, victim.velocity.y)).toBeLessThan(1500);
   });
 
   it('lets two players hold each other, and each let go alone', () => {
@@ -58,18 +66,14 @@ describe('hooking rivals', () => {
     expect(round.players.map(({ holding, heldBy }) => [holding, heldBy])).toEqual([[undefined, 1], [0, undefined]]);
   });
 
-  it('gives a rival to the closer of two hooks, whatever the seats', () => {
-    for (const [near, away] of [[0, 1], [1, 0]]) {
-      const spots = [vec(0, 0), vec(0, 0), vec(640, 606)];
-      spots[near] = vec(500, 606);
-      spots[away] = vec(785, 606);
-      const inputs = [idle, idle];
-      inputs[near] = hookRight;
-      inputs[away] = hookLeft;
-      const round = room(spots);
-      run(round, 8, inputs);
-      expect(round.players[2].heldBy).toBe(near);
-    }
+  it('lets several players hold the same rival, until the last one lets go', () => {
+    const round = room([vec(500, 606), vec(785, 606), vec(640, 606)]);
+    expect(only(run(round, 8, [hookRight, hookLeft]), 'grab')).toHaveLength(2);
+    expect(round.players.map(({ holding }) => holding)).toEqual([2, 2, undefined]);
+    run(round, 1, [idle, hookLeft]);
+    expect(round.players[2].heldBy).toBe(1);
+    run(round, 1);
+    expect(round.players[2].heldBy).toBeUndefined();
   });
 
   it('frees everyone when the victim or the holder goes under, and credits the hook', () => {
@@ -86,13 +90,9 @@ describe('hooking rivals', () => {
     }
   });
 
-  it('cannot happen in the first second of a round', () => {
+  it('works from the first moment of a round', () => {
     const round = createRound(setup('dry', 'raft')) as State;
-    run(round, round.startsAt - 1);
-    round.players[0].position = vec(700, 200);
-    round.players[1].position = vec(850, 200);
-    expect(only(run(round, 8, [hookRight]), 'grab')).toHaveLength(0);
-    run(round, GRAB_GRACE_TICKS);
+    run(round, round.startsAt);
     round.players[0].position = vec(700, 200);
     round.players[1].position = vec(850, 200);
     expect(only(run(round, 8, [hookRight]), 'grab')).toHaveLength(1);
@@ -164,16 +164,14 @@ describe('moving blocks', () => {
   });
 });
 
-it('a direct hit knocks someone off an anchor, and they cannot grab it again at once', () => {
+it('a direct hit knocks someone off an anchor, and a new press hooks it again', () => {
   const round = room([vec(400, 400), vec(900, 606)], [FLOOR, block('solid', 300, 100, 200, 40)]);
   const up = [{ ...idle, aim: vec(0, -1), hook: true }];
   run(round, 20, up);
   expect(round.players[0].hook.phase).toBe('attached');
   hit(round, round.players[0], 1, 'grenade', vec(1, 0), 1);
+  const launches = (events: ReturnType<typeof run>) => only(events, 'hook').filter(({ action }) => action === 'launch').length;
+  expect(launches(run(round, 5, up))).toBe(0);
   run(round, 1);
-  const launches = () => only(run(round, 1, up), 'hook').filter(({ action }) => action === 'launch').length;
-  for (let i = 0; i < HOOK_LOCK_TICKS - 2; i++) expect(launches()).toBe(0);
-  let later = 0;
-  for (let i = 0; i < 6; i++) later += launches();
-  expect(later).toBe(1);
+  expect(launches(run(round, 1, up))).toBe(1);
 });

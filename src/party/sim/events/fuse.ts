@@ -1,6 +1,6 @@
 import { distance, vec } from '@hookblast/physics';
 import { creditFor } from '../combat';
-import { dropHook } from '../hooks';
+import { detach } from '../hooks';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, SIDE_MARGIN } from '../tuning';
 import { WIDTH } from '../types';
@@ -31,8 +31,7 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
   const remaining = alive(round).length;
   const place = remaining - victims.length + 1;
   for (const player of victims) {
-    dropHook(round, player);
-    if (player.heldBy !== undefined) dropHook(round, round.players[player.heldBy]);
+    detach(round, player);
     const credit = how === 'water' ? creditFor(round, player) : undefined;
     const at = { ...player.position };
     player.out = { tick: round.tick, place };

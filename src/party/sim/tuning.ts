@@ -50,16 +50,17 @@ export const HITS = {
 export const HIT_LIFT = 0.4;
 /** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
 export const HOOK_BREAK = 450;
-export const HOOK_LOCK_TICKS = 24;
 
 /** Extra speed of a throw per point of the victim's wobble. */
 export const FLING_GAIN = 0.6;
 /** Share of a throw that counts as a hit for losing air control. */
 export const FLING_DAZE = 0.5;
+/** Hooking works as in Teeworlds: a hold lasts this long, and then you may hook again right away. */
 export const HOLD_TICKS = 72;
-export const HOOK_IMMUNITY_TICKS = 45;
-/** Nobody can be grabbed this early in a round. */
-export const GRAB_GRACE_TICKS = 60;
+/** Only the extra speed and daze of a throw need this long a break, or tapping the hook would stack them up. */
+export const FLING_REST_TICKS = 45;
+/** Before the same player can hook the football again. */
+export const HAUL_REST_TICKS = 45;
 /** A player thrown this fast into somebody else knocks them flying too. */
 export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
 /** Speed a blast or scatter gives to a rival's shot, which then belongs to whoever sent it back. */

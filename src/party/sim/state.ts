@@ -17,15 +17,16 @@ export interface Body extends Player {
   tumble: number;
   /** The block this player's hook is stuck in. */
   hookedTo?: number;
-  /** No new hook before this tick, after a hit knocked them off one. */
-  hookLockedUntil: number;
   /** The crate this player's hook is pulling in. */
   reeling?: number;
   /** Since when this player's hook has the football, and when it may take it again. */
   hauling?: number;
   haulAgainAt?: number;
   grabbedAt: number;
+  /** Cannot be hooked before this tick, just after coming back in. */
   immuneUntil: number;
+  /** When a rival's hook last let go of them. */
+  flungAt?: number;
   influences: Influence[];
   /** Ticks spent standing on something. */
   footing: number;
@@ -85,7 +86,7 @@ export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
   return {
     ...createCharacterState(position), seat, driver, aim: vec(position.x < WIDTH / 2 ? 1 : -1, 0),
     wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
-    coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, hookLockedUntil: 0, influences: [], footing: 0, danger: false,
+    coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, influences: [], footing: 0, danger: false,
   };
 }
 

@@ -14,7 +14,6 @@ import { hookRivals } from './hooks';
 import { movePlayers } from './motion';
 import { stepShots } from './shots';
 import { createBody, random, type State } from './state';
-import { GRAB_GRACE_TICKS } from './tuning';
 import { moveBlocks } from './terrain';
 import { isTeamEvent, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { useWeapons } from './weapons';
@@ -57,8 +56,6 @@ export function createRound(setup: RoundSetup): Round {
   }
   round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, spawns[seat]));
   round.startsAt = eventOf(round).countdown;
-  // Nobody gets yanked off their feet before they can move.
-  for (const player of round.players) player.immuneUntil = round.startsAt + GRAB_GRACE_TICKS;
   round.nextCrate = round.startsAt + 150 + Math.floor(random(round) * 90);
   eventOf(round).start?.(round);
   return round;

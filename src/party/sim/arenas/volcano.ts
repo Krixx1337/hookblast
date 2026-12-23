@@ -4,7 +4,7 @@ import { dropHook } from '../hooks';
 import { stagger } from '../motion';
 import { alive, emit, random, type State } from '../state';
 import { blockDistance, breakBlocks, strandedBy, terrainOf } from '../terrain';
-import { BREAK_REACH, HOOK_BREAK, HOOK_LOCK_TICKS } from '../tuning';
+import { BREAK_REACH, HOOK_BREAK } from '../tuning';
 import type { Arena, Layout } from './arena';
 import { both, hold, mass, on, over, pick, slab } from './grid';
 
@@ -49,10 +49,7 @@ function meteorImpact(round: State, x: number, y: number): void {
     player.hitAt = round.tick;
     player.footing = 0;
     stagger(player, power);
-    if (power >= HOOK_BREAK) {
-      if (player.hook.phase !== 'idle') player.hookLockedUntil = round.tick + HOOK_LOCK_TICKS;
-      dropHook(round, player);
-    }
+    if (power >= HOOK_BREAK) dropHook(round, player);
   }
   const broken = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < BREAK_REACH * 1.25);
   if (!broken.length) return;

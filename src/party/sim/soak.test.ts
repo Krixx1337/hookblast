@@ -31,7 +31,7 @@ function check(round: State): void {
     const numbers = [position.x, position.y, velocity.x, velocity.y, wobble];
     if (!numbers.every(Number.isFinite)) throw new Error(`Seat ${seat} is at ${numbers}`);
     if (!out && !caught && terrain.overlapsBox(position, TUNING.bodyHalfSize)) throw new Error(`Seat ${seat} is inside a block at ${numbers}`);
-    if (holding !== undefined && round.players[holding].heldBy !== seat) throw new Error(`Seat ${seat} holds a rival who is free`);
+    if (holding !== undefined && round.players[holding].heldBy === undefined) throw new Error(`Seat ${seat} holds a rival who is free`);
     if (heldBy !== undefined && round.players[heldBy].holding !== seat) throw new Error(`Seat ${seat} is held by nobody`);
   }
   for (const shot of round.shots) if (!Number.isFinite(shot.position.x + shot.position.y)) throw new Error('Lost a shot');
