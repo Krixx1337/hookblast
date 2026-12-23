@@ -4,6 +4,7 @@ import { isWeak, terrainOf } from '../sim/terrain';
 import { canHurt } from '../sim/rules';
 import { BODY_RADIUS, BOOMERANG, SLASH, TIMBER } from '../sim/tuning';
 import type { Block, Player, Round } from '../sim/types';
+import { HABITS, odds } from './habits';
 import { roll, type Mind } from './mind';
 import { originalOf } from './scene';
 import type { Threat } from './threats';
@@ -95,7 +96,7 @@ export function poleAhead(round: Round, { position }: Player, way: number): Vec2
 
 /** Cut something down on whoever stands under it, when it thinks of that. */
 export function fell(round: Round, mind: Mind): Trick | undefined {
-  if (roll(mind) > 0.2 + mind.skill.tricks * 0.7) return undefined;
+  if (roll(mind) > odds(HABITS.fell, mind.skill)) return undefined;
   for (const { seat, out, caught } of round.players) {
     const trick = !out && !caught && canHurt(round, mind.seat, seat) && fellOn(round, mind, mind.sights[0][seat].position);
     if (trick) return trick;

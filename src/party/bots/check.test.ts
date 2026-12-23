@@ -1,0 +1,24 @@
+import { expect, it } from 'vitest';
+import { play, type Fixture } from './check/play';
+import { playAll } from './check/pool';
+import { fingerprint, judge } from './check/verdict';
+
+const FIXTURES = [1, 2, 3, 4].map((seed): Fixture => ({ event: 'dry', arena: 'raft', seed, level: 'normal', who: 'bots' }));
+
+it('rounds played side by side are the ones played here, in the same order', async () => {
+  const [apart, changed] = await Promise.all([playAll(FIXTURES, {}, 2), playAll(FIXTURES, { 'normal.reaction': 40 }, 1)]);
+  expect(apart.map(({ print }) => print)).toEqual(FIXTURES.map(fixture => play(fixture).print));
+  expect(fingerprint(changed)).not.toBe(fingerprint(apart));
+}, 30_000);
+
+it('numbers that do not exist are refused', async () => {
+  await expect(playAll(FIXTURES.slice(0, 1), { 'habits.nope': 1 }, 1)).rejects.toThrow('no such number: habits.nope');
+}, 30_000);
+
+it('rounds that never end are broken, and luck is not', () => {
+  const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false };
+  const rounds = Array.from({ length: 32 }, (_, i) => ({ ...round, winners: [i % 7 % 4] }));
+  expect(judge(rounds, 'dry', true)).toEqual({ broken: [], odd: [] });
+  expect(judge(rounds.map(one => ({ ...one, winners: [2] })), 'dry', true).odd).toContain('seat 2 wins 100%');
+  expect(judge([...rounds, { ...round, over: false }], 'dry', true).broken).toEqual(['1 never ended']);
+});

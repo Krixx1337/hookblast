@@ -1,0 +1,112 @@
+import { parseArgs } from 'node:util';
+import { createMatch, MODES, type MatchMode } from '../shell/match';
+import { ARENAS } from '../sim';
+import { EVENTS } from '../sim/events';
+import { rulesOf, type Rules } from '../sim/rules';
+import type { ArenaId, Difficulty, EventId } from '../sim/types';
+import { turn, type Settings } from './check/knobs';
+import type { Fixture, Played } from './check/play';
+import { CORES, playAll } from './check/pool';
+import { details, judge, line } from './check/verdict';
+
+const HELP = `Plays rounds without a screen, several at a time, and says how they went.
+
+  npm run bots                                      every mode, quickly
+  npm run bots -- boomerang                         one mode, with details
+  npm run bots -- boomerang --full                  160 rounds; stops after the first 32 if something is broken
+  npm run bots -- fuse@grove --rules '{"oneHit":true}'  any mix of event, map and rules
+
+  --level easy,normal,hard     --who bots,idle,weak,decent,thrower,slasher     --rounds 60
+  --set habits.sly.tricks=0.8,pip.drive=2     against the same rounds without it
+  --try 'habits.parry.base=0.1,0.2,0.3'       a line for each; more numbers with ;
+
+Of the first 32 rounds, a win rate can be 15 points off by luck. The [code] at the end only changes when play did.
+Whether it is fun, only a person can say.`;
+
+const QUICK = 32;
+const FULL = 160;
+
+const { values, positionals: [what = 'all'] } = parseArgs({
+  allowPositionals: true,
+  options: {
+    level: { type: 'string', default: 'normal' }, who: { type: 'string', default: 'bots' }, rounds: { type: 'string' }, full: { type: 'boolean', default: false },
+    rules: { type: 'string' }, set: { type: 'string' }, try: { type: 'string' }, help: { type: 'boolean', default: false },
+  },
+});
+
+const stop = (text: string): never => { console.error(text); process.exit(1); };
+if (values.help) { console.log(HELP); process.exit(0); }
+
+const levels = values.level.split(',') as Difficulty[];
+const people = values.who.split(',') as Fixture['who'][];
+const all = values.rounds ? Number(values.rounds) : values.full ? FULL : QUICK;
+if (levels.some(level => !['easy', 'normal', 'hard'].includes(level))) stop('levels: easy normal hard');
+if (people.some(who => !['bots', 'idle', 'weak', 'decent', 'thrower', 'slasher'].includes(who))) stop('who: bots idle weak decent thrower slasher');
+if (!(all > 0)) stop('--rounds wants a number');
+
+/** The maps and rules a mode deals by itself, or the ones asked for. */
+function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] {
+  const extra = values.rules ? JSON.parse(values.rules) as Partial<Rules> : undefined;
+  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && key !== 'crates');
+  if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')}`);
+  const mixed = (rules?: Partial<Rules>) => (rules || extra ? { rules: { ...rules, ...extra } } : {});
+  if (mode.includes('@')) {
+    const [event, arena] = mode.split('@');
+    if (!(event in EVENTS) || !ARENAS.some(({ id }) => id === arena)) stop(`events: ${Object.keys(EVENTS).join(' ')}\nmaps: ${ARENAS.map(({ id }) => id).join(' ')}`);
+    return Array.from({ length: all }, () => ({ event: event as EventId, arena: arena as ArenaId, ...mixed() }));
+  }
+  if (!MODES.includes(mode as never)) stop(`modes: ${MODES.join(' ')}, or event@map\n\n${HELP}`);
+  const match = createMatch(mode as MatchMode, 1);
+  return Array.from({ length: all }, () => { const { event, arena, rules } = match.next(); return { event, arena, ...mixed(rules) }; });
+}
+
+const settingsOf = (text: string): Settings => Object.fromEntries(text.split(',').map(one => { const [path, value] = one.split('='); return [path.trim(), Number(value)]; }));
+
+/** Every way to combine what is to be tried. */
+function variants(): Settings[] {
+  if (values.try) {
+    return values.try.split(';').reduce<Settings[]>((so, part) => {
+      const [path, options] = part.split('=');
+      return so.flatMap(one => options.split(',').map(value => ({ ...one, [path.trim()]: Number(value) })));
+    }, [{}]);
+  }
+  return values.set ? [{}, settingsOf(values.set)] : [{}];
+}
+
+const label = (settings: Settings) => Object.entries(settings).map(([path, value]) => `${path}=${value}`).join(' ');
+
+const modes = what === 'all' ? [...MODES] : what.split(',');
+const groups = modes.flatMap(mode => levels.flatMap(level => people.map(who => ({
+  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, seed: i + 1, level, who })),
+}))));
+const ways = variants();
+// Nothing is played in this process, so it can find out here whether they exist.
+try { ways.forEach(turn); } catch (error) { stop((error as Error).message); }
+const began = performance.now();
+const wide = Math.max(...groups.map(({ name }) => name.length), ...ways.map(way => label(way).length + 2));
+let played = 0;
+let bad = false;
+
+for (const way of ways) {
+  if (label(way)) console.log(label(way));
+  // All groups together, so nobody waits for the last round of one.
+  const run = async (from: number, to: number, which = groups) => {
+    const results = await playAll(which.flatMap(({ fixtures }) => fixtures.slice(from, to)), way);
+    played += results.length;
+    const each = Math.min(to, all) - from;
+    return which.map((_, i) => results.slice(i * each, (i + 1) * each));
+  };
+  const rounds: Played[][] = await run(0, QUICK);
+  const verdict = (i: number) => judge(rounds[i], groups[i].mode, groups[i].level === 'normal' && groups[i].who === 'bots');
+  const going = groups.filter((_, i) => all > QUICK && !verdict(i).broken.length);
+  if (going.length) (await run(QUICK, all, going)).forEach((more, i) => rounds[groups.indexOf(going[i])].push(...more));
+  groups.forEach(({ name }, i) => {
+    const { broken, odd } = verdict(i);
+    bad ||= broken.length > 0;
+    console.log(`${name.padEnd(wide)} ${broken.length ? 'BROKEN' : odd.length ? 'look  ' : 'ok    '} ${String(rounds[i].length).padStart(3)}x ${line(rounds[i])}`);
+    for (const text of [...broken, ...odd]) console.log(`${' '.repeat(wide)} - ${text}`);
+    if (groups.length === 1 && !values.try) console.log(details(rounds[i]));
+  });
+}
+console.log(`${played} rounds in ${((performance.now() - began) / 1000).toFixed(1)}s on ${CORES} cores`);
+if (bad) process.exitCode = 1;

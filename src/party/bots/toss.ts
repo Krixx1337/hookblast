@@ -7,6 +7,7 @@ import type { Input, Player, Round, Seat } from '../sim/types';
 import { swordplay } from './blade';
 import { cutsBetween, fell, throughTo } from './carve';
 import { expect } from './fight';
+import { HABITS, odds } from './habits';
 import { pointing, turnBetween, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
 import { menaces } from './reads';
@@ -63,9 +64,6 @@ export interface Toss {
   sawAt: number;
 }
 
-/** Everyone finds their feet before the first throw. */
-export const OPENING = 250;
-
 export const tossOf = (mind: Mind): Toss => mind.toss ??= {
   charge: 0, steady: 0, lookAt: 0, winding: false, tapping: false, nerveAt: 0, rushUntil: 0, rushAt: 0, out: false, wary: false, spinning: false, flingAt: 0, sly: false, left: 0, calmUntil: 0, sawAt: 0,
 };
@@ -77,8 +75,6 @@ function chargeFor(reach: number): number {
   return Math.min(1, charge);
 }
 
-/** Closer than this there is no time to wind up. */
-const TIGHT = 240;
 /** The shortest wind-up that throws, with a tick to spare. */
 const THROWS = (SLASH.tap + 2) / BOOMERANG.windUp;
 
@@ -97,7 +93,7 @@ export function toss(round: Round, mind: Mind): Hands {
   const disc = discOf(round, mind.seat);
   if (flyingBombs(round, mind.seat).length) return light(round, mind);
   if (!self.hand) {
-    if (!state.out) state.wary = roll(mind) < 0.3 + skill.tricks * 0.6;
+    if (!state.out) state.wary = roll(mind) < odds(HABITS.wary, skill);
     state.out = true;
     if (disc) return follow(round, mind, disc);
     state.spinning = false;
@@ -108,10 +104,10 @@ export function toss(round: Round, mind: Mind): Hands {
     state.out = false;
     state.callAt = undefined;
     // Back in hand: a breather before the next one.
-    mind.fireAt = round.tick + 20 + skill.rest * 2.4 * style.rest * (0.4 + roll(mind) * 1.2);
+    mind.fireAt = round.tick + HABITS.breather + skill.rest * HABITS.breatherRest * style.rest * (0.4 + roll(mind) * 1.2);
   }
   if (target === undefined) return { ...wait, aim: self.aim };
-  if (!mind.fireAt) mind.fireAt = round.tick + OPENING * (1 + roll(mind));
+  if (!mind.fireAt) mind.fireAt = round.tick + HABITS.opening * (1 + roll(mind));
 
   const sight = sights[0][target];
   const reach = distance(self.position, sight.position);
@@ -122,7 +118,7 @@ export function toss(round: Round, mind: Mind): Hands {
   else if (!open && self.charge !== undefined && round.tick >= state.lookAt) {
     state.lookAt = round.tick + 20;
     state.trick = fell(round, mind) ?? throughTo(round, mind, spot);
-    if (!state.trick && roll(mind) < 0.1 + skill.tricks * 0.6) state.trick = findTrick(round, mind, spot);
+    if (!state.trick && roll(mind) < odds(HABITS.trick, skill)) state.trick = findTrick(round, mind, spot);
   }
   const carving = !!state.carve && self.charge !== undefined && !open;
   if (carving) {
@@ -142,31 +138,31 @@ export function toss(round: Round, mind: Mind): Hands {
     const menace = rivalsOf(round, mind.seat).find(({ seat }) => menaces(round, mind, seat))?.seat;
     if (menace === undefined) state.guard = undefined;
     else {
-      if (state.guard?.seat !== menace) state.guard = { seat: menace, until: roll(mind) < style.likes.parry * (0.1 + skill.tricks * 0.8) ? round.tick + 90 : 0 };
+      if (state.guard?.seat !== menace) state.guard = { seat: menace, until: roll(mind) < style.likes.parry * odds(HABITS.parry, skill) ? round.tick + 90 : 0 };
       if (round.tick < state.guard.until) {
         turnTo(mind, sub(sights[0][menace].position, self.position), skill.turn);
         return { ...wait, aim: pointing(mind) };
       }
     }
-    if (open && reach < TIGHT && roll(mind) < 0.6 * style.likes.slash) {
+    if (open && reach < HABITS.tight && roll(mind) < HABITS.stepIn * style.likes.slash) {
       // Too close for that: step in instead.
       state.rushUntil = mind.fireAt = round.tick + 45;
       return { ...wait, aim };
     }
     state.trick = undefined;
-    if (open && reach > 300 && roll(mind) < style.likes.curve * skill.tricks * 0.5) state.trick = findCurve(round, mind, spot);
+    if (open && reach > HABITS.curveFrom && roll(mind) < style.likes.curve * skill.tricks * HABITS.curve) state.trick = findCurve(round, mind, spot);
     else if (open) state.trick = fell(round, mind);
-    state.charge = state.trick?.curve ? 1 : Math.min(1, Math.max(THROWS, chargeFor(reach)) + roll(mind) * 0.3);
+    state.charge = state.trick?.curve ? 1 : Math.min(1, Math.max(THROWS, chargeFor(reach)) + roll(mind) * HABITS.overwind);
     state.steady = 0;
     state.winding = true;
-    mind.miss = wander(mind) * (skill.error * 1.5 + 0.12);
+    mind.miss = wander(mind) * (skill.error * HABITS.miss + HABITS.missMore);
     mind.lead = 1 + wander(mind) * skill.misjudge;
     return { hook: false, fire: true, aim };
   }
   state.steady = off < 0.1 && (open || trick) ? state.steady + 1 : 0;
   // No time to be picky, and no way to miss, for those who keep a cool head. Others get flustered.
-  const patience = 4 + skill.reaction * (reach < TIGHT ? 2 : 1);
-  const snap = open && reach < TIGHT && roll(mind) < skill.tricks * 0.1 && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
+  const patience = 4 + skill.reaction * (reach < HABITS.tight ? 2 : 1);
+  const snap = open && reach < HABITS.tight && roll(mind) < skill.tricks * 0.1 && self.charge * BOOMERANG.windUp >= SLASH.tap + skill.reaction && off < 0.2;
   // Slower to notice is slower to let go.
   if (round.tick < state.calmUntil && !carving || !snap && (self.charge < state.charge || off > 0.05 || state.steady < (carving ? 4 : patience) || !trick && reachAt(self.charge) < Math.min(reach, reachAt(1)))) {
     // It got further away in the meantime.
@@ -191,7 +187,7 @@ export function toss(round: Round, mind: Mind): Hands {
 function release(mind: Mind, state: Toss): void {
   state.winding = false;
   state.whip = undefined;
-  state.sly = roll(mind) < mind.skill.tricks * 0.6;
+  state.sly = roll(mind) < odds(HABITS.sly, mind.skill);
 }
 
 /** Bring the aim round, and let go as it gets there. */
@@ -272,7 +268,7 @@ function follow(round: Round, mind: Mind, disc: Disc): Hands {
   let fire = false;
   const clear = inSight(round, disc.position, self.position) || disc.resting && cutsBetween(round, disc.position, self.position) <= 3;
   if (disc.resting) {
-    state.callAt ??= round.tick + skill.reaction + 8 + roll(mind) * 25;
+    state.callAt ??= round.tick + skill.reaction + HABITS.call + roll(mind) * HABITS.callMore;
     // If walking doesn't open the way in a while, maybe the disc finds one.
     fire = round.tick >= state.callAt + (clear ? 0 : 110);
     if (fire) state.callAt = round.tick + 60;
@@ -287,7 +283,7 @@ function circles(round: Round, mind: Mind): boolean {
   const { position, hook } = round.players[mind.seat];
   const near = Math.min(...rivalsOf(round, mind.seat).map(({ seat }) => distance(mind.sights[0][seat].position, position)));
   const swinging = hook.phase === 'attached';
-  const share = near < 380 ? 0.35 + mind.skill.tricks * 0.6 : near < 750 ? 0.1 + mind.skill.tricks * 0.25 : 0;
+  const share = near < HABITS.nearWithin ? odds(HABITS.circleNear, mind.skill) : near < HABITS.farWithin ? odds(HABITS.circleFar, mind.skill) : 0;
   return roll(mind) < share * mind.style.likes.orbit * (swinging ? 1.5 : 1);
 }
 
@@ -326,7 +322,7 @@ function swingAside(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' |
 export function flick(round: Round, mind: Mind, off: number): boolean {
   const { charge, cooldown, hand, position, holding, heldBy } = round.players[mind.seat];
   const state = tossOf(mind);
-  if (cooldown || !hand || round.tick < round.startsAt + OPENING || charge === undefined && mind.last.fire) return false;
+  if (cooldown || !hand || round.tick < round.startsAt + HABITS.opening || charge === undefined && mind.last.fire) return false;
   if (charge === undefined) return state.winding = true;
   const close = distance(round.players[holding ?? heldBy!].position, position) < SLASH.reach && off < 0.8;
   return state.winding = !close && (charge < THROWS || off > 0.15);
@@ -339,7 +335,7 @@ export function restless(round: Round, mind: Mind): void {
   if (!state.camp || distance(state.camp.spot, position) > 90) state.camp = { spot: { ...position }, since: round.tick };
   const left = rivalsOf(round, mind.seat).length;
   if (left < state.left) {
-    state.calmUntil = round.tick + 135 + Math.min(100, mind.skill.rest) * (1 + roll(mind) * 2);
+    state.calmUntil = round.tick + HABITS.calm + Math.min(100, mind.skill.rest) * (1 + roll(mind) * 2);
     state.rushAt = Math.max(state.rushAt, state.calmUntil);
     state.rushUntil = 0;
   }

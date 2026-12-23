@@ -24,24 +24,29 @@ The code is the list. Read it there, not here:
 ## 1. Try it
 
 ```
-npx tsx src/party/bots/mix.report.ts <event> <arena> '<rules as JSON>' [rounds] [difficulty]
-npx tsx src/party/bots/mix.report.ts dry grove '{"weapon":"boomerang","endless":true,"oneHit":true,"crates":null}'
+npm run bots -- <event>@<arena> --rules '<rules as JSON>'
+npm run bots -- dry@grove --rules '{"weapon":"boomerang","endless":true,"oneHit":true,"crates":null}'
+npm run bots -- --help
 ```
+
+It plays 32 rounds in seconds, several at a time. Never write a loop of your
+own for this, and never run two of these at once: each takes its share of the
+cores.
 
 JSON can't say `undefined`, so `"crates":null` turns crates off. In a recipe
 write `crates: undefined`.
 
-What healthy looks like at normal. 40 rounds to sift, 150 before you trust ties
-or seats:
+What healthy looks like at normal. The quick run to sift and to tune by, `--full`
+once at the end, before you trust ties or seats:
 
-- `never ended` is 0. Anything else is a broken mix, not a slow one.
+- `never ended` never shows up. Anything else is a broken mix, not a slow one.
 - Middle length 20–45 s. Under 15 s nobody gets to play.
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
 - `tide` under about 25%. Above that the water ends the round, not the players.
 
-Reading it: `blast` includes being dragged in by a vortex. In the `per round`
+Reading it: `blast` includes being dragged in by a vortex. In the `a round`
 line `hook` counts every throw, also ones at the ceiling, and `hit` counts
 hitting yourself.
 
@@ -92,14 +97,18 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
   seconds or in a tie when the clock runs out.
 - **Bots only know what they were taught.** A bot that ignores a
   block, weapon or rule makes the numbers mean nothing: they hardly fire a vortex
-  in Bomb Tag, and waste grenades on people when `hurt` is off. Check `fire` in
-  the report first.
+  in Bomb Tag, and waste grenades on people when `hurt` is off. Check how often
+  each weapon is used in the report first.
+- **Tune by `--set` and `--try`, then write down what won.** Bot habits are in
+  `bots/habits.ts`, skill by level in `bots/skill.ts`, taste in
+  `bots/personalities/`. Stop when it is good enough to play: the owner
+  would rather try rough bots today than wait an hour for tuned ones.
 - **Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.** They
   may not see more than a player could.
 - **The sim is deterministic.** Chance comes from the round (`random(round)`),
   never `Math.random`, or replays and tests drift.
-- **Changing shared code changes other modes quietly.** Run `mix.report.ts` on
-  one you didn't mean to touch before and after: same seeds, so the same output.
+- **Changing shared code changes other modes quietly.** Run `npm run bots`
+  before and after: the [code] of a mode only changes when its play did.
 
 ## The owner's taste
 

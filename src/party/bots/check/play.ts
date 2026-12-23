@@ -1,0 +1,119 @@
+import { createHash } from 'node:crypto';
+import { createRound, step } from '../../sim';
+import type { Rules } from '../../sim/rules';
+import type { ArenaId, BotId, Difficulty, EventId, Input, Round } from '../../sim/types';
+import { imitate, type Person } from '../people';
+
+/** One round to play without a screen. Seat 0 is the person, if there is one. */
+export interface Fixture {
+  event: EventId;
+  arena: ArenaId;
+  rules?: Partial<Rules>;
+  seed: number;
+  level: Difficulty;
+  who: Person | 'bots';
+}
+
+export type Tally = Record<string, number>;
+
+/** What came of it, all of it plain numbers so it can travel between processes. */
+export interface Played {
+  /** The map, and which layout of it, told apart by how many blocks it has. */
+  map: string;
+  seconds: number;
+  over: boolean;
+  tie: boolean;
+  winners: number[];
+  names: string[];
+  score: [number, number];
+  /** Seconds until the first one was out, and who. */
+  first?: { at: number; seat: number };
+  /** Everything that happened, by what it is, and by whose doing. */
+  seen: Tally;
+  by: Tally[];
+  how: Tally;
+  tricks: Tally;
+  /** Share of what can break that did. */
+  broken?: number;
+  /** Whether somebody stood about for long. */
+  stood: boolean;
+  ticks: number;
+  /** Changes when anything at all in the round went differently. */
+  print: string;
+  thinking: number;
+}
+
+const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
+/** Longer than any round should take. */
+const LONGEST = 150 * 60;
+/** Standing about: this long without getting this far away. */
+const STILL = { ticks: 300, radius: 60 };
+
+export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (tally[key] ?? 0) + by; };
+
+/** Every bot gets every seat. The person always has the first. */
+function start({ event, arena, rules, seed, level, who }: Fixture): { round: Round; names: string[] } {
+  const cast = BOTS.map((_, i) => BOTS[(i + seed) % 4]);
+  if (seed & 4) cast.reverse();
+  const round = createRound({
+    event, arena, seed, difficulty: level, ...(rules && { rules }),
+    drivers: cast.map((bot, i) => (i === 0 && who !== 'bots' ? { kind: 'human' } : { kind: 'bot', bot })),
+  });
+  return { round, names: cast.map((bot, i) => (i === 0 && who !== 'bots' ? who : bot)) };
+}
+
+export function play(fixture: Fixture): Played {
+  const { who } = fixture;
+  const { round, names } = start(fixture);
+  const seen: Tally = {};
+  const how: Tally = {};
+  const tricks: Tally = {};
+  const by: Tally[] = names.map(() => ({}));
+  const note = (seat: number, key: string) => { add(seen, key); add(by[seat], key); };
+  const since = () => (round.tick - round.startsAt) / 60;
+  const camps = round.players.map(({ position }) => ({ at: { ...position }, since: round.startsAt }));
+  const hash = createHash('sha1');
+  const inputs: (Input | undefined)[] = [];
+  let first: Played['first'];
+  let stood = false;
+  const began = performance.now();
+  while (!round.over && round.tick < LONGEST) {
+    if (who !== 'bots') inputs[0] = imitate(who, round, 0);
+    step(round, inputs);
+    for (const { seat, position, out, caught } of round.players) {
+      const camp = camps[seat];
+      if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
+      else if (round.tick - camp.since === STILL.ticks && (seat || who !== 'idle')) { stood = true; note(seat, 'stood about'); }
+    }
+    if (round.tick % 60 === 0) hash.update(JSON.stringify(round.players.map(({ position }) => position)));
+    for (const event of round.events) {
+      switch (event.type) {
+        case 'fire':
+          note(event.seat, event.weapon);
+          if (round.shots.some(({ owner, curve, age }) => owner === event.seat && curve && age <= 1)) note(event.seat, 'curved');
+          break;
+        case 'boomerang': note(event.seat, event.action); break;
+        case 'pickup': note(event.seat, `got ${event.power ?? event.weapon}`); break;
+        case 'timber': if (event.phase === 'fall') add(seen, 'felled'); break;
+        case 'hook': if (event.action === 'launch') note(event.seat, 'hook'); break;
+        case 'break': add(seen, 'break', event.blocks.length); break;
+        case 'splash':
+          add(how, event.how);
+          if (event.how === 'cut') add(tricks, event.trick ?? 'plain');
+          if (event.by !== undefined && event.by !== event.seat) note(event.by, event.how === 'cut' ? `cut ${event.trick ?? 'plain'}` : 'knockout');
+          first ??= { at: since(), seat: event.seat };
+          break;
+        default: if ('seat' in event && typeof event.seat === 'number') note(event.seat, event.type); else add(seen, event.type);
+      }
+    }
+  }
+  const brittle = round.blocks.filter(({ kind }) => kind === 'brittle');
+  const thinking = performance.now() - began;
+  hash.update(JSON.stringify([round.tick, round.winners, round.score, seen, how, tricks, round.players.map(({ position, velocity }) => [position, velocity])]));
+  return {
+    map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, score: [round.score[0], round.score[1]],
+    tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
+    seen, by, how, tricks, stood, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
+  };
+}

@@ -18,6 +18,7 @@
     "deploy": "npm run build && wrangler deploy",
     "test": "vitest run",
     "test:watch": "vitest",
+    "bots": "tsx src/party/bots/check.report.ts",
     "benchmark:smoothness": "npm run build && node scripts/benchmark-smoothness.mjs",
     "benchmark:server": "tsx scripts/benchmark-server-load.ts",
     "typecheck:physics": "tsc -p packages/physics/tsconfig.json",

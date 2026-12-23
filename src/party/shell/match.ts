@@ -24,7 +24,7 @@ export type MatchMode = 'quick' | MixId | EventId;
 
 type QuickMode = Exclude<MatchMode, 'quick' | 'playground'>;
 /** What Quick Play deals. Every one comes up before any comes back. */
-const QUICK: readonly QuickMode[] = ['dry', 'cake', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
+export const MODES: readonly QuickMode[] = ['dry', 'cake', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
 
 /** Maps made for something else that an event is fun on too. */
 const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
@@ -89,7 +89,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
     paint: drySeats(next),
     playground: () => [0, 1, 2, 3],
   };
-  const deal = (): Exclude<MatchMode, 'quick'> => (mode === 'quick' ? take(turns, 'quick', QUICK, next, alike) : mode);
+  const deal = (): Exclude<MatchMode, 'quick'> => (mode === 'quick' ? take(turns, 'quick', MODES, next, alike) : mode);
   const arenaFor = (played: Exclude<MatchMode, 'quick'>): ArenaId => {
     if (opening && played === 'dry' && !turns.dry) {
       turns.dry = shuffled(arenasOf('dry').filter((arena) => arena !== opening), next);

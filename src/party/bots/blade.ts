@@ -6,9 +6,10 @@ import { BODY_RADIUS, BOOMERANG, DT, ORBIT, SLASH } from '../sim/tuning';
 import type { Input, Player, Round, Seat } from '../sim/types';
 import { expect } from './fight';
 import { pointing, turnTo } from './hand';
+import { HABITS, odds } from './habits';
 import { roll, type Mind } from './mind';
 import { canSwing, incoming, parries, readOf, ticksUntil } from './reads';
-import { OPENING, tossOf } from './toss';
+import { tossOf } from './toss';
 
 /** From how far away a swing gets somebody for sure, and one that knocks away what circles them. */
 const CLOSE = SLASH.reach + BODY_RADIUS * 0.7;
@@ -47,14 +48,14 @@ export function swordplay(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' 
   if (near === undefined) {
     state.near = undefined;
     // Not with somebody right beside it, before anybody has found their feet.
-    const early = round.tick < round.startsAt + OPENING + 60 && round.players.some(({ seat, out, position }) => seat !== mind.seat && !out && distance(position, self.position) < 170);
+    const early = round.tick < round.startsAt + HABITS.opening + 60 && round.players.some(({ seat, out, position }) => seat !== mind.seat && !out && distance(position, self.position) < 170);
     if (carve && !early) return swing(carve, true, 0.15);
     // Changed its mind: a swing at nothing.
     return down && self.charge !== undefined ? swing(sub(self.position, { x: -self.aim.x, y: -self.aim.y }), true) : undefined;
   }
   if (state.near !== near) {
     state.near = near;
-    state.nerveAt = Math.max(round.tick, round.startsAt + OPENING + 60) + roll(mind) * (3 + skill.reaction * 0.7) / mind.style.likes.slash;
+    state.nerveAt = Math.max(round.tick, round.startsAt + HABITS.opening + 60) + roll(mind) * (HABITS.nerve + skill.reaction * HABITS.nerveReaction) / mind.style.likes.slash;
   }
   return !down && round.tick < state.nerveAt ? undefined : swing(sightOf(round, mind, near), true);
 }
@@ -105,7 +106,7 @@ export function footwork(round: Round, mind: Mind): Pick<Input, 'move' | 'jump'>
   const sight = sights[0][target];
   const offset = sub(sight.position, self.position);
   const reach = Math.hypot(offset.x, offset.y);
-  if (!state.rushAt) state.rushAt = round.tick + OPENING * (1 + roll(mind) * 0.5);
+  if (!state.rushAt) state.rushAt = round.tick + HABITS.opening * (1 + roll(mind) * 0.5);
   if (round.tick >= state.rushAt) decide(round, mind, reach, Math.abs(offset.y) < 170 && inSight(round, self.position, sight.position), spinning);
   // Their hand is full again: too late, unless it is nearly there.
   if (sight.armed && !spinning && reach > 270 && mind.style.likes.throw) state.rushUntil = 0;
@@ -123,24 +124,24 @@ function decide(round: Round, mind: Mind, reach: number, level: boolean, spinnin
   const { skill, style, sights, target } = mind;
   const state = tossOf(mind);
   state.rushAt = round.tick + 30 + roll(mind) * 50;
-  state.wary = roll(mind) < 0.3 + skill.tricks * 0.6;
+  state.wary = roll(mind) < odds(HABITS.wary, skill);
   if (!level) return;
   const { armed } = sights[0][target!];
   // Somebody who never throws has no other way.
   const never = !style.likes.throw;
-  const nerve = spinning ? 0.6 + skill.tricks * 0.4 : armed ? 0.05 + skill.tricks * 0.15 : 0.2 + skill.tricks * 0.4;
-  if (reach > (spinning || !armed || never ? 480 : 270) || roll(mind) > (never ? 1 : nerve * style.likes[spinning ? 'orbit' : 'slash'])) return;
-  state.rushUntil = round.tick + (armed && !spinning ? 50 : 90);
+  const nerve = odds(spinning ? HABITS.rushSpinning : armed ? HABITS.rushArmed : HABITS.rushEmpty, skill);
+  if (reach > (spinning || !armed || never ? HABITS.rushFrom : HABITS.rushArmedFrom) || roll(mind) > (never ? 1 : nerve * style.likes[spinning ? 'orbit' : 'slash'])) return;
+  state.rushUntil = round.tick + (armed && !spinning ? HABITS.rushArmedFor : HABITS.rushFor);
 }
 
 /** Somebody with a blade close by, and no mind to fight them there. */
 function retreat(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jump'> | undefined {
   const { seat, sights } = mind;
   // Nobody crowds anybody before it starts.
-  const early = round.tick < round.startsAt + OPENING + 60;
+  const early = round.tick < round.startsAt + HABITS.opening + 60;
   if (!tossOf(mind).wary && !early) return undefined;
   // Winding up or waiting for theirs, they want room. With a blade ready less will do.
-  const room = self.hand && self.charge === undefined ? 200 : 330;
+  const room = self.hand && self.charge === undefined ? HABITS.roomReady : HABITS.room;
   let near: Vec2 | undefined;
   for (const { seat: rival, out, caught } of round.players) {
     if (out || caught || !canHurt(round, rival, seat)) continue;

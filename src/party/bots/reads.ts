@@ -3,6 +3,7 @@ import { inSight } from '../sim/beam';
 import { flyingBombs, harms, reachOf, type Disc } from '../sim/boomerangs';
 import { BODY_RADIUS, BOOMERANG, DT, SLASH } from '../sim/tuning';
 import type { Player, Round, Seat, Shot } from '../sim/types';
+import { HABITS, odds } from './habits';
 import { roll, wander, type Mind } from './mind';
 
 /** What a bot makes of a boomerang. Turning back, circling or getting parried makes it a new one to judge. */
@@ -62,7 +63,7 @@ export const canSwing = (round: Round, { seat, hand, cooldown, charge = 0 }: Pla
   !!hand && cooldown <= soon && charge * BOOMERANG.windUp < SLASH.tap - 1 && !flyingBombs(round, seat).length;
 
 /** Whether it thinks of parrying this time. */
-export const parries = (mind: Mind): boolean => roll(mind) < Math.min(0.85, mind.style.likes.parry * (0.1 + mind.skill.tricks * 0.8));
+export const parries = (mind: Mind): boolean => roll(mind) < Math.min(HABITS.parryMost, mind.style.likes.parry * odds(HABITS.parry, mind.skill));
 
 /** The first boomerang on its way here that it has noticed, with its mind made up about it. */
 export function incoming(round: Round, mind: Mind): Incoming | undefined {
@@ -87,7 +88,7 @@ export function incoming(round: Round, mind: Mind): Incoming | undefined {
     if (!read.answer) {
       if (gap > BODY_RADIUS + reachOf(shot) + 40) continue;
       if (canSwing(round, self, ticks - 5) && parries(mind)) read.answer = 'parry';
-      else read.answer = roll(mind) < 0.45 + skill.tricks * 0.8 ? 'dodge' : 'let';
+      else read.answer = roll(mind) < odds(HABITS.dodge, skill) ? 'dodge' : 'let';
       read.slip = wander(mind) * skill.misjudge * 8;
       if (read.answer === 'let') continue;
     }
