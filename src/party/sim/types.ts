@@ -1,5 +1,5 @@
 import type { CharacterState, Rect, Vec2 } from '@hookblast/physics';
-import type { Physics } from './physics';
+import type { Physics, PhysicsChange } from './physics';
 import type { Changes, Rules } from './rules';
 
 /**
@@ -14,7 +14,7 @@ export const SEATS = 4;
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser';
-export type TwistId = 'bounty' | 'hammers' | 'crates';
+export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
 /** What a special boomerang does. It is used up by one throw. */
 export type Power = 'triple' | 'giant' | 'bomb';
 /** The move behind a knockout, for the callout. */
@@ -245,6 +245,8 @@ export type RoundEvent =
   | { type: 'point'; team: Team; seat?: Seat; own?: Seat; position: Vec2 }
   /** Edges that changed colour, by index, and how many of them were somebody else's. */
   | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
+  /** The physics are about to change, do, and are about to change back. */
+  | { type: 'spell'; phase: 'warning' | 'start' | 'fading' }
   /** Paint Fight: time is running out. */
   | { type: 'hurry'; seconds: number }
   /** A laser shot: start, bounce, end. */
@@ -261,6 +263,8 @@ export interface Round {
   readonly rules: Rules;
   /** The usual numbers of this round. Ask `physicsAt` for those that count somewhere. */
   readonly physics: Physics;
+  /** What changes them everywhere, from one tick until another. Announced before it starts. */
+  spell?: { change: PhysicsChange; from: number; until: number };
   tick: number;
   /** Nobody can act until this tick: time for the 3-2-1. */
   startsAt: number;

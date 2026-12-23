@@ -35,5 +35,18 @@ export function changed<T extends object>(numbers: T, change: object): T {
   return result as T;
 }
 
+const mixes = new WeakMap<Physics, WeakMap<PhysicsChange, Physics>>();
+
+/** `changed`, but worked out only once, as this gets asked many times a tick. */
+function mixed(physics: Physics, change: PhysicsChange): Physics {
+  let known = mixes.get(physics);
+  if (!known) mixes.set(physics, known = new WeakMap());
+  let mix = known.get(change);
+  if (!mix) known.set(change, mix = changed(physics, change));
+  return mix;
+}
+
 /** The numbers that count at this spot, now. Always ask here, never `round.physics` or the constants behind it. */
-export const physicsAt = ({ physics }: Pick<Round, 'physics'>, _spot: Vec2): Physics => physics;
+export function physicsAt({ physics, spell, tick }: Pick<Round, 'physics' | 'spell' | 'tick'>, _spot: Vec2): Physics {
+  return spell && tick >= spell.from && tick < spell.until ? mixed(physics, spell.change) : physics;
+}

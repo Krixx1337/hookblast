@@ -23,6 +23,9 @@ export const GRENADE = { ...TEEWORLDS.grenade, life: 120 };
  */
 export const BLAST = { ...TEEWORLDS.blast, bite: 48 };
 
+/** People, grenades and balloons fall this slowly in low gravity. Balls, crates and timber keep their own pace. */
+export const LOW_GRAVITY = { move: { gravity: 500 }, grenade: { gravity: 560 }, balloon: { gravity: 360 } };
+
 /** The size of a body. The same in every mode. */
 export const BODY_HALF = TUNING.bodyHalfSize;
 export const BODY_RADIUS = BODY_HALF.x;

@@ -4,11 +4,11 @@ import { ARENAS, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { explode, hit } from './combat';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
-import { PARTY } from './physics';
+import { PARTY, physicsAt } from './physics';
 import { physicsOf, rulesOf } from './rules';
 import type { State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
-import { CRUMBLE_TICKS, TILE, TIMBER } from './tuning';
+import { CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
 import type { BotId, EventId } from './types';
 
 /** Everything should work with everything, so a new mode or block gets the rest for free. */
@@ -24,6 +24,21 @@ describe.each(EVENTS)('%s', event => {
       step(round, []);
       check(round);
     }
+  }, 20_000);
+
+  it.each(ARENAS)('gets light for a while on $id', ({ id }) => {
+    // Sooner and shorter than in the game, so it comes and goes twice in every one of these.
+    const spells = { change: LOW_GRAVITY, first: [10, 0], gap: [20, 0], lasts: 200 } as const;
+    const round = createRound({ ...setup(event, id, 6), rules: { spells }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
+    const usual = structuredClone(round.physics);
+    let light = 0;
+    while (!round.over && round.tick < 840) {
+      step(round, []);
+      check(round);
+      if (physicsAt(round, vec()).move.gravity === LOW_GRAVITY.move.gravity) light++;
+    }
+    expect(light).toBeGreaterThan(190);
+    expect(round.physics).toEqual(usual);
   }, 20_000);
 
   it('has blocks that crack, break and crumble', () => {
@@ -113,6 +128,30 @@ describe('switches', () => {
     expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { bodyHalfSize: { x: 20, y: 20 } } } } })).toThrow();
     // @ts-expect-error A typing mistake.
     expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { gravty: 1 } } } })).toThrow();
+  });
+
+  it('make everything lighter with the moon twist: a warning, a while, a last call, and as before', () => {
+    const round = room([{ x: 500, y: 605 }, { x: 900, y: 605 }], floor, 'playground');
+    Object.assign(round, { rules: rulesOf({ event: 'playground', twist: 'moon' }) });
+    /** How far one falls and a grenade drops in ten ticks. */
+    const drop = () => {
+      const copy = structuredClone(round);
+      copy.players[0].position = vec(500, 200);
+      copy.players[0].velocity = vec();
+      run(copy, 1, [shoot]);
+      const from = copy.shots[0].position.y;
+      run(copy, 9);
+      return [copy.players[0].position.y - 200, copy.shots[0].position.y - from];
+    };
+    const usual = drop();
+    const phases: [string, number][] = [];
+    while (phases.length < 3) phases.push(...only(run(round, 1), 'spell').map(({ phase }): [string, number] => [phase, round.tick]));
+    expect(phases.map(([phase]) => phase)).toEqual(['warning', 'start', 'fading']);
+    expect(phases[1][1] - phases[0][1]).toBeGreaterThanOrEqual(90);
+    drop().forEach((far, i) => expect(far / usual[i]).toBeCloseTo(0.4, 1));
+    run(round, round.spell!.until - round.tick);
+    expect(round.spell).toBeUndefined();
+    expect(drop()).toEqual(usual);
   });
 
   it.each(EVENTS)('let %s shoot at the pace its physics say', event => {

@@ -168,6 +168,9 @@ const RECIPES = {
     const jet = filter();
     return (t) => jet(noise(), 500 + 2600 * rise(t, 0.18) * fall(t - 0.18, 3), 0.55).band * rise(t, 0.06) * fall(t - 0.1, 4) + 0.35 * slide(t, 70, 240, 6) * fall(t, 6);
   }),
+  /** Low gravity comes, and goes: a wobbly slide up, or down. */
+  floaty: plain(1.2, (t) => (slide(t, 240, 760, 2.2) + 0.5 * slide(t, 362, 1144, 2.2)) * (0.7 + 0.3 * tone(t, 7)) * rise(t, 0.08) * rise(1.2 - t, 0.5)),
+  sinking: plain(1.2, (t) => (slide(t, 760, 210, 1.6) + 0.5 * slide(t, 1144, 316, 1.6)) * (0.7 + 0.3 * tone(t, 7)) * rise(t, 0.05) * rise(1.2 - t, 0.4)),
   jingle: plain(0.62, (t) => notes(t, [1568, 1318.5, 1046.5, 1318.5], 0.09, 11)),
   thud: noisy(0.26, ({ noise }) => (t) => drive(slide(t, 200, 58, 24) * fall(t, 16) + 0.3 * noise() * fall(t, 60), 1.8) + 0.3 * notes(t - 0.04, [1046.5], 0, 18)),
   treasure: plain(0.5, (t) => notes(t, [523.25, 659.25, 783.99, 1046.5], 0.055, 10)),

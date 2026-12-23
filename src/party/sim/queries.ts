@@ -56,6 +56,7 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
   const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
   const path = [{ ...position }];
   for (let ticks = 1; ticks <= longest; ticks++) {
+    state.tick++;
     const done = flyShot(state, shot, targets);
     path.push({ ...shot.position });
     if (!done) continue;

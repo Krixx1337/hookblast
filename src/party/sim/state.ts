@@ -83,6 +83,8 @@ export interface State extends Round {
   /** Where everyone starts, by seat. */
   spawns: Vec2[];
   nextCrate: number;
+  /** Tick of the next warning that physics will change. */
+  nextSpell?: number;
   /** Where crates may fall, as x. */
   crateSpots: number[];
   lastCrate?: WeaponId;

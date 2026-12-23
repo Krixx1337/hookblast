@@ -99,6 +99,7 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => did(event, people, 'parry'),
   },
   { id: 'tide', text: 'Water’s coming up. So should you!', when: ({ round }) => round.events.some(({ type }) => type === 'tide') },
+  { id: 'moon', text: 'Low gravity! Jump further, and aim lower', when: ({ round }) => round.events.some((event) => event.type === 'spell' && event.phase === 'start') },
   {
     id: 'crate', text: 'New toy! Touch the crate to grab it',
     when: (moment) => settled(0)(moment) && moment.round.crates.length > 0,

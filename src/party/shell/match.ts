@@ -157,7 +157,7 @@ export function outcomeOf(round: Round, bounty?: Seat): Outcome {
   };
 }
 
-const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates'];
+const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates', 'moon'];
 
 const pickTwist = (event: EventId, next: Random): TwistId | undefined =>
   (event === 'dry' ? DRY_TWISTS[Math.floor(next() * DRY_TWISTS.length)] : undefined);

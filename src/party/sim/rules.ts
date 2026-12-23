@@ -1,5 +1,5 @@
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
-import { CRATE, PAINT } from './tuning';
+import { CRATE, LOW_GRAVITY, PAINT } from './tuning';
 import type { Crate, EventId, Power, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
@@ -38,6 +38,16 @@ export interface Rules {
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
   crates?: CrateRules;
+  /** Now and then the physics change for a while. */
+  spells?: SpellRules;
+}
+
+export interface SpellRules {
+  change: PhysicsChange;
+  /** Ticks to the first warning, and from the end of one to the next, each with up to how many more by chance. */
+  first: readonly [number, number];
+  gap: readonly [number, number];
+  lasts: number;
 }
 
 export interface CrateRules {
@@ -82,6 +92,7 @@ const MODES: Readonly<Record<EventId, Changes>> = {
 const TWISTS: Readonly<Partial<Record<TwistId, Changes>>> = {
   hammers: { weapon: 'hammer', endless: true, crates: undefined },
   crates: { crates: { ...CRATES, first: [11, 0], gap: [130, 0] } },
+  moon: { spells: { change: LOW_GRAVITY, first: [300, 120], gap: [420, 180], lasts: 390 } },
 };
 
 type Mix = Pick<RoundSetup, 'event' | 'twist' | 'rules'>;

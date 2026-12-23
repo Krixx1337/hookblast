@@ -17,6 +17,7 @@ import { movePlayers } from './motion';
 import { physicsOf, rulesOf } from './rules';
 import { stepShots } from './shots';
 import { keepSides } from './sides';
+import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
 import { WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
@@ -78,6 +79,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   round.events = [];
   const decided = round.over;
   round.tick += 1;
+  stepSpells(round);
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
   dropCrumbled(round);

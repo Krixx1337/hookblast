@@ -11,6 +11,7 @@ import { BallView } from './ball';
 import { Blocks } from './blocks';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
+import { Floaty } from './floaty';
 import { ZOOM, type Frame } from './frame';
 import { drawGoals } from './goals';
 import { Gummy } from './gummy';
@@ -57,6 +58,8 @@ export class Stage {
   private readonly slashes: Slashes;
   private readonly tracks: Tracks;
   private readonly danger = new DangerZones();
+  private readonly floaty = new Floaty();
+  private fading = false;
   private readonly veil: Veil;
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
@@ -95,7 +98,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.floaty.view, this.water.behind, this.veil.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -109,6 +112,7 @@ export class Stage {
     for (const event of round.events) {
       for (const { feelings } of this.actors) feelings.react(event);
       if (event.type === 'tide') this.rising = true;
+      if (event.type === 'spell') this.fading = event.phase === 'fading';
       if (event.type === 'slash') this.slashes.start(event.seat, event.aim);
       this.effects.react(event, round);
     }
@@ -169,6 +173,8 @@ export class Stage {
     const spanY = (this.frame.bottom - this.frame.top) / camera.zoom + pad * 2;
     this.shade.position.set(camera.focus.x - spanX / 2, camera.focus.y - spanY / 2);
     this.shade.setSize(spanX, spanY);
+    const { left, top, right, bottom, scale: sharp } = this.sight();
+    this.floaty.update(round, this.fading, { left: left - pad, top: top - pad, right: right + pad, bottom: bottom + pad, scale: sharp }, this.time, world, sparks);
   }
 
   destroy(): void {

@@ -183,6 +183,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       say('phew', event.seat, 0.4, { delay: 0.12 }),
     ];
     case 'tide': return [event.phase === 'warning' ? cue('horn', 0.5, undefined, { priority: 4 }) : cue('gurgle', 0.6, undefined, { priority: 3, rate: 0.7 })];
+    case 'spell': return [event.phase === 'warning' ? cue('horn', 0.4, undefined, { priority: 4, rate: 1.35 }) : cue(event.phase === 'start' ? 'floaty' : 'sinking', 0.5, undefined, { priority: 4 })];
     case 'touch': {
       if (round.setup.event === 'fuse') {
         const mine = human[event.seat];

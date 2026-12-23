@@ -66,7 +66,7 @@ describe('Quick Play', () => {
       for (const { event, twist } of rounds) {
         if (!twist) continue;
         if (event === 'dry') {
-          expect(['bounty', 'hammers', 'crates']).toContain(twist);
+          expect(['bounty', 'hammers', 'crates', 'moon']).toContain(twist);
           sawDryTwist = true;
         } else {
           expect(twist).toBeUndefined();

@@ -10,6 +10,7 @@ import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
 import { Camera } from './camera';
+import { LIGHT } from './floaty';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
 import { Halves } from './halves';
@@ -146,6 +147,13 @@ export class Effects {
         this.say(round, 1, this.callouts.pick('rising'), { x: WIDTH / 2, y: (round.water ?? HEIGHT) - 70 * ZOOM }, 0x8fe9ff, 46, 1.9);
         camera.shake(0.35);
         break;
+      case 'spell': {
+        const middle = { x: WIDTH / 2, y: HEIGHT * 0.3 };
+        if (event.phase === 'warning') this.say(round, 1, 'Getting lighter...', middle, LIGHT, 44, 1.6);
+        if (event.phase === 'start') this.say(round, 1, 'LOW GRAVITY!', middle, LIGHT, 54, 1.4);
+        if (event.phase === 'fading') this.say(round, 1, 'Heavy again...', middle, LIGHT, 40, 1.1);
+        break;
+      }
       case 'touch': return this.touch(event, round);
       case 'ball-bounce':
         cast.ball.hit(event.power);

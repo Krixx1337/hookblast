@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
 import type { Changes } from '../../sim/rules';
-import type { ArenaId, BotId, Difficulty, EventId, Input, Round } from '../../sim/types';
+import type { ArenaId, BotId, Difficulty, EventId, Input, Round, TwistId } from '../../sim/types';
 import { TILE } from '../../sim/tuning';
 import { imitate, type Person } from '../people';
 
@@ -10,6 +10,7 @@ export interface Fixture {
   event: EventId;
   arena: ArenaId;
   rules?: Changes;
+  twist?: TwistId;
   seed: number;
   level: Difficulty;
   who: Person | 'bots';
@@ -55,11 +56,11 @@ const STILL = { ticks: 300, radius: 60 };
 export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (tally[key] ?? 0) + by; };
 
 /** Every bot gets every seat. The person always has the first. */
-function start({ event, arena, rules, seed, level, who }: Fixture): { round: Round; names: string[] } {
+function start({ event, arena, rules, twist, seed, level, who }: Fixture): { round: Round; names: string[] } {
   const cast = BOTS.map((_, i) => BOTS[(i + seed) % 4]);
   if (seed & 4) cast.reverse();
   const round = createRound({
-    event, arena, seed, difficulty: level, ...(rules && { rules }),
+    event, arena, seed, difficulty: level, ...(rules && { rules }), twist,
     drivers: cast.map((bot, i) => (i === 0 && who !== 'bots' ? { kind: 'human' } : { kind: 'bot', bot })),
   });
   return { round, names: cast.map((bot, i) => (i === 0 && who !== 'bots' ? who : bot)) };

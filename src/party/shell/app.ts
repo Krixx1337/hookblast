@@ -3,7 +3,7 @@ import { MenuNav } from '../../momentum/shell/nav';
 import { SafeStore } from '../../momentum/shell/storage';
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
-import type { ArenaId, EventId, Input, Round, Seat } from '../sim/types';
+import type { ArenaId, EventId, Input, Round, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
@@ -27,6 +27,7 @@ import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
 import { Waiting } from './waiting';
+import { TWISTS } from './words';
 
 const SETTINGS_KEY = 'hookblast-party-settings';
 const PROFILE_KEY = 'hookblast-party-profile';
@@ -39,6 +40,7 @@ const RESULT = 2.6;
 /** Presses this soon after a screen appears were meant for the fight. */
 const MASHING = 0.7;
 const DEMO_PAUSE = 2.5;
+const TWIST_IDS = Object.keys(TWISTS) as TwistId[];
 
 type Screen = 'title' | 'modes' | 'gummy' | 'couch' | 'settings' | 'pause' | 'podium';
 /** What runs behind any open screen. */
@@ -94,6 +96,8 @@ export class App {
   private previous = performance.now();
   /** Dev only: what the next round should be. */
   private forced?: Partial<Fixture>;
+  /** From `/party.html?twist=moon`: every round has it, whatever the mode. */
+  private readonly twist = TWIST_IDS.find((id) => id === new URLSearchParams(location.search).get('twist'));
 
   constructor(
     private readonly root: HTMLElement, private readonly renderer: PartyRenderer, canvas: HTMLCanvasElement,
@@ -118,6 +122,7 @@ export class App {
     this.listen();
     this.startDemo();
     this.open('title');
+    if (this.twist) this.startMatch('dry');
     requestAnimationFrame(this.frame);
   }
 
@@ -293,7 +298,7 @@ export class App {
   private nextRound(): void {
     const game = this.game!;
     const seen = game.match.fixtures.map(({ mix, event }) => mix ?? event);
-    game.fixture = Object.assign(game.match.next(), this.forced);
+    game.fixture = Object.assign(game.match.next(), this.twist && { twist: this.twist }, this.forced);
     this.saveProfile();
     this.forced = undefined;
     const { cast, match, fixture } = game;

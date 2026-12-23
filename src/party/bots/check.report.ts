@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { createMatch, MODES, type MatchMode } from '../shell/match';
+import { TWISTS } from '../shell/words';
 import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
 import { physicsOf, rulesOf, type Changes } from '../sim/rules';
@@ -17,6 +18,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   npm run bots -- fuse@grove --rules '{"oneHit":true}'  any mix of event, map and rules
   npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'   and physics, of which physics.ts has the list
 
+  --twist moon                                  any mix with a round twist
   --level easy,normal,hard     --who bots,idle,weak,decent,thrower,slasher     --rounds 60
   --set habits.sly.tricks=0.8,pip.drive=2     against the same rounds without it
   --try 'habits.parry.base=0.1,0.2,0.3'       a line for each; more numbers with ;
@@ -31,7 +33,7 @@ const { values, positionals: [what = 'all'] } = parseArgs({
   allowPositionals: true,
   options: {
     level: { type: 'string', default: 'normal' }, who: { type: 'string', default: 'bots' }, rounds: { type: 'string' }, full: { type: 'boolean', default: false },
-    rules: { type: 'string' }, set: { type: 'string' }, try: { type: 'string' }, help: { type: 'boolean', default: false },
+    rules: { type: 'string' }, twist: { type: 'string' }, set: { type: 'string' }, try: { type: 'string' }, help: { type: 'boolean', default: false },
   },
 });
 
@@ -43,12 +45,13 @@ const people = values.who.split(',') as Fixture['who'][];
 const all = values.rounds ? Number(values.rounds) : values.full ? FULL : QUICK;
 if (levels.some(level => !['easy', 'normal', 'hard'].includes(level))) stop('levels: easy normal hard');
 if (people.some(who => !['bots', 'idle', 'weak', 'decent', 'thrower', 'slasher'].includes(who))) stop('who: bots idle weak decent thrower slasher');
+if (values.twist && !(values.twist in TWISTS)) stop(`twists: ${Object.keys(TWISTS).join(' ')}`);
 if (!(all > 0)) stop('--rounds wants a number');
 
 /** The maps and rules a mode deals by itself, or the ones asked for. */
 function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] {
   const extra = values.rules ? JSON.parse(values.rules) as Changes : undefined;
-  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && key !== 'crates' && key !== 'physics');
+  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && !['crates', 'spells', 'physics'].includes(key));
   if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')} physics`);
   try { physicsOf({ event: 'dry', rules: extra }); } catch (error) { stop((error as Error).message); }
   const mixed = (rules?: Changes) => (rules || extra ? { rules: { ...rules, ...extra } } : {});
@@ -79,7 +82,7 @@ const label = (settings: Settings) => Object.entries(settings).map(([path, value
 
 const modes = what === 'all' ? [...MODES] : what.split(',');
 const groups = modes.flatMap(mode => levels.flatMap(level => people.map(who => ({
-  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, seed: i + 1, level, who })),
+  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, twist: values.twist as Fixture['twist'], seed: i + 1, level, who })),
 }))));
 const ways = variants();
 // Nothing is played in this process, so it can find out here whether they exist.
