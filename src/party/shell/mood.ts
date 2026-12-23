@@ -19,7 +19,7 @@ export class Excitement {
   watch(round: Round): void {
     for (const { type } of round.events) {
       this.energy = Math.min(1, this.energy + (ENERGY[type] ?? 0));
-      if (type === 'tide') this.tide = true;
+      if (type === 'tide' || type === 'hurry') this.tide = true;
     }
     this.energy *= 1 - CALM_DOWN / 60;
   }
