@@ -2,12 +2,14 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { HEIGHT, WIDTH, type Block, type Round } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
+import { Bamboo, isBamboo, stone } from './bamboo';
 import { edgeFade, Floors } from './floors';
 import { BEYOND } from './frame';
 import type { History } from './history';
 import { Spring } from './spring';
 import { gradient, HOOKABLE, INK, mix, TEAMS, WHITE } from './style';
 import { teardown } from './teardown';
+import { hungBy, lash, timber } from './timber';
 
 /** Vinyl hangs this far below the surface you collide with, so a thin floor still looks fat with air. */
 const BELLY = 14;
@@ -112,12 +114,22 @@ function net(g: Graphics, w: number, h: number) {
   g.roundRect(-4, -3, w + 8, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3 });
 }
 
-function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean): void {
+/** Logs on ropes, where a floor would only fall down with whatever holds it up. */
+const isTimber = ({ kind, load }: Block): boolean => load !== undefined && (kind === 'solid' || kind === 'brittle');
+
+function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, blocks: readonly Block[]): void {
   const { width: w, height: h } = block;
+  if (isTimber(block)) {
+    timber(g, w, h, hungBy(block, blocks));
+    if (block.cracked) g.poly([w * 0.4, 0, w * 0.6, 0, w * 0.5, h * 0.5, w * 0.62, h, w * 0.44, h, w * 0.36, h * 0.5]).fill(0xfff3d2).stroke({ color: INK, width: 2.5, join: 'round' });
+    return;
+  }
   switch (block.kind) {
     case 'solid': {
       // Ground at the bottom of the arena goes on down, for tall windows.
-      solid(g, w, block.y + h >= HEIGHT ? h + BEYOND : h, look.solid);
+      const tall = block.y + h >= HEIGHT ? h + BEYOND : h;
+      if (look.garden) return stone(g, w, tall, look.solid, block.id);
+      solid(g, w, tall, look.solid);
       const middle = WIDTH / 2 - block.x;
       if (!court || block.y <= 0 || middle <= 0 || middle >= w || w < WIDTH / 2) return;
       g.roundRect(0, 0, middle, 13, 6).fill(TEAMS[0]).roundRect(middle, 0, w - middle, 13, 6).fill(TEAMS[1]);
@@ -132,7 +144,11 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean): void
   }
 }
 
-interface View { root: Container; art: Graphics; squash: Spring; key: string }
+interface View {
+  root: Container; art: Graphics; squash: Spring; key: string;
+  /** Loads: seconds it has been creaking. */
+  creaking: number;
+}
 
 export class Blocks {
   readonly view = new Container({ sortableChildren: true });
@@ -141,24 +157,38 @@ export class Blocks {
   private readonly spot = { x: 0, y: 0 };
 
   private readonly floors: Floors;
+  private readonly bamboo: Bamboo;
+  private time = 0;
 
   constructor(round: Round, private readonly look: ArenaLook) {
-    this.floors = new Floors(round.blocks, look.brittle);
-    this.view.addChild(this.floors.view);
+    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isTimber(block)), look.brittle);
+    this.bamboo = new Bamboo(round.blocks, look.garden);
+    this.view.addChild(this.floors.view, this.bamboo.view);
   }
 
   bounce(id: number, strength: number): void {
     this.views.get(id)?.squash.kick(6 + Math.min(8, strength / 120));
   }
 
+  /** For whatever is left of a piece of bamboo. Undefined for anything else. */
+  upright(id: number): boolean | undefined {
+    return this.bamboo.upright(id);
+  }
+
   update(round: Round, history: History, alpha: number, dt: number): void {
     const { ropes, spot } = this;
     ropes.clear();
     this.floors.update(history, alpha, dt);
+    this.bamboo.update(history, alpha, dt);
+    this.time += dt;
+    // Loads are drawn again when something broke, as it may have been holding one.
+    let broken = 0;
+    for (const block of round.blocks) if (block.broken) broken++;
     for (const block of round.blocks) {
-      if (block.kind === 'brittle') continue;
+      const { load } = block;
+      if (block.kind === 'brittle' && load === undefined) continue;
       let view = this.views.get(block.id);
-      const key = block.kind + block.width + 'x' + block.height;
+      const key = block.kind + block.width + 'x' + block.height + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
       if (!view || view.key !== key) {
         if (view) teardown(view.root);
         view = this.create(block, round, key);
@@ -174,7 +204,24 @@ export class Blocks {
         view.root.scale.set(1 + s * 0.42 * thin / block.width, 1 + s * 0.42 * thin / block.height);
       }
       if (block.pivot) this.rope(block.pivot, spot, block, view);
+      if (load !== undefined) this.hang(block, view, round.tick, dt);
     }
+  }
+
+  /** Trembles more and more while it creaks, and sags a little into what is left. */
+  private hang({ broken, creaksUntil = 0, falling, id }: Block, view: View, tick: number, dt: number): void {
+    const { root } = view;
+    root.visible = !broken;
+    if (falling || creaksUntil <= tick) {
+      view.creaking = 0;
+      root.rotation = 0;
+      return;
+    }
+    view.creaking += dt;
+    const wild = 1.2 + Math.min(1, view.creaking * 1.6) * 3;
+    root.x += Math.sin(this.time * 63 + id) * wild;
+    root.y += 2 + Math.sin(this.time * 49 + id * 1.7) * wild * 0.5;
+    root.rotation = Math.sin(this.time * 41 + id) * 0.0035 * wild;
   }
 
   private create(block: Block, round: Round, key: string): View {
@@ -182,8 +229,9 @@ export class Blocks {
     const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    paint(art, block, this.look, round.setup.event === 'volley');
-    return { root, art, squash: new Spring(520, 13), key };
+    paint(art, block, this.look, round.setup.event === 'volley', round.blocks);
+    if (block.load !== undefined) lash(art, block.height, hungBy(block, round.blocks));
+    return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0 };
   }
 
   private rope(pivot: Vec2, at: Vec2, block: Block, view: View): void {

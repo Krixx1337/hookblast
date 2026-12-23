@@ -13,7 +13,7 @@ function snapshot(round: Round, into: Snapshot): void {
     keep('p' + p.seat, p.position);
     if (p.hook.phase !== 'idle') keep('h' + p.seat, p.hook.position);
   }
-  for (const b of round.blocks) if (b.velocity || b.pivot) keep('b' + b.id, b);
+  for (const b of round.blocks) if (b.velocity || b.pivot || b.load !== undefined) keep('b' + b.id, b);
   for (const s of round.shots) keep('s' + s.id, s.position);
   for (const c of round.crates) keep('c' + c.id, c.position);
   if (round.ball) keep('ball', round.ball.position);

@@ -10,6 +10,8 @@ export interface ArenaLook {
   /** Brittle cushions alternate between these two. */
   brittle: readonly [Vinyl, Vinyl];
   raft: Vinyl;
+  /** Stone that lasts and bamboo that can be cut, where other places have vinyl and foam. */
+  garden?: boolean;
   water: WaterLook;
   /** Bubbles, sparkles or fireflies drifting through the air. */
   motes?: { color: number; rise: number };
