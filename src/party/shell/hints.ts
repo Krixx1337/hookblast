@@ -35,6 +35,10 @@ const did = (event: RoundEvent, people: readonly Seat[], ...actions: string[]): 
   event.type === 'boomerang' && actions.includes(event.action) && by(event, people);
 const throwing = ({ round, people }: Moment): boolean => people.some((seat) => round.players[seat].weapon === 'boomerang');
 
+/** A rival's boomerang is in the air. */
+const attacked = ({ round, people }: Moment): boolean =>
+  round.shots.some(({ kind, owner, sentBy = owner, resting }) => kind === 'boomerang' && !resting && !people.includes(sentBy));
+
 /** Standing somewhere below a floor that is still partly there. */
 const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
   const { out, grounded, position } = players[seat];
@@ -65,6 +69,16 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => did(event, people, 'pickup'),
   },
   {
+    id: 'steal', text: 'A grey boomerang is anybody’s. Grab it!',
+    when: (moment) => throwing(moment) && settled(0)(moment) && moment.round.shots.some(({ stray }) => stray),
+    done: (event, people) => did(event, people, 'steal'),
+  },
+  {
+    id: 'orbit', text: 'Keep <k fire> held as it comes back to spin it around you',
+    when: (moment) => settled(12)(moment) && thrown(moment, ({ returning, orbiting }) => !!returning && !orbiting),
+    done: (event, people) => did(event, people, 'orbit'),
+  },
+  {
     id: 'recall', text: 'Press <k fire> again to call it back',
     when: (moment) => settled(0)(moment) && thrown(moment, ({ age, returning }) => age > 20 && !returning),
     done: (event, people) => did(event, people, 'recall'),
@@ -73,6 +87,16 @@ const HINTS: readonly Hint[] = [
     id: 'charge', text: 'Hold <k fire> to wind up, let go to throw',
     when: (moment) => throwing(moment) && settled(0.5)(moment),
     done: (event, people) => event.type === 'fire' && (event.charge ?? 0) > 0.5 && by(event, people),
+  },
+  {
+    id: 'slash', text: 'Tap <k fire> to slash whoever is close',
+    when: (moment) => throwing(moment) && settled(5)(moment),
+    done: (event, people) => event.type === 'slash' && by(event, people),
+  },
+  {
+    id: 'parry', text: 'Slash a boomerang to send it back at them!',
+    when: (moment) => throwing(moment) && settled(9)(moment) && attacked(moment),
+    done: (event, people) => did(event, people, 'parry'),
   },
   { id: 'tide', text: 'Water’s coming up. So should you!', when: ({ round }) => round.events.some(({ type }) => type === 'tide') },
   {

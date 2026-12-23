@@ -17,14 +17,14 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
 /** Mixed modes by their own name, and what to do in them. */
 export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   cake: { name: 'Layer Cake', goal: 'Shoot the floor out from under them. Stay out of the water.' },
-  boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Duck, it comes back!' },
+  boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
 };
 
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Shoot the floor. Drop your friends.' },
-  { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. One hit slices. Mind the way back.' },
+  { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. Slash, throw, send it back.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
@@ -50,7 +50,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   pier: { name: 'The Pier', twist: 'Two bridges. Both break' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
-  grove: { name: 'Bamboo Grove', twist: 'Bank it off the bamboo' },
+  grove: { name: 'Bamboo Grove', twist: 'Cut the bamboo. Mind what it holds up' },
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },

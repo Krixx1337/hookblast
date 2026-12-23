@@ -113,3 +113,24 @@ it('teaches the boomerang when it matters, and not the rocket jump', () => {
   run(1500);
   expect(learned).not.toContain('blast');
 });
+
+it('teaches the slash, then the parry only while something flies at them, and grey ones when there are any', () => {
+  const { round, run, learned } = game();
+  learned.push('charge', 'jump', 'hook', 'grab');
+  round.players[1].weapon = 'boomerang';
+  round.shots = [];
+  expect(run(290)).toBeUndefined();
+  expect(run(20)).toBe('slash');
+  run(1, { type: 'slash', seat: 1, position: { x: 0, y: 0 }, aim: { x: 1, y: 0 } });
+  expect(run(400)).toBeUndefined();
+  round.shots = [{ kind: 'boomerang', owner: 2, sentBy: 1, age: 9 } as Shot];
+  expect(run(2)).toBeUndefined();
+  round.shots = [{ kind: 'boomerang', owner: 2, age: 9 } as Shot];
+  expect(run(2)).toBe('parry');
+  run(1, { type: 'boomerang', seat: 1, action: 'parry', position: { x: 0, y: 0 } });
+  round.shots = [{ kind: 'boomerang', owner: 2, age: 400, resting: true, stray: true } as Shot];
+  expect(run(110)).toBe('steal');
+  run(1, { type: 'boomerang', seat: 1, action: 'steal', position: { x: 0, y: 0 } });
+  round.shots = [{ kind: 'boomerang', owner: 1, age: 9, returning: true } as Shot];
+  expect(run(110)).toBe('orbit');
+});

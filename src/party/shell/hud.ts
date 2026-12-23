@@ -128,12 +128,16 @@ export class Hud {
       }
       const player = round.players[seat];
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
-      const held = player.weapon === 'grenade' || player.out || !hasWeapon(round, seat) ? '' : Number.isFinite(player.ammo) ? `${player.weapon} ${player.ammo}` : player.weapon;
+      const held = player.weapon === 'grenade' || player.out || !hasWeapon(round, seat) ? ''
+        : [player.weapon, ...(Number.isFinite(player.ammo) ? [player.ammo] : []), ...(player.weapon === 'boomerang' ? [`x${Math.max(1, player.hand ?? 1)}`, player.power ?? ''] : [])].join(' ');
       const toy = badge.querySelector('.toy')!;
       toy.classList.toggle('gone', held !== '' && emptyHanded(round, player));
       if ((badge.dataset.toy ?? '') === held) continue;
       badge.dataset.toy = held;
-      toy.innerHTML = held && `${weaponIcon(player.weapon, this.looks[this.seats[seat]])}${Number.isFinite(player.ammo) ? '<i></i>'.repeat(player.ammo) : ''}`;
+      const look = this.looks[this.seats[seat]];
+      const spares = player.weapon === 'boomerang' ? Math.max(0, (player.hand ?? 1) - 1) : 0;
+      toy.classList.toggle('special', held !== '' && player.weapon === 'boomerang' && !!player.power);
+      toy.innerHTML = held && `${weaponIcon(player.weapon, look, player.power)}${weaponIcon(player.weapon, look).repeat(spares)}${Number.isFinite(player.ammo) ? '<i></i>'.repeat(player.ammo) : ''}`;
     }
     if (this.shownHint !== hint?.id) {
       this.shownHint = hint?.id;

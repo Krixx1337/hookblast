@@ -289,6 +289,7 @@ kbd svg { height: 1.2em }
 .badge.team-0 { box-shadow: 0 0 0 3px #2f7bff } .badge.team-1 { box-shadow: 0 0 0 3px #ff4557 }
 .toy { position: absolute; left: 44px; top: 55px; display: flex; align-items: center; gap: 3px; border-radius: 14px; background: #1a2f6ad0 }
 .toy:not(:empty) { padding: 2px 9px 2px 4px; animation: pop .3s var(--bounce) }
+.toy svg + svg { width: 34px; margin-left: -16px } .toy.special { background: #7a4a00f0; box-shadow: 0 0 0 3px var(--yellow) }
 .toy svg { width: 42px } .toy.gone svg { opacity: .3; filter: grayscale(1) } .toy i { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow) }
 
 .middle { transition: opacity .2s; position: absolute; top: 6px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 16px }
