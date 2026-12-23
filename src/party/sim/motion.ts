@@ -56,8 +56,8 @@ function tuningFor(player: Body): Readonly<PhysicsTuning> {
 }
 
 /** Weak air control for a while, by how fast the push was. */
-export function stagger(player: Body, power: number): void {
-  player.tumble = Math.max(player.tumble, Math.round(clamp((power - STAGGER.from) / STAGGER.per, 0, STAGGER.most)));
+export function stagger(player: Body, power: number, most = STAGGER.most): void {
+  player.tumble = Math.max(player.tumble, Math.round(clamp((power - STAGGER.from) / STAGGER.per, 0, most)));
 }
 
 export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {

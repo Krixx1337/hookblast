@@ -8,7 +8,7 @@ import { canHurt } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BLAST, BOWL, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, TUNING,
+  BLAST, BOWL, DEFLECT_SPEED, HIT_LIFT, HITS, HOOK_BREAK, STAGGER, TUNING,
 } from './tuning';
 import type { Seat, Shot, Trick, WeaponId } from './types';
 
@@ -75,7 +75,7 @@ export function knock(
   victim.hitAt = round.tick;
   victim.footing = 0;
   if (victim.charge) victim.charge = 0;
-  stagger(victim, power);
+  stagger(victim, power, weapon === 'grenade' ? STAGGER.grenade : STAGGER.most);
   if (power >= HOOK_BREAK) dropHook(round, victim);
   influence(round, victim, by, 'blast', power);
   emit(round, { type: 'hit', seat: victim.seat, by, power, wobble: victim.wobble, weapon });

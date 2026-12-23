@@ -90,10 +90,10 @@ export const HITS = {
   laser: { base: 520, gain: 1350, wobble: 0.15 },
 };
 /**
- * Weak steering after a push: a tick for every `per` px/s over `from`, up to `most`. Has to be over before the
- * next grenade, or one good shot after another keeps somebody helpless.
+ * Weak steering after a push: a tick for every `per` px/s over `from`, up to `most`, or `grenade` after one of
+ * those. That has to be over before the same rival's next grenade, or they could keep somebody helpless.
  */
-export const STAGGER = { from: 150, per: 18, most: 24 };
+export const STAGGER = { from: 150, per: 18, most: 48, grenade: 24 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
 /** A hit this strong knocks the victim off their own hook, and makes them drop whoever they hold. */
