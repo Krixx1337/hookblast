@@ -181,15 +181,18 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
 
 /** Where a body ends up if it stops steering, ignoring walls. */
 export function coast(round: Round, { position, velocity }: { position: Vec2; velocity: Vec2 }, ticks: number, lead = 1): Vec2 {
-  const time = Math.min(ticks * DT * lead, FORECAST_TICKS * DT);
-  if (!(time > 0)) return { ...position };
-  if (round.areas.length || spellChangesWithin(round, time / DT)) {
+  // An easy bot can misjudge the lead enough to aim behind the target.
+  const time = ticks * DT * lead;
+  const horizon = Math.min(time, FORECAST_TICKS * DT);
+  if (horizon > 0 && (round.areas.length || spellChangesWithin(round, horizon / DT))) {
     const sample = { ...round };
-    return freeFall(position, velocity, time, (spot, ticks) => {
+    return freeFall(position, velocity, horizon, (spot, ticks) => {
       sample.tick = round.tick + ticks;
       return physicsAt(sample, spot).move.gravity;
     });
   }
+  // Constant gravity needs no loop. Keep long, deliberately inaccurate leads intact.
+  if (!Number.isFinite(time)) return { ...position };
   return { x: position.x + velocity.x * time, y: position.y + velocity.y * time + physicsAt(round, position).move.gravity * time * time / 2 };
 }
 

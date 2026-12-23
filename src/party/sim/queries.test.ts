@@ -46,6 +46,13 @@ it('finds the floor below, but not broken floor or water', () => {
   expect(floorBelow(round, vec(330, 200))).toBe(false);
 });
 
+it('keeps easy bots’ short and long misjudgments of airborne targets', () => {
+  const round = room([vec(300, 100), vec(900, 606)]);
+  const target = { position: vec(300, 100), velocity: vec(120, 0) };
+  expect(coast(round, target, 30, -0.5).x).toBeCloseTo(270);
+  expect(coast(round, target, 100, 3).x).toBeCloseTo(900);
+});
+
 it('coasts like a body in free fall', () => {
   const round = room([vec(300, 100), vec(900, 606)]);
   const guess = coast(round, round.players[0], 30);
