@@ -110,7 +110,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     return { aim: pointing(mind), fire: off < 0.55, hook: false };
   }
   const reach = distance(self.position, sight.position);
-  let spot = expect(round, sight, late + (melee ? 2 : reach / grenade.speed / DT), mind.lead);
+  const flight = grenade.speed > 0 ? reach / grenade.speed / DT : 0;
+  let spot = expect(round, sight, late + (melee ? 2 : flight), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
     // From underneath there is only the floor to hit.

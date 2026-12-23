@@ -93,3 +93,57 @@ it('traces a shot on the firing tick, through a spell ending and across the rim'
     expect(distance(round.shots[0].position, trace.path[tick])).toBeLessThan(1e-8);
   }
 });
+
+it.each(['start', 'end'])('leads a falling player through a spell about to %s', phase => {
+  const round = room([vec(500, 150), vec(900, 606)]);
+  const tick = round.tick + 1;
+  const starts = phase === 'start';
+  round.spell = { change: LOW_GRAVITY, from: starts ? tick + 5 : tick, until: starts ? tick + 60 : tick + 5 };
+  const [player] = round.players;
+  const view = { ...round, tick };
+  const fixed = { ...view, spell: starts ? undefined : { ...round.spell, until: tick + 60 } };
+  const guess = coast(view, player, 30);
+  expect(distance(guess, coast(fixed, player, 30))).toBeGreaterThan(30);
+  run(round, 30);
+  expect(distance(guess, player.position)).toBeLessThan(8);
+});
+
+it.each(['start', 'end'])('adjusts grenade aim when a spell will %s mid-flight', phase => {
+  const from = vec(300, 280);
+  const target = vec(900, 280);
+  const round = room([from, target], []);
+  const { tick } = round;
+  const starts = phase === 'start';
+  round.spell = { change: LOW_GRAVITY, from: starts ? tick + 5 : tick, until: starts ? tick + 150 : tick + 5 };
+  const fixed = { ...round, spell: starts ? undefined : { ...round.spell, until: tick + 150 } };
+  expect(traceShot(round, 0, aimAt(fixed, from, target)!).hits).toBeUndefined();
+  expect(traceShot(round, 0, aimAt(round, from, target)!).hits).toBe(1);
+});
+
+it('uses the shot radius on the tick a spell makes it larger', () => {
+  const round = room([vec(500, 300), vec(615, 360)], []);
+  expect(traceShot(round, 0, shoot.aim).hits).toBeUndefined();
+  round.spell = { change: { grenade: { radius: 45 } }, from: round.tick + 3, until: round.tick + 5 };
+  expect(traceShot(round, 0, shoot.aim)).toMatchObject({ hits: 1, ticks: 4 });
+});
+
+it('traces past the launch lifetime when it increases in flight', () => {
+  const round = room([vec(500, 300), vec(900, 400)], []);
+  round.spell = { change: { grenade: { life: 4 } }, from: round.tick, until: round.tick + 2 };
+  const short = traceShot(round, 0, shoot.aim, 'grenade', 4);
+  expect(short.ticks).toBe(4);
+  expect(short.hits).toBeUndefined();
+  const trace = traceShot(round, 0, shoot.aim);
+  expect(trace.hits).toBe(1);
+  expect(trace.ticks).toBeGreaterThan(4);
+});
+
+it('bounds predictions when a requested time or shot life is infinite', () => {
+  const round = room([vec(500, 300), vec(900, 600)], []);
+  round.areas = [{ id: round.nextId++, x: 500, y: 300, radius: 100, change: LOW_GRAVITY }];
+  round.spell = { change: { grenade: { life: Infinity, gravity: 0 } }, from: round.tick, until: Infinity };
+  round.water = undefined;
+  const [player] = round.players;
+  expect(coast(round, player, Infinity)).toEqual(coast(round, player, 240));
+  expect(traceShot(round, 0, shoot.aim).ticks).toBe(240);
+});

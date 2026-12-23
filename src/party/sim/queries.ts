@@ -35,7 +35,7 @@ export const catchesOf = (round: Round, seat: Seat): Seat[] => round.players
   .filter(({ caught }) => caught?.by === seat).sort((a, b) => a.caught!.tick - b.caught!.tick).map(player => player.seat);
 
 export interface ShotTrace {
-  /** Where it goes off, and after how many ticks. */
+  /** Where it goes off or the forecast stops, and after how many ticks. */
   position: Vec2;
   ticks: number;
   /** The player it runs into, if any. Players are taken to stand still. */
@@ -43,15 +43,18 @@ export interface ShotTrace {
   path: Vec2[];
 }
 
-/** Where a shot fired now would go. Costs about as much as `maxTicks` ticks of one grenade. */
+/** Four seconds covers a full stock grenade or balloon flight. */
+const FORECAST_TICKS = 240;
+
+/** Where a shot fired now would go, up to `maxTicks` or four seconds. */
 export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'] = 'grenade', maxTicks?: number): ShotTrace {
   // Its own event list keeps bounces out of the real one.
   const state = { ...round, events: [] } as unknown as State;
   shareTerrain(round, state);
   const { position } = round.players[seat];
-  const { speed, radius, life } = shotNumbers(round, position, kind);
-  const longest = maxTicks ?? (kind === 'boomerang' ? life
-    : round.areas.reduce((most, { change }) => Math.max(most, change[kind]?.life ?? 0), life));
+  const { speed, life } = shotNumbers(round, position, kind);
+  const limit = maxTicks ?? Math.ceil(shotLife(round, position, kind, life));
+  const longest = Math.max(0, Math.min(Math.floor(limit), FORECAST_TICKS)) || 0;
   const shot: Shot = kind === 'grenade' ? grenadeFrom(round, seat, position, aim)
     : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), speed) };
   const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
@@ -63,17 +66,42 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
     const done = flyShot(state, shot, targets);
     path.push({ ...shot.position });
     if (!done) continue;
-    const reach = HURT_RADIUS + (round.areas.length ? shotNumbers(state, from, kind).radius : radius);
+    const reach = HURT_RADIUS + shotNumbers(state, from, kind).radius;
     const hits = targets.find(target => target.id >= 0 && distance(target.position, shot.position) < reach)?.id;
     return { position: { ...shot.position }, ticks, hits, path };
   }
   return { position: { ...shot.position }, ticks: longest, path };
 }
 
+/** The longest life the shot could get from any of the known areas and spell phases. */
+function shotLife(round: Round, position: Vec2, kind: Shot['kind'], life: number): number {
+  const { spell, tick, areas } = round;
+  if (kind === 'boomerang' || !areas.length && (!spell || tick >= spell.until)) return life;
+  const ticks = [tick];
+  if (spell && tick < spell.from) ticks.push(spell.from);
+  if (spell && tick < spell.until) ticks.push(spell.until);
+  const sample = { ...round };
+  for (const tick of ticks) {
+    sample.tick = tick;
+    sample.areas = [];
+    life = Math.max(life, physicsAt(sample, position)[kind].life);
+    // Sample one area at a time in case a shorter-lived one covers its centre.
+    for (const area of areas) {
+      sample.areas = [area];
+      life = Math.max(life, physicsAt(sample, area)[kind].life);
+    }
+  }
+  return life;
+}
+
+function spellChangesWithin({ spell, tick }: Round, ticks: number): boolean {
+  const end = tick + ticks;
+  return !!spell && (tick < spell.from && spell.from < end || tick < spell.until && spell.until < end);
+}
+
 /** Aim that lands a shot on a spot, allowing for its drop. Undefined when out of reach. */
 export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec2 | undefined {
   const { speed, gravity, life } = shotNumbers(round, from, kind);
-  const inFields = round.areas.length > 0 && kind !== 'boomerang';
   const arc = (start: Vec2, gravity: number) => kind !== 'boomerang' && Math.abs(gravity) < 1e-6
     ? normalizeOrZero({ x: to.x - start.x, y: to.y - start.y }) : arcTo(start, to, speed, gravity);
   let aim = arc(from, gravity);
@@ -82,16 +110,21 @@ export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = '
   if (muzzle && distance(from, to) >= MUZZLE * 2) {
     for (let i = 0; i < 2 && aim; i++) aim = arc(add(from, scale(aim, muzzle)), gravity);
   }
-  if (!inFields) return aim;
-  const gravityAt = (spot: Vec2) => shotNumbers(round, spot, kind).gravity;
-  aim ??= arc(from, gravityAt(to));
-  // Try the arc through the area, then aim again with the amount of drop it actually had.
+  if (kind === 'boomerang' || !round.areas.length && !spellChangesWithin(round, Math.min(life, FORECAST_TICKS))) return aim;
+  const horizon = Math.min(shotLife(round, from, kind, life), FORECAST_TICKS);
+  const sample = { ...round };
+  const gravityAt = (spot: Vec2, ticks: number) => {
+    sample.tick = round.tick + ticks;
+    return physicsAt(sample, spot)[kind].gravity;
+  };
+  aim ??= arc(from, gravityAt(to, 0)) ?? arc(from, gravityAt(to, horizon - 1));
+  // Try the arc, then aim again with the amount of drop it actually had.
   for (let i = 0; i < 3 && aim; i++) {
     const start = add(from, scale(aim, muzzle));
     const velocity = scale(aim, speed);
     const time = (to.x - start.x) / velocity.x;
-    if (!(time > 0 && time <= life * DT)) break;
-    const { y } = freeFall(start, velocity, time, gravityAt);
+    if (!(time > 0 && time <= horizon * DT)) break;
+    const { y } = freeFall(start, velocity, time, (spot, ticks) => gravityAt(ticks === 0 ? from : spot, ticks));
     if (Math.abs(to.y - y) < 1) break;
     const average = 2 * (y - start.y - velocity.y * time) / (time * time);
     const next = arc(start, average);
@@ -148,18 +181,25 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
 
 /** Where a body ends up if it stops steering, ignoring walls. */
 export function coast(round: Round, { position, velocity }: { position: Vec2; velocity: Vec2 }, ticks: number, lead = 1): Vec2 {
-  const time = ticks * DT * lead;
-  if (round.areas.length) return freeFall(position, velocity, time, spot => physicsAt(round, spot).move.gravity);
+  const time = Math.min(ticks * DT * lead, FORECAST_TICKS * DT);
+  if (!(time > 0)) return { ...position };
+  if (round.areas.length || spellChangesWithin(round, time / DT)) {
+    const sample = { ...round };
+    return freeFall(position, velocity, time, (spot, ticks) => {
+      sample.tick = round.tick + ticks;
+      return physicsAt(sample, spot).move.gravity;
+    });
+  }
   return { x: position.x + velocity.x * time, y: position.y + velocity.y * time + physicsAt(round, position).move.gravity * time * time / 2 };
 }
 
-/** A forecast without walls. Sample again each tick so it can cross a physics area's edge. */
-function freeFall(position: Vec2, velocity: Vec2, time: number, gravityAt: (spot: Vec2) => number): Vec2 {
+/** A forecast without walls. Sample each tick for a spell transition or a physics area's edge. */
+function freeFall(position: Vec2, velocity: Vec2, time: number, gravityAt: (spot: Vec2, ticks: number) => number): Vec2 {
   const spot = { ...position };
   let speedY = velocity.y;
-  for (let elapsed = 0; elapsed < time; elapsed += DT) {
-    const dt = Math.min(DT, time - elapsed);
-    const gravity = gravityAt(spot);
+  for (let tick = 0; tick * DT < time; tick++) {
+    const dt = Math.min(DT, time - tick * DT);
+    const gravity = gravityAt(spot, tick);
     spot.x += velocity.x * dt;
     spot.y += (speedY + gravity * dt / 2) * dt;
     speedY += gravity * dt;
