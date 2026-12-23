@@ -104,14 +104,13 @@ describe('in flight', () => {
     expect(turned).toBeLessThan(1.2);
   });
 
-  it('banks off one wall slower, and drops at the second', () => {
-    const walls = [FLOOR, block('solid', 560, 0, 40, 620), block('solid', 200, 0, 40, 500)];
+  it('banks off two walls, and drops at the third hit', () => {
+    const walls = [FLOOR, block('solid', 480, 0, 40, 620), block('solid', 280, 0, 40, 500), block('solid', 320, 180, 160, 40)];
     const round = duel([vec(400, 606), far], walls);
     const aim = vec(1, -1);
     toss(round, FULL, aim);
     const events = run(round, 60, [{ ...idle, aim: vec(-1, -1) }]);
-    expect(actions(events)[0]).toBe('bounce');
-    expect(actions(events)[1]).toBe('drop');
+    expect(actions(events).slice(0, 3)).toEqual(['bounce', 'bounce', 'drop']);
   });
 
   it('drops after hitting a wall head-on, lies still, hurts nobody, and waits for its owner to walk over it', () => {

@@ -70,10 +70,10 @@ export function toss(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'ho
     state.out = false;
     state.callAt = undefined;
     // Back in hand: a breather before the next one.
-    mind.fireAt = round.tick + 25 + Math.min(skill.rest, 70) * 1.4 * style.rest * (0.4 + roll(mind) * 1.2);
+    mind.fireAt = round.tick + 15 + Math.min(skill.rest, 70) * 0.9 * style.rest * (0.4 + roll(mind) * 1.2);
   }
   if (target === undefined) return { ...wait, aim: self.aim };
-  if (!mind.fireAt) mind.fireAt = round.tick + OPENING * (0.5 + roll(mind));
+  if (!mind.fireAt) mind.fireAt = round.tick + OPENING * (1 + roll(mind) * 0.8);
 
   const sight = sights[0][target];
   const reach = distance(self.position, sight.position);

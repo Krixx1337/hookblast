@@ -39,7 +39,9 @@ export const BOOMERANG = {
   /** The way back: its speed, how quickly it gets there, and ticks before it gives up. */
   back: 1250, pull: 0.12, patience: 240, catchRadius: 40,
   /** How squarely it has to meet a wall to count as a bounce, and to drop on the spot. 1 is head-on. */
-  graze: 0.25, headOn: 0.9,
+  graze: 0.25, headOn: 0.97,
+  /** Bounces it survives before it drops. */
+  bounces: 2,
   /** Ticks until it turns back after getting knocked away, and until it can hit the same player again. */
   knocked: 14, again: 30,
   /** From this charge on it cuts through weak tiles this near. */

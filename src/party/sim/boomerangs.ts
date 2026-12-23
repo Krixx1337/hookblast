@@ -144,7 +144,7 @@ function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpac
   // Skimming along a floor is not a bounce.
   if (graze && (normal.x || normal.y)) return;
   disc.bounces += 1;
-  if (into > BOOMERANG.headOn || disc.bounces > 1 || !normal.x && !normal.y) drop(round, disc);
+  if (into > BOOMERANG.headOn || disc.bounces > BOOMERANG.bounces || !normal.x && !normal.y) drop(round, disc);
   else emit(round, { type: 'boomerang', seat: disc.owner, action: 'bounce', position: { ...position } });
 }
 

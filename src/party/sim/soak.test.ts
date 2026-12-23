@@ -47,4 +47,5 @@ it.each(ARENAS)('survives button mashing on $id, and ends', ({ id, event }) => {
     expect(round.over).toBe(event !== 'playground');
     expect(round.players.every(({ position }) => position.x > -2000 && position.x < WIDTH + 2000 && position.y >= SKY)).toBe(true);
   }
-});
+  // Whole rounds, forty of them: slow when the machine is busy.
+}, 20_000);

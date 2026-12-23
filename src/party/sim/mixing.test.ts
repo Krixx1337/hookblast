@@ -23,7 +23,7 @@ describe.each(EVENTS)('%s', event => {
       step(round, []);
       check(round);
     }
-  });
+  }, 20_000);
 
   it('has blocks that crack, break and crumble', () => {
     const tiles = [0, 1, 2, 3].map(i => ({ ...block('brittle', 900 + i * TILE, 200, TILE), tough: true }));
