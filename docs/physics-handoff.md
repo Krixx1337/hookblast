@@ -92,7 +92,7 @@ npm run bots -- <mode> --twist moon
 - In sim, bots and render, ask `physicsAt(round, spot)`. Never `round.physics` or the constants.
 - Body size and tiles stay 28 and 32 everywhere.
 - **Heist and Classic must not change:** nothing outside `src/party`, and nothing in `packages/`.
-- Never commit the owner's untracked `.ai/`, `docs/STATUS.md` or `docs/assets/party-directions.png`.
+- Never commit the owner's untracked `.ai/` or `docs/STATUS.md`.
 - Conventional commits, small, with no AI attribution or `Co-Authored-By`.
 - No new mode or card in the menu or Quick Play without asking. Moon Bounce is a twist, so it needs none.
 - Talk to the owner in short, plain English, answer first.
