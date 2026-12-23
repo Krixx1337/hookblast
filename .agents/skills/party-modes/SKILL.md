@@ -1,0 +1,106 @@
+---
+name: party-modes
+description: Build, mix or tune Hookblast Party modes, maps, blocks and weapons from what is already there. Use when asked for a new mode or mini-game, to combine modes, maps, weapons or rules, to add a map, block, hazard, crate or weapon to the party game (src/party), or to judge whether a mix works.
+---
+
+# Party modes
+
+A mode is a **recipe**: a way to win + a map + switches. Most new modes need no
+new game code. Try the mix with bots first, build second.
+
+## What there is to mix
+
+The code is the list. Read it there, not here:
+
+| Piece | Where (`src/party/sim/`) |
+|---|---|
+| Ways to win | `EventId` in `types.ts`, one file each in `events/` |
+| Switches, with what each does | `Rules` in `rules.ts`; what each event turns by default is `MODES` there |
+| Maps | `arenas/`, one file each |
+| Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle` |
+| Weapons | `weapons/`, their numbers in `tuning.ts` |
+| Recipes in the game now | `RECIPES` in `../shell/match.ts` |
+
+## 1. Try it
+
+```
+npx tsx src/party/bots/mix.report.ts <event> <arena> '<rules as JSON>' [rounds] [difficulty]
+npx tsx src/party/bots/mix.report.ts dry cake '{"weapon":"boomerang","endless":true,"oneHit":true}'
+```
+
+JSON can't say `undefined`, so `"crates":null` turns crates off. In a recipe
+write `crates: undefined`.
+
+What healthy looks like at normal, 40 rounds or more:
+
+- `never ended` is 0. Anything else is a broken mix, not a slow one.
+- Middle length 20–45 s. Under 15 s nobody gets to play.
+- Ties under 8%, wins spread over all four seats.
+- Splashes come mostly from what the mode is about. A boomerang mode where
+  most people just fall in is really another mode.
+
+Bad numbers after a round or two of changes: drop the mix and say so. Good
+numbers only mean it isn't broken. Whether it's fun, the owner decides by
+playing.
+
+## 2. Build it
+
+A recipe on existing maps touches only the shell (`src/party/shell/`):
+
+- `match.ts`: a line in `RECIPES`.
+- `words.ts`: a card in `MODES`, its line starting with "Prototype.". Add to
+  `MIXES` if the event's own name and goal would be wrong for it.
+- `art.ts`: an icon. `style.css`: a fill for `.mode.<id>`, and for
+  `.intro.<id>` if it is in `MIXES`.
+- The menu is a grid of two even rows that must fit 1280x720. Look at it.
+
+A new map: `ArenaId` in `types.ts`, `sim/arenas/<id>.ts` and its index,
+`render/arenas/index.ts` (a look, or borrow one), `ARENAS` in `words.ts`.
+Read [map-design-lessons.md](../../../docs/map-design-lessons.md) first. Give
+it `alone: true` if it is only for its own recipe, or it turns up in Quick Play.
+
+A new block, weapon or switch must work in **every** mode and on every map.
+Shared code asks `round.rules`, never which event it is; only `events/`, bot
+brains and mode-specific visuals may. `sim/mixing.test.ts` runs every event on
+every map: add the new piece there.
+
+A new way to win is the expensive kind: a file in `events/` plus a bot brain in
+`bots/`. Look for a recipe that gets close first.
+
+## Traps
+
+- **`dry` needs water.** On a map without it (`dome`, `pitch`, `court`, …) nobody
+  can lose, so the round never ends.
+- **Ball events need their own kind of court.** On the raft, volley ends in
+  seconds or in a tie when the clock runs out.
+- **Bots only know what they were taught.** They play every weapon, but a bot
+  that ignores a new block or rule makes the numbers mean nothing. Watch what
+  they do before you tune.
+- **Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.** They
+  may not see more than a player could.
+- **The sim is deterministic.** Chance comes from the round (`random(round)`),
+  never `Math.random`, or replays and tests drift.
+- **Changing shared code changes other modes quietly.** Run `mix.report.ts` on
+  one you didn't mean to touch before and after: same seeds, so the same output.
+
+## The owner's taste
+
+- Core movement stays Teeworlds-like. Novelty goes elsewhere.
+- Hooks have no cooldown or limit. No invisible walls. Going off the side isn't
+  death: only water is, so people can fight their way back.
+- Maps are roomy, a tile is about a player's size.
+- Too much chaos is a known complaint about `dry`. Add one idea at a time.
+- Keyboard and mouse or controller. No mobile.
+- Prototypes stay out of Quick Play until the owner says keep. Mixing is for
+  whoever builds the game: no custom-game screen for players.
+
+## Before you hand it over
+
+`npx tsc -b`, `npx vitest run --dir src/party --maxWorkers=3`, and one real
+round started from the menu in a browser. Tests don't see a wrong name, a cut-off
+card or a missing look.
+
+## Keep this skill current
+
+When a mix fails for a reason that isn't here, add it under Traps in a line or
+two. When a list above moves, fix the pointer; never paste the list in.
