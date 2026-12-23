@@ -31,7 +31,22 @@ export const CRUMBLE_TICKS = 45;
 
 export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
-export const BOOMERANG = { reload: 38, shots: 2, speed: 1280, returnSpeed: 1380, turnAt: 22, life: 115, radius: 14, catchRadius: 34 };
+/** Thrown at `slow` for `near` ticks after a tap, up to `fast` for `far` ticks after winding up for `windUp`. */
+export const BOOMERANG = {
+  reload: 38, shots: 3, radius: 14, windUp: 42, slow: 800, fast: 1550, near: 25, far: 50,
+  /** Radians per second it turns towards the owner's aim. */
+  bend: 1.3,
+  /** The way back: its speed, how quickly it gets there, and ticks before it gives up. */
+  back: 1250, pull: 0.12, patience: 240, catchRadius: 40,
+  /** How squarely it has to meet a wall to count as a bounce, and to drop on the spot. 1 is head-on. */
+  graze: 0.25, headOn: 0.9,
+  /** Ticks until it turns back after getting knocked away, and until it can hit the same player again. */
+  knocked: 14, again: 30,
+  /** From this charge on it cuts through weak tiles this near. */
+  sharp: 0.95, cut: 20,
+  /** Ticks until a throw after getting it back, and until a new one where it never runs out. */
+  ready: 8, fresh: 90,
+};
 export const VORTEX = {
   reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
   reach: 290, openTicks: 80, pull: 4800,

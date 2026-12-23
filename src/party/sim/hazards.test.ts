@@ -7,7 +7,7 @@ import { createGeyser } from './hazards/geysers';
 import { weightRect } from './hazards/weights';
 import { flyShot } from './shots';
 import type { State } from './state';
-import { BOOMERANG, SCATTER, VORTEX, CRATE } from './tuning';
+import { SCATTER, VORTEX, CRATE } from './tuning';
 import { equip } from './weapons';
 
 describe('bumpers', () => {
@@ -180,55 +180,6 @@ describe('crate weapons', () => {
     const after = run(round, 34, [shoot]);
     expect(only(after, 'fire').map(({ weapon }) => weapon)).toEqual(['hammer']);
     expect(round.players[0].weapon).toBe('grenade');
-  });
-
-  it('boomerang flies out, curves back toward a moving owner, hits harder on return, and is caught', () => {
-    const round = room([vec(300, 606), vec(1400, 606)]);
-    equip(round.players[0], 'boomerang');
-    run(round, 1, [shoot]);
-    run(round, 10);
-    expect(round.shots).toHaveLength(1);
-    expect(round.shots[0].kind).toBe('boomerang');
-    expect(round.shots[0].returning).toBeFalsy();
-    expect(round.shots[0].position.x).toBeGreaterThan(450);
-
-    // Move the owner up and right so the returning boomerang has to curve toward them.
-    round.players[0].position = vec(420, 460);
-    round.players[0].velocity = vec(0, 0);
-    run(round, BOOMERANG.turnAt);
-    expect(round.shots).toHaveLength(1);
-    expect(round.shots[0].returning).toBe(true);
-    expect(round.shots[0].velocity.y).toBeLessThan(-100);
-
-    // Keep owner hovering at that spot until the boomerang is caught cleanly.
-    for (let i = 0; i < 40 && round.shots.length; i++) {
-      round.players[0].position = vec(420, 460);
-      round.players[0].velocity = vec(0, 0);
-      run(round, 1);
-    }
-    expect(round.shots).toHaveLength(0);
-
-    // Compare outbound vs returning hit power.
-    const outRound = room([vec(300, 606), vec(480, 606)]);
-    equip(outRound.players[0], 'boomerang');
-    let outHit;
-    for (let i = 0; i < 15 && !outHit; i++) {
-      const ev = run(outRound, 1, i === 0 ? [shoot] : []);
-      outHit = only(ev, 'hit').find(({ weapon, seat }) => weapon === 'boomerang' && seat === 1);
-    }
-    expect(outHit).toBeDefined();
-    expect(outRound.shots[0]?.returning).toBe(true);
-
-    const retRound = room([vec(300, 606), vec(480, 606)]);
-    retRound.shots.push({
-      id: 99, kind: 'boomerang', owner: 0, position: vec(620, 606), velocity: vec(-BOOMERANG.returnSpeed, 0),
-      age: BOOMERANG.turnAt + 4, returning: true,
-    });
-    const retEvents = run(retRound, 15);
-    const retHit = only(retEvents, 'hit').find(({ weapon, seat }) => weapon === 'boomerang' && seat === 1)!;
-    expect(retHit).toBeDefined();
-    expect(retHit.power).toBeGreaterThan(outHit!.power * 1.5);
-    expect(retRound.shots).toHaveLength(0);
   });
 
   it('come from crates that float down and sink when missed', () => {

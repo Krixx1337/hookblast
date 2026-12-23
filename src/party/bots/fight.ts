@@ -101,7 +101,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: off < (weapon === 'hammer' ? 0.55 : 0.3), hook: false };
   }
-  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'boomerang' ? BOOMERANG.speed : GRENADE.speed;
+  const speed = weapon === 'vortex' ? VORTEX.speed : weapon === 'boomerang' ? BOOMERANG.fast : GRENADE.speed;
   const reach = distance(self.position, sight.position);
   let spot = expect(round, sight, late + (melee ? 2 : reach / speed / DT), mind.lead);
   const floor = floorUnder(round, spot);

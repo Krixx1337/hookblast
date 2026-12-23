@@ -1,4 +1,5 @@
 import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { batAway, type Disc } from './boomerangs';
 import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
 import { dropHook } from './hooks';
@@ -32,8 +33,9 @@ export function forgetInfluences(round: State): void {
   }
 }
 
-/** Who gets the knockout: the hook holding them now, else the strongest push, fading with age. */
-export function creditFor(round: State, victim: Body): { by: Seat; how: Influence['how'] } | undefined {
+/** Who gets the knockout: whose boomerang it was, else the hook holding them now, else the strongest push, fading with age. */
+export function creditFor(round: State, victim: Body): { by: Seat; how: Influence['how'] | 'cut' } | undefined {
+  if (victim.cutBy !== undefined) return { by: victim.cutBy, how: 'cut' };
   if (victim.heldBy !== undefined) return { by: victim.heldBy, how: 'hook' };
   const weight = ({ strength, tick }: Influence) => strength * (1 - (round.tick - tick) / (CREDIT_TICKS * 1.5));
   // On a dead heat the later one wins; two on the same tick stay in the order they landed.
@@ -69,6 +71,7 @@ export function knock(
   victim.wobble += wobble;
   victim.hitAt = round.tick;
   victim.footing = 0;
+  if (victim.charge) victim.charge = 0;
   stagger(victim, power);
   if (power >= HOOK_BREAK) dropHook(round, victim);
   influence(round, victim, by, 'blast', power);
@@ -81,8 +84,9 @@ export function selfPush(round: State, player: Body, weapon: WeaponId, delta: Ve
   emit(round, { type: 'hit', seat: player.seat, by: player.seat, power: length(delta), wobble: player.wobble, weapon });
 }
 
-/** Send a rival's shot back. From now on it is yours. */
+/** Send a rival's shot back. From now on it is yours, unless it is a boomerang: that only gets knocked away. */
 export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
+  if (shot.kind === 'boomerang') return batAway(shot as Disc, direction);
   shot.velocity = scale(direction, DEFLECT_SPEED);
   shot.owner = by;
   shot.age = 0;

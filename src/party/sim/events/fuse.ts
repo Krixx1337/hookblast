@@ -1,5 +1,6 @@
 import { distance, vec } from '@hookblast/physics';
 import { creditFor } from '../combat';
+import { isOut } from '../comeback';
 import { detach } from '../hooks';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, SIDE_MARGIN } from '../tuning';
@@ -57,9 +58,9 @@ export const fuse: GameEvent = {
     if (round.tick <= round.startsAt) return;
     if (!round.bomb) assignBomb(round, 0);
 
-    // 1. Check water/side falls first.
-    const fallen = alive(round).filter(({ position: { x, y } }) =>
-      y + BODY_RADIUS > (round.water ?? Infinity) || x < -SIDE_MARGIN || x > WIDTH + SIDE_MARGIN);
+    // 1. Check water/side falls and cuts first.
+    const fallen = alive(round).filter(player =>
+      isOut(round, player) || player.position.x < -SIDE_MARGIN || player.position.x > WIDTH + SIDE_MARGIN);
     if (fallen.length) {
       eliminate(round, fallen, 'water');
       if (round.bomb && fallen.some(({ seat }) => seat === round.bomb!.holder)) {

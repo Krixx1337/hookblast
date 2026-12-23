@@ -15,6 +15,8 @@ export interface Weapon {
   /** Shots in a crate. */
   shots: number;
   fire(round: State, player: Body): void;
+  /** Takes over the trigger, for weapons that do more than go off. Returns true to fire. `pressed` on the tick it goes down. */
+  hold?(round: State, player: Body, pressed: boolean): boolean;
 }
 
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, scatter, vortex, hammer, boomerang, laser };
@@ -24,17 +26,29 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
     const input = inputs[player.seat];
     if (length(input.aim) > 0) player.aim = normalizeOrZero(input.aim);
     if (player.cooldown > 0) player.cooldown -= 1;
-    if (player.out || player.caught || !input.fire || player.cooldown || !hasWeapon(round, player.seat)) continue;
+    const pressed = input.fire && player.trigger === 'up';
+    player.trigger = !input.fire ? 'up' : pressed ? 'down' : player.trigger;
+    if (player.out || player.caught || round.over || !hasWeapon(round, player.seat)) {
+      player.charge = undefined;
+      continue;
+    }
     const { weapon, position, aim } = player;
-    const { reload, fire } = WEAPONS[weapon];
+    const { reload, fire, hold } = WEAPONS[weapon];
+    if (hold ? !hold(round, player, pressed) : !input.fire || player.cooldown) continue;
     player.cooldown = player.reload = reload;
-    emit(round, { type: 'fire', seat: player.seat, weapon, position: { ...position }, aim: { ...aim } });
+    emit(round, { type: 'fire', seat: player.seat, weapon, position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
     fire(round, player);
-    if (--player.ammo <= 0) arm(round, player);
+    // What comes back is not used up yet.
+    if (--player.ammo <= 0 && !hold) arm(round, player);
   }
 }
 
 export function equip(player: Body, weapon: WeaponId): void {
+  if (weapon !== player.weapon) {
+    player.charge = undefined;
+    // Holding fire while the weapon changes is no reason to throw the new one.
+    if (player.trigger === 'down') player.trigger = 'spent';
+  }
   player.weapon = weapon;
   player.ammo = WEAPONS[weapon].shots;
 }
