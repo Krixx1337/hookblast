@@ -19,7 +19,7 @@ describe('settings', () => {
     expect(parseSettings({ zoom: 130 }).zoom).toBe(130);
     expect(parseSettings({ zoom: 5 }).zoom).toBe(70);
     expect(parseSettings({}).zoom).toBe(100);
-    expect(parseSettings({ rawMouse: true, showFps: 'yes' })).toMatchObject({ rawMouse: true, showFps: false });
+    expect(parseSettings({ rawMouse: false, showFps: 'yes' })).toMatchObject({ rawMouse: false, showFps: false });
     expect(parseSettings({ mouseSens: -3, mouseDistance: 'far' })).toMatchObject({ mouseSens: 1, mouseDistance: 400 });
   });
 

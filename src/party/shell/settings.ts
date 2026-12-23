@@ -32,7 +32,7 @@ export interface Settings {
   muted: boolean;
   flashes: boolean;
   followCamera: boolean;
-  /** Straight from the mouse, without the system's speed and acceleration. Feels slow to anyone used to those. */
+  /** Straight from the mouse, without the system's speed and acceleration. */
   rawMouse: boolean;
   showFps: boolean;
   /** Crosshair units per 100 counts of the mouse, as `inp_mousesens` in Teeworlds. */
@@ -49,7 +49,7 @@ export type Toggle = 'muted' | 'flashes' | 'followCamera' | 'rawMouse' | 'showFp
 export type Level = 'master' | 'music' | 'effects' | 'shake';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true, rawMouse: false, showFps: false,
+  master: 0.8, music: 0.6, effects: 0.9, shake: 1, muted: false, flashes: true, followCamera: true, rawMouse: true, showFps: false,
   mouseSens: 200, mouseDistance: 400, zoom: 100, keys: DEFAULT_KEYS, buttons: DEFAULT_BUTTONS,
 };
 
