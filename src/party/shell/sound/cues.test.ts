@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIDTH, type Round, type RoundEvent } from '../../sim/types';
-import { cuesFor, makeRoom, passing } from './cues';
+import { cuesFor, makeRoom, passing, Whirrs } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
   events, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
@@ -67,9 +67,9 @@ it('drops the least important sound, and never a more important one', () => {
 
 describe('boomerangs', () => {
   it('sound different for everything that can happen to one', () => {
-    const actions = ['catch', 'pickup', 'recall', 'bounce', 'drop', 'clash', 'lost'] as const;
+    const actions = ['catch', 'pickup', 'recall', 'bounce', 'drop', 'clash', 'lost', 'parry', 'orbit', 'fling', 'stray', 'steal'] as const;
     const heard = actions.map((action) => cues({ type: 'boomerang', seat: 0, action, position: at }));
-    expect(heard.every((list) => list.length === 1)).toBe(true);
+    expect(heard.every((list) => list.length > 0)).toBe(true);
     expect(new Set(heard.map(([{ sound, rate }]) => `${sound} ${rate}`)).size).toBe(actions.length);
   });
 
@@ -84,6 +84,30 @@ describe('boomerangs', () => {
     expect(cut[0]).toMatchObject({ sound: 'slice', delay: 0 });
     expect(cut.find(({ sound }) => sound === 'plop')!.delay).toBeGreaterThan(0.4);
     expect(cut.some(({ sound }) => sound === 'splash')).toBe(false);
+  });
+
+  it('whirr higher and higher around whoever holds on, and start low again', () => {
+    const whirrs = new Whirrs();
+    const spin = (orbiting: boolean, ticks: number) => Array.from({ length: ticks }, () => whirrs.listen({ ...round(), shots: [{ id: 3, kind: 'boomerang', owner: 0, position: at, orbiting }] } as unknown as Round, listeners)).flat();
+    const rates = spin(true, 90).map(({ rate }) => rate);
+    expect(rates.length).toBeGreaterThan(5);
+    expect(rates.every((rate, index) => !index || rate > rates[index - 1])).toBe(true);
+    expect(spin(false, 5)).toEqual([]);
+    expect(spin(true, 1)[0].rate).toBe(rates[0]);
+  });
+
+  it('warn whoever threw one that was sent back, and not whoever sent it', () => {
+    const near = (extra: object) => passing({ ...round(), shots: [{ kind: 'boomerang', position: { x: 180, y: 300 }, ...extra }] } as unknown as Round, listeners);
+    expect(near({ owner: 0, sentBy: 1 })).toHaveLength(1);
+    expect(near({ owner: 1, sentBy: 0 })).toEqual([]);
+  });
+
+  it('creak, whoosh and crash as a load comes down, and squash without a splash', () => {
+    const timber = (phase: 'creak' | 'fall' | 'land') => cues({ type: 'timber', load: 1, phase, blocks: [7], position: at })[0].sound;
+    expect(new Set([timber('creak'), timber('fall'), timber('land')]).size).toBe(3);
+    const crushed = cues({ type: 'splash', seat: 0, how: 'crush', position: at }).map(({ sound }) => sound);
+    expect(crushed[0]).toBe('splat');
+    expect(crushed).not.toContain('splash');
   });
 
   it('are heard flying past a person: rivals only, near only, and never from the floor', () => {

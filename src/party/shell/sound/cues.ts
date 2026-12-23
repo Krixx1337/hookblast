@@ -127,7 +127,14 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
         case 'drop': return [cue('tock', 0.4 * near, event.position, { rate: 0.68, gap: 0.06 })];
         case 'clash': return [cue('clang', 0.5, event.position, { priority: 3, gap: 0.1 })];
         case 'lost': return [cue('plop', 0.4 * near, event.position)];
-        case 'parry': case 'orbit': case 'fling': case 'stray': case 'steal': return [];
+        case 'parry': return [
+          cue('parry', 0.45 + 0.25 * near, event.position, { priority: 4, gap: 0.08 }),
+          cue('whirl', 0.4 * near, event.position, { priority: 2, rate: 1.3, delay: 0.09 }),
+        ];
+        case 'orbit': return [cue('whirl', 0.34 * near, event.position, { rate: 1.6 })];
+        case 'fling': return [cue('whirl', 0.72 * near, event.position, { priority: 2, rate: 0.85 })];
+        case 'stray': return [cue('tock', 0.24 * near, event.position, { priority: 0, rate: 0.45 })];
+        case 'steal': return [cue('snatch', 0.6 * near, event.position, { priority: 2, rate: 1.25 }), say('giggle', event.seat, 0.4, { delay: 0.1 })];
       }
     }
     case 'crack': {
@@ -156,8 +163,13 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.action === 'land') return [cue('thud', 0.4, event.position)];
       return [cue('plop', 0.35, event.position)];
     }
-    case 'slash': case 'timber': return [];
-    case 'pickup': return [cue('treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
+    case 'slash': return [cue('swish', 0.42 * closeness(event.seat), event.position, { priority: 2 })];
+    case 'timber': {
+      if (event.phase === 'creak') return [cue('creak', 0.62, event.position, { priority: 3, gap: 0.2 })];
+      if (event.phase === 'fall') return [cue('whoosh', 0.42, event.position, { priority: 2, rate: 0.7, gap: 0.2 })];
+      return [cue('crash', 0.85, event.position, { priority: 4, gap: 0.12 })];
+    }
+    case 'pickup': return [cue(event.power ? 'special' : 'treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
     case 'splash': {
       const { seat, by } = event;
       const loud = 0.55 + 0.35 * closeness(seat, by);
@@ -165,6 +177,9 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
         // Sliced in the air, the halves only reach the water a moment later.
         ...(event.how === 'cut'
           ? [cue('slice', loud, event.position, { priority: 4, gap: 0 }), cue('plop', 0.45, event.position, { priority: 3, delay: 0.85, gap: 0 })]
+          // Flat first, and in the water once it has peeled off.
+          : event.how === 'crush'
+          ? [cue('splat', loud, event.position, { priority: 4, gap: 0, rate: 0.75 }), cue('plop', 0.45, event.position, { priority: 3, delay: 1.25, gap: 0 })]
           : [cue('splash', loud, event.position, { priority: 4, gap: 0 })]),
         ...(by !== undefined && by !== seat ? [say('giggle', by, 0.5, { delay: 0.3, priority: 3 })] : []),
         say('quack', seat, 0.4, { delay: 0.65, priority: 3, rate: 0.7 + voice[seat] * 0.3 }),
@@ -229,10 +244,10 @@ const EARSHOT = 230;
 export function passing({ players, shots }: Round, { human }: Listeners): Cue[] {
   let nearest = EARSHOT;
   let at: Vec2 | undefined;
-  for (const { kind, owner, position, resting } of shots) {
-    if (kind !== 'boomerang' || resting) continue;
+  for (const { kind, owner, sentBy = owner, position, resting, orbiting } of shots) {
+    if (kind !== 'boomerang' || resting || orbiting) continue;
     for (const { seat, out, position: ear } of players) {
-      if (!human[seat] || out || seat === owner) continue;
+      if (!human[seat] || out || seat === sentBy) continue;
       const away = Math.hypot(position.x - ear.x, position.y - ear.y);
       if (away < nearest) [nearest, at] = [away, position];
     }
@@ -240,6 +255,31 @@ export function passing({ players, shots }: Round, { human }: Listeners): Cue[] 
   if (!at) return [];
   const close = 1 - nearest / EARSHOT;
   return [{ sound: 'flutter', volume: 0.12 + 0.34 * close, rate: 0.9 + 0.4 * close, pan: share(at.x, 0, WIDTH) * 1.3 - 0.65, priority: 1, delay: 0, gap: 0.11 }];
+}
+
+/** Ticks between two turns of a circling boomerang, and until it sounds its highest. */
+const TURN = 9;
+const FULL_SPEED = 100;
+
+/** The whirr of boomerangs that circle their owners. It climbs for as long as somebody holds on. */
+export class Whirrs {
+  /** By boomerang: for how many ticks it has been circling. */
+  private readonly spinning = new Map<number, number>();
+
+  /** Once per step. */
+  listen({ shots }: Round, { human }: Listeners): Cue[] {
+    const cues: Cue[] = [];
+    for (const id of this.spinning.keys()) if (!shots.some((shot) => shot.id === id && shot.orbiting)) this.spinning.delete(id);
+    for (const { id, owner, position, orbiting } of shots) {
+      if (!orbiting) continue;
+      const ticks = this.spinning.get(id) ?? 0;
+      this.spinning.set(id, ticks + 1);
+      if (ticks % TURN) continue;
+      const speed = Math.min(1, ticks / FULL_SPEED);
+      cues.push({ sound: 'whirr', volume: (0.16 + 0.12 * speed) * (human[owner] ? 1 : 0.6), rate: 0.8 + 0.8 * speed, pan: share(position.x, 0, WIDTH) * 1.3 - 0.65, priority: 1, delay: 0, gap: 0.05 });
+    }
+    return cues;
+  }
 }
 
 export interface Playing { priority: number; volume: number }

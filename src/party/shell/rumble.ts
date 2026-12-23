@@ -1,4 +1,4 @@
-import type { RoundEvent, Seat } from '../sim/types';
+import { SEATS, type RoundEvent, type Seat } from '../sim/types';
 
 export interface Rumble { seat: Seat; strong: number; weak: number; milliseconds: number }
 
@@ -25,8 +25,16 @@ export function rumblesFor(events: readonly RoundEvent[]): Rumble[] {
         const { seat, action } = event;
         if (action === 'catch') return [{ seat, strong: 0.2, weak: 0.6, milliseconds: 80 }];
         if (action === 'pickup' || action === 'recall') return [{ seat, strong: 0, weak: 0.35, milliseconds: 50 }];
+        if (action === 'parry') return [{ seat, strong: 0.7, weak: 1, milliseconds: 170 }];
+        if (action === 'steal') return [{ seat, strong: 0.2, weak: 0.7, milliseconds: 110 }];
+        if (action === 'orbit') return [{ seat, strong: 0, weak: 0.45, milliseconds: 260 }];
+        if (action === 'fling') return [{ seat, strong: 0.4, weak: 0.5, milliseconds: 100 }];
         return action === 'clash' ? [{ seat, strong: 0.45, weak: 0.6, milliseconds: 120 }] : [];
       }
+      case 'slash': return [{ seat: event.seat, strong: 0, weak: 0.4, milliseconds: 45 }];
+      // Everybody feels a tree come down.
+      case 'timber': return event.phase === 'fall' ? [] : Array.from({ length: SEATS }, (_, seat) => (
+        event.phase === 'land' ? { seat, strong: 0.7, weak: 0.4, milliseconds: 240 } : { seat, strong: 0, weak: 0.25, milliseconds: 180 }));
       case 'touch': return [{ seat: event.seat, strong: event.smash ? 0.6 : 0, weak: 0.4, milliseconds: event.smash ? 140 : 50 }];
       default: return [];
     }

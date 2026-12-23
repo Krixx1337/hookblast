@@ -254,6 +254,45 @@ const RECIPES = {
     return (t) => 1.7 * air(noise(), 2200 + 4200 * rise(t, 0.1), 0.35).band * rise(t, 0.02) * fall(t - 0.07, 30)
       + drive(1.2 * slide(t - 0.12, 640, 130, 26) * fall(t - 0.12, 16), 1.6) + 0.4 * bubbles(t, 6, 0.15, 0.2);
   }),
+  // A thin stick through the air: up, and gone.
+  swish: noisy(0.2, ({ noise, filter }) => {
+    const air = filter();
+    return (t) => air(noise(), 1500 + 4200 * Math.sin(Math.PI * Math.min(1, t / 0.15)), 0.3).band * rise(t, 0.03) * fall(t - 0.06, 26);
+  }),
+  // Higher and longer than a clang, with a shine that climbs after it.
+  parry: noisy(0.7, ({ noise }) => (t) => drive([1, 1.41, 2.09, 2.83, 3.9].reduce((sum, ratio, index) => sum + tone(t, 1080 * ratio) * fall(t, 6 + index * 4) / (1 + index * 0.35), 1.1 * noise() * fall(t, 120))
+    + 0.9 * slide(t, 420, 90, 30) * fall(t, 18), 1.4) + 0.4 * slide(t - 0.05, 1500, 3300, 7) * fall(t - 0.05, 9) * rise(t - 0.05, 0.02)),
+  // One turn of a saw blade. Played over and over, faster as it speeds up.
+  whirr: noisy(0.22, ({ noise, filter }) => {
+    const air = filter();
+    return (t) => (air(noise(), 2100, 0.3).band * (0.55 + 0.45 * tone(t, 36)) + 0.5 * drive(tone(t, 185) + 0.6 * tone(t, 372), 2.4)) * rise(t, 0.05) * rise(0.22 - t, 0.09);
+  }),
+  // Old wood under load: a groan that sticks and slips.
+  creak: noisy(0.75, ({ noise, filter }) => {
+    const wood = filter();
+    let phase = 0;
+    return (t) => {
+      phase += (26 + 30 * t + 13 * Math.sin(t * 21)) / RATE;
+      const stick = (phase % 1) ** 6;
+      return drive(3 * wood(stick * 2 - 0.3 + 0.12 * noise(), 620 + 260 * Math.sin(t * 9), 0.16).band, 1.3) * rise(t, 0.05) * rise(0.75 - t, 0.16);
+    };
+  }),
+  // Tree meets floor, and then its splinters do.
+  crash: noisy(0.95, ({ noise, filter }) => {
+    const body = filter();
+    const bits = filter();
+    return (t) => {
+      let logs = 0;
+      for (let index = 0; index < 6; index += 1) {
+        const local = t - 0.07 - 0.42 * ((index * 0.618) % 1);
+        logs += tone(local, 240 + ((index * 173) % 310)) * fall(local, 26) * (1 - index * 0.09);
+      }
+      return drive(1.7 * slide(t, 125, 34, 12) * fall(t, 6) + 1.5 * body(noise(), 1300 * fall(t, 8) + 150, 0.7).low * fall(t, 6) + 0.8 * logs
+        + 0.8 * bits(noise() * fall(t % 0.06, 55), 1900, 0.5).band * fall(t, 6) * rise(t, 0.04), 1.7) * rise(0.95 - t, 0.15);
+    };
+  }),
+  // Treasure, but this one has plans.
+  special: plain(0.75, (t) => notes(t, [392, 523.25, 783.99, 1046.5, 1568], 0.05, 8) + 0.45 * slide(t - 0.22, 500, 1700, 5) * (0.6 + 0.4 * tone(t, 19)) * fall(t - 0.22, 7) * rise(t - 0.22, 0.03)),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;
