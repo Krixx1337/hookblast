@@ -16,7 +16,7 @@ export const TILE = 32;
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
-export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 42 };
+export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 56 };
 export const BLAST_RADIUS = 150;
 /** Full strength up to this distance from the centre. */
 export const BLAST_CORE = 36;
@@ -38,11 +38,11 @@ export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reloa
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
-  grenade: { base: 620, gain: 1500, wobble: 0.34 },
-  scatter: { base: 780, gain: 1500, wobble: 0.36 },
-  vortex: { base: 620, gain: 1450, wobble: 0.28 },
-  hammer: { base: 1480, gain: 1400, wobble: 0.65 },
-  blade: { base: 540, gain: 1450, wobble: 0.28 },
+  grenade: { base: 520, gain: 1350, wobble: 0.15 },
+  scatter: { base: 700, gain: 1350, wobble: 0.18 },
+  vortex: { base: 540, gain: 1350, wobble: 0.15 },
+  hammer: { base: 780, gain: 1350, wobble: 0.24 },
+  blade: { base: 460, gain: 1350, wobble: 0.15 },
 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
@@ -52,6 +52,8 @@ export const HOOK_LOCK_TICKS = 24;
 
 /** Extra speed of a throw per point of the victim's wobble. */
 export const FLING_GAIN = 0.6;
+/** Share of a throw that counts as a hit for losing air control. */
+export const FLING_DAZE = 0.5;
 export const HOLD_TICKS = 72;
 export const HOOK_IMMUNITY_TICKS = 45;
 /** Nobody can be grabbed this early in a round. */
@@ -73,7 +75,11 @@ export const FUSE = {
   minFuse: 450, maxFuse: 630, minNextFuse: 300, passCooldown: 75, holderBoost: 14,
 };
 
-export const CRATE = { fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
+/** `calm` is how long Last One Dry waits for its first crate. */
+export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
+
+/** Nobody flies higher than this: well above the picture. */
+export const SKY = -480;
 
 /** Players past this margin at the sides are out. */
 export const SIDE_MARGIN = 30;
