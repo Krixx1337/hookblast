@@ -46,6 +46,8 @@ export interface Mind extends Hand {
   hopeful: boolean;
   spot?: Vec2;
   spotUntil: number;
+  /** Where it has been hanging about, and since when. */
+  camp?: { spot: Vec2; since: number };
   /** Floors it found no way to from where it stands, by name, and where that was. */
   barred: Set<string>;
   barredFrom: string;

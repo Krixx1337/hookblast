@@ -82,6 +82,8 @@ export function details(rounds: readonly Played[]): string {
   const out: string[] = [];
   if (firsts.length) out.push(`first out ${spread(firsts.map(one => one.at))}, seat 0 in ${percent(firsts.filter(({ seat }) => !seat).length, count)}`);
   out.push(`wins by seat ${[0, 1, 2, 3].map(seat => rounds.filter(({ winners }) => winners.includes(seat)).length).join('/')}   somebody stood about in ${percent(rounds.filter(({ stood }) => stood).length, count)}`);
+  const idled = Object.entries(merge(rounds.map(one => one.idled))).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  if (idled.length) out.push(`stood about: ${idled.map(([place, times]) => `${place} ${times}x`).join('  ')}`);
   if (firsts.length) out.push(`out by ${list(merge(rounds.map(({ how }) => how)))}`);
   const tricks = merge(rounds.map(one => one.tricks));
   if (Object.keys(tricks).length) out.push(`cut by ${list(tricks)}`);

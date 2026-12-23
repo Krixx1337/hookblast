@@ -2,6 +2,7 @@ import { distance, type Vec2 } from '@hookblast/physics';
 import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
+import { HABITS } from './habits';
 import { lootFor, type Loot } from './loot';
 import { roll, type Mind } from './mind';
 import { hunting, richness } from './paint';
@@ -76,6 +77,10 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
       const home = floorAt(round, { x: rival.x, y: under.y - BODY_RADIUS });
       if (home && Math.sign(x - rival.x) === Math.sign(rival.x * 2 - home.left - home.right)) score += style.grabs * 0.5;
     }
+  }
+  // Shooting from the same spot gets old.
+  if (mind.camp && !round.paint && self.weapon !== 'laser' && self.weapon !== 'boomerang' && distance(mind.camp.spot, spot) < 100) {
+    score -= Math.min(2, Math.max(0, round.tick - mind.camp.since - HABITS.settled) / 60);
   }
   for (const player of round.players) {
     if (player !== self && !player.out && player.seat !== target && distance(player.position, spot) < 120) score -= 0.3;

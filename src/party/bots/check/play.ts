@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
 import type { Rules } from '../../sim/rules';
 import type { ArenaId, BotId, Difficulty, EventId, Input, Round } from '../../sim/types';
+import { TILE } from '../../sim/tuning';
 import { imitate, type Person } from '../people';
 
 /** One round to play without a screen. Seat 0 is the person, if there is one. */
@@ -37,6 +38,8 @@ export interface Played {
   broken?: number;
   /** Whether somebody stood about for long. */
   stood: boolean;
+  /** Where they did, as map and tile, and whether that was on a rope. */
+  idled: Tally;
   ticks: number;
   /** Changes when anything at all in the round went differently. */
   print: string;
@@ -76,6 +79,7 @@ export function play(fixture: Fixture): Played {
   const inputs: (Input | undefined)[] = [];
   let first: Played['first'];
   let stood = false;
+  const idled: Tally = {};
   const began = performance.now();
   while (!round.over && round.tick < LONGEST) {
     if (who !== 'bots') inputs[0] = imitate(who, round, 0);
@@ -83,7 +87,11 @@ export function play(fixture: Fixture): Played {
     for (const { seat, position, out, caught } of round.players) {
       const camp = camps[seat];
       if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
-      else if (round.tick - camp.since === STILL.ticks && (seat || who !== 'idle')) { stood = true; note(seat, 'stood about'); }
+      else if (round.tick - camp.since === STILL.ticks && (seat || who !== 'idle')) {
+        stood = true;
+        note(seat, 'stood about');
+        add(idled, `${fixture.arena} ${round.blocks.length} at ${Math.floor(position.x / TILE)},${Math.round((position.y + 14) / TILE)}${round.players[seat].grounded ? '' : ' hanging'}`);
+      }
     }
     if (round.tick % 60 === 0) hash.update(JSON.stringify(round.players.map(({ position }) => position)));
     for (const event of round.events) {
@@ -113,7 +121,7 @@ export function play(fixture: Fixture): Played {
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
-    seen, by, how, tricks, stood, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    seen, by, how, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };
 }

@@ -32,8 +32,11 @@ function grips(round: Round, { position }: Player, goal: Vec2, count: number): G
 const swing = (to: number, { block, spot }: Grip, jumps: readonly number[], { hang = false, over }: { hang?: boolean; over?: number }): Move =>
   ({ to, jumps, hook: { spot, hang, over, ...(block.velocity && { block: block.id, from: { x: block.x, y: block.y } }) } });
 
+/** How far one goes along a ceiling at a time. */
+const CRAWL = 120;
+
 /** Every way back to safety worth a thought, the obvious ones first. */
-function ways(round: Round, mind: Mind): Move[] {
+function ways(round: Round, mind: Mind, hanging: boolean): Move[] {
   const self = round.players[mind.seat];
   const { position: { x, y } } = self;
   const floors = floorsOf(round)
@@ -62,8 +65,16 @@ function ways(round: Round, mind: Mind): Move[] {
       if (canJump) showy.push({ to: home.x, jumps: [30], blast: { aim: { x: away * 0.5, y: 1 }, below } });
     }
   }
-  const last = ropes.map(grip => swing(grip.spot.x, grip, [], { hang: true }));
+  // Under a floor: hand over hand along it, to where there is sky above.
+  const along = hanging ? [-CRAWL, CRAWL].flatMap(dx => grips(round, { ...self, position: { x: x + dx, y } }, { x: x + dx, y: y - 60 }, 1)) : [];
+  const last = [...along, ...ropes].map(grip => swing(grip.spot.x, grip, [], { hang: true }));
   return roll(mind) < mind.skill.tricks * 0.5 ? [...showy, ...swings, ...plain, ...last] : [...plain, ...swings, ...showy, ...last];
+}
+
+/** How far it is to the nearest end of the floor overhead. */
+function cover(round: Round, { x, y }: Vec2): number {
+  const over = floorsOf(round).filter(floor => floor.y < y && floor.left < x && floor.right > x);
+  return Math.max(0, ...over.map(({ left, right }) => Math.min(x - left, right - x)));
 }
 
 /** How good it would be to end up there. */
@@ -71,7 +82,7 @@ function worth(round: Round, { end, position, ticks }: Outcome): number {
   if (end === 'lost') return ticks;
   const dry = Math.min(300, (round.water ?? HEIGHT) - position.y);
   if (end === 'flying') return 120 + (floorUnder(round, position) ? 200 : 0) + dry * 0.3;
-  if (end === 'hanging') return 250 + dry * 0.5;
+  if (end === 'hanging') return 250 + dry * 0.5 - cover(round, position) * 0.4;
   const floor = floorAt(round, position);
   const room = floor ? Math.min(position.x - floor.left, floor.right - position.x, 80) : 0;
   // A floor about to go under, or out of the picture, is no rescue.
@@ -87,7 +98,7 @@ const LANDING = 600;
  */
 export function rescue(round: Round, mind: Mind, hanging = false): void {
   const { skill } = mind;
-  const all = ways(round, mind);
+  const all = ways(round, mind, hanging);
   mind.saving = true;
   mind.planAt = round.tick + 10 + skill.reaction;
   if (!all.length) return;
@@ -104,7 +115,8 @@ export function rescue(round: Round, mind: Mind, hanging = false): void {
     if (value > LANDING + 80) break;
   }
   // The longer it dangles, the bigger the leap it dares.
-  const patience = hanging && mind.run && mind.run.age > 90 ? -60 : 40;
+  const waited = hanging && mind.run ? mind.run.age - 90 : 0;
+  const patience = waited > 0 ? -60 - waited : 40;
   if (hanging && best!.value < worth(round, { end: 'hanging', position: round.players[mind.seat].position, ticks: 0 }) + patience) return;
   mind.run = begin(best!.move, mind);
   mind.hopeful = best!.value >= LANDING;

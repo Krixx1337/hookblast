@@ -68,4 +68,7 @@ export const HABITS = {
   callMore: 25,
   /** Everybody stops for a moment when somebody goes out. */
   calm: 135,
+
+  /** The one that is not about boomerangs: how long anybody with a gun or hammer stays put before other spots start to look better. */
+  settled: 100,
 };

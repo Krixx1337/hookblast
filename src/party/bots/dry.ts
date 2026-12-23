@@ -130,6 +130,7 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   const { skill } = mind;
   const here = floorAt(round, self.position);
   if (mind.spot && here?.velocity) mind.spot.x += here.velocity.x / 60;
+  if (!mind.camp || distance(mind.camp.spot, self.position) > 60) mind.camp = { spot: { ...self.position }, since: round.tick };
   if (!here || !self.grounded) {
     const under = floorUnder(round, self.position);
     const floor = under && floorsOf(round).find(({ y, left, right }) => y === under.y && self.position.x > left - 14 && self.position.x < right + 14);
