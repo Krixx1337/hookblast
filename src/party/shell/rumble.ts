@@ -8,9 +8,9 @@ export function rumblesFor(events: readonly RoundEvent[]): Rumble[] {
     switch (event.type) {
       case 'fire': return [{
         seat: event.seat,
-        strong: event.charge !== undefined ? 0.35 * event.charge : event.weapon === 'scatter' ? 0.6 : event.weapon === 'hammer' ? 0.55 : 0,
+        strong: event.charge !== undefined ? 0.35 * event.charge : event.weapon === 'hammer' ? 0.55 : 0,
         weak: event.weapon === 'hammer' ? 0.5 : 0.35,
-        milliseconds: event.weapon === 'scatter' || event.weapon === 'hammer' ? 160 : 60,
+        milliseconds: event.weapon === 'hammer' ? 160 : 60,
       }];
       case 'hit': {
         const force = Math.min(1, event.power / 1000);

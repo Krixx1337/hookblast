@@ -25,7 +25,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', scatter: 'SCATTER!', vortex: 'VORTEX!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'LASER!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'LASER!' };
 const powerNames: Record<Power, string> = { triple: 'TRIPLE!', giant: 'GIANT!', bomb: 'BOOMBERANG!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
@@ -120,11 +120,6 @@ export class Effects {
         this.spray({ x: g.x, y: g.y }, 16, 620, g.width);
         break;
       }
-      case 'vortex':
-        if (event.action === 'open') {
-          sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 240, end: 20, color: 0xd7b8ff });
-        }
-        break;
       case 'crate': {
         const { x, y } = event.position;
         if (event.action === 'land') this.dust({ x, y: y + 14 }, 6, 130);
@@ -330,37 +325,25 @@ export class Effects {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
     if (weapon === 'boomerang') return this.fling(seat, aim, charge, from);
-    gummy.recoil(weapon === 'scatter' ? 26 : weapon === 'hammer' ? -22 : 13);
+    gummy.recoil(weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
-    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.12, size: weapon === 'scatter' || weapon === 'hammer' ? 115 : 66, end: 20, color: weapon === 'hammer' ? 0xffd84d : 0xfff3b0, angle });
+    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.12, size: weapon === 'hammer' ? 115 : 66, end: 20, color: weapon === 'hammer' ? 0xffd84d : 0xfff3b0, angle });
     for (let i = 0; i < 3; i++) {
       this.sparks.add({
         look: 'puff', x: at.x, y: at.y, vx: aim.x * 130 + spread(60), vy: aim.y * 130 + spread(60),
         drag: 4, life: 0.35, size: 12, end: 22, color: WHITE, alpha: 0.6,
       });
     }
-    if (weapon === 'hammer') {
-      this.camera.shake(0.38);
-      for (let i = 0; i < 11; i++) {
-        const a = angle + (i / 10 - 0.5) * 2.0;
-        const speed = 520 + Math.random() * 280;
-        this.sparks.add({
-          look: i % 2 ? 'star' : 'streak', x: from.x + Math.cos(a) * 52, y: from.y + Math.sin(a) * 52,
-          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-          drag: 7, life: 0.22, size: i % 2 ? 22 : 16, end: 4, long: 2.8, color: i % 3 ? 0xffd84d : 0xff5a4a, follow: true,
-        });
-      }
-      return;
-    }
-    if (weapon !== 'scatter') return;
-    this.camera.shake(0.3);
-    for (let i = 0; i < 13; i++) {
-      const a = angle + (i / 12 - 0.5) * 0.85;
-      const speed = 900 + Math.random() * 500;
+    if (weapon !== 'hammer') return;
+    this.camera.shake(0.38);
+    for (let i = 0; i < 11; i++) {
+      const a = angle + (i / 10 - 0.5) * 2.0;
+      const speed = 520 + Math.random() * 280;
       this.sparks.add({
-        look: 'streak', x: from.x + Math.cos(a) * 34, y: from.y + Math.sin(a) * 34, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        drag: 5, life: 0.24, size: 15, end: 5, long: 3.4, color: i % 3 ? 0xffe066 : 0xff5a4a, follow: true,
+        look: i % 2 ? 'star' : 'streak', x: from.x + Math.cos(a) * 52, y: from.y + Math.sin(a) * 52,
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        drag: 7, life: 0.22, size: i % 2 ? 22 : 16, end: 4, long: 2.8, color: i % 3 ? 0xffd84d : 0xff5a4a, follow: true,
       });
     }
   }
@@ -540,11 +523,10 @@ export class Effects {
       this.spray(at, 10, 330, 16);
       return;
     }
-    const vortex = weapon === 'vortex';
-    this.blasts.add('blast', at, radius, vortex ? 0x9b5cff : 0xffb01f, vortex ? 0.46 : 0.36, this.glare);
-    this.camera.shake(vortex ? 0.55 : 0.36);
+    this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);
+    this.camera.shake(0.36);
     // Fireballs roll out, then hang as smoke in the shooter's colour.
-    const hot = vortex ? [0xd9b8ff, 0x9b5cff, 0x49f0e6] : [0xfff08a, 0xffa51f, 0xff5a26];
+    const hot = [0xfff08a, 0xffa51f, 0xff5a26];
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2 + Math.random() * 0.5;
       const speed = radius * (2.6 + Math.random() * 2.6);

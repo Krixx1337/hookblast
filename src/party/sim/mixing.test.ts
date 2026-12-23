@@ -100,7 +100,7 @@ describe('switches', () => {
     expect(rulesOf({ event: 'fuse' })).toMatchObject({ weapon: 'hammer', carrierOnly: true, hook: true });
     expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ weapon: 'hammer', endless: true, spareJump: true });
     expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { weapon: 'boomerang' } }).weapon).toBe('boomerang');
-    expect(createRound({ ...setup('dry', 'raft'), rules: { weapon: 'scatter' } }).players.every(({ weapon }) => weapon === 'scatter')).toBe(true);
+    expect(createRound({ ...setup('dry', 'raft'), rules: { weapon: 'laser' } }).players.every(({ weapon }) => weapon === 'laser')).toBe(true);
   });
 
   it('turn hooking rivals off in any mode', () => {
@@ -110,7 +110,7 @@ describe('switches', () => {
   });
 
   it('spare partners from every weapon', () => {
-    for (const weapon of ['grenade', 'scatter', 'hammer', 'boomerang', 'laser'] as const) {
+    for (const weapon of ['grenade', 'hammer', 'boomerang', 'laser'] as const) {
       const hits = (teams: boolean) => {
         const round = turned({ teams });
         round.players[0].weapon = weapon;

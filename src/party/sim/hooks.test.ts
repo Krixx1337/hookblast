@@ -132,7 +132,7 @@ describe('hooking crates', () => {
     for (const taker of [0, 1]) {
       const round = room([vec(300, 606), taker ? vec(450, 570) : vec(900, 606)]);
       round.players[1].immuneUntil = Infinity;
-      round.crates = [{ id: 70, weapon: 'scatter', falling: false, position: vec(600, 560) }];
+      round.crates = [{ id: 70, weapon: 'hammer', falling: false, position: vec(600, 560) }];
       const events = run(round, 40, [{ ...idle, hook: true, aim: vec(300, -46) }]);
       expect(only(events, 'pickup')).toMatchObject([{ seat: taker }]);
       expect(round.players[0].reeling).toBeUndefined();

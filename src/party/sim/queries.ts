@@ -1,11 +1,11 @@
 import {
   add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
-import { shotTargets, flyShot, SHOTS } from './shots';
+import { flyShot, grenadeFrom, shotTargets, SHOTS } from './shots';
 import { mates } from './rules';
 import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
-import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, TUNING, VOLLEY } from './tuning';
+import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, TUNING, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
 
 export { dropOf, holdersOf, loadOver, type Drop, type Overhead } from './hazards/timber';
@@ -48,16 +48,15 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
   const state = { ...round, events: [] } as unknown as State;
   shareTerrain(round, state);
   const { position } = round.players[seat];
-  const shot: Shot = {
-    id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), SHOTS[kind].speed),
-  };
-  const targets = shotTargets(state).filter(({ id }) => id !== seat);
+  const shot: Shot = kind === 'grenade' ? grenadeFrom(seat, position, aim)
+    : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), SHOTS[kind].speed) };
+  const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
   const path = [{ ...position }];
   for (let ticks = 1; ticks <= maxTicks; ticks++) {
     const done = flyShot(state, shot, targets);
     path.push({ ...shot.position });
     if (!done) continue;
-    const reach = BODY_RADIUS + SHOTS[kind].radius + 0.5;
+    const reach = HURT_RADIUS + SHOTS[kind].radius;
     const hits = targets.find(target => target.id >= 0 && distance(target.position, shot.position) < reach)?.id;
     return { position: { ...shot.position }, ticks, hits, path };
   }
@@ -66,6 +65,14 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
 
 /** Aim that lands a shot on a spot, allowing for its drop. Undefined when out of reach. */
 export function aimAt(from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec2 | undefined {
+  let aim = arcTo(from, to, kind);
+  if (kind !== 'grenade' || distance(from, to) < MUZZLE * 2) return aim;
+  // It starts dropping at the muzzle, and where that is depends on the aim. Two rounds are plenty.
+  for (let i = 0; i < 2 && aim; i++) aim = arcTo(add(from, scale(aim, MUZZLE)), to, kind);
+  return aim;
+}
+
+function arcTo(from: Vec2, to: Vec2, kind: Shot['kind']): Vec2 | undefined {
   const { speed, gravity } = SHOTS[kind];
   const x = to.x - from.x;
   const y = to.y - from.y;

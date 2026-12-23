@@ -86,7 +86,7 @@ function measure(arena: ArenaId, difficulty: Difficulty, who: Person | 'bots', r
   if (arena === 'range') return `${common} | shots ${per('laser')} caught ${per('caught')} freed ${per('freed')} rounds with one ${percent(freeings, rounds)} on time ${percent(late, rounds)} grabs ${per('grab')} | ${cost}`;
   if (arena === 'court') return `${common} | touches ${per('touch')} smashes ${per('smash')} points ${per('point')} | ${cost}`;
   return `${common} | hits/ko ${(hits / outs).toFixed(1)} | ${share(how, outs)} | hooks ${per('hook')} grabs ${per('grab')} saves ${per('save')}`
-    + ` crates ${per('pickup')} scatter ${per('scatter')} vortex ${per('vortex')} hammer ${per('hammer')} | aimed ${aimed.map(ticks => percent(ticks, total)).join('/')} | ${cost}`
+    + ` crates ${per('pickup')} hammer ${per('hammer')} | aimed ${aimed.map(ticks => percent(ticks, total)).join('/')} | ${cost}`
     + ` avg ${average(seconds).toFixed(0)}s`;
 }
 

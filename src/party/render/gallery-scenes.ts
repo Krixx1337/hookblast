@@ -24,7 +24,7 @@ const block = (kind: BlockKind, x: number, y: number, width: number, height: num
 function blank(event: EventId, arena: ArenaId, players: Player[]): Round {
   return {
     setup: { event, arena, seed: 1, drivers: players.map(p => p.driver), difficulty: 'normal' },
-    rules: rulesOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], vortexes: [], crates: [], geysers: [],
+    rules: rulesOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [],
     score: [0, 0], events: [], over: false, winners: [],
   };
 }
@@ -55,7 +55,7 @@ function moods(): Scene {
     p => { p.out = { tick: 1, place: 2 }; },
   ];
   const cells = states.flatMap((state, column) => SEAT_LOOKS.map((_, row) => ({ state, column, row })));
-  const players = cells.map(({ column, row }, seat) => player(seat, 62 + column * 105, 130 + row * 165, { weapon: (['grenade', 'scatter', 'vortex'] as const)[row % 3] }));
+  const players = cells.map(({ column, row }, seat) => player(seat, 62 + column * 105, 130 + row * 165, { weapon: (['grenade', 'hammer', 'laser'] as const)[row % 3] }));
   const round = blank('playground', 'raft', players);
   round.blocks = [0, 1, 2, 3].map(row => block('solid', 0, 144 + row * 165, 1280, 30));
   return {
@@ -67,7 +67,7 @@ function moods(): Scene {
 /** One of everything, in any arena. */
 function everything(arena: ArenaId): Scene {
   const players = [
-    player(0, 420, 506), player(1, 760, 506, { wobble: 0.6, weapon: 'scatter', aim: { x: -1, y: -0.1 } }),
+    player(0, 420, 506), player(1, 760, 506, { wobble: 0.6, weapon: 'hammer', aim: { x: -1, y: -0.1 } }),
     player(2, 880, 260, { wobble: 0.9, grounded: false }), player(3, 1100, 640, { out: { tick: 1, place: 4 }, aim: { x: -0.7, y: -0.7 } }),
   ];
   const round = blank('dry', arena, players);
@@ -80,7 +80,7 @@ function everything(arena: ArenaId): Scene {
     block('bumper', 1180, 300, 34, 200), block('bumper', 120, 220, 70, 70), block('bumper', 760, 330, 150, 28), weight, raft,
   );
   round.geysers = [{ id: 1, x: 290, y: 668, width: 62, height: 420, phase: 'idle', progress: 0 }];
-  round.crates = [{ id: 1, weapon: 'scatter', position: { x: 520, y: 150 }, falling: true }, { id: 2, weapon: 'vortex', position: { x: 690, y: 504 }, falling: false }, { id: 3, weapon: 'boomerang', position: { x: 180, y: 340 }, falling: false }];
+  round.crates = [{ id: 1, weapon: 'hammer', position: { x: 520, y: 150 }, falling: true }, { id: 3, weapon: 'boomerang', position: { x: 180, y: 340 }, falling: false }];
   let shot = 0;
   return {
     round, looks: you,
@@ -109,8 +109,8 @@ function everything(arena: ArenaId): Scene {
       zest.hook.phase = t % 120 < 14 ? 'flying' : t % 120 < 80 ? 'attached' : 'idle';
       zest.hook.position = t % 120 < 14 ? { x: 760 + (t % 120) * 15, y: 506 - (t % 120) * 28 } : { x: 972, y: 112 };
       zest.cooldown = Math.max(0, 40 - t % 90);
-      if (t % 90 === 0) events.push({ type: 'fire', seat: 1, weapon: 'scatter', position: zest.position, aim: zest.aim });
-      if (t % 45 === 0) round.shots.push({ id: ++shot, kind: (['grenade', 'balloon', 'vortex'] as const)[shot % 3], owner: shot % 4, position: { x: 200, y: 420 }, velocity: { x: 500, y: -420 }, age: 0 });
+      if (t % 90 === 0) events.push({ type: 'fire', seat: 1, weapon: 'hammer', position: zest.position, aim: zest.aim });
+      if (t % 45 === 0) round.shots.push({ id: ++shot, kind: (['grenade', 'balloon'] as const)[shot % 2], owner: shot % 4, position: { x: 200, y: 420 }, velocity: { x: 500, y: -420 }, age: 0 });
       round.shots = round.shots.filter(s => ++s.age < 70);
       for (const s of round.shots) {
         s.position = { x: s.position.x + s.velocity.x / 60, y: s.position.y + s.velocity.y / 60 };
@@ -121,11 +121,6 @@ function everything(arena: ArenaId): Scene {
       if (phase !== jet.phase && phase !== 'idle') events.push({ type: 'geyser', id: 1, phase });
       jet.phase = phase;
       jet.progress = phase === 'idle' ? 0 : phase === 'warning' ? (t % 200 - 40) / 70 : (t % 200 - 110) / 90;
-      if (t % 170 === 40) round.vortexes = [{ id: t, owner: 2, position: { x: 900, y: 440 }, radius: 130, openedAt: round.tick, until: round.tick + 80 }];
-      if (t % 170 === 120) {
-        round.vortexes = [];
-        events.push({ type: 'blast', position: { x: 900, y: 440 }, radius: 150, weapon: 'vortex', owner: 2 });
-      }
       if (t % 70 === 30) events.push({ type: 'bounce', block: round.blocks[33].id, position: { x: 190, y: 250 }, strength: 700 });
       if (t % 140 === 20) {
         const gone = round.blocks.filter(b => b.kind === 'brittle').filter((_, i) => i % 28 > 12 && i % 28 < 19);

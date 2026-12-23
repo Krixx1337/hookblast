@@ -12,7 +12,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'scatter' | 'vortex' | 'hammer' | 'boomerang' | 'laser';
+export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser';
 export type TwistId = 'bounty' | 'hammers' | 'crates';
 /** What a special boomerang does. It is used up by one throw. */
 export type Power = 'triple' | 'giant' | 'bomb';
@@ -111,11 +111,13 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'vortex' | 'balloon' | 'boomerang';
+  kind: 'grenade' | 'balloon' | 'boomerang';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
   age: number;
+  /** Still in the hand: it has the way to the muzzle ahead of it. */
+  fresh?: boolean;
   /** Boomerangs: how hard it was thrown, 0 to 1. */
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
@@ -133,16 +135,6 @@ export interface Shot {
   /** Boomerangs: how hard it bends by itself, −1 to 1. Positive is clockwise on screen. */
   curve?: number;
   power?: Power;
-}
-
-/** An open vortex: pulls until `until`, then pops. */
-export interface Vortex {
-  id: number;
-  owner: Seat;
-  position: Vec2;
-  radius: number;
-  openedAt: number;
-  until: number;
 }
 
 export interface Crate {
@@ -238,7 +230,6 @@ export type RoundEvent =
   | { type: 'timber'; load: number; phase: 'creak' | 'fall' | 'land'; blocks: readonly number[]; position: Vec2; by?: Seat }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
-  | { type: 'vortex'; id: number; action: 'open' | 'pop'; position: Vec2 }
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
   | { type: 'pickup'; seat: Seat; weapon: WeaponId; power?: Power }
   /** Out of the round. `cut` is a boomerang where one hit is enough and `crush` something heavy, so they can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
@@ -273,7 +264,6 @@ export interface Round {
   players: Player[];
   blocks: Block[];
   shots: Shot[];
-  vortexes: Vortex[];
   crates: Crate[];
   geysers: Geyser[];
   /** Volcano world: telegraphed magma meteors that smash craters in the floor. */

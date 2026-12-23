@@ -33,7 +33,7 @@ describe('wobble', () => {
     const [fresh, wobbly] = [0, 1].map(wobble => {
       const round = room([vec(200, 606), vec(300, 606)]);
       round.players[1].wobble = wobble;
-      run(round, 6, [right, idle]);
+      while (!round.players[1].tumble) run(round, 1, [right]);
       let furthest = 0;
       for (let i = 0; i < 60; i++) {
         run(round, 1, [idle, { ...idle, move: -1 }]);
@@ -55,7 +55,10 @@ describe('wobble', () => {
   });
 });
 
-/** Hits from a rival at the given distance until the victim, who recovers as best they can, is out. */
+/**
+ * Hits from a rival at the given distance until the victim, who recovers as best they can, is out. Steering
+ * comes back before the next grenade, so it can take one more than with a slow reload, but in less time.
+ */
 function hitsToKnockOut(start: number, distance: number): number {
   const anchors = [vec(150, 560), vec(660, 380), vec(960, 200), vec(1260, 380), vec(1770, 560)];
   const round = room([vec(start - distance, 786), vec(start, 786), vec(200, 100)], [
@@ -84,10 +87,10 @@ function hitsToKnockOut(start: number, distance: number): number {
 }
 
 describe('knockouts', () => {
-  it.each([[960, 200], [1150, 150], [1080, 250]])('take 3 to 8 clean hits from x=%i at %i px', (start, distance) => {
+  it.each([[960, 200], [1150, 150], [1080, 250]])('take 3 to 9 clean hits from x=%i at %i px', (start, distance) => {
     const hits = hitsToKnockOut(start, distance);
     expect(hits).toBeGreaterThanOrEqual(3);
-    expect(hits).toBeLessThanOrEqual(8);
+    expect(hits).toBeLessThanOrEqual(9);
   });
 
   it('credits the strongest recent push, then the later one', () => {
@@ -181,26 +184,18 @@ describe('chain reactions', () => {
     expect(only(run(round, 60, [{ ...idle, move: 1 }, { ...idle, move: -1 }]), 'hit')).toHaveLength(0);
   });
 
-  it.each(['grenade', 'scatter'] as const)('send a rival grenade back with a %s', weapon => {
+  it.each(['grenade', 'hammer'] as const)('send a rival grenade back with a %s', weapon => {
     const round = room([vec(300, 300), vec(900, 300)]);
     equip(round.players[0], weapon);
     round.shots.push({ id: 99, kind: 'grenade', owner: 1, position: vec(430, 300), velocity: vec(-600, 0), age: 0 });
     // The grenade has to go off next to it, so shoot at a wall there.
     if (weapon === 'grenade') round.shots.push({ id: 98, kind: 'grenade', owner: 0, position: vec(370, 300), velocity: vec(), age: 119 });
-    run(round, 1, [weapon === 'scatter' ? shoot : idle]);
+    run(round, 1, [weapon === 'hammer' ? shoot : idle]);
     const shot = round.shots.find(({ id }) => id === 99)!;
     expect(shot.owner).toBe(0);
     expect(shot.velocity.x).toBeGreaterThan(900);
   });
 
-  it('set off every grenade a vortex swallowed when it pops', () => {
-    const round = room([vec(100, 606), vec(1200, 606)]);
-    round.vortexes = [{ id: 5, owner: 0, position: vec(600, 300), radius: 230, openedAt: 0, until: round.tick + 1 }];
-    for (const x of [560, 640]) round.shots.push({ id: x, kind: 'grenade', owner: 1, position: vec(x, 300), velocity: vec(), age: 0 });
-    const events = run(round, 1);
-    expect(only(events, 'blast').map(({ weapon, owner }) => [weapon, owner])).toEqual([['vortex', 0], ['grenade', 0], ['grenade', 0]]);
-    expect(round.shots).toHaveLength(0);
-  });
 });
 
 describe('floor', () => {

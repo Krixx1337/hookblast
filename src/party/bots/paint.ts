@@ -10,7 +10,7 @@ import type { Floor } from './survey';
 /** Paint Fight: what to shoot, whom to bother and where to stand. The moving itself is the same as anywhere. */
 
 /** Further than this a grenade takes too long to be sure of. */
-const RANGE = 760;
+const RANGE = 600;
 /** Too close, and the blast throws the painter about. */
 const FACE = 115;
 /** Edges this far apart are looked at as one place. */
@@ -49,6 +49,15 @@ export function chooseRival(round: Round, mind: Mind): Seat {
   return rivals.reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
 }
 
+/** Whether an arc from here meets this edge from its open side. A shot that is already coming down paints no ceiling. */
+function lands(from: Vec2, edge: PaintEdge): boolean {
+  const aim = aimAt(from, edge);
+  if (!aim) return false;
+  const time = distance(from, edge) / GRENADE.speed;
+  const way = FACING[edge.side];
+  return aim.x * way.x + (aim.y + GRENADE.gravity * time / GRENADE.speed) * way.y < 0;
+}
+
 /** The shot that would change the most edges, among as many as this bot thinks of. */
 function chooseEdge(round: Round, mind: Mind): number | undefined {
   const { edges } = round.paint!;
@@ -60,14 +69,14 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
     const { x, y, side } = edges[edge];
     const reach = distance(edges[edge], position);
     const way = FACING[side];
-    if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10) continue;
+    if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10 || !lands(position, edges[edge])) continue;
     let value = coveredFrom(round, edge).reduce((sum, near) => sum + gain(round, mind, near, leader), 0);
     // Two birds: a rival standing there gets knocked away as well.
     if (round.players.some(({ seat, position: at }) => seat !== mind.seat && distance(at, edges[edge]) < 80)) value += mind.style.drive;
     ideas.push({ edge, value: value * (1.15 - reach / RANGE * 0.3) });
   }
   ideas.sort((a, b) => b.value - a.value);
-  return ideas.slice(0, 7).find(({ edge, value }) => {
+  return ideas.slice(0, 14).find(({ edge, value }) => {
     if (value < 1.5) return false;
     const aim = aimAt(position, edges[edge]);
     return aim && distance(traceShot(round, mind.seat, aim).position, edges[edge]) < 40;

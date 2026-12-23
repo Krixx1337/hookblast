@@ -9,6 +9,8 @@ export const TUNING: Readonly<PhysicsTuning> = {
   ...TEE_PHYSICS_TUNING, hookLength: 380, maxFallSpeed: 1800, maxVelocity: 2400,
 };
 export const BODY_RADIUS = TUNING.bodyHalfSize.x;
+/** How near the middle of a body a shot has to get, on top of its own size. As in Teeworlds, and about what is on screen. */
+export const HURT_RADIUS = 28;
 
 /** Arenas are built from tiles about the size of a body, as in Teeworlds. */
 export const TILE = 32;
@@ -16,20 +18,23 @@ export const TILE = 32;
 /** The 3-2-1 before a round. */
 export const COUNTDOWN_TICKS = 120;
 
-export const GRENADE = { speed: 1200, gravity: 800, radius: 6, life: 120, reload: 56 };
-export const BLAST_RADIUS = 150;
-/** Full strength up to this distance from the centre. */
-export const BLAST_CORE = 36;
+/** Grenades leave the hand this far ahead of the middle of the body, so a rival right in front doesn't set them off inside the shooter. */
+export const MUZZLE = 21;
+/** All as in Teeworlds, the blast too. */
+export const GRENADE = { speed: 1000, gravity: 1400, radius: 6, life: 120, reload: 30 };
+/**
+ * A grenade's blast. Full strength up to `core` from its centre, nothing from `radius` on. `self` is the speed it
+ * always adds to yourself, so rocket jumps can be learned. It breaks brittle tiles as near as `bite`: a hole three
+ * or four wide and two deep.
+ */
+export const BLAST = { radius: 135, core: 48, self: 600, bite: 48 };
+/** The same blast as balls feel it. Both ball games are tuned to this. */
+export const BALL_BLAST = { radius: 150, core: 36 };
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;
-/** Blasting yourself always adds the same speed, so rocket jumps can be learned. */
-export const SELF_BLAST = 640;
-/** A blast breaks brittle tiles this close to it: a bite three or four wide and two deep. */
-export const BREAK_REACH = 48;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
 
-export const SCATTER = { reload: 40, shots: 2, range: 320, halfAngle: 0.42, recoil: 760 };
 export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
@@ -72,24 +77,23 @@ export const PARRY = { halfAngle: 1.3, faster: 1.25, least: 1200, most: 2000, fl
 export const CURVE = { window: 5, still: 0.3, full: 1, snap: 0.5, spin: 8, shows: 0.4 };
 /** Circling the owner: `radius`, caught from `enter` away, radians per second, and ticks until it is caught. After a squeeze it widens by `widen` a tick. */
 export const ORBIT = { radius: 80, enter: 90, speed: 17.5, ticks: 120, widen: 6 };
-/** `fan` is the angle between the three of a triple. A giant is `size` times as big. `blast` and `bite` are how far a bomb throws people and breaks floor. */
-export const POWERS = { fan: 0.24, size: 2, slower: 0.8, blast: 230, bite: 80, strength: 1.4 };
-export const VORTEX = {
-  reload: 48, shots: 1, speed: 950, gravity: 260, radius: 6, life: 50,
-  reach: 290, openTicks: 80, pull: 4800,
-};
-export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 64, blast: 115, push: 520 };
+/** `fan` is the angle between the three of a triple. A giant is `size` times as big. A bomb's `blast`, `core`, `self` and `bite` are as in `BLAST`. */
+export const POWERS = { fan: 0.24, size: 2, slower: 0.8, blast: 230, core: 36, self: 640, bite: 80, strength: 1.4 };
+export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 64, blast: 115, core: 36, push: 520 };
 
 /** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
 export const HITS = {
   grenade: { base: 520, gain: 1350, wobble: 0.15 },
-  scatter: { base: 700, gain: 1350, wobble: 0.18 },
-  vortex: { base: 540, gain: 1350, wobble: 0.15 },
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   // Catches instead of pushing in zCatch.
   laser: { base: 520, gain: 1350, wobble: 0.15 },
 };
+/**
+ * Weak steering after a push: a tick for every `per` px/s over `from`, up to `most`, or `grenade` after one of
+ * those. That has to be over before the same rival's next grenade, or they could keep somebody helpless.
+ */
+export const STAGGER = { from: 150, per: 18, most: 48, grenade: 24 };
 /** Sideways hits also lift, so ground friction does not eat them. */
 export const HIT_LIFT = 0.4;
 
@@ -105,7 +109,7 @@ export const HOLD_TICKS = 72;
 export const HAUL_REST_TICKS = 45;
 /** A player thrown this fast into somebody else knocks them flying too. */
 export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
-/** Speed a blast or scatter gives to a rival's shot, which then belongs to whoever sent it back. */
+/** Speed a blast or a hammer gives to a rival's shot, which then belongs to whoever sent it back. */
 export const DEFLECT_SPEED = 1000;
 /** How close the hook head must pass. Teeworlds: body plus two pixels. */
 export const HOOK_GRAB_RADIUS = 30;
@@ -137,7 +141,7 @@ export const FUSE = {
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
 export const PAINT = { seconds: 45, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
-export const LASER = { reload: 48, reach: 1500, radius: 18, bounces: 1 };
+export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
 /** `calm` is how long Last One Dry waits for its first crate. */

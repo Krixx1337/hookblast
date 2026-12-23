@@ -7,7 +7,7 @@ import { createGeyser } from './hazards/geysers';
 import { weightRect } from './hazards/weights';
 import { flyShot } from './shots';
 import type { State } from './state';
-import { SCATTER, VORTEX, CRATE } from './tuning';
+import { HAMMER, CRATE } from './tuning';
 import { equip } from './weapons';
 
 describe('bumpers', () => {
@@ -125,43 +125,11 @@ describe('weights', () => {
 });
 
 describe('crate weapons', () => {
-  it('scatter shoves a close rival hard, misses a far one, and kicks the shooter back', () => {
-    const speeds = [80, 400].map(distance => {
-      const round = room([vec(300, 606), vec(300 + distance, 606)]);
-      run(round, 1);
-      equip(round.players[0], 'scatter');
-      run(round, 1, [shoot]);
-      expect(round.players[0].velocity.x).toBeLessThan(-500);
-      return round.players[1].velocity.x;
-    });
-    expect(speeds[0]).toBeGreaterThan(550);
-    expect(speeds[1]).toBe(0);
-  });
-
   it('runs out and goes back to grenades', () => {
     const round = room([vec(300, 606), vec(900, 606)]);
-    equip(round.players[0], 'scatter');
-    const events = run(round, SCATTER.reload * 2 + 1, [{ ...shoot, aim: vec(0, -1) }]);
-    expect(only(events, 'fire').map(({ weapon }) => weapon)).toEqual(['scatter', 'scatter', 'grenade']);
-  });
-
-  it('fired down while falling, scatter always lifts', () => {
-    const round = room([vec(300, 200), vec(900, 606)]);
-    equip(round.players[0], 'scatter');
-    round.players[0].velocity.y = 900;
-    run(round, 1, [{ ...shoot, aim: vec(0, 1) }]);
-    expect(round.players[0].velocity.y).toBeLessThan(-650);
-  });
-
-  it('vortex drags a rival in and then throws them out', () => {
-    const round = room([vec(300, 300), vec(700, 606)]);
-    round.shots.push({ id: 99, kind: 'vortex', owner: 0, position: vec(560, 560), velocity: vec(0, 700), age: 0 });
-    const events = run(round, 40);
-    expect(only(events, 'vortex')).toMatchObject([{ action: 'open' }]);
-    expect(round.players[1].position.x).toBeLessThan(640);
-    const after = run(round, VORTEX.openTicks);
-    expect(only(after, 'vortex')).toMatchObject([{ action: 'pop' }]);
-    expect(only(after, 'hit').filter(({ weapon, seat }) => weapon === 'vortex' && seat === 1)).toHaveLength(1);
+    equip(round.players[0], 'hammer');
+    const events = run(round, HAMMER.reload * 2 + 1, [{ ...shoot, aim: vec(0, -1) }]);
+    expect(only(events, 'fire').map(({ weapon }) => weapon)).toEqual(['hammer', 'hammer', 'grenade']);
   });
 
   it('hammer delivers a one-hit bonk up close, lunges forward, deflects shots, and runs out', () => {

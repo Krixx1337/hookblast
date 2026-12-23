@@ -1,6 +1,6 @@
 import { add, clamp, clampLength, dot, length, scale, sub, type Rect, type Vec2 } from '@hookblast/physics';
 import { blastFalloff } from './combat';
-import { DT, FOOTBALL } from './tuning';
+import { BALL_BLAST, DT, FOOTBALL } from './tuning';
 import type { Round } from './types';
 
 /** How the football flies. Bots use the same code to see where it is going. */
@@ -58,7 +58,7 @@ export function rollBall(ball: Flying, walls: readonly Rect[], meet?: (share: nu
 /** Speed after a blast. It keeps some of its own, being heavy. */
 export function blasted({ position, velocity }: Flying, center: Vec2): { velocity: Vec2; strength: number } {
   const offset = sub(position, center);
-  const strength = blastFalloff(length(offset) - FOOTBALL.radius * 0.8);
+  const strength = blastFalloff(length(offset) - FOOTBALL.radius * 0.8, BALL_BLAST);
   const gap = length(offset) || 1;
   const push = { x: offset.x / gap, y: offset.y / gap - FOOTBALL.lift * Math.abs(offset.x / gap) };
   return {

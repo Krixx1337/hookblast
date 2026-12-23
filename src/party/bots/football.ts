@@ -1,10 +1,10 @@
-import { distance, length, normalizeOrZero, scale, sub, vec, type Vec2 } from '@hookblast/physics';
+import { distance, length, sub, vec, type Vec2 } from '@hookblast/physics';
 import { blasted, goalFor, rollBall, wallsOf, type Flying } from '../sim/beachball';
 import { aimAt } from '../sim/queries';
-import { flyShot } from '../sim/shots';
+import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { BODY_RADIUS, DT, FOOTBALL, GRENADE, TUNING } from '../sim/tuning';
-import { WIDTH, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
+import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
@@ -239,7 +239,7 @@ function shotAt(round: Round, self: Player, path: readonly Flying[], way: number
 
 /** Fire this shot in the mind and follow the ball. */
 function outcome(round: Round, self: Player, aim: Vec2, path: readonly Flying[], way: number): number {
-  const shot: Shot = { id: -1, kind: 'grenade', owner: self.seat, position: { ...self.position }, velocity: scale(normalizeOrZero(aim), GRENADE.speed), age: 0 };
+  const shot = grenadeFrom(self.seat, self.position, aim);
   for (let tick = 1; tick < path.length; tick++) {
     const ball = path[tick];
     if (!flyShot(round as State, shot, [{ id: -1, position: ball.position, radius: FOOTBALL.radius }])) continue;

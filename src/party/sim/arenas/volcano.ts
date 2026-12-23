@@ -3,14 +3,13 @@ import { blastFalloff } from '../combat';
 import { stagger } from '../motion';
 import { alive, emit, random, type State } from '../state';
 import { blockDistance, damageBlocks, terrainOf } from '../terrain';
-import { BREAK_REACH } from '../tuning';
 import type { Arena, Layout } from './arena';
 import { both, hold, mass, on, over, pick, slab } from './grid';
 
 const LAVA = 1008;
 const METEOR_WARN = 78;
 const METEOR_SPEED = 24;
-const METEOR_RADIUS = 135;
+const METEOR = { radius: 135, core: 36, bite: 60 };
 
 const CALDERAS: (() => Layout)[] = [
   // The arch: two basalt decks with a bridge of cooled slag between them.
@@ -35,10 +34,10 @@ const CALDERAS: (() => Layout)[] = [
 
 function meteorImpact(round: State, x: number, y: number): void {
   const position = { x, y };
-  emit(round, { type: 'blast', position, radius: METEOR_RADIUS, weapon: 'grenade', owner: 0 });
+  emit(round, { type: 'blast', position, radius: METEOR.radius, weapon: 'grenade', owner: 0 });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
-    const strength = blastFalloff(length(offset), METEOR_RADIUS);
+    const strength = blastFalloff(length(offset), METEOR);
     if (!strength) continue;
     const dir = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     const lifted = normalizeOrZero({ x: dir.x, y: dir.y - 0.45 });
@@ -49,7 +48,7 @@ function meteorImpact(round: State, x: number, y: number): void {
     player.footing = 0;
     stagger(player, power);
   }
-  const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < BREAK_REACH * 1.25);
+  const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < METEOR.bite);
   damageBlocks(round, struck, position);
 }
 
