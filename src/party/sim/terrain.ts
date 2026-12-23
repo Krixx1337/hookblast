@@ -1,6 +1,7 @@
 import {
   RectCollisionWorld, type AabbHalfSize, type CollisionWorld, type MoveBoxResult, type Rect, type SegmentHit, type Vec2,
 } from '@hookblast/physics';
+import { loosen, squeeze } from './hazards/timber';
 import { emit, type Body, type State } from './state';
 import { BODY_RADIUS, CRUMBLE_TICKS, DT, TUNING } from './tuning';
 import type { Block, Round, Seat } from './types';
@@ -23,7 +24,8 @@ function joined(blocks: readonly Block[]): Rect[] {
   });
 }
 
-const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net']);
+/** What bodies and falling timber stop at. */
+export const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net']);
 
 /**
  * What each thing collides with. Bodies pass anchors and weights, so an anchor is never a place to
@@ -168,20 +170,31 @@ export function dropCrumbled(round: State): void {
   breakBlocks(round, due, { x: middle.x / due.length, y: middle.y / due.length });
 }
 
+/** Break blocks for good, tough or not, and the crumbs they leave. */
+export function smashBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): void {
+  breakBlocks(round, [...blocks, ...strandedBy(round.blocks, blocks)], position, by);
+}
+
 /** As good as new. */
 export function mendBlock(block: Block): void {
   block.broken = false;
   block.cracked = undefined;
   block.crumbleAt = undefined;
+  block.creaksUntil = undefined;
+  block.falling = undefined;
 }
 
-/** Break brittle blocks. Hooks stuck in them come loose. */
+/** Break blocks. Hooks stuck in them come loose, and so does what they held up. */
 function breakBlocks(round: State, blocks: readonly Block[], position: Vec2, by?: Seat): void {
   if (!blocks.length) return;
-  for (const block of blocks) block.broken = true;
+  for (const block of blocks) {
+    block.broken = true;
+    if (block.falling) block.velocity = undefined;
+  }
   refreshTerrain(round);
   loosenHooks(round, blocks.map(block => block.id));
   emit(round, { type: 'break', blocks: blocks.map(block => block.id), position: { ...position }, by });
+  loosen(round, blocks, by);
 }
 
 /** The hook stays spent until the button is pressed again. */
@@ -206,12 +219,17 @@ export function moveBlocks(round: State): void {
       block.x += block.velocity!.x * DT;
       block.y += block.velocity!.y * DT;
     }
-    const terrain = refreshTerrain(round);
+    let terrain = refreshTerrain(round);
     for (const { player, velocity } of riders) {
       player.position = terrain.moveBox(player.position, velocity, TUNING.bodyHalfSize, DT).position;
     }
+    const falling = moving.filter(block => block.falling);
+    if (falling.length) {
+      squeeze(round, falling);
+      terrain = terrainOf(round);
+    }
     for (const player of round.players) {
-      if (!player.out) free(terrain, player);
+      if (!player.out && player.crushedBy === undefined) free(terrain, player);
       const block = player.hookedTo !== undefined && moving.find(({ id }) => id === player.hookedTo);
       if (block) {
         player.hook.position.x += block.velocity!.x * DT;

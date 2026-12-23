@@ -10,6 +10,7 @@ import { hookBall } from './events/football';
 import { tugBall } from './events/volley';
 import { bouncePlayers } from './hazards/bumpers';
 import { createGeyser, stepGeysers } from './hazards/geysers';
+import { stepTimber } from './hazards/timber';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
 import { movePlayers } from './motion';
@@ -81,6 +82,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
   dropCrumbled(round);
+  stepTimber(round);
   swingWeights(round);
   moveBlocks(round);
 

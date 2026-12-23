@@ -60,6 +60,21 @@ export interface Pendulum {
   pushedBy?: { by: Seat; tick: number };
 }
 
+/** Everything that came loose together and falls as one piece. */
+export interface Timber {
+  /** The number of its first block, for events. */
+  load: number;
+  /** Its blocks, and the height each one hung at. */
+  blocks: { id: number; home: number }[];
+  speed: number;
+  /** What is left of its own bamboo under it, by id. That gives way when it falls. */
+  stumps: number[];
+  /** Whoever broke the last stem. */
+  by?: Seat;
+  /** It has reached the water. */
+  wet?: boolean;
+}
+
 /** A Round as the simulation sees it. Plain data, so a clone plays on exactly like the original. */
 export interface State extends Round {
   players: Body[];
@@ -72,6 +87,8 @@ export interface State extends Round {
   crateSpots: number[];
   lastCrate?: WeaponId;
   pendulums: Pendulum[];
+  /** Loads that lost their last stem, also long after they are gone: the playground puts them back. */
+  timbers?: Timber[];
   /** When each geyser entered its phase, and when it leaves. */
   jets: { from: number; until: number }[];
   /** Tick a broken block grows back, in the playground. */

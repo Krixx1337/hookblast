@@ -145,6 +145,12 @@ export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 /** `calm` is how long Last One Dry waits for its first crate. */
 export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 
+/**
+ * What falls once nothing holds it. It creaks for `creak` ticks first, and falls a bit slower than people do, so
+ * they can ride it. Below `smash` px/s it hurts and breaks nothing; `keep` is what each floor it goes through leaves of its speed.
+ */
+export const TIMBER = { creak: 36, gravity: 1100, fastest: 1000, smash: 200, keep: 0.7 };
+
 /** Nobody flies higher than this: well above the picture. */
 export const SKY = -480;
 
