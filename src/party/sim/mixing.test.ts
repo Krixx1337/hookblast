@@ -224,6 +224,8 @@ describe('switches', () => {
     round.nextCrate = 0;
     expect(only(run(round, 1), 'pickup')).toEqual([{ type: 'pickup', seat: 0, weapon: 'grenade', mod: 'freeze' }]);
     const pickupAt = round.tick;
+    // A second pickup at the same spot would refresh the timer.
+    round.crateSpots = [];
     const up = { ...shoot, aim: vec(0, -1) };
     expect(only(run(round, 1, [up, up]), 'fire').map(({ mod }) => mod)).toEqual(['freeze', undefined]);
     expect(round.shots.map(({ mod }) => mod)).toEqual(['freeze', undefined]);
