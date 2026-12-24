@@ -53,12 +53,16 @@ it('says which half of a trait wins, and only complains when it is more than luc
 });
 
 it('rounds that never end are broken, and luck is not', () => {
-  const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 } };
+  const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 }, gifts: {} };
   const rounds = Array.from({ length: 32 }, (_, i) => ({ ...round, winners: [i % 7 % 4] }));
   expect(judge(rounds, 'dry', true)).toEqual({ broken: [], odd: [] });
   expect(judge(rounds.map(one => ({ ...one, winners: [2] })), 'dry', true).odd).toContain('seat 2 wins 100%');
   expect(judge([...rounds, { ...round, over: false }], 'dry', true).broken).toEqual(['1 never ended']);
   expect(judge(rounds.map(one => ({ ...one, worked: { grenade: 0 } })), 'dry', true).odd).toEqual(['the grenade never did anything to a rival or the ball']);
+  const opened = (gifts: typeof round.gifts, seen: typeof round.seen) => judge(rounds.map(one => ({ ...one, gifts, seen })), 'dry', true).odd;
+  expect(opened({ hammer: 0 }, { crate: 3, 'got strong hammer': 1 })).toEqual(['the hammer out of 32 crates never did anything']);
+  expect(opened({ hammer: 1 }, { crate: 3, 'got strong hammer': 1 })).toEqual([]);
+  expect(opened({}, { crate: 3 })).toEqual(['nobody opened a crate']);
   const lasting = (seconds: number, mode: string) => { const { broken, odd } = judge(rounds.map(one => ({ ...one, seconds })), mode, true); return [broken.length, odd.length]; };
   expect([lasting(8, 'dry'), lasting(17, 'dry'), lasting(17, 'boomerang'), lasting(60, 'volley'), lasting(60, 'dry@raft')]).toEqual([[1, 0], [0, 1], [0, 0], [0, 0], [0, 1]]);
   expect(judge(rounds.map(one => ({ ...one, how: { blast: 1, tide: 1 } })), 'dry', true).odd).toEqual(['tide 50%']);

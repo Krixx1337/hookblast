@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
-import type { Changes } from '../../sim/rules';
 import type { ArenaId, BotId, Difficulty, EventId, Input, Round, RoundEvent, TwistId, WeaponId } from '../../sim/types';
 import { TILE } from '../../sim/tuning';
+import { borrowed, type Changes } from '../../sim/rules';
 import { imitate, type Person } from '../people';
 import { seedOf } from '../temper';
 import { rolled, type Rolled } from './tempers';
@@ -39,8 +39,12 @@ export interface Played {
   seen: Tally;
   by: Tally[];
   how: Tally;
+  /** What everybody was dealt. */
+  owns: WeaponId[];
   /** How often each weapon players were dealt did something to a rival or the ball. */
   worked: Partial<Record<WeaponId, number>>;
+  /** The same for what they got out of crates. Only those that were opened. */
+  gifts: Partial<Record<WeaponId, number>>;
   tricks: Tally;
   /** Share of what can break that did. */
   broken?: number;
@@ -94,6 +98,9 @@ export function play(fixture: Fixture): Played {
   let first: Played['first'];
   let stood = false;
   const worked: Played['worked'] = Object.fromEntries(round.players.map(({ own }) => [own.weapon, 0]));
+  const gifts: Played['gifts'] = {};
+  /** What everybody last had out of a crate, and until when a hit with it still counts: shots land after the kit is gone. */
+  const lent: ({ weapon: WeaponId; until: number } | undefined)[] = [];
   const idled: Tally = {};
   const began = performance.now();
   while (!round.over && round.tick < LONGEST) {
@@ -108,17 +115,25 @@ export function play(fixture: Fixture): Played {
         add(idled, `${fixture.arena} ${round.blocks.length} at ${Math.floor(position.x / TILE)},${Math.round((position.y + 14) / TILE)}${round.players[seat].grounded ? '' : ' hanging'}`);
       }
     }
+    for (const player of round.players) if (!player.out && borrowed(player)) lent[player.seat] = { weapon: player.weapon, until: round.tick + 90 };
     if (round.tick % 60 === 0) hash.update(JSON.stringify(round.players.map(({ position }) => position)));
     for (const event of round.events) {
       const weapon = workedIn(event, round) as WeaponId;
       if (worked[weapon] !== undefined) worked[weapon]++;
+      const by = event.type === 'touch' ? event.seat : 'by' in event ? event.by : undefined;
+      const gift = by === undefined ? undefined : lent[by];
+      // Being caught or taken out doesn't say with what.
+      if (weapon && gift && round.tick <= gift.until && (weapon === gift.weapon || event.type === 'caught' || event.type === 'splash')) gifts[gift.weapon] = (gifts[gift.weapon] ?? 0) + 1;
       switch (event.type) {
         case 'fire':
           note(event.seat, event.weapon);
           if (round.shots.some(({ owner, curve, age }) => owner === event.seat && curve && age <= 1)) note(event.seat, 'curved');
           break;
         case 'boomerang': note(event.seat, event.action); break;
-        case 'pickup': note(event.seat, `got ${event.mod ? event.mod + ' ' : ''}${event.weapon}`); break;
+        case 'pickup':
+          gifts[event.weapon] ??= 0;
+          note(event.seat, `got ${event.mod ? event.mod + ' ' : ''}${event.weapon}`);
+          break;
         case 'timber': if (event.phase === 'fall') add(seen, 'felled'); break;
         case 'hook': if (event.action === 'launch') note(event.seat, 'hook'); break;
         case 'break': add(seen, 'break', event.blocks.length); break;
@@ -138,7 +153,7 @@ export function play(fixture: Fixture): Played {
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, tempers: names.map((name, seat) => (name === 'bots' ? rolled(seedOf(round, seat)) : undefined)), score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
-    seen, by, how, worked, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    seen, by, how, owns: round.players.map(({ own }) => own.weapon), worked, gifts, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };
 }

@@ -6,11 +6,12 @@ import { EVENTS } from '../sim/events';
 import { LEGACY_TWISTS, over, problemWith, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
 import { TRAITS } from './temper';
+import { cardsFor, type VariantMode } from '../shell/variants';
 import { turn, type Settings } from './check/knobs';
 import type { Fixture, Played } from './check/play';
 import { CORES, playAll } from './check/pool';
 import { byTemper } from './check/tempers';
-import { details, judge, line } from './check/verdict';
+import { details, judge, line, used } from './check/verdict';
 
 const HELP = `Plays rounds without a screen, several at a time, and says how they went.
 
@@ -19,6 +20,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   npm run bots -- boomerang --full                  160 rounds; stops after the first 32 if something is broken
   npm run bots -- fuse@grove --rules '{"strike":"out"}'  any mix of event, map and rules
   npm run bots -- dry --rules '{"loadout":["hammer","laser"],"deal":"each"}'  a weapon each
+  npm run bots -- all --mixes                       a line for every card that all modes, or one, can deal, worst first
   npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'   and physics, of which physics.ts has the list
 
   --twist moon                                  any mix with a round twist
@@ -42,7 +44,7 @@ const { values, positionals: [what = 'all'] } = parseArgs({
   allowPositionals: true,
   options: {
     level: { type: 'string', default: 'normal' }, who: { type: 'string', default: 'bots' }, rounds: { type: 'string' }, full: { type: 'boolean', default: false },
-    rules: { type: 'string' }, twist: { type: 'string' }, set: { type: 'string' }, try: { type: 'string' }, help: { type: 'boolean', default: false },
+    rules: { type: 'string' }, twist: { type: 'string' }, set: { type: 'string' }, try: { type: 'string' }, mixes: { type: 'boolean', default: false }, help: { type: 'boolean', default: false },
   },
 });
 
@@ -56,6 +58,7 @@ if (levels.some(level => !['easy', 'normal', 'hard'].includes(level))) stop('lev
 if (people.some(who => !['bots', 'idle', 'weak', 'decent', 'thrower', 'slasher'].includes(who))) stop('who: bots idle weak decent thrower slasher');
 if (values.twist && values.twist !== 'bounty' && !Object.hasOwn(LEGACY_TWISTS, values.twist)) stop(`twists: bounty ${Object.keys(LEGACY_TWISTS).join(' ')}`);
 if (!(all > 0)) stop('--rounds wants a number');
+if (values.mixes && (values.rules || values.twist || values.set || values.try)) stop('--mixes only goes with --level, --who, --rounds and --full');
 const twist = values.twist as Fixture['twist'];
 const legacy = twist && twist !== 'bounty' ? LEGACY_TWISTS[twist] : undefined;
 
@@ -95,9 +98,17 @@ function variants(): Settings[] {
 const label = (settings: Settings) => Object.entries(settings).map(([path, value]) => `${path}=${value}`).join(' ');
 
 const modes = what === 'all' ? [...MODES] : what.split(',');
-const groups = modes.flatMap(mode => levels.flatMap(level => people.map(who => ({
-  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, twist, seed: i + 1, level, who })),
-}))));
+/** Rounds as the mode deals them, and with --mixes the same rounds once for every card. */
+function dealsOf(mode: string): { name: string; fixtures: Pick<Fixture, 'event' | 'arena' | 'rules' | 'twist'>[] }[] {
+  const plain = fixturesOf(mode).map(one => ({ ...one, twist }));
+  if (!values.mixes) return [{ name: mode, fixtures: plain }];
+  if (mode.includes('@') || mode === 'playground') stop('--mixes wants a mode with cards');
+  const [{ event, rules: base }] = plain;
+  return cardsFor(mode as VariantMode, event, base).map(({ id, rules, twist }) => ({ name: `${mode} ${id}`, fixtures: plain.map(one => ({ ...one, rules, twist })) }));
+}
+const groups = modes.flatMap(mode => dealsOf(mode).flatMap(({ name, fixtures }) => levels.flatMap(level => people.map(who => ({
+  mode, level, who, name: [name, level, who].join(' '), fixtures: fixtures.map((one, i): Fixture => ({ ...one, seed: i + 1, level, who })),
+})))));
 const ways = variants();
 // Nothing is played in this process, so it can find out here whether they exist.
 try { ways.forEach(turn); } catch (error) { stop((error as Error).message); }
@@ -119,13 +130,18 @@ for (const way of ways) {
   const verdict = (i: number) => judge(rounds[i], groups[i].mode, groups[i].level === 'normal' && groups[i].who === 'bots');
   const going = groups.filter((_, i) => all > QUICK && !verdict(i).broken.length);
   if (going.length) (await run(QUICK, all, going)).forEach((more, i) => rounds[groups.indexOf(going[i])].push(...more));
-  groups.forEach(({ name }, i) => {
+  const order = groups.map((_, i) => i);
+  const trouble = (i: number) => verdict(i).broken.length * 100 + verdict(i).odd.length;
+  if (values.mixes) order.sort((a, b) => trouble(b) - trouble(a) || a - b);
+  for (const i of order) {
+    const { name } = groups[i];
     const { broken, odd } = verdict(i);
     bad ||= broken.length > 0;
     console.log(`${name.padEnd(wide)} ${broken.length ? 'BROKEN' : odd.length ? 'look  ' : 'ok    '} ${String(rounds[i].length).padStart(3)}x ${line(rounds[i])}`);
+    if (values.mixes) console.log(`${' '.repeat(wide)}   ${used(rounds[i])}`);
     for (const text of [...broken, ...odd]) console.log(`${' '.repeat(wide)} - ${text}`);
     if (groups.length === 1 && !values.try) console.log(details(rounds[i]));
-  });
+  }
   if (groups.length > 1) console.log(`wins by temper, low/high half, all together: ${byTemper(rounds.flat())}`);
 }
 console.log(`${played} rounds in ${((performance.now() - began) / 1000).toFixed(1)}s on ${CORES} cores`);

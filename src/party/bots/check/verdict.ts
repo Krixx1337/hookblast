@@ -10,6 +10,10 @@ export const merge = (tallies: readonly Tally[]): Tally => {
   return sum;
 };
 const workOf = (rounds: readonly Played[]) => merge(rounds.map(({ worked }) => worked as Tally));
+const giftsOf = (rounds: readonly Played[]) => merge(rounds.map(({ gifts }) => gifts as Tally));
+const openedOf = (rounds: readonly Played[]) => rounds.reduce((sum, { seen }) => sum + Object.entries(seen).reduce((all, [key, times]) => all + (key.startsWith('got ') ? times : 0), 0), 0);
+/** Crates of one weapon that have to be opened before it says something that it never hit. */
+const ENOUGH = 8;
 const list = (tally: Tally, whole = Object.values(tally).reduce((a, b) => a + b, 0)) =>
   Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${percent(value, whole)}`).join('  ') || 'none';
 
@@ -48,6 +52,12 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
   const all = Object.values(out).reduce((a, b) => a + b, 0);
   if (plain && (out.tide ?? 0) > all * TIDE) odd.push(`tide ${percent(out.tide, all)}`);
   for (const [weapon, times] of Object.entries(workOf(rounds))) if (!times) odd.push(`the ${weapon} never did anything to a rival or the ball`);
+  const crates = merge(rounds.map(({ seen }) => seen));
+  if (crates.crate > count && !openedOf(rounds)) odd.push('nobody opened a crate');
+  for (const [weapon, times] of Object.entries(giftsOf(rounds))) {
+    const opened = Object.entries(crates).reduce((sum, [key, value]) => sum + (key.startsWith('got ') && key.endsWith(weapon) ? value : 0), 0);
+    if (!times && opened >= ENOUGH) odd.push(`the ${weapon} out of ${opened} crates never did anything`);
+  }
   const stood = rounds.filter(one => one.stood).length;
   // Volleyball is mostly waiting for the ball.
   if (!mode.startsWith('volley') && stood > count * 0.05 + 1) odd.push(`somebody stood about in ${percent(stood, count)}`);
@@ -81,6 +91,19 @@ const spread = (values: readonly number[]) => [0.1, 0.5, 0.9].map(share => at(va
 export function line(rounds: readonly Played[]): string {
   const seconds = rounds.map(one => one.seconds);
   return `${spread(seconds).padEnd(10)} longest ${at(seconds, 1).toFixed(0).padStart(3)}s  ties ${percent(rounds.filter(({ tie }) => tie).length, rounds.length).padStart(3)}  ${winsOf(rounds)}temper ${uneven(rounds)}  [${fingerprint(rounds)}]`;
+}
+
+/** What players did with their weapons and with crates, a round. */
+export function used(rounds: readonly Played[]): string {
+  const each = (tally: Tally) => Object.entries(tally).map(([weapon, times]) => `${weapon} ${(times / rounds.length).toFixed(1)}`).join(' ');
+  const opened = openedOf(rounds);
+  // Where players were dealt different ones, no weapon should win much more than its share.
+  const mixed = rounds.filter(({ owns }) => new Set(owns).size > 1);
+  const wins: Tally = {};
+  const dealt: Tally = {};
+  for (const { owns, winners } of mixed) owns.forEach((weapon, seat) => { add(dealt, weapon); add(wins, weapon, winners.includes(seat) ? 1 / winners.length : 0); });
+  const luck = mixed.length ? `  wins with ${Object.keys(dealt).map(weapon => `${weapon} ${percent(wins[weapon], dealt[weapon])}`).join(' ')}` : '';
+  return `hits: ${each(workOf(rounds))}${opened ? `  crates ${(opened / rounds.length).toFixed(1)}: ${each(giftsOf(rounds))}` : ''}${luck}`;
 }
 
 /** Everything about one kind of round. */
