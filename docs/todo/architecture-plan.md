@@ -110,30 +110,36 @@ A **pool** is a list of kits with weights: `[{ kit, weight }]`.
 
 **Done when** "random weapon each, rare powered-up crates" is one line of configuration in every mode that fights.
 
-### 3d. The mixer
+### 3d. The mixer: Play is one big shuffle
+
+Agreed with the owner on 2026-12-24. The Play button deals a random mode, map and one change each round. Everything is in from the first match, nothing gets unlocked. A new weapon, mod or map is one line in a list, and Play starts using it.
+
+Today only plain Last One Dry gets a twist in Quick Play, in 20% of its rounds: about 1 round in 45.
 
 - [ ] **Decks per mode.** A small list of ingredients per axis: loadout, crates, world (gravity, knock, spells). Each has a weight, a name and one line for the intro. **Removes** `TWISTS`, except Bounty, which is about points and becomes an ingredient of its own.
-- [ ] **At most two changes per round**, from different axes. More than that and nobody can tell what was fun, and too much chaos is a known complaint.
+- [ ] **One change per round.** More than that and nobody can tell what was fun. Try two, from different axes, only if one gets boring.
 - [ ] **A deck, not dice:** every ingredient comes up before one comes back, like maps do now.
-- [ ] **In Events too, not only Quick Play.** The first round of a match is plain, later ones vary. Deciders stay plain.
+- [ ] **In Events too, not only Play.** The first round of a match is plain, later ones vary. Deciders stay plain.
 - [ ] **`Bonk & Freeze` and `Boomerang` stay as cards**, written as fixed picks from the same ingredients. New variants need no card, so the full menu isn't a limit.
 - [ ] **One check for nonsense:** `problemWith(event, rules)` returns why a mix can't work, such as "freeze on hammers, but nobody can get one". Dealer, tests and bots all ask it.
 - [ ] The intro names what is different, and hints follow the rules: no grenade tips without grenades.
 
 **Done when** ten rounds of any one mode in Events feel different, and each says why on its intro.
 
+**Left out on purpose:** picking between two cards, a wheel, rounds that escalate, handicaps for the leader, themed matches. Add one only if playing shows that something is missing.
+
 ### 3e. Find the fun faster
 
-- [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient and a sample of pairs, worst first. Bots sift out broken mixes, they can't judge fun.
+- [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient in every mode, worst first. Bots sift out broken mixes, they can't judge fun.
 - [x] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
 - [ ] A dev-only key after a round: good or bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
 - [ ] Drop or down-weight ingredients the owner dislikes. A small good deck beats a big one.
 
 ## Order
 
-3a → [random bot temperaments](bot-temperament-plan.md) → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → [random bot temperaments](bot-temperament-plan.md) → good or bad key (3e) → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
-A small first version of 3e's notes can come early, as soon as there is something to rate.
+The good or bad key from 3e comes early, right after the bot temperaments: it's small, and it makes every playtest count.
 
 Switcheroo from [weapons-plan.md](weapons-plan.md) comes right after 3b, as a crate drop. It's strange enough to show whether the blocks are too narrow, before the mixer is built on them. The other new weapons come after 3c.
 
