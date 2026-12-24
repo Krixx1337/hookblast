@@ -53,12 +53,16 @@ Crates float down with a clear warning, somewhere worth fighting over.
 
 Same inputs, physics and information as a human. No cheating. Easy, Normal and Hard change reaction, aim error and decision quality.
 
-| Bot | Personality |
+Pip, Zest, Mochi and Taffy keep their names and looks, not their character. Each match every bot rolls a new temper and keeps it until the match ends (`src/party/bots/temper.ts`): how close it fights, how careful it is, how much it likes hooks, crates, blast jumps and shooting the floor. And who it goes after:
+
+| After | Goes for |
 |---|---|
-| Pip | Hunts whoever is winning |
-| Zest | Shoots the floor out from under people |
-| Mochi | Hooks people off ledges |
-| Taffy | Plays it safe and picks off the weak |
+| Leader | Whoever is winning |
+| Near | Whoever is close, best of all in the air |
+| Floor | Whoever stands on floor that breaks |
+| Wobbly | Whoever is easiest to finish |
+
+Difficulty is how well a bot plays, temper is how. One never changes the other.
 
 They fight each other as much as you, and make mistakes a human would.
 
