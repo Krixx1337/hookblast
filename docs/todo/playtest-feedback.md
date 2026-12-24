@@ -24,7 +24,7 @@ Small and sure things first, one at a time, each played before the next:
 2. Last One Dry: stronger hits, built, waits for the owner to play it
 3. Paint Fight: hits that matter, built, waits for the owner to play it
 4. Layer Cake: no solid floor, built, waits for the owner to play it
-5. Sky Volley: hook the ball like a player, built, waits for the owner to play it
+5. Sky Volley: hook the ball like a player, done
 6. Layer Cake: second map
 7. Bomb Tag: something to do without the bomb
 
@@ -57,7 +57,7 @@ Small and sure things first, one at a time, each played before the next:
 - [ ] A second map that looks and plays differently at first glance. Ideas: a tall tower cake with narrow floors and gaps around it, or cupcakes, several small stacks to hook between.
 - [ ] Never the same one twice in a row.
 
-## 5. Sky Volley: hook the ball like a player (built, waits for the owner to play it)
+## 5. Sky Volley: hook the ball like a player (done, the owner played it)
 
 **Why it felt weird:** it wasn't a cooldown but a hidden limit. The hook gave one yank and let go, and after that the whole team couldn't hook the ball until it had crossed the net. Nothing on screen said so.
 
