@@ -898,6 +898,8 @@ export class App {
       },
       points: (...points: number[]) => points.forEach((value, id) => { this.game!.match.points[id] = value; }),
       home: () => this.goHome(),
+      /** Shows or hides the tile lines and what you really collide with. Red is off the lines. */
+      grid: () => (this.renderer.options.grid = !this.renderer.options.grid),
       /** Every round rated with G or B, each with the line that plays it again. `copy(party.notes())` to hand them on. */
       notes: () => this.notes.list(),
     };

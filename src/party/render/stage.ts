@@ -15,6 +15,7 @@ import { Feelings } from './feelings';
 import { Floaty } from './floaty';
 import { isBig, ZOOM, type Frame } from './frame';
 import { Goals } from './goals';
+import { Grid } from './grid';
 import { Gummy } from './gummy';
 import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
@@ -68,6 +69,7 @@ export class Stage {
   private readonly tracks: Tracks;
   private readonly danger = new DangerZones();
   private readonly floaty = new Floaty();
+  private readonly grid = new Grid();
   private fading = false;
   private readonly veil: Veil;
   private readonly spot = { x: 0, y: 0 };
@@ -81,7 +83,7 @@ export class Stage {
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; grid?: boolean },
     private readonly frame: Frame,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
@@ -117,7 +119,7 @@ export class Stage {
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
-      layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view,
+      layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
     );
     this.history.start(round);
   }
@@ -176,6 +178,7 @@ export class Stage {
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
     this.ball.update(round.ball, round, this.spot, this.time, world);
     this.goals.advance(world);
+    this.grid.update(round, !!this.options.grid);
     this.ambience(round, world);
     const humans = round.players.filter(({ driver }) => driver.kind === 'human');
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;

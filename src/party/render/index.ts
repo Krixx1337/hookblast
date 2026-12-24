@@ -30,8 +30,8 @@ export interface PartyRenderer {
   timeScale(): number;
   /** Current camera transform for screen-to-world mouse aiming. */
   camera(): CameraView;
-  /** `zoom` is for the follow camera, 1 showing as much as the whole arena. */
-  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number };
+  /** `zoom` is for the follow camera, 1 showing as much as the whole arena. `grid` shows the tile lines, for building maps. */
+  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; grid: boolean };
   destroy(): void;
 }
 
@@ -49,7 +49,7 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     document.fonts.load(`700 40px ${FONT}`).catch(() => []),
   ]);
   const textures = createTextures();
-  const options = { shake: 1, flashes: true, followCamera: false, zoom: 1 };
+  const options = { shake: 1, flashes: true, followCamera: false, zoom: 1, grid: false };
   let stage: Stage | undefined;
 
   // The screen is measured in world pixels, so it grows past the arena when the window has another shape.
