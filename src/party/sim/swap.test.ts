@@ -5,9 +5,10 @@ import { block, type Place } from './arenas/arena';
 import { explode } from './combat';
 import { check, FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { bare } from './paint';
+import { orbOf } from './queries';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
-import { fitAround, orbOf } from './swap';
+import { fitAround } from './swap';
 import { FOOTBALL, SWAP } from './tuning';
 import type { EventId, Input, Seat } from './types';
 
@@ -281,6 +282,14 @@ describe('the balls', () => {
     expect(only(round.events, 'swap')).toEqual([]);
     expect(only(round.events, 'fizzle')).toHaveLength(1);
     expect(round.players[0].position.x).toBeCloseTo(400);
+  });
+
+  it('and never a partner who stands right next to them', () => {
+    const round = ballgame('football', vec(400, 300), vec(700, 250));
+    round.players[1].position = vec(680, 250);
+    orbAt(round, 0, vec(690, 250));
+    run(round, 1);
+    expect(only(round.events, 'swap')).toMatchObject([{ seat: 0, with: 'ball' }]);
   });
 
   it('drop every hook that has the football', () => {

@@ -152,6 +152,10 @@ function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: nu
   return !homeSide(seat, flight[flight.length - 1].x);
 }
 
+/** Whether a ball that leaves from there comes down on the other side. Right at the net it only drops. */
+const crosses = (round: Round, seat: Seat, { position, velocity }: Pick<Player, 'position' | 'velocity'>): boolean =>
+  homeSide(seat, position.x + forward(seat) * 70) && !homeSide(seat, forecast(round, { position, velocity: vec(velocity.x, Math.max(velocity.y, -VOLLEY.rise)) }, wallsOf(round)).at(-1)!.x);
+
 /** Hammer-spike the ball when in reach, or hook-yank a ball nobody can catch. */
 function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { seat, skill } = mind;
@@ -182,8 +186,8 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     return { aim, fire: true, hook: false };
   }
   if (self.weapon === 'swap') {
-    // Only a ball that would come down over there.
-    const trade = orbAtBall(round, mind, path, ({ position, velocity }) => !homeSide(seat, forecast(round, { position, velocity: vec(velocity.x, Math.max(velocity.y, -VOLLEY.rise)) }, wallsOf(round)).at(-1)!.x));
+    // Only a ball that would come down over there, which is rare: nobody jumps as high as a ball has to go.
+    const trade = orbAtBall(round, mind, path, from => crosses(round, seat, from));
     if (trade) return trade;
     turnTo(mind, sub(ball.position, self.position), skill.turn);
     return { ...wait, aim: pointing(mind) };

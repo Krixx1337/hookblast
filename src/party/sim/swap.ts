@@ -3,20 +3,18 @@ import { wallsOf } from './beachball';
 import { influence, untouchable } from './combat';
 import { pushBall } from './events';
 import { detach, dropHook } from './hooks';
+import { canHurt } from './rules';
 import { shotNumbers } from './shots';
 import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_RADIUS, HURT_RADIUS } from './tuning';
-import type { Round, Seat, Shot } from './types';
+import type { Seat, Shot } from './types';
 
 /** Switcheroo: an orb whose owner trades place and speed with a rival, a ball, or the orb itself. */
 
 /** How much it counts for a knockout. Older pushes are gone by then, and a good hit afterwards is worth more. */
 const CREDIT = 800;
-
-/** This player's own orb, the oldest if there are more: one that was sent back belongs to whoever did that. */
-export const orbOf = (round: Round, seat: Seat): Shot | undefined => round.shots.find(({ kind, owner }) => kind === 'swap' && owner === seat);
 
 /**
  * The nearest place where a box this big is free of walls and still has the spot inside it. Nothing can be between
@@ -102,7 +100,7 @@ export function swapWithBall(round: State, seat: Seat): Vec2 | undefined {
 /** Whoever this orb went off against. They are all still where they were when it did. */
 function struckBy(round: State, orb: Shot): Seat | 'ball' | undefined {
   const { radius } = shotNumbers(round, orb.position, 'swap');
-  const near = alive(round).filter(({ seat, position }) => round.rules.hurt && seat !== orb.owner && distance(position, orb.position) < HURT_RADIUS + radius);
+  const near = alive(round).filter(({ seat, position }) => canHurt(round, orb.owner, seat) && distance(position, orb.position) < HURT_RADIUS + radius);
   const [rival] = near.sort((a, b) => distance(a.position, orb.position) - distance(b.position, orb.position));
   if (rival) return rival.seat;
   return round.ball && distance(round.ball.position, orb.position) < round.ball.radius + radius + 0.01 ? 'ball' : undefined;

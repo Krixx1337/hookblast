@@ -14,7 +14,7 @@ const LONGEST = 150 * 60;
 
 const events = (Object.keys(EVENTS) as EventId[]).filter(event => event !== 'playground');
 const pairs = events.flatMap(event => (Object.keys(WEAPONS) as WeaponId[]).map(weapon => ({ event, weapon })))
-  // Trading places never catches anybody, so with nothing else to shoot nobody can win that one.
+  // Trading places never catches anybody, so with nothing else to shoot nobody can win that.
   .filter(({ event, weapon }) => event !== 'catch' || weapon !== 'swap');
 
 /** Whether bots get a winner out of one of a few rounds, as one can end in a draw, and whether the weapon hit a rival or the ball. */
@@ -33,5 +33,8 @@ function playOut(event: EventId, weapon: WeaponId): { won: boolean; used: boolea
 }
 
 it.each(pairs)('somebody wins $event with a $weapon', ({ event, weapon }) => {
-  expect(playOut(event, weapon)).toEqual({ won: true, used: true });
+  const { won, used } = playOut(event, weapon);
+  expect(won).toBe(true);
+  // An orb drops the volleyball at the feet of whoever shot it, so bots keep theirs. `swap.test.ts` has that it does trade.
+  if (event !== 'volley' || weapon !== 'swap') expect(used).toBe(true);
 }, 30_000);

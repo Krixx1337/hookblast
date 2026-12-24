@@ -1,7 +1,6 @@
 import { add, distance, scale, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
-import { aimAt, coast, floorUnder, traceShot } from '../sim/queries';
-import { orbOf } from '../sim/swap';
+import { aimAt, coast, floorUnder, orbOf, traceShot } from '../sim/queries';
 import { DT } from '../sim/tuning';
 import type { Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -72,19 +71,31 @@ export function orb(round: Round, mind: Mind): Hands {
   return { ...hold, fire: true };
 }
 
+/** A body on its way. */
+type Moving = Pick<Player, 'position' | 'velocity' | 'grounded'>;
+
+/** Ticks until an orb fired by `from` meets the ball, with where they are by then and how fast they go: that is what the ball gets. */
+function orbMeets(round: Round, from: Moving, path: readonly Vec2[]): { ticks: number; from: Pick<Moving, 'position' | 'velocity'> } | undefined {
+  const { swap: { speed, life }, move: { gravity } } = physicsAt(round, from.position);
+  let ticks = 0;
+  for (let i = 0; i < 3; i++) ticks = distance(path[Math.min(path.length - 1, Math.round(ticks))], from.position) / speed / DT;
+  if (ticks > Math.min(life, path.length) * 0.8) return undefined;
+  const { position, velocity, grounded } = from;
+  if (grounded) return { ticks, from: { position: add(position, scale(velocity, ticks * DT)), velocity } };
+  return { ticks, from: { position: coast(round, from, ticks), velocity: { x: velocity.x, y: velocity.y + gravity * ticks * DT } } };
+}
+
 /**
- * Trade with the ball, where `good` says whether it would be better off where this bot is, flying like this bot does.
+ * Trade with the ball, where `good` says whether it would be better off where this bot is by then, flying like this bot does.
  * `path` is where it goes, tick by tick.
  */
-export function orbAtBall(round: Round, mind: Mind, path: readonly Vec2[], good: (from: Pick<Player, 'position' | 'velocity'>) => boolean): Hands | undefined {
+export function orbAtBall(round: Round, mind: Mind, path: readonly Vec2[], good: (from: Pick<Moving, 'position' | 'velocity'>) => boolean): Hands | undefined {
   const { seat, skill } = mind;
   const self = round.players[seat];
   if (self.cooldown || orbOf(round, seat) || round.tick < mind.fireAt) return undefined;
-  const { speed, life } = physicsAt(round, self.position).swap;
-  let ticks = 0;
-  for (let i = 0; i < 3; i++) ticks = distance(path[Math.min(path.length - 1, Math.round(ticks))], self.position) / speed / DT;
-  if (ticks > Math.min(life, path.length) * 0.8 || !good({ position: add(self.position, scale(self.velocity, ticks * DT * 0.5)), velocity: self.velocity })) return undefined;
-  const wanted = sub(path[Math.min(path.length - 1, Math.round(ticks))], self.position);
+  const meeting = orbMeets(round, self, path);
+  if (!meeting || !good(meeting.from)) return undefined;
+  const wanted = sub(path[Math.min(path.length - 1, Math.round(meeting.ticks))], self.position);
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const fire = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn) < 0.05;
   if (fire) {

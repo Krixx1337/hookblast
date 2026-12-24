@@ -1,5 +1,6 @@
+import { orbOf } from '../queries';
 import { grenadeFrom } from '../shots';
-import { orbOf, swapWithOrb } from '../swap';
+import { swapWithOrb } from '../swap';
 import { SWAP } from '../tuning';
 import { arm, type Weapon } from '.';
 
