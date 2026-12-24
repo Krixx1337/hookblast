@@ -324,7 +324,7 @@ kbd svg { height: 1.2em }
   position: absolute; top: 88px; padding: 7px 24px; border-radius: 26px; background: #1a2f6ae0; border: 3px solid white; font-size: 21px; font-weight: 700;
   opacity: 0; transform: translateY(-50px); transition: .25s var(--bounce);
 }
-.hint { left: 50%; translate: -50%; white-space: nowrap } .hint kbd { margin: 0 3px }
+.hint { left: 50%; translate: -50%; white-space: nowrap; font-size: 15px; padding: 5px 16px; border-width: 2px; transition-duration: .15s } .hint kbd { margin: 0 3px }
 .skip { right: 14px; overflow: hidden } .skip p { margin: 0 } .skip span { margin-left: 9px }
 .skip i { position: absolute; inset: 0; z-index: -1; background: var(--pink); transform-origin: 0; transform: scaleX(var(--held)) }
 .hint.on, .skip.on { opacity: 1; transform: none }

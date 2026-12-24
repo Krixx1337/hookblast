@@ -21,25 +21,31 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
   return { learned, saved, hints, round, run };
 }
 
-it('goes away once the player does it, and never returns', () => {
-  const { run, learned, saved } = game();
-  expect(run(40)).toBe('jump');
-  expect(run(5, { type: 'jump', seat: 0, air: true })).toBe('jump');
-  expect(run(1, { type: 'jump', seat: 1, air: true })).toBeUndefined();
-  expect(learned).toEqual(['jump']);
-  expect(saved).toHaveBeenCalledOnce();
-  expect(run(60)).toBeUndefined();
+it('leaves ordinary play quiet, including crate drops and existing warnings', () => {
+  const { round, run, learned } = game();
+  Object.assign(round, { crates: [{}] });
+  expect(run(1200)).toBeUndefined();
+  expect(run(1, { type: 'spell', phase: 'start' })).toBeUndefined();
+  expect(learned).toEqual([]);
 });
 
-it('stops after a while even if ignored', () => {
-  const { run, learned } = game();
-  run(400);
-  expect(learned).toEqual(['jump']);
+it('shows a contextual hint for two seconds and remembers it across sessions', () => {
+  const { run, learned, saved } = game('volley');
+  expect(run(13)).toBe('smash');
+  expect(run(119)).toBe('smash');
+  expect(run(1)).toBeUndefined();
+  expect(learned).toEqual(['smash']);
+  expect(saved).toHaveBeenCalledOnce();
+  const next = new Hints(learned, saved);
+  const { round } = game('volley');
+  round.tick = 50;
+  next.watch(round, [1]);
+  expect(next.current).toBeUndefined();
 });
 
 it('never teaches what was already done', () => {
-  const { run } = game();
-  run(1, { type: 'jump', seat: 1, air: true });
+  const { run } = game('volley');
+  run(1, { type: 'touch', seat: 1, position: { x: 0, y: 0 }, power: 500, smash: true });
   expect(run(60)).toBeUndefined();
 });
 
@@ -52,15 +58,17 @@ it('talks about the ball in volley, and about ducks when out', () => {
 
 it('swaps a tip about playing for the one about ducks as soon as everyone is out', () => {
   const { round, run, learned } = game('dry', [1, 2]);
-  expect(run(40)).toBe('jump');
+  round.players[1].wobble = 0.6;
+  expect(run(40)).toBe('wobble');
   round.players[1].out = round.players[2].out = { tick: 40, place: 4 };
   expect(run(2)).toBe('duck');
-  expect(learned).toEqual([]);
+  expect(learned).toEqual(['wobble', 'duck']);
 });
 
 it('leaves ducks to the offer to stay for whoever plays alone', () => {
   const { round, run } = game();
-  expect(run(40)).toBe('jump');
+  round.players[1].wobble = 0.6;
+  expect(run(40)).toBe('wobble');
   round.players[1].out = { tick: 40, place: 4 };
   expect(run(2)).toBeUndefined();
 });
@@ -78,7 +86,6 @@ it('tells the bomb carrier to bonk and everyone else to run', () => {
 
 it('says how to fall and how to climb on Layer Cake, and nowhere else', () => {
   const cake = game();
-  cake.learned.push('jump');
   Object.assign(cake.round.setup, { arena: 'cake' });
   cake.round.blocks = [{ id: 1, kind: 'brittle', x: 0, y: 200, width: 32, height: 32, broken: false }];
   Object.assign(cake.round.players[1], { grounded: true, position: { x: 0, y: 185 } });
@@ -86,7 +93,6 @@ it('says how to fall and how to climb on Layer Cake, and nowhere else', () => {
   expect(cake.run(1, { type: 'break', blocks: [1], position: { x: 0, y: 0 }, by: 1 })).toBeUndefined();
   expect(cake.run(110)).not.toBe('climb');
 
-  cake.learned.push('blast', 'hook', 'grab');
   cake.round.players[1].position.y = 400;
   expect(cake.run(110)).toBe('climb');
 });
@@ -101,7 +107,6 @@ it('teaches the boomerang when it matters, and not the rocket jump', () => {
   round.shots = [{ ...shot, returning: true }];
   // Already on its way: nothing to call back.
   expect(run(110)).not.toBe('recall');
-  learned.push('jump');
   run(110);
   round.shots = [shot];
   expect(run(110)).toBe('recall');
@@ -116,7 +121,7 @@ it('teaches the boomerang when it matters, and not the rocket jump', () => {
 
 it('teaches the slash, then the parry only while something flies at them, and grey ones when there are any', () => {
   const { round, run, learned } = game();
-  learned.push('charge', 'jump', 'hook', 'grab');
+  learned.push('charge');
   round.players[1].weapon = 'boomerang';
   round.shots = [];
   expect(run(290)).toBeUndefined();
