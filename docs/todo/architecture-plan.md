@@ -4,22 +4,19 @@
 
 From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Step 3 was rewritten around variants the same day.
 
-## Status (2026-12-24, at `ae2f392`)
+## Status after the small shuffle
 
-All on `feat/party-mvp`, nothing of it pushed. 1293 Party tests pass.
+Done on `feat/party-mvp` locally. Steps 1, 2, 3a, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
 
-**Done:** steps 1, 2 and 3a, [random bot temperaments](bot-temperament-plan.md), and the good or bad key from 3e.
+**Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The nine decks in `src/party/shell/variants.ts` have three to five picks each. Weight affects order within a deck. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Left:** 3b, Switcheroo, 3c, 3d, the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md) and fit in anywhere.
+**Next up** is 3b, then Switcheroo, 3c, revisiting the decks with kits and pools, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
 
-**Open question for the owner: what comes next?** Not decided, so ask first.
-
-- **A small shuffle first (Claude's pick).** 3d with only what exists: a list per mode of changes to `rules` (weapon, low gravity, crate rain, one-hit), one per round, named on the intro. It replaces `TWISTS`. Play feels different right away, there is something to rate, and the ratings say which mods are worth building. Cost: a few lines of the list get rewritten after 3b and 3c.
-- **3b first,** as in [Order](#order). Better ingredients, but Play stays nearly the same until 3d.
+**Playtest notes** from 32 bot rounds per mix. One-hit grenades in Last One Dry and hammer zCatch lasted a median of 5 s and 12 s, so both stayed out. One-hit boomerangs lasted 18 s, grenade zCatch 16 s. Check whether those feel too fast and whether Moon Bounce Football draws too often (13%).
 
 **Waiting for the owner to play**
 
-- zCatch with grenades and hammers: bot rounds take about 17 s in the middle, 20 to 45 s is the aim. Too short?
+- Try ten rounds of one Events card. Do the changes feel different enough?
 - Two matches in a row: do the bots feel different?
 - Rate rounds with G and B, then `copy(party.notes())`.
 
@@ -140,15 +137,15 @@ A **pool** is a list of kits with weights: `[{ kit, weight }]`.
 
 Agreed with the owner on 2026-12-24. The Play button deals a random mode, map and one change each round. Everything is in from the first match, nothing gets unlocked. A new weapon, mod or map is one line in a list, and Play starts using it.
 
-Today only plain Last One Dry gets a twist in Quick Play, in 20% of its rounds: about 1 round in 45.
+The first pass uses the current rules. Revisit the list after kits and pools arrive.
 
-- [ ] **Decks per mode.** A small list of ingredients per axis: loadout, crates, world (gravity, knock, spells). Each has a weight, a name and one line for the intro. **Removes** `TWISTS`, except Bounty, which is about points and becomes an ingredient of its own.
-- [ ] **One change per round.** More than that and nobody can tell what was fun. Try two, from different axes, only if one gets boring.
-- [ ] **A deck, not dice:** every ingredient comes up before one comes back, like maps do now.
-- [ ] **In Events too, not only Play.** The first round of a match is plain, later ones vary. Deciders stay plain.
-- [ ] **`Bonk & Freeze` and `Boomerang` stay as cards**, written as fixed picks from the same ingredients. New variants need no card, so the full menu isn't a limit.
-- [ ] **One check for nonsense:** `problemWith(event, rules)` returns why a mix can't work, such as "freeze on hammers, but nobody can get one". Dealer, tests and bots all ask it.
-- [ ] The intro names what is different, and hints follow the rules: no grenade tips without grenades.
+- [x] Weighted picks per mode covering weapons, crates, world changes and Bounty. Only Bounty needs a scoring flag.
+- [x] One change per round. Each deck deals every pick before reshuffling.
+- [x] Play and Events both keep the first round and deciders plain.
+- [x] Bonk & Freeze and Boomerang stay as cards using the shared ingredient rules.
+- [x] Dealer, tests and bot reports check mixes with `problemWith(event, rules)`.
+- [x] The intro names the change and hints follow the current rules and equipment.
+- [ ] After 3c, group picks by loadout, crates and world, and use the new pools.
 
 **Done when** ten rounds of any one mode in Events feel different, and each says why on its intro.
 
@@ -163,7 +160,7 @@ Today only plain Last One Dry gets a twist in Quick Play, in 20% of its rounds: 
 
 ## Order
 
-3a → [random bot temperaments](bot-temperament-plan.md) → good or bad key (3e) → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → [random bot temperaments](bot-temperament-plan.md) → good or bad key (3e) → small shuffle (3d) → 3b → Switcheroo → 3c → revisit 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
 The good or bad key from 3e comes early, right after the bot temperaments: it's small, and it makes every playtest count.
 
@@ -197,4 +194,4 @@ Switcheroo from [weapons-plan.md](weapons-plan.md) comes right after 3b, as a cr
 
 ## Not checked
 
-Nobody looked at the game in a browser or measured performance. Classic and the server were not audited. The freeze feature landed during the audit and was only read as a diff.
+The original audit did not cover the browser or performance. The small shuffle was checked in Edge at 1280x720 through Play and Events. Classic and the server were not audited. The freeze feature landed during the audit and was only read as a diff.
