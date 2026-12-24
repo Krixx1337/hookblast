@@ -2,6 +2,7 @@ import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, type Changes } from '../sim/rules';
 import { random, shuffled, type Random } from './random';
+import { BONK_RULES, BOOMERANG_RULES, dealVariant, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -16,29 +17,26 @@ interface Recipe {
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
   cake: { event: 'dry', arenas: ['cake'] },
-  bonk: { event: 'dry', rules: { weapon: 'hammer', endless: true, crates: undefined, freeze: { by: ['hammer'] } } },
-  boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, strike: 'out', crates: { weapons: ['boomerang'], powers: ['triple', 'giant', 'bomb'], most: 1, first: [480, 120], gap: [600, 240], from: 70 } } },
+  bonk: { event: 'dry', rules: BONK_RULES },
+  boomerang: { event: 'dry', arenas: ['grove'], rules: BOOMERANG_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;
 export type MatchMode = 'quick' | MixId | EventId;
 
-type QuickMode = Exclude<MatchMode, 'quick' | 'playground'>;
 /** What Quick Play deals. Every one comes up before any comes back. */
-export const MODES: readonly QuickMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
+export const MODES: readonly VariantMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
 
 /** Maps made for something else that an event is fun on too. */
 const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
 
-/** What comes up next: modes under `quick`, maps under their mode. Hand the same one to the next match and it carries on from there. */
-export type Turns = Partial<Record<MatchMode, string[]>>;
+/** What comes up next: modes under `quick`, maps under their mode, variants under `variant:<mode>`. */
+export type Turns = Partial<Record<MatchMode | `variant:${VariantMode}`, string[]>>;
 
 const isMix = (mode: MatchMode): mode is MixId => mode in RECIPES;
 const recipeOf = (mode: MatchMode): Recipe | undefined => (isMix(mode) ? RECIPES[mode] : undefined);
 
 export const POINTS_TO_WIN = 5;
-/** Share of Quick Play rounds with a twist, after the first. */
-const TWIST_ODDS = 0.2;
 
 export interface Fixture {
   event: EventId;
@@ -48,8 +46,10 @@ export interface Fixture {
   seats: readonly Contestant[];
   /** The tied contestants playing for the match, in a decider. */
   decider?: readonly Contestant[];
-  /** Optional round twist modifier. */
+  /** Bounty changes scoring. Other twist IDs can still be used by dev replays. */
   twist?: TwistId;
+  /** The name and explanation of a change dealt for this round. */
+  variant?: { name: string; line: string };
   /** The recipe this round came from, for its own name and goal. */
   mix?: MixId;
   rules?: Changes;
@@ -77,8 +77,10 @@ export interface Match {
 /** Every pair of partners, each shown by its left team. */
 const TEAMS: readonly (readonly [Contestant, Contestant])[] = [[0, 1], [0, 2], [0, 3]];
 
-export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, turns: Turns = {}): Match {
+export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, turns: Turns = {}, vary = true): Match {
   const next = random(seed);
+  // Changing a variant deck doesn't reroll maps, seats or round seeds.
+  const nextVariant = random(~seed);
   const points = Array.from({ length: SEATS }, () => 0);
   const fixtures: Fixture[] = [];
   const seating: Record<EventId, () => Contestant[]> = {
@@ -114,13 +116,15 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
       const played = isDecider && !isMix(mode) ? 'dry' : deal();
       const recipe = recipeOf(played);
       const event = recipe?.event ?? played as EventId;
-      const twist = mode === 'quick' && !isDecider && !recipe && fixtures.length >= 1 && next() < TWIST_ODDS ? pickTwist(event, next) : undefined;
+      const dealt = vary && !isDecider && fixtures.length > 0 && played !== 'playground'
+        ? dealVariant(played, event, recipe?.rules, turns, nextVariant)
+        : undefined;
       const fixture: Fixture = {
         event, arena: arenaFor(played), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
         ...(isDecider && { decider: tied }),
-        ...(twist && { twist }),
         ...(isMix(played) && { mix: played }),
         ...(recipe?.rules && { rules: recipe.rules }),
+        ...dealt,
       };
       fixtures.push(fixture);
       return fixture;
@@ -158,11 +162,6 @@ export function outcomeOf(round: Round, bounty?: Seat): Outcome {
   };
 }
 
-const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates', 'moon'];
-
-const pickTwist = (event: EventId, next: Random): TwistId | undefined =>
-  (event === 'dry' ? DRY_TWISTS[Math.floor(next() * DRY_TWISTS.length)] : undefined);
-
 /** A recipe without maps of its own plays on those of its event. */
 function arenasOf(mode: MatchMode): readonly ArenaId[] {
   const recipe = recipeOf(mode);
@@ -171,8 +170,8 @@ function arenasOf(mode: MatchMode): readonly ArenaId[] {
 }
 
 /** Too much of the same in a row: two fights to stay dry, or two ball games. */
-function alike(a: QuickMode, b: QuickMode): boolean {
-  const kind = (mode: QuickMode) => {
+function alike(a: VariantMode, b: VariantMode): boolean {
+  const kind = (mode: VariantMode) => {
     const event = recipeOf(mode)?.event ?? mode as EventId;
     return isTeamEvent(event) ? 'teams' : event;
   };

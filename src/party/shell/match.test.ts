@@ -51,33 +51,29 @@ describe('Quick Play', () => {
     expect(rounds.map(nameOf)).toEqual(['dry', 'paint']);
   });
 
-  it('plays a recipe by its own rules, without a twist', () => {
-    const rounds = seeds.flatMap((seed) => play(createMatch('quick', seed), 24));
-    for (const { mix, arena, rules, twist } of rounds) {
+  it('keeps recipe rules when mixing is disabled', () => {
+    const rounds = seeds.flatMap((seed) => play(createMatch('quick', seed, undefined, {}, false), 24));
+    for (const { mix, arena, rules, twist, variant } of rounds) {
+      expect(twist).toBeUndefined();
+      expect(variant).toBeUndefined();
       if (!mix) expect(rules).toBeUndefined();
-      else expect(twist).toBeUndefined();
       if (mix === 'boomerang') expect([arena, rules?.strike]).toEqual(['grove', 'out']);
       if (mix === 'cake') expect(arena).toBe('cake');
       if (mix === 'bonk') expect(rules).toMatchObject({ weapon: 'hammer', freeze: { by: ['hammer'] } });
     }
   });
 
-  it('applies fitting round twists starting from round 2', () => {
-    let sawDryTwist = false;
+  it('deals one variant each round after the opener, including recipes and ball games', () => {
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 24);
       expect(rounds[0].twist).toBeUndefined();
-      for (const { event, twist } of rounds) {
-        if (!twist) continue;
-        if (event === 'dry') {
-          expect(['bounty', 'hammers', 'crates', 'moon']).toContain(twist);
-          sawDryTwist = true;
-        } else {
-          expect(twist).toBeUndefined();
-        }
+      expect(rounds[0].variant).toBeUndefined();
+      for (const { event, mix, rules, twist, variant } of rounds.slice(1)) {
+        expect(variant).toEqual({ name: expect.any(String), line: expect.any(String) });
+        if (twist) expect([event, mix, twist, variant?.name]).toEqual(['dry', undefined, 'bounty', 'Bounty']);
+        else expect(rules).toBeDefined();
       }
     }
-    expect(sawDryTwist).toBe(true);
   });
 
   it('never repeats a dry arena before seeing the others', () => {
@@ -100,6 +96,12 @@ describe('Quick Play', () => {
     const fixtures = (seed: number) => JSON.stringify(play(createMatch('quick', seed), 12));
     expect(fixtures(5)).toBe(fixtures(5));
     expect(fixtures(5)).not.toBe(fixtures(6));
+  });
+
+  it('uses the same modes, maps, seeds and seats whether mixing is enabled or not', () => {
+    const fixtures = (vary: boolean) => play(createMatch('quick', 5, undefined, {}, vary), 24)
+      .map(({ event, mix, arena, seed, seats }) => ({ event, mix, arena, seed, seats }));
+    expect(fixtures(true)).toEqual(fixtures(false));
   });
 });
 
@@ -171,15 +173,31 @@ describe('winning', () => {
     return match;
   }
 
-  it('settles a tie in a dry decider, where only the tied players count', () => {
+  it('settles a tie in a plain dry decider, where only the tied players count', () => {
     const match = tied();
     expect(match.champion).toBeUndefined();
     const fixture = match.next();
     expect(fixture).toMatchObject({ event: 'dry', decider: [1, 3] });
+    expect(fixture.variant).toBeUndefined();
+    expect(fixture.rules).toBeUndefined();
+    expect(fixture.twist).toBeUndefined();
     const lasted = fixture.seats.map((id) => ({ 0: Infinity, 1: 300, 2: 900, 3: 500 })[id]!);
     expect(match.finish({ winners: [fixture.seats.indexOf(0)], lasted })).toEqual([3]);
     expect(match.points).toEqual([0, 5, 0, 6]);
     expect(match.champion).toBe(3);
+  });
+
+  it('keeps the recipe in a plain recipe decider and leaves its variant deck alone', () => {
+    const turns: Turns = {};
+    const match = createMatch('bonk', 9, undefined, turns);
+    const opening = match.next();
+    award(match, opening, [1, 3]);
+    for (let round = 1; round < POINTS_TO_WIN; round += 1) award(match, match.next(), [1, 3]);
+    const waiting = [...turns['variant:bonk']!];
+    const fixture = match.next();
+    expect(fixture).toMatchObject({ event: 'dry', mix: 'bonk', decider: [1, 3], rules: opening.rules });
+    expect(fixture.variant).toBeUndefined();
+    expect(turns['variant:bonk']).toEqual(waiting);
   });
 
   it('awards a +1 bounty bonus point to whoever splashed the crown', () => {
@@ -225,6 +243,7 @@ it('never keeps score in the playground', () => {
   const match = createMatch('playground', 1);
   expect(award(match, match.next(), [0])).toEqual([]);
   expect(match.points).toEqual([0, 0, 0, 0]);
+  expect(match.next().variant).toBeUndefined();
 });
 
 it('plays Layer Cake on its own map only, and nowhere else', () => {
