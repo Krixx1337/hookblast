@@ -79,12 +79,12 @@ So the layers in `rules.ts` are right. What's missing: hits that follow rules, w
 
 First, because it unlocks zCatch with anything.
 
-- [ ] One switch for what a hit on a rival does: `strike: 'throw' | 'catch' | 'out'`. **Removes** `catching` and `oneHit`.
-- [ ] All weapons report a hit on a rival the same way, and zCatch judges those instead of `beam` events. Keep today's fairness: hits in the same tick are all collected first.
-- [ ] Splash needs a limit, or grenades catch far too easily: only a solid hit catches or takes out. Start at half strength, one number in `tuning.ts`.
-- [ ] Bomb Tag passes on a hit with whatever the holder has, not only the hammer.
+- [x] One switch for what a hit on a rival does: `strike: 'throw' | 'catch' | 'out'`. **Removes** `catching` and `oneHit`.
+- [x] All weapons report a hit on a rival the same way, and zCatch judges those instead of `beam` events. Keep today's fairness: hits in the same tick are all collected first.
+- [x] Splash needs a limit, or grenades catch far too easily: only a solid hit catches or takes out. Start at half strength, one number in `tuning.ts`.
+- [x] Bomb Tag passes on a hit with whatever the holder has, not only the hammer.
 - [ ] One way to push a ball: each ball event says how a push lands, every weapon calls the same function. Closes the four ball gaps.
-- [ ] Bots: zCatch uses its laser brain only with a laser, otherwise the normal fighting brain. Rough is fine.
+- [x] Bots: zCatch uses its laser brain only with a laser, otherwise the normal fighting brain. Rough is fine.
 
 **Done when** every `'gap'` in `sim/interactions.test.ts` is gone, `GAPS` and `IDLE` in `winnable.slow.test.ts` are empty, and `catch` with grenades has under 8% ties.
 
