@@ -61,6 +61,8 @@ export interface SpellRules {
 
 export interface CrateRules {
   weapons: readonly Crate['weapon'][];
+  /** Now and then it is this one instead: how often, from 0 to 1. */
+  rare?: { weapon: WeaponId; odds: number };
   /** Boomerang crates are one of these. */
   powers?: readonly Power[];
   /** How many lie around at once. */
@@ -88,12 +90,12 @@ const BASE: Rules = {
 export type Changes = Partial<Omit<Rules, 'freeze'>> & { freeze?: Partial<FreezeRules>; physics?: PhysicsChange };
 
 const MODES: Readonly<Record<EventId, Changes>> = {
-  dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0] } },
+  dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0], rare: { weapon: 'laser', odds: 0.2 } } },
   volley: {
     teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, weapon: 'hammer', endless: true,
     crates: { ...CRATES, weapons: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },
   },
-  fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: undefined },
+  fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: { ...CRATES, weapons: ['laser'], most: 1, first: [240, 90], gap: [420, 180], shots: 1, lasts: 600 } },
   football: { teams: true, shuffled: false },
   catch: { bowl: false, weapon: 'laser', endless: true, catching: true },
   paint: { knock: PAINT.knock },

@@ -20,7 +20,7 @@ export function chooseSpot(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   let best = -Infinity;
   let spot: Vec2 | undefined;
-  const loot = self.weapon === 'boomerang' ? lootFor(round, self) : round.crates;
+  const loot = self.weapon === 'boomerang' || round.bomb ? lootFor(round, self) : round.crates;
   const shaky = tilesOf(round).filter(({ broken, cracked, crumbleAt }) => !broken && (cracked || crumbleAt !== undefined));
   for (const floor of floorsOf(round)) {
     const y = floor.y - BODY_RADIUS;
@@ -91,7 +91,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
     if (player !== self && !player.out && player.seat !== target && distance(player.position, spot) < 120) score -= 0.3;
   }
   for (const crate of loot) {
-    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang')) {
+    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang' || round.bomb)) {
       score += 0.3 + style.crates * 1.8 - Math.max(0, y - crate.position.y) / 500;
     }
   }

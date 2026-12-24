@@ -50,6 +50,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   swing: { name: 'Swing Set', twist: 'Hook the weights. Mind your head' },
   volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
   pier: { name: 'The Pier', twist: 'Two bridges. Both break' },
+  icebox: { name: 'The Icebox', twist: 'Cold gaps. Stay out of the snow' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
   grove: { name: 'Bamboo Grove', twist: 'Cut the bamboo. Mind what it holds up' },

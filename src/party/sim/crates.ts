@@ -20,7 +20,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
   round.crates = round.crates.filter(crate => {
     fall(round, crate);
     const taker = alive(round)
-      .filter(player => distance(player.position, crate.position) < CRATE.reach)
+      .filter(player => !busy(round, player) && distance(player.position, crate.position) < CRATE.reach)
       .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
     if (taker) {
       open(round, taker, crate);
@@ -35,6 +35,9 @@ export function stepCrates(round: State, spots: readonly number[]): void {
     return false;
   });
 }
+
+/** Whoever has the bomb needs both hands for the hammer. */
+const busy = ({ rules, bomb }: State, { seat }: Body): boolean => rules.carrierOnly && bomb?.holder === seat;
 
 function open(round: State, taker: Body, { weapon, power }: Crate): void {
   if (power && taker.weapon === weapon) {
@@ -81,13 +84,14 @@ function itemsFor(round: State, player: Body): (Crate | Disc)[] {
   return [...round.crates, ...discs];
 }
 
-function drop(round: State, { weapons, powers, from }: CrateRules, spots: readonly number[]): void {
+function drop(round: State, { weapons, rare, powers, from }: CrateRules, spots: readonly number[]): void {
   let [weapon] = weapons;
   if (weapons.length > 1) {
     // Usually a different one than last time.
     const pool = random(round) < 0.75 ? weapons.filter(kind => kind !== round.lastCrate) : weapons;
     weapon = pool[Math.floor(random(round) * pool.length)];
   }
+  if (rare && random(round) < rare.odds) weapon = rare.weapon;
   round.lastCrate = weapon;
   const power = weapon === 'boomerang' && powers?.length ? powers[Math.floor(random(round) * powers.length)] : undefined;
   const floored = spots.filter(x => floorBelow(round, { x, y: 0 }));

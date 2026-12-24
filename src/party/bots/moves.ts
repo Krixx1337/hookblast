@@ -1,5 +1,6 @@
 import { clamp, distance, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { blastFalloff } from '../sim/combat';
+import { cannotFreeze, inFrost } from '../sim/ice';
 import { bouncePlayers } from '../sim/hazards/bumpers';
 import { movePlayers } from '../sim/motion';
 import { physicsAt } from '../sim/physics';
@@ -107,6 +108,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
   const lastJump = (run.move.jumps.at(-1) ?? -1) - run.age;
   const inputs: Input[] = [];
   let shot: Shot | undefined;
+  const frosty = round.frost.length > 0 && !cannotFreeze(round, real);
   for (let ticks = 1; ticks <= horizon; ticks++) {
     stage.tick++;
     const future = futureOf(view, ticks);
@@ -135,7 +137,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
       push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, blast.self * blastFalloff(length(offset), blast)));
       shot = undefined;
     }
-    if (body.position.y + BODY_RADIUS > (round.water ?? Infinity)) return { end: 'lost', position: body.position, ticks };
+    if (body.position.y + BODY_RADIUS > (round.water ?? Infinity) || frosty && inFrost(round, body.position)) return { end: 'lost', position: body.position, ticks };
     spy?.(body.position, ticks);
     if (!spy && body.grounded && ticks > lastJump + 1 && run.rope !== 'out' && run.fired) return { end: 'landed', position: body.position, ticks };
   }
