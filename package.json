@@ -17,6 +17,8 @@
     "start": "npm run start -w @hookblast/server",
     "deploy": "npm run build && wrangler deploy",
     "test": "vitest run",
+    "test:quick": "vitest run --dir src/party --exclude \"**/*.slow.test.ts\" --maxWorkers=8",
+    "test:party": "vitest run --dir src/party --maxWorkers=8",
     "test:watch": "vitest",
     "bots": "tsx src/party/bots/check.report.ts",
     "benchmark:smoothness": "npm run build && node scripts/benchmark-smoothness.mjs",

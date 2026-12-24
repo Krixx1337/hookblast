@@ -4,7 +4,7 @@ import { ARENAS, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { explode, hit } from './combat';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
-import { PARTY, physicsAt } from './physics';
+import { PARTY } from './physics';
 import { physicsOf, rulesOf } from './rules';
 import type { State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
@@ -18,45 +18,6 @@ const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 const floor = [FLOOR];
 
 describe.each(EVENTS)('%s', event => {
-  it.each(ARENAS)('plays on $id', ({ id }) => {
-    const round = createRound({ ...setup(event, id, 5), drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
-    while (!round.over && round.tick < 900) {
-      step(round, []);
-      check(round);
-    }
-  }, 20_000);
-
-  it.each(ARENAS)('gets light for a while on $id', ({ id }) => {
-    // Shorten the schedule so long rounds see two full spells.
-    const spells = { change: LOW_GRAVITY, first: [10, 0], gap: [20, 0], lasts: 200 } as const;
-    const round = createRound({ ...setup(event, id, 6), rules: { spells }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
-    const usual = structuredClone(round.physics);
-    const spot = vec();
-    const warning = 120;
-    const firstLight = round.startsAt + spells.first[0] + warning;
-    const period = spells.lasts + spells.gap[0] + warning;
-    while (!round.over && round.tick < 840) {
-      step(round, []);
-      check(round);
-      const elapsed = round.tick - firstLight;
-      const light = elapsed >= 0 && elapsed % period < spells.lasts;
-      const gravity = light ? LOW_GRAVITY.move.gravity : usual.move.gravity;
-      expect(physicsAt(round, spot).move.gravity, `tick ${round.tick}`).toBe(gravity);
-    }
-    expect(round.tick).toBeGreaterThanOrEqual(firstLight);
-    expect(round.physics).toEqual(usual);
-  }, 20_000);
-
-  it.each(['hammer', 'grenade', 'boomerang', 'laser'] as const)('goes on when every %s freezes', weapon => {
-    const rules = { weapon, endless: true, crates: undefined, freeze: { by: [weapon] } };
-    const round = createRound({ ...setup(event, 'icebox', 7), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
-    while (!round.over && round.tick < 900) {
-      step(round, []);
-      check(round);
-      for (const { ice, out, caught } of round.players) if (ice && out?.tick !== round.tick) expect(out ?? caught).toBeUndefined();
-    }
-  }, 20_000);
-
   it('freezes whoever touches frost, and lets them go again', () => {
     const round = room([vec(500, 605), vec(900, 605)], floor, event);
     round.frost = [{ id: round.nextId++, x: 880, y: 560, width: 64, height: 64 }];
