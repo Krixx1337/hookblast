@@ -1,5 +1,6 @@
 import { distance, length, sub, vec, type Vec2 } from '@hookblast/physics';
-import { blasted, goalFor, rollBall, wallsOf, type Flying } from '../sim/beachball';
+import { blasted, goalFor, rollBall, swatted, wallsOf, type Flying } from '../sim/beachball';
+import { inSight } from '../sim/beam';
 import { physicsAt, type Physics } from '../sim/physics';
 import { aimAt } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
@@ -9,6 +10,7 @@ import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/ty
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
+import { swat } from './swat';
 import { toss } from './toss';
 
 const REACH = FOOTBALL.radius + BODY_RADIUS;
@@ -183,6 +185,15 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     }
   }
 
+  if (self.weapon === 'boomerang' || self.weapon === 'laser') {
+    const before = worth(path.slice(0, AFTER), way);
+    const hit = swat(round, mind, path.map(({ position }) => position), (to, tick, strength) => {
+      const ball = path[Math.min(path.length - 1, Math.round(tick))];
+      return worth(foresee(round, { position: ball.position, velocity: swatted(ball, to, strength) }, Math.max(1, AFTER - Math.round(tick))), way) - before > (danger ? 60 : 190);
+    });
+    if (hit) return hit;
+  }
+  if (self.weapon === 'laser') return zap(round, mind, self);
   if (self.weapon === 'boomerang') {
     mind.target = markOf(round, self);
     return toss(round, mind);
@@ -205,6 +216,19 @@ const turned = (aim: Vec2, by: number): Vec2 => {
   const angle = Math.atan2(aim.y, aim.x) + by;
   return vec(Math.cos(angle), Math.sin(angle));
 };
+
+/** A laser at a rival, when there is nothing to do with the ball. */
+function zap(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' | 'fire' | 'hook'> {
+  const { skill } = mind;
+  const { position } = mind.sights[0][markOf(round, self)];
+  const off = turnTo(mind, turned(sub(position, self.position), mind.miss), skill.turn);
+  const fire = off < 0.05 && !self.cooldown && round.tick >= mind.fireAt && inSight(round, self.position, position);
+  if (fire) {
+    mind.fireAt = round.tick + Math.round(skill.rest * (0.4 + roll(mind) * 0.8));
+    mind.miss = wander(mind) * skill.error;
+  }
+  return { fire, hook: false, aim: pointing(mind) };
+}
 
 /** Whoever has the ball on a rope, or else the nearest rival. */
 function markOf(round: Round, self: Player): Seat {

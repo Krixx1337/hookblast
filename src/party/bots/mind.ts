@@ -87,6 +87,8 @@ export interface Mind extends Hand {
   snipe?: Snipe;
   /** Its boomerang, and until when it gets out of the way of another by hook. */
   toss?: Toss;
+  /** It is winding up, or slashing, for the ball and not for a rival. */
+  batting?: boolean;
   ropeUntil?: number;
   /** What it makes of every boomerang out there, by id. */
   reads?: Map<number, Read>;
