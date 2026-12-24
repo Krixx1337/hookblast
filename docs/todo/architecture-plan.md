@@ -10,7 +10,7 @@ Live on `main`. Steps 1, 2, 3a, 3b, 3c, 3d, random bot temperaments, and from 3e
 
 **Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The cards in `src/party/shell/variants.ts` are written once, by what they change: loadout, crates or world. Each of the nine decks deals six to eight of them, never the same kind twice in a row. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Next up** is the [playtest feedback](playtest-feedback.md), and dropping what the owner dislikes (3e). The Yank Orb (first built as Switcheroo) is built and stays, see [weapons-plan.md](weapons-plan.md). Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+**Next up** is the [playtest feedback](playtest-feedback.md), and dropping what the owner dislikes (3e). The Yank Orb (first built as Switcheroo) is built and stays, see [weapons-plan.md](weapons-plan.md). Step 4 only comes with the features that need it. Football's exploding goals are built. Other ways for the ball to go, if wanted: a balloon that whizzes off, a rocket through the roof, a net that swallows it, lots of small balls.
 
 **New in the decks** are Grab Bag (a random weapon each), Lucky Dip (one powered-up weapon for all), Power Crates, quick and freeze grenades, three boomerang rounds, Quick Bonks and Bouncy Lasers. Football, zCatch and Paint Fight can have crates now, but only on a crate card. Plain modes kept their play codes, except Last One Dry and Layer Cake, where the rare crate is now a weight.
 
