@@ -8,6 +8,9 @@ import { blockAt, terrainOf, type Terrain } from './terrain';
 import { BODY_HALF, DT, SKY, STAGGER, TUNING } from './tuning';
 import type { Input } from './types';
 
+/** Slower than this, somebody frozen is being pushed and not flying from a hit. */
+const LEAN = 200;
+
 /** Where a hook head travelled this tick, for grabbing rivals. */
 export interface Sweep {
   player: Body;
@@ -41,9 +44,11 @@ function jump(round: State, player: Body, pressed: boolean, terrain: Terrain, mo
 
 /**
  * Teeworlds air control cancels 600 px/s in ten ticks, which makes every hit feel weightless. After a
- * strong one it fades back in over a moment. Jump, hook and trigger always work. Ice slides.
+ * strong one it fades back in over a moment. Jump, hook and trigger always work. Ice slides, except when somebody
+ * leans on it: then it is as slow to push as anybody else, instead of slipping away once and stopping for good.
  */
-function tuningFor(player: Body, move: Readonly<PhysicsTuning>, { slide, glide }: State['rules']['freeze']): Readonly<PhysicsTuning> {
+function tuningFor(player: Body, move: Readonly<PhysicsTuning>, { slide, glide }: State['rules']['freeze'], leaned: boolean): Readonly<PhysicsTuning> {
+  if (player.ice && leaned) return move;
   if (player.ice) return { ...move, groundFriction: slide, airFriction: glide };
   if (!player.tumble) return move;
   const loss = clamp(player.tumble / 14, 0, 1) * 0.88;
@@ -67,8 +72,10 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
   const movers = alive(round);
   const starts = movers.map(({ position }) => ({ ...position }));
 
-  for (const player of movers) {
+  for (const [i, player] of movers.entries()) {
     const input = inputs[player.seat];
+    const leaned = round.rules.bump && length(player.velocity) < LEAN
+      && starts.some((start, other) => other !== i && length(sub(start, starts[i])) < TUNING.characterCollisionSoftRange);
     const { move } = physicsAt(round, player.position);
     jump(round, player, input.jump && !player.previousJump, terrain, move);
     // A hooked rival, crate or football comes to you, so there is nothing to be dragged towards.
@@ -78,7 +85,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const from = wasFlying ? { ...player.hook.position } : { ...player.position };
     const falling = player.velocity.y;
     const events = stepCharacter(
-      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move, round.rules.freeze), DT,
+      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move, round.rules.freeze, leaned), DT,
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));
@@ -98,15 +105,18 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const launched = events.some(({ type }) => type === 'hook-launch');
     if (launched || wasFlying && player.hook.phase !== 'idle') sweeps.push({ player, from, to: { ...player.hook.position } });
   }
-  if (round.rules.bump) collide(movers, starts, terrain);
+  if (round.rules.bump) collide(movers, starts, terrain, movers.map(({ grounded, seat }) => grounded && !inputs[seat].move));
   return sweeps;
 }
 
 /**
  * Teeworlds body collision, resolved for all pairs at once. The shared version goes pair by pair in
  * seat order, which favours low seats in a pileup.
+ *
+ * Teeworlds pushes between friction and moving. Here friction comes in between, so whoever is `standing` gets
+ * pushed that much harder, or walking into them would move them at half the speed.
  */
-export function collide(players: readonly Body[], starts: readonly Vec2[], terrain: Terrain): void {
+export function collide(players: readonly Body[], starts: readonly Vec2[], terrain: Terrain, standing: readonly boolean[]): void {
   const ends = players.map(({ position }) => position);
   const velocities = players.map(({ velocity }) => velocity);
   const pushes = players.map(() => ({ x: 0, y: 0, touches: 0 }));
@@ -146,9 +156,10 @@ export function collide(players: readonly Body[], starts: readonly Vec2[], terra
       pushes[a].touches += 1;
     }
   }
+  const grip = TUNING.groundFriction ** (DT * TUNING.referenceTickRate);
   const retention = TUNING.characterCollisionVelocityRetention ** (DT * TUNING.referenceTickRate);
   players.forEach((player, i) => {
     const { x, y, touches } = pushes[i];
-    if (touches) player.velocity = scale(add(velocities[i], { x, y }), retention ** touches);
+    if (touches) player.velocity = scale(add(velocities[i], { x: standing[i] ? x / grip : x, y }), retention ** touches);
   });
 }

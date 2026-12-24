@@ -33,7 +33,7 @@ it('numbers that do not exist are refused', async () => {
 
 it('what bots can roll is a range that can be moved, or made one number for all', async () => {
   const [low, all] = [await playAll(FIXTURES, { 'temper.grabs.low': 0.9 }, 1), await playAll(FIXTURES, { 'temper.grabs': 0.9 }, 1)];
-  expect(new Set([play(FIXTURES[0]), low[0], all[0]].map(({ print }) => print)).size).toBe(3);
+  expect(new Set([FIXTURES.map(fixture => play(fixture)), low, all].map(fingerprint)).size).toBe(3);
 }, 30_000);
 
 it('says which half of a trait wins, and only complains when it is more than luck', () => {

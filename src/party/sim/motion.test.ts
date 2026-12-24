@@ -1,6 +1,7 @@
 import { createCharacterState, RectCollisionWorld, stepCharacter, TEE_PHYSICS_TUNING, vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { FLOOR, idle, only, room, run, shoot } from './fixtures';
+import { freeze } from './ice';
 import { BODY_RADIUS } from './tuning';
 import { block } from './arenas/arena';
 
@@ -106,5 +107,27 @@ describe('pileups', () => {
     // Symmetric runners leave the middle one in the middle.
     expect(results[0][1].x).toBeCloseTo(600, 6);
     expect(results[0][2].x - results[0][0].x).toBeGreaterThan(40);
+  });
+});
+
+describe('walking into somebody who stands still', () => {
+  /** How far they get pushed in each of three seconds, after the first bump. */
+  const pushed = (gap: number, frozen: boolean) => {
+    const round = room([vec(300, 606), vec(300 + gap, 606)]);
+    Object.assign(round, { rules: { ...round.rules, freeze: { ...round.rules.freeze, ticks: 600 } } });
+    if (frozen) freeze(round, round.players[1]);
+    run(round, 60, [{ ...idle, move: 1 }]);
+    return [1, 2, 3].map(() => {
+      const { x } = round.players[1].position;
+      run(round, 60, [{ ...idle, move: 1 }]);
+      return round.players[1].position.x - x;
+    });
+  };
+
+  it.each([[29, false], [100, false], [29, true], [100, true]])('pushes them slowly and for as long as it takes, as in Teeworlds: from %i px, frozen %s', (gap, frozen) => {
+    for (const far of pushed(gap, frozen)) {
+      expect(far).toBeGreaterThan(7);
+      expect(far).toBeLessThan(28);
+    }
   });
 });
