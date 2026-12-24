@@ -45,6 +45,7 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
   const out = merge(rounds.map(({ how }) => how));
   const all = Object.values(out).reduce((a, b) => a + b, 0);
   if (plain && (out.tide ?? 0) > all * TIDE) odd.push(`tide ${percent(out.tide, all)}`);
+  if (!rounds.some(({ worked }) => worked)) odd.push(`the ${rounds[0].weapon} never did anything to a rival or the ball`);
   const stood = rounds.filter(one => one.stood).length;
   // Volleyball is mostly waiting for the ball.
   if (!mode.startsWith('volley') && stood > count * 0.05 + 1) odd.push(`somebody stood about in ${percent(stood, count)}`);

@@ -28,6 +28,7 @@ it('rounds that never end are broken, and luck is not', () => {
   expect(judge(rounds, 'dry', true)).toEqual({ broken: [], odd: [] });
   expect(judge(rounds.map(one => ({ ...one, winners: [2] })), 'dry', true).odd).toContain('seat 2 wins 100%');
   expect(judge([...rounds, { ...round, over: false }], 'dry', true).broken).toEqual(['1 never ended']);
+  expect(judge(rounds.map(one => ({ ...one, worked: 0 })), 'dry', true).odd).toEqual(['the grenade never did anything to a rival or the ball']);
   const lasting = (seconds: number, mode: string) => { const { broken, odd } = judge(rounds.map(one => ({ ...one, seconds })), mode, true); return [broken.length, odd.length]; };
   expect([lasting(8, 'dry'), lasting(17, 'dry'), lasting(17, 'boomerang'), lasting(60, 'volley'), lasting(60, 'dry@raft')]).toEqual([[1, 0], [0, 1], [0, 0], [0, 0], [0, 1]]);
   expect(judge(rounds.map(one => ({ ...one, how: { blast: 1, tide: 1 } })), 'dry', true).odd).toEqual(['tide 50%']);
