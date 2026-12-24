@@ -118,6 +118,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   shot.owner = by;
   shot.age = 0;
   shot.fresh = undefined;
+  if (shot.kind === 'swap') shot.sentBy = by;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */

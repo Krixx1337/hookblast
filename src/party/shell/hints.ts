@@ -93,7 +93,7 @@ const HINTS: readonly Hint[] = [
     }),
   },
   {
-    id: 'swap-orb', text: 'Press <k fire> again to swap with your orb',
+    id: 'swap-orb', text: 'You go where the orb lands. Press <k fire> to go now',
     when: ({ round, people }) => people.some((seat) => active(round, seat) && round.shots.some(({ kind, owner, age }) => kind === 'swap' && owner === seat && age > 15)),
     available: (moment) => using(moment, 'swap'),
     done: (event, people) => event.type === 'swap' && event.with === 'orb' && by(event, people),

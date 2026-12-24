@@ -132,7 +132,7 @@ export interface Shot {
   resting?: boolean;
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
-  /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. */
+  /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. Orbs: whoever knocked it away, and now owns it. */
   sentBy?: Seat;
   /** Boomerangs: an extra one of a triple. It is gone once it stops or gets back. */
   extra?: boolean;

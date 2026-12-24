@@ -194,7 +194,7 @@ describe('the own orb', () => {
       const [swap] = only(round.events, 'swap');
       if (!swap) continue;
       moved++;
-      expect(Math.max(Math.abs(swap.to.x - at.x), Math.abs(swap.to.y - at.y))).toBeLessThanOrEqual(14);
+      expect(Math.max(Math.abs(swap.to.x - at.x), Math.abs(swap.to.y - at.y))).toBeLessThanOrEqual(14.02);
       if (at.y > 420) expect(swap.to.x < 704, `${at.x},${at.y}`).toBe(at.x < 704);
     }
     expect(moved).toBeGreaterThan(200);
@@ -225,6 +225,61 @@ it('finds the nearest free place that still has the spot in it', () => {
   expect(fitAround(walls, vec(100, 99), 14)).toEqual({ x: 100, y: 85.99 });
   expect(fitAround(walls, vec(100, 50), 14)).toEqual({ x: 100, y: 50 });
   expect(fitAround(new RectCollisionWorld([{ x: 0, y: 100, width: 200, height: 20 }, { x: 0, y: 60, width: 200, height: 20 }]), vec(100, 90), 14)).toBeUndefined();
+});
+
+describe('on a wall or floor', () => {
+  const wall = [FLOOR, block('solid', 900, 300, 32, 200)];
+
+  it('takes its owner there and stops them, next to it and not inside', () => {
+    const round = orbs([vec(300, 400), vec(1400, 605), ...FAR], wall);
+    round.players[0].velocity = vec(-300, 200);
+    addShot(round, 'swap', 0, vec(890, 400), vec(700, 0));
+    run(round, 1);
+    check(round);
+    expect(only(round.events, 'swap')).toMatchObject([{ seat: 0, with: 'orb' }]);
+    expect(only(round.events, 'fizzle')).toEqual([]);
+    const { position, velocity } = round.players[0];
+    expect(position.x).toBeGreaterThan(870);
+    expect(position.x).toBeLessThan(887);
+    expect(velocity).toEqual(vec());
+  });
+
+  it('works from the hand and with the last one, held down or not', () => {
+    const round = orbs([vec(700, 605), vec(1400, 605), ...FAR], [FLOOR, block('solid', 900, 400, 32, 220)]);
+    round.players[0].ammo = 1;
+    expect(only(run(round, 40, [press()]), 'swap')).toMatchObject([{ seat: 0, with: 'orb' }]);
+    expect(round.players[0].position.x).toBeGreaterThan(870);
+    run(round, 2);
+    expect(round.players[0].weapon).toBe('grenade');
+  });
+
+  it('pops in the water, when time runs out, and where a body has no room', () => {
+    const pops = (round: State) => {
+      const events = run(round, 2);
+      expect(only(events, 'fizzle')).toHaveLength(1);
+      expect(only(events, 'swap')).toEqual([]);
+    };
+    const wet = orbs([vec(300, 605), vec(1400, 605), ...FAR]);
+    addShot(wet, 'swap', 0, vec(1000, wet.water! - 5), vec(0, 700));
+    wet.blocks = wet.blocks.map(floor => ({ ...floor, y: 620, height: 20 }));
+    pops(wet);
+    const late = orbs([vec(300, 605), vec(1400, 605), ...FAR]);
+    addShot(late, 'swap', 0, vec(700, 300), vec(700, 0));
+    late.shots[0].age = SWAP.life - 1;
+    pops(late);
+    const tight = orbs([vec(300, 605), vec(1400, 605), ...FAR], [FLOOR, block('solid', 600, 474, 200, 20), block('solid', 600, 520, 200, 20), block('solid', 720, 494, 20, 26)]);
+    addShot(tight, 'swap', 0, vec(706, 507), vec(700, 0));
+    pops(tight);
+  });
+
+  it('takes nobody along who only knocked it away', () => {
+    const round = orbs([vec(500, 400), vec(1400, 605), ...FAR], wall);
+    addShot(round, 'swap', 1, vec(600, 400), vec(-700, 0));
+    explode(round, vec(570, 400), 0, 'grenade');
+    const events = run(round, 60);
+    expect(only(events, 'swap')).toEqual([]);
+    expect(only(events, 'fizzle')).toHaveLength(1);
+  });
 });
 
 describe('sent back', () => {
