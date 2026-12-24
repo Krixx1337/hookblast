@@ -230,9 +230,9 @@ function stretches(cells: readonly Cell[], flag: number, draw: (from: number, to
   }
 }
 
-type Corners = [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number];
+export type Corners = [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number];
 
-function rounded(g: Graphics, x: number, y: number, w: number, h: number, [a, b, c, d]: Corners): Graphics {
+export function rounded(g: Graphics, x: number, y: number, w: number, h: number, [a, b, c, d]: Corners): Graphics {
   return g.moveTo(x + a, y).lineTo(x + w - b, y).quadraticCurveTo(x + w, y, x + w, y + b).lineTo(x + w, y + h - c)
     .quadraticCurveTo(x + w, y + h, x + w - c, y + h).lineTo(x + d, y + h).quadraticCurveTo(x, y + h, x, y + h - d)
     .lineTo(x, y + a).quadraticCurveTo(x, y, x + a, y).closePath();

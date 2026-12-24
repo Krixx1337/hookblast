@@ -4,8 +4,6 @@ import type { Paint, Round, Seat } from '../sim/types';
 import { WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
-/** Solids are drawn with a belly hanging this far below what you collide with, and the paint sits on that. */
-const BELLY = 14;
 const HALF = TILE / 2;
 /** Seconds a fresh splat takes to settle. */
 const SETTLE = 0.32;
@@ -62,7 +60,7 @@ export class PaintView {
       const art = this.view.addChild(new Graphics({ visible: false }));
       const angle = side === 2 ? 0 : side * Math.PI / 2;
       art.rotation = angle;
-      art.position.set(x, y + (side === 2 ? BELLY : 0));
+      art.position.set(x, y);
       const [dx, dy] = [Math.round(Math.cos(angle)) * TILE, Math.round(Math.sin(angle)) * TILE];
       this.beside.push([at.get(`${x - dx},${y - dy},${side}`) ?? -1, at.get(`${x + dx},${y + dy},${side}`) ?? -1]);
       this.blobs.push({ art, key: -1, age: SETTLE });

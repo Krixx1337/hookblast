@@ -47,7 +47,7 @@ export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const gradients = new Map<string, FillGradient>();
 
 /** Top to bottom. Each gradient is a small texture, so equal ones are shared. */
-export function gradient(...colors: number[]): FillGradient {
+export function gradient(...colors: (number | string)[]): FillGradient {
   const key = colors.join();
   let fill = gradients.get(key);
   if (!fill) {

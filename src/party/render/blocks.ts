@@ -1,49 +1,25 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { HEIGHT, WIDTH, type Block, type Round, type Size } from '../sim/types';
+import { HEIGHT, type Block, type Round, type Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog, stone } from './bamboo';
 import { edgeFade, Floors } from './floors';
 import { BEYOND } from './frame';
 import type { History } from './history';
+import { gloss, vinyl } from './solids';
 import { Spring } from './spring';
-import { gradient, HOOKABLE, INK, mix, TEAMS, WHITE } from './style';
+import { gradient, HOOKABLE, INK, mix, WHITE } from './style';
 import { teardown } from './teardown';
 import { hungBy, lash, timber } from './timber';
 
-/** Vinyl hangs this far below the surface you collide with, so a thin floor still looks fat with air. */
-const BELLY = 14;
-
-function gloss(g: Graphics, x: number, y: number, w: number, thick = 5) {
-  if (w < 10) return;
-  g.roundRect(x, y, w, thick, thick / 2).fill({ color: WHITE, alpha: 0.88 });
-  if (w > 22) g.circle(x + w + thick + 1, y + thick / 2, thick * 0.45).fill({ color: WHITE, alpha: 0.88 });
-}
-
 /** One fat, shiny, air-filled cell. */
-function cell(g: Graphics, x: number, w: number, h: number, r: number, look: Vinyl) {
-  g.roundRect(x, 0, w, h, r).fill(gradient(look.light, look.main, look.main, look.dark));
-  g.roundRect(x + 4, h * 0.74, w - 8, h * 0.13, h * 0.065).fill({ color: look.light, alpha: 0.5 });
+function cell(g: Graphics, w: number, h: number, r: number, look: Vinyl) {
+  g.roundRect(0, 0, w, h, r).fill(gradient(look.light, look.main, look.main, look.dark));
+  g.roundRect(4, h * 0.74, w - 8, h * 0.13, h * 0.065).fill({ color: look.light, alpha: 0.5 });
 }
 
-function solid(g: Graphics, w: number, h: number, look: Vinyl) {
-  const tall = h + BELLY;
-  const r = Math.min(tall * 0.46, w * 0.46, 26);
-  cell(g, 0, w, tall, r, look);
-  // Fat tubes run across whichever way is longer, pinched where they are welded.
-  const wide = w >= tall;
-  const count = Math.max(1, Math.round((wide ? w : tall) / 92));
-  for (let i = 1; i < count; i++) {
-    const at = (wide ? w : tall) * i / count;
-    if (wide) {
-      g.moveTo(at, 1).quadraticCurveTo(at + 7, tall / 2, at, tall - 1).stroke({ color: look.edge, alpha: 0.6, width: 4 });
-      g.poly([at - 7, 0, at + 7, 0, at + 1, 7]).fill({ color: look.edge, alpha: 0.6 });
-    } else g.moveTo(1, at).quadraticCurveTo(w / 2, at + 7, w - 1, at).stroke({ color: look.edge, alpha: 0.6, width: 4 });
-  }
-  if (wide) for (let i = 0; i < count; i++) gloss(g, w * i / count + (i ? 11 : r * 0.7), 6, w / count - 34, 6);
-  else g.roundRect(7, r, 6, tall * 0.5, 3).fill({ color: WHITE, alpha: 0.8 });
-  g.roundRect(0, 0, w, tall, r).stroke({ color: look.edge, width: 4, alignment: 1 });
-}
+/** Floors and walls that stay where they are are one drawing. Stone is laid block by block. */
+const isFixed = ({ kind, velocity, load }: Block, look: ArenaLook): boolean => kind === 'solid' && !look.garden && !velocity && load === undefined;
 
 /** Hot pink with white targets, on every bumper in the park and nothing else. */
 function bumper(g: Graphics, w: number, h: number) {
@@ -61,16 +37,15 @@ function bumper(g: Graphics, w: number, h: number) {
 }
 
 function raft(g: Graphics, w: number, h: number, look: Vinyl) {
-  const tall = h + BELLY;
-  cell(g, 0, w, tall, 12, look);
+  cell(g, w, h, 12, look);
   const count = Math.max(3, Math.round(w / 26)) | 1;
-  for (let i = 1; i < count; i += 2) g.rect(w * i / count, 2, w / count, tall - 4).fill({ color: WHITE, alpha: 0.85 });
+  for (let i = 1; i < count; i += 2) g.rect(w * i / count, 2, w / count, h - 4).fill({ color: WHITE, alpha: 0.85 });
   gloss(g, 20, 6, w - 52, 6);
-  g.roundRect(0, 0, w, tall, 12).stroke({ color: look.edge, width: 3.5, alignment: 1 });
+  g.roundRect(0, 0, w, h, 12).stroke({ color: look.edge, width: 3.5, alignment: 1 });
   // Fat bolsters at the ends make it the one piece that clearly floats and never pops.
   for (const x of [-4, w - 14]) {
-    g.roundRect(x, -3, 18, tall + 6, 9).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3 });
-    g.roundRect(x + 4, 3, 4, tall * 0.4, 2).fill({ color: WHITE, alpha: 0.8 });
+    g.roundRect(x, -3, 18, h + 6, 9).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3 });
+    g.roundRect(x + 4, 3, 4, h * 0.4, 2).fill({ color: WHITE, alpha: 0.8 });
   }
 }
 
@@ -114,7 +89,7 @@ function net(g: Graphics, w: number, h: number) {
   g.roundRect(-4, -3, w + 8, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3 });
 }
 
-function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, blocks: readonly Block[], size: Size): void {
+function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Block[], size: Size): void {
   const { width: w, height: h } = block;
   if (isLog(block)) {
     timber(g, w, h, hungBy(block, blocks));
@@ -123,15 +98,9 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, block
   }
   switch (block.kind) {
     case 'solid': {
+      if (!look.garden) return vinyl(g, [{ x: 0, y: 0, width: w, height: h }], look.solid, size);
       // Ground at the bottom of the arena goes on down, for tall windows.
-      const tall = block.y + h >= size.height ? h + BEYOND : h;
-      if (look.garden) return stone(g, w, tall, look.solid, block.id);
-      solid(g, w, tall, look.solid);
-      const middle = WIDTH / 2 - block.x;
-      if (!court || block.y <= 0 || middle <= 0 || middle >= w || w < WIDTH / 2) return;
-      g.roundRect(0, 0, middle, 13, 6).fill(TEAMS[0]).roundRect(middle, 0, w - middle, 13, 6).fill(TEAMS[1]);
-      g.rect(0, 2.5, w, 3).fill({ color: WHITE, alpha: 0.6 });
-      return;
+      return stone(g, w, block.y + h >= size.height ? h + BEYOND : h, look.solid, block.id);
     }
     case 'anchor': return anchor(g, w, h);
     case 'bumper': return bumper(g, w, h);
@@ -163,7 +132,9 @@ export class Blocks {
   constructor(round: Round, private readonly look: ArenaLook) {
     this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isLog(block)), look.brittle);
     this.bamboo = new Bamboo(round.blocks, look.garden);
-    this.view.addChild(this.floors.view, this.bamboo.view);
+    const solids = new Graphics({ zIndex: 1 });
+    vinyl(solids, round.blocks.filter(block => isFixed(block, look)), look.solid, round.size, round.setup.event === 'volley');
+    this.view.addChild(this.floors.view, this.bamboo.view, solids);
   }
 
   bounce(id: number, strength: number): void {
@@ -186,7 +157,7 @@ export class Blocks {
     for (const block of round.blocks) if (block.broken) broken++;
     for (const block of round.blocks) {
       const { load } = block;
-      if (block.kind === 'brittle' && !isLog(block)) continue;
+      if (block.kind === 'brittle' && !isLog(block) || isFixed(block, this.look)) continue;
       let view = this.views.get(block.id);
       const key = block.kind + block.width + 'x' + block.height + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
       if (!view || view.key !== key) {
@@ -225,11 +196,11 @@ export class Blocks {
   }
 
   private create(block: Block, round: Round, key: string): View {
-    // In front of the floats tied to it. Lower ones cover the bellies of those above.
+    // In front of the floats tied to it.
     const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    paint(art, block, this.look, round.setup.event === 'volley', round.blocks, round.size);
+    paint(art, block, this.look, round.blocks, round.size);
     if (block.load !== undefined) lash(art, block.height, hungBy(block, round.blocks));
     return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0 };
   }
