@@ -25,14 +25,14 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
-  { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Shoot the floor. Drop your friends.' },
-  { mode: 'bonk', name: 'Bonk & Freeze', line: 'Prototype. Freeze them. Launch them.' },
-  { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. Slash, throw, send it back.' },
+  { mode: 'cake', name: 'Layer Cake', line: 'Shoot the floor. Drop your friends.' },
+  { mode: 'bonk', name: 'Bonk & Freeze', line: 'Freeze them. Launch them.' },
+  { mode: 'boomerang', name: 'Boomerang', line: 'Slash, throw, send it back.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
-  { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
-  { mode: 'catch', name: 'zCatch', line: 'Prototype. One clean hit and you’re caught.' },
-  { mode: 'paint', name: 'Paint Fight', line: 'Prototype. Cover the place in your colour.' },
+  { mode: 'football', name: 'Hook Football', line: 'Two on two, two goals.' },
+  { mode: 'catch', name: 'zCatch', line: 'One clean hit and you’re caught.' },
+  { mode: 'paint', name: 'Paint Fight', line: 'Cover the place in your colour.' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
 
