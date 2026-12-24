@@ -83,7 +83,7 @@ First, because it unlocks zCatch with anything.
 - [x] All weapons report a hit on a rival the same way, and zCatch judges those instead of `beam` events. Keep today's fairness: hits in the same tick are all collected first.
 - [x] Splash needs a limit, or grenades catch far too easily: only a solid hit catches or takes out. Start at half strength, one number in `tuning.ts`.
 - [x] Bomb Tag passes on a hit with whatever the holder has, not only the hammer.
-- [ ] One way to push a ball: each ball event says how a push lands, every weapon calls the same function. Closes the four ball gaps.
+- [x] One way to push a ball: each ball event says how a push lands (`push` in `events/`), every weapon calls `pushBall`. Closes the four ball gaps.
 - [x] Bots: zCatch uses its laser brain only with a laser, otherwise the normal fighting brain. Rough is fine.
 
 **Done when** every `'gap'` in `sim/interactions.test.ts` is gone, `GAPS` and `IDLE` in `winnable.slow.test.ts` are empty, and `catch` with grenades has under 8% ties.
@@ -125,17 +125,17 @@ A **pool** is a list of kits with weights: `[{ kit, weight }]`.
 ### 3e. Find the fun faster
 
 - [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient and a sample of pairs, worst first. Bots sift out broken mixes, they can't judge fun.
-- [ ] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
+- [x] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
 - [ ] A dev-only key after a round: good or bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
 - [ ] Drop or down-weight ingredients the owner dislikes. A small good deck beats a big one.
 
 ## Order
 
-3a → 3b → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
 A small first version of 3e's notes can come early, as soon as there is something to rate.
 
-New weapons from [weapons-plan.md](weapons-plan.md) come after 3c. They then work in every mode, crate and mix without extra wiring.
+Switcheroo from [weapons-plan.md](weapons-plan.md) comes right after 3b, as a crate drop. It's strange enough to show whether the blocks are too narrow, before the mixer is built on them. The other new weapons come after 3c.
 
 ## 4. Build only together with the feature that needs it
 

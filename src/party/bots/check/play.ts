@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
 import type { Changes } from '../../sim/rules';
-import type { ArenaId, BotId, Difficulty, EventId, Input, Round, TwistId } from '../../sim/types';
+import type { ArenaId, BotId, Difficulty, EventId, Input, Round, RoundEvent, TwistId, WeaponId } from '../../sim/types';
 import { TILE } from '../../sim/tuning';
 import { imitate, type Person } from '../people';
 
@@ -34,6 +34,9 @@ export interface Played {
   seen: Tally;
   by: Tally[];
   how: Tally;
+  /** What everyone holds, and how often it did something to a rival or the ball. */
+  weapon: WeaponId;
+  worked: number;
   tricks: Tally;
   /** Share of what can break that did. */
   broken?: number;
@@ -54,6 +57,11 @@ const LONGEST = 150 * 60;
 const STILL = { ticks: 300, radius: 60 };
 
 export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (tally[key] ?? 0) + by; };
+
+/** How often this weapon did something to a rival or the ball. One that never does has no part in its mode. */
+export const worksIn = (events: readonly RoundEvent[], weapon: WeaponId): number => events.filter(event =>
+  event.type === 'hit' && event.weapon === weapon && event.by !== event.seat || event.type === 'touch' && event.weapon === weapon
+  || event.type === 'caught' || event.type === 'splash' && event.how === 'cut' && event.by !== undefined && event.by !== event.seat).length;
 
 /** Every bot gets every seat. The person always has the first. */
 function start({ event, arena, rules, twist, seed, level, who }: Fixture): { round: Round; names: string[] } {
@@ -80,11 +88,13 @@ export function play(fixture: Fixture): Played {
   const inputs: (Input | undefined)[] = [];
   let first: Played['first'];
   let stood = false;
+  let worked = 0;
   const idled: Tally = {};
   const began = performance.now();
   while (!round.over && round.tick < LONGEST) {
     if (who !== 'bots') inputs[0] = imitate(who, round, 0);
     step(round, inputs);
+    worked += worksIn(round.events, round.rules.weapon);
     for (const { seat, position, out, caught } of round.players) {
       const camp = camps[seat];
       if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
@@ -122,7 +132,7 @@ export function play(fixture: Fixture): Played {
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
-    seen, by, how, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    seen, by, how, weapon: round.rules.weapon, worked, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };
 }

@@ -5,10 +5,10 @@ import {
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
-import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HAMMER, TICK_RATE, VOLLEY } from '../tuning';
-import { WIDTH, type Team } from '../types';
-import { courtOf, fly, isFloor, rebound } from '../volleyball';
-import type { GameEvent } from '.';
+import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, TICK_RATE, VOLLEY } from '../tuning';
+import { WIDTH, type Team, type WeaponId } from '../types';
+import { courtOf, fly, isFloor, rebound, swatted } from '../volleyball';
+import type { GameEvent, Push } from '.';
 
 /** Which way a team attacks. */
 const forward = (team: Team): number => team ? -1 : 1;
@@ -23,6 +23,7 @@ export const volley: GameEvent = {
     round.rally.starts = round.players.map(({ position }) => ({ ...position }));
   },
   epilogue: playBall,
+  push,
   judge(round) {
     if (round.tick <= round.startsAt) return;
     if (round.clock) round.clock -= 1;
@@ -116,14 +117,14 @@ function bump(round: State, player: Body, fraction: number): void {
 }
 
 /** Everything that sends the ball somewhere goes through here. */
-function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean): void {
+function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean, weapon?: WeaponId): void {
   const ball = round.ball!;
   const velocity = ball.velocity = vec(x, Math.max(y, -VOLLEY.rise));
   ball.smashed = smash;
   const { position } = ball;
   round.rally.touches += 1;
   round.rally.last = seat;
-  emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash });
+  emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash, ...(weapon && { weapon }) });
 }
 
 /**
@@ -148,36 +149,23 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
   }
 }
 
-/** A hammer bonk spikes the beach ball straight where you aim (Mario Party style!). */
-export function spikeBall(round: State, player: Body): boolean {
-  const { ball } = round;
-  if (!ball || round.over || round.tick < ball.servedAt) return false;
-  const team = teamOf(player.seat);
-  if ((ball.position.x - WIDTH / 2) * forward(team) > ball.radius + 16) return false;
-  const offset = sub(ball.position, player.position);
-  const dist = length(offset);
-  if (dist > HAMMER.range + ball.radius + 16) return false;
-  const spread = HAMMER.halfAngle + Math.atan2(ball.radius, Math.max(1, dist));
-  const facing = dist < ball.radius + BODY_RADIUS * 2 || dot(normalizeOrZero(offset), player.aim) >= Math.cos(spread);
-  if (!facing) return false;
-  const high = ball.position.y < 640;
-  const lift = high && player.aim.y > 0.15 ? 0 : -0.28 * Math.abs(player.aim.x);
-  const aimed = normalizeOrZero(vec(player.aim.x, player.aim.y + lift));
-  touch(round, player.seat, scale(aimed, VOLLEY.smash), true);
-  return true;
-}
-
-/** A blast takes over the ball's flight: it goes where the blast sends it. */
-export function smashBall(round: State, center: Vec2, owner: number): void {
-  const { ball } = round;
-  if (round.setup.event !== 'volley' || !ball || round.over || round.tick < ball.servedAt) return;
-  const offset = sub(ball.position, center);
+/** A blast takes over the ball's flight: it goes where the blast sends it. A hit goes where it is aimed (Mario Party style!). */
+function push(round: State, { by, weapon, ...how }: Push): void {
+  const ball = round.ball!;
+  if (round.over || round.tick < ball.servedAt) return;
+  if ('way' in how) {
+    const { way, strength } = how;
+    // Nobody reaches over the net.
+    if ((ball.position.x - WIDTH / 2) * forward(teamOf(by)) > ball.radius + 16) return;
+    return touch(round, by, swatted(ball, way, strength), strength > 0.5, weapon);
+  }
+  const offset = sub(ball.position, how.blast);
   const strength = blastFalloff(length(offset) - ball.radius / 2, BALL_BLAST);
   if (!strength) return;
   const direction = length(offset) ? normalizeOrZero(offset) : vec(0, -1);
   // A little lift carries a level hit over the net. From above it stays a spike.
   const aimed = normalizeOrZero(vec(direction.x, direction.y - 0.22 * Math.abs(direction.x)));
-  touch(round, owner, add(scale(ball.velocity, 1 - 0.75 * strength), scale(aimed, VOLLEY.smash * strength)), strength > 0.5);
+  touch(round, by, add(scale(ball.velocity, 1 - 0.75 * strength), scale(aimed, VOLLEY.smash * strength)), strength > 0.5, weapon);
 }
 
 function land(round: State): void {

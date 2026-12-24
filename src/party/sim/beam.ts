@@ -1,4 +1,4 @@
-import { add, distance, dot, scale, sub, type Vec2 } from '@hookblast/physics';
+import { add, distance, dot, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { canHurt } from './rules';
 import { alive, type State } from './state';
 import { nearestOn } from './shots';
@@ -17,6 +17,15 @@ export interface Beam {
 export const inSight = (round: Round, from: Vec2, to: Vec2): boolean => !terrainOf(round).bodies.castSegment(from, to);
 
 export const isSafe = (round: Round, seat: Seat): boolean => (round.players[seat].safeUntil ?? 0) > round.tick;
+
+/** Which way a beam is going where it first meets something round, or undefined if it misses. It may be on its way through. */
+export function crossing({ points }: Beam, spot: Vec2, radius: number): Vec2 | undefined {
+  for (let i = 1; i < points.length; i++) {
+    const [from, to] = [points[i - 1], points[i]];
+    if (distance(nearestOn(from, to, spot), spot) < radius) return normalizeOrZero(sub(to, from));
+  }
+  return undefined;
+}
 
 /** Where a laser fired this way goes. `aim` has length 1. It passes through whoever is protected, and never hits its owner. */
 export function traceBeam(round: Round, seat: Seat, aim: Vec2): Beam {

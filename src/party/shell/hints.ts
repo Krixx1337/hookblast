@@ -122,7 +122,7 @@ const HINTS: readonly Hint[] = [
   {
     id: 'smash', text: 'Shoot the ball with <k fire> to smash',
     when: (moment) => isTeamEvent(moment.round.setup.event) && settled(0.2)(moment),
-    done: (event, people) => event.type === 'touch' && event.smash && by(event, people),
+    done: (event, people) => event.type === 'touch' && (event.smash || event.weapon !== undefined) && by(event, people),
   },
   {
     id: 'paint', text: 'Paint walls and ceilings too',

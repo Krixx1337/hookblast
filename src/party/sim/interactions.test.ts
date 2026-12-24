@@ -18,8 +18,8 @@ type Does = Record<keyof typeof TRIALS, boolean | 'gap'>;
 const DOES: Record<WeaponId, Does> = {
   grenade: { rival: true, beachBall: true, football: true, tile: true, weight: true, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
   hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
-  boomerang: { rival: true, beachBall: 'gap', football: 'gap', tile: true, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
-  laser: { rival: true, beachBall: 'gap', football: 'gap', tile: false, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  boomerang: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  laser: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
 };
 
 interface Trial {

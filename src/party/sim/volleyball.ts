@@ -1,4 +1,4 @@
-import { add, dot, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
+import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
 import { rallyPace } from './queries';
 import { DT, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
@@ -32,6 +32,12 @@ export function rebound(round: Round, velocity: Vec2, { normal, point }: Segment
     && point.x > x - near && point.x < x + width + near && point.y > y - near && point.y < y + height + near);
   const keep = normal.y < -0.5 ? top : normal.y > 0.5 ? ceiling : inNet ? net : side;
   return sub(velocity, scale(normal, (1 + keep) * dot(normal, velocity)));
+}
+
+/** Speed after a hit that sends it one way. The harder, the less of its own is left. */
+export function swatted({ position, velocity }: Pick<Ball, 'position' | 'velocity'>, way: Vec2, strength: number): Vec2 {
+  const lift = position.y < 640 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
+  return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), VOLLEY.smash * strength));
 }
 
 /** Follow the ball until it lands, one spot per tick. Players and their blasts are not in the picture. */

@@ -1,13 +1,14 @@
-import { distance, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
+import { distance, scale, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { BODY_RADIUS, DT, HAMMER, TILE, VOLLEY } from '../sim/tuning';
-import { aimAt } from '../sim/queries';
+import { aimAt, rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
-import { courtOf, forecast } from '../sim/volleyball';
+import { courtOf, forecast, swatted } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
+import { callsBack, swat } from './swat';
 
 const MIDDLE = WIDTH / 2;
 /** Heights of a standing player, and of a ball resting on their head. */
@@ -138,6 +139,17 @@ function spikeAt(round: Round, seat: Seat): Drop | undefined {
   return ticks < 0 ? undefined : { x: path[ticks].x, ticks };
 }
 
+/** Whether a hit then would bring the ball down on the other side. */
+function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: number): boolean {
+  const path = pathOf(round);
+  const i = Math.min(path.length - 2, Math.round(tick));
+  if (i < 0 || !homeSide(seat, path[i].x)) return false;
+  const position = path[i];
+  const { x, y } = swatted({ position, velocity: scale(sub(path[i + 1], position), 1 / DT / rallyPace(round)) }, way, strength);
+  const flight = forecast(round, { position, velocity: vec(x, Math.max(y, -VOLLEY.rise)), smashed: strength > 0.5 }, wallsOf(round));
+  return !homeSide(seat, flight[flight.length - 1].x);
+}
+
 /** Hammer-spike the ball when in reach, or hook-yank a ball nobody can catch. */
 function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { seat, skill } = mind;
@@ -166,6 +178,12 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     const aim = pointing(mind);
     if (off > 0.12) return { ...wait, aim };
     return { aim, fire: true, hook: false };
+  }
+  if (self.weapon !== 'hammer') {
+    const aimed = homeSide(seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;
+    if (aimed) return aimed;
+    turnTo(mind, sub(ball.position, self.position), skill.turn);
+    return { aim: pointing(mind), fire: callsBack(round, mind), hook: false };
   }
   if (dist > HAMMER.range + ball.radius) return { ...wait, aim: pointing(mind) };
   // Aim over the net: steep downward spike when high, clean upward arc when low.

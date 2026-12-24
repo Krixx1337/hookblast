@@ -1,7 +1,6 @@
 import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { batAway, type Disc } from './boomerangs';
-import { blastBall } from './events/football';
-import { smashBall } from './events/volley';
+import { pushBall } from './events';
 import { chillOf, freeze, smashIce } from './ice';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
@@ -166,8 +165,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     const strength = blastFalloff(length(offset), charge);
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
-  smashBall(round, position, owner);
-  blastBall(round, position, owner);
+  pushBall(round, { by: owner, weapon, blast: position });
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);

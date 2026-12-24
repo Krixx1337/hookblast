@@ -1,16 +1,16 @@
 import {
   add, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec, type Vec2,
 } from '@hookblast/physics';
-import { blasted, goalFor, rollBall, wallsOf } from '../beachball';
+import { blasted, goalFor, rollBall, swatted, wallsOf } from '../beachball';
 import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
 import { physicsAt } from '../physics';
 import { emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
-import { WIDTH, type Team } from '../types';
+import { WIDTH, type Team, type WeaponId } from '../types';
 import { finish } from './volley';
-import type { GameEvent } from '.';
+import type { GameEvent, Push } from '.';
 
 const TOUCHING = FOOTBALL.radius + BODY_RADIUS;
 /** A thrown ball passes its thrower for this long, or it would bounce straight off them. */
@@ -34,6 +34,7 @@ export const football: GameEvent = {
     round.pitch!.starts = round.players.map(({ position }) => ({ ...position }));
   },
   epilogue: play,
+  push,
   judge(round) {
     const pitch = round.pitch!;
     for (const event of round.events) {
@@ -136,27 +137,27 @@ function play(round: State): void {
 
 const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HAUL_REST_TICKS + PASS_TICKS > round.tick;
 
-function touch(round: State, seat: number, power: number, smash: boolean): void {
+function touch(round: State, seat: number, power: number, smash: boolean, weapon?: WeaponId): void {
   if (round.over || round.pitch!.kickoffAt !== undefined) return;
   const { touches } = round.pitch!;
   const last = touches[teamOf(seat)];
   touches[teamOf(seat)] = { seat, tick: round.tick };
   // Dribbling is one long touch.
   if (smash || power > 90 && (last?.seat !== seat || round.tick - last.tick > 6)) {
-    emit(round, { type: 'touch', seat, position: { ...round.ball!.position }, power, smash });
+    emit(round, { type: 'touch', seat, position: { ...round.ball!.position }, power, smash, ...(weapon && { weapon }) });
   }
 }
 
 const inPlay = (round: State): boolean => !round.over && round.tick >= round.ball!.servedAt && round.pitch!.kickoffAt === undefined;
 
-/** The ball flies away from a blast. */
-export function blastBall(round: State, center: Vec2, owner: number): void {
-  if (!round.pitch || !inPlay(round)) return;
+/** The ball flies away from a blast, and where a hit sends it. */
+function push(round: State, { by, weapon, ...how }: Push): void {
+  if (!inPlay(round)) return;
   const ball = round.ball!;
-  const { velocity, strength } = blasted(ball, center);
+  const { velocity, strength } = 'way' in how ? { velocity: swatted(ball, how.way, how.strength), strength: how.strength } : blasted(ball, how.blast);
   if (!strength) return;
   ball.velocity = velocity;
-  touch(round, owner, length(velocity), strength > 0.7 && length(velocity) > SMASH);
+  touch(round, by, length(velocity), strength > 0.7 && length(velocity) > SMASH, weapon);
 }
 
 /** Hook the ball to reel it in and let go to throw it, like a rival. Rival hooks can fight over it. */
