@@ -6,11 +6,11 @@ From three independent audits on 2026-12-24 (simulation; modes, bots and present
 
 ## Status after weapon modifiers
 
-Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
+Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, 3c, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
 
 **Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The nine decks in `src/party/shell/variants.ts` have three to six picks each. Weight affects order within a deck. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Next up** is Switcheroo, then 3c, revisiting the decks with kits and pools, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+**Next up** is revisiting the decks with kits and pools (3d), Switcheroo, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
 
 **New in the decks** are Ice Crates in Last One Dry, Big Hammers in Sky Volley, Strong Hammers in Bomb Tag and Quick Lasers in zCatch. Ice Crates gave 2.2 pickups and 1.1 freezes per round in 32 bot rounds (37 s median, 6% ties). All nine plain modes kept their play codes when compared with the old pickup names. Bot reports now include both the modifier and weapon on pickups.
 
@@ -123,17 +123,17 @@ A **kit** is a weapon plus at most one modifier: `{ weapon: 'grenade', mod: 'fre
 - [x] Every mod shows on the weapon: one shared tint or glow and a HUD badge per mod, not new art per combination.
 - [x] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break Switcheroo too.
 
-**Verified** in `interactions.test.ts` for all 12 compatible pairs. `mods.test.ts` checks that the shot retains its modifier after a deflection or parry. See `sim/mods.ts` for compatibility. Until 3c, set `weapon` and `mod` in the starting rules and put kits or plain weapon IDs in `crates.weapons`.
+**Verified** in `interactions.test.ts` for all 12 compatible pairs. `mods.test.ts` checks that the shot retains its modifier after a deflection or parry. See `sim/mods.ts` for compatibility.
 
 ### 3c. Loadouts and crates draw from one kind of list
 
-A **pool** is a list of kits with weights: `[{ kit, weight }]`.
+A **pool** is a list of weapons and kits, each with an optional weight: `['hammer', { weapon: 'laser', mod: 'freeze', weight: 0.25 }]`.
 
-- [ ] `loadout`: a pool and how to deal it: `same` for all, or `each` their own. **Removes** `weapon`. In team modes both teams get the same two kits.
-- [ ] `crates.pool`. **Removes** `weapons` and `rare`. 3b already removed `powers`.
-- [ ] Crates change field by field, like `freeze` does, and `crates: false` turns them off. Today a change needs all fields, and `crates: undefined` was already lost once on its way to the bots.
+- [x] `loadout`: a pool, and `deal`: `same` for all, or `each` their own. **Removes** `weapon` and `mod`. In team modes both teams get the same two kits.
+- [x] `crates.pool`. **Removes** `weapons` and `rare`. 3b already removed `powers`.
+- [x] Crates change field by field, like `freeze` does, and `crates: false` turns them off.
 
-**Done when** "random weapon each, rare powered-up crates" is one line of configuration in every mode that fights.
+**Verified** in `loadouts.slow.test.ts`: "random weapon each, rare powered-up crates" is one line and plays in every event. The maps of football, zCatch and Paint Fight have no spots for crates yet, so there only the loadout shows.
 
 ### 3d. The mixer: Play is one big shuffle
 

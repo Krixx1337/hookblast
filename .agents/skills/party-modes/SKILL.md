@@ -18,7 +18,7 @@ The code is the list. Read it there, not here:
 | Switches, with what each does | `Rules` in `rules.ts`; what each event turns by default is `MODES` there |
 | Maps | `arenas/`, one file each |
 | Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle`. `stem` holds up whatever has the same number as `load`; build both with `hung()` and `bamboo()` in `arenas/grid.ts`, never over a start |
-| Weapons | `weapons/`, numbers in `tuning.ts`, compatible modifiers in `mods.ts`. Starting rules and `crates.weapons` accept kits such as `{"weapon":"hammer","mod":"freeze"}`. Use the shot's mod after launch, even if its owner changes |
+| Weapons | `weapons/`, numbers in `tuning.ts`, compatible modifiers in `mods.ts`. `loadout` and `crates.pool` are both a `Pool`: weapons and kits such as `{"weapon":"hammer","mod":"freeze","weight":0.25}`, weight 1 if left out. `"deal":"each"` gives everyone their own. In `sim/`, ask `player.own` for what somebody was dealt. Use the shot's mod after launch, even if its owner changes |
 | Freezing | `Rules.freeze` controls duration and what still works. The freeze modifier and map frost both use it |
 | Recipes and round changes | `RECIPES` in `../shell/match.ts`, decks and fixed kits in `../shell/variants.ts` |
 
@@ -26,7 +26,8 @@ The code is the list. Read it there, not here:
 
 ```
 npm run bots -- <event>@<arena> --rules '<rules as JSON>'
-npm run bots -- dry@grove --rules '{"weapon":"boomerang","endless":true,"strike":"out","crates":null}'
+npm run bots -- dry@grove --rules '{"loadout":["boomerang"],"endless":true,"strike":"out","crates":false}'
+npm run bots -- dry --rules '{"loadout":["hammer","laser",{"weapon":"grenade","mod":"quick"}],"deal":"each"}'
 npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'
 npm run bots -- --help
 ```
@@ -35,11 +36,12 @@ It plays 32 rounds in seconds, several at a time. Never write a loop of your
 own for this, and never run two of these at once: each takes its share of the
 cores.
 
-JSON can't say `undefined`, so `"crates":null` turns crates off. In a recipe
-write `crates: undefined`.
+`crates` and `freeze` change field by field: `"crates":{"most":3}` keeps the rest
+of the mode's own. `"crates":false` turns crates off. A `loadout` or
+`crates.pool` replaces the whole list.
 
 To play a mix by hand, in dev builds only:
-`/party.html?play=catch&map=range&seed=7&rules={"weapon":"grenade"}`. `map`,
+`/party.html?play=catch&map=range&seed=7&rules={"loadout":["grenade"]}`. `map`,
 `seed` and `rules` can be left out. If it shows the menu, the console says why.
 
 What healthy looks like at normal. The quick run to sift and to tune by, `--full`
@@ -106,6 +108,8 @@ lists the files the compiler won't tell you about.
   catches, so solid hits do nothing. `'out'` works everywhere.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
+- **The pitch, range and canvas drop no crates.** Crate rules do nothing in
+  football, zCatch or Paint Fight until their map has `crates` spots.
 - **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
   in gaps, off every floor, and leave the outer sides clear.
 - **Ball events need their own kind of court.** On the raft, volley ends in
