@@ -43,7 +43,9 @@ once at the end, before you trust ties or seats:
 
 - `never ended` means a broken mix, except for the deliberately endless
   `playground` event. Compare its 150 s reports by play code.
-- Middle length 20–45 s. Under 15 s nobody gets to play.
+- Middle length 20–45 s, or 16–32 s with `oneHit`. Under 15 s nobody gets to play.
+  `<event>@<arena>` is judged by its event, so with `oneHit` ignore a "look" for
+  length.
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
@@ -119,7 +121,7 @@ lists the files the compiler won't tell you about.
 - **The sim is deterministic.** Chance comes from the round (`random(round)`),
   never `Math.random`, or replays and tests drift.
 - **Changing shared code changes other modes quietly.** Run `npm run bots`
-  before and after: the [code] of a mode only changes when its play did.
+  before and after: the [code] of a mode only changes when its play or its events did.
 
 ## The owner's taste
 
