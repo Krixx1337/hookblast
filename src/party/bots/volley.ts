@@ -135,7 +135,7 @@ export function playVolley(round: Round, mind: Mind): Input {
   return { ...input, move: steer(self, to), jump: jump && !self.previousJump, ...shoot(round, mind, self, drop) };
 }
 
-/** With the ball on the rope: run at the net, jump, and let go when that carries it over. */
+/** With the ball on the rope: run at the net, jump, and let go when that carries it over or tosses it up well. */
 function carry(round: Round, mind: Mind, self: Player): Partial<Input> {
   const ball = round.ball!;
   const way = forward(mind.seat);
@@ -143,15 +143,15 @@ function carry(round: Round, mind: Mind, self: Player): Partial<Input> {
   const left = VOLLEY.rope.ticks - (ball.roped ?? 0);
   const flight = forecast(round, { position: ball.position, velocity: thrown(round, ball) }, wallsOf(round));
   const over = !homeSide(mind.seat, flight[flight.length - 1].x);
-  const settled = distance(ball.position, self.position) < VOLLEY.rope.above + 45;
-  // Slower bots cut it finer, and the slowest get their fingers burnt now and then.
-  const last = left < 14 - Math.min(12, Math.abs(mind.misread) / 12);
+  const settled = distance(ball.position, self.position) < VOLLEY.rope.above + 150;
   // At the net there is nowhere left to run, so back off first.
-  const near = Math.abs(self.position.x - MIDDLE) < 170;
+  const room = (MIDDLE - self.position.x) * way;
+  const back = room < 170 && left > 60 && self.grounded;
   return {
-    aim: pointing(mind), move: held < 22 && near ? -way : way,
-    jump: settled && held > 24 && !self.previousJump && (self.grounded || self.velocity.y > -100 && self.airJumpsUsed === 0),
-    hook: !(settled && over && held > 12 || last),
+    aim: pointing(mind), move: back ? -way : way,
+    jump: !back && settled && !self.previousJump && (self.grounded ? held > 5 : self.velocity.y > -400 && self.airJumpsUsed === 0),
+    // Over the net if it gets there, or else up in the air to hit it from there, sooner than burning the rope.
+    hook: !(over && held > 8 || held > 8 && ball.velocity.y < (left < 60 ? -150 : -300) || left < 3 + Math.min(6, Math.abs(mind.misread) / 20)),
   };
 }
 
