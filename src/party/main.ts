@@ -6,6 +6,8 @@ import { readLink } from './shell/link';
 const root = document.querySelector<HTMLElement>('#ui')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!;
 
+document.querySelector('#phone button')!.addEventListener('click', () => document.querySelector('#phone')!.remove());
+
 new ResizeObserver(() => fitInterface(root, canvas.clientWidth, canvas.clientHeight)).observe(canvas);
 
 startApp(root, canvas).then((app) => {
