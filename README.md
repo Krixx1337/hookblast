@@ -1,43 +1,44 @@
 # Hookblast
 
-**v0.1.0**
-
-Fast 2D free-for-all arena combat. Grenades. Grappling hooks. Momentum that actually sticks around.
+A party brawler in your browser. Four gummies, one grappling hook each, and a pool nobody wants to end up in.
 
 ## [▶ Play Now](https://hookblast.krxteam.com/)
 
-![Hookblast gameplay — blob fighters blasting in a stone arena](docs/media/gameplay.png)
+[![Hookblast Party title screen: gummies swinging and splashing in a water park](public/share.jpg)](https://hookblast.krxteam.com/)
 
 ## What is this?
 
-Hookblast is a quick little browser game where you swing, blast, and yeet yourself (and everyone else) around cute little arenas.
+Swing, blast, and yeet your friends into the water. Rounds are short, floors break, and first to five points wins the match.
 
-Controls are tiny. The chaos is not. Chain a hook swing into a grenade jump and suddenly you’re flying — or you miss and invent a new crater. Either way, it’s funny.
+Hit **Play** and every round brings another game, another map, and often a surprise: hammers for everyone, low gravity, raining crates.
 
-Play solo against bots, jump into **Quick Play**, or spin up a **private room** with friends.
+Play alone against bots, or with up to four people on one screen. You need a computer with a keyboard and mouse, or a controller.
 
-> Easy to understand in seconds. Satisfying within minutes. Still making you look silly after hundreds of matches.
+## The games
 
-## How to play
+- **Last One Dry**: knock everyone in, stay out
+- **Layer Cake**: shoot the floor out from under them
+- **Bonk & Freeze**: bonk to freeze, bonk again to launch
+- **Boomerang**: slash, throw, send it back
+- **Sky Volley**: two on two, one beach ball
+- **Hook Football**: hook it, hit it, score
+- **Bomb Tag**: got the bomb? Hit someone!
+- **zCatch**: one clean hit catches, hold everyone at once
+- **Paint Fight**: most paint wins
 
-First to the kill target wins. Don’t fall off the map. Do fall *on* people with style.
+## Controls
 
 | Action | Keyboard / mouse | Controller |
 | --- | --- | --- |
 | Move | A / D | Left stick |
-| Jump (ground or air) | Space | A |
+| Jump (ground or air) | Space or W | A or LB |
 | Aim | Mouse | Right stick |
-| Grenade | Left click | RT |
+| Use your weapon | Left click | RT |
 | Hook | Right click | LT |
 
-## What’s in the box
+You can change them in Settings. For **Couch party**, one person takes the keyboard and everyone else a controller.
 
-- Hook + grenade movement that rewards chaining momentum
-- Bot matches when you just want to goof around
-- Online **Quick Play** (public rooms; bots fill empty seats)
-- **Private rooms** with a shareable lobby code
-- Multiple arenas and a short results screen before the next round
-- Keyboard/mouse and controller support
+**Hookblast Classic**, the arena shooter this grew out of, is still here at `/classic.html`.
 
 ## Run it locally
 
@@ -48,13 +49,13 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints. For online multiplayer locally:
+Open the URL Vite prints. That is all Party needs. For online multiplayer in Classic:
 
 ```bash
 npm run dev:online
 ```
 
-That starts the match server and the game client together. `npm run dev` alone is offline / local-bot play.
+That starts the match server and the game client together.
 
 ## Want to help?
 
@@ -80,7 +81,7 @@ Code is [MIT](LICENSE). Bundled assets keep their own licenses:
 
 Working on the code, with or without AI: start at [`AGENTS.md`](AGENTS.md).
 
-Stack: TypeScript, Vite, PixiJS, Colyseus. The simulation of Classic lives in [`@hookblast/game-core`](packages/game-core/README.md); movement in [`@hookblast/physics`](packages/physics/README.md). Design notes: [`docs/DESIGN.md`](docs/DESIGN.md).
+Stack: TypeScript, Vite, PixiJS, and Colyseus for Classic. Party lives in [`src/party`](src/party). The simulation of Classic lives in [`@hookblast/game-core`](packages/game-core/README.md); movement in [`@hookblast/physics`](packages/physics/README.md). Design notes: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ```bash
 npm test
@@ -88,7 +89,7 @@ npm run build
 npm run preview
 ```
 
-**Offline static host (Cloudflare Workers):** `npm run deploy` serves `dist/` — no online multiplayer on this path.
+**Offline static host (Cloudflare Workers):** `npm run deploy` serves `dist/`. Party runs in full, Classic without online multiplayer.
 
 **Online (VPS, Node 20+):** `npm install && npm run build && npm start` — serves the client, Colyseus, `/api/health`, and `/api/metrics` on `PORT` (default `8787`). Reverse-proxy the whole origin so WebSockets work. Optional: `docker build -t hookblast .` then `-p 8787:8787`.
 
