@@ -79,8 +79,9 @@ it `alone: true` if it is only for its own recipe, or its event deals it too.
 
 A new block, weapon or switch must work in **every** mode and on every map.
 Shared code asks `round.rules`, never which event it is; only `events/`, bot
-brains and mode-specific visuals may. `sim/mixing.test.ts` runs every event on
-every map: add the new piece there.
+brains and mode-specific visuals may. `sim/everywhere.ts` runs every event on
+every map, and `sim/mixing.test.ts` tries every piece in every event: add the
+new one there.
 
 A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 `bots/`. Look for a recipe that gets close first.
@@ -132,7 +133,19 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
 
 ## Before you hand it over
 
-`npx tsc -b`, `npx vitest run --dir src/party --maxWorkers=3`, and one real
+Test as much as the change needs, no more:
+
+- **A number, text or look:** `npx tsc -b`, nothing else.
+- **Code:** `npx tsc -b` and `npm run test:quick` (8 s).
+- **A new map, block, weapon or mode, or shared sim or bot code:** also
+  `npm run test:party` (40 s), once, when it is finished. Not again after a merge
+  that brought no other code.
+
+Tests that play whole rounds go in a `*.slow.test.ts`, which the quick run skips.
+Files run side by side but the tests in one don't, so split a file that takes
+over 20 s.
+
+For anything a player sees, also one real
 round in a browser: `/party.html`, then Events and your card (Play starts Quick
 Play). Tests don't see a wrong name, a cut-off card or a missing look.
 

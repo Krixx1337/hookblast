@@ -1,5 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 const input = ['index.html', 'classic.html', 'party.html'];
 
@@ -20,5 +20,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     pool: 'threads',
+    // Copies of the repo that agents work in.
+    exclude: [...configDefaults.exclude, '.claude/**'],
   },
 });
