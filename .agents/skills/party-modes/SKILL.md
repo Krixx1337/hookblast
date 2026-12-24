@@ -20,7 +20,7 @@ The code is the list. Read it there, not here:
 | Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle`. `stem` holds up whatever has the same number as `load`; build both with `hung()` and `bamboo()` in `arenas/grid.ts`, never over a start |
 | Weapons | `weapons/`, numbers in `tuning.ts`, compatible modifiers in `mods.ts`. `loadout` and `crates.pool` are both a `Pool`: weapons and kits such as `{"weapon":"hammer","mod":"freeze","weight":0.25}`, weight 1 if left out. `"deal":"each"` gives everyone their own. In `sim/`, ask `player.own` for what somebody was dealt. Use the shot's mod after launch, even if its owner changes |
 | Freezing | `Rules.freeze` controls duration and what still works. The freeze modifier and map frost both use it |
-| Recipes and round changes | `RECIPES` in `../shell/match.ts`, decks and fixed kits in `../shell/variants.ts` |
+| Recipes and round changes | `RECIPES` in `../shell/match.ts`. The cards, by what they change (loadout, crates, world), and which mode deals which: `../shell/variants.ts` |
 
 ## 1. Try it
 
@@ -29,8 +29,13 @@ npm run bots -- <event>@<arena> --rules '<rules as JSON>'
 npm run bots -- dry@grove --rules '{"loadout":["boomerang"],"endless":true,"strike":"out","crates":false}'
 npm run bots -- dry --rules '{"loadout":["hammer","laser",{"weapon":"grenade","mod":"quick"}],"deal":"each"}'
 npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'
+npm run bots -- dry --mixes
 npm run bots -- --help
 ```
+
+`--mixes` plays every card of a mode, or of `all`, worst first. Run it after
+adding a card: one entry in `CARDS`, plus its name in the decks. One card is one
+change, and its line has to be true in every mode that deals it.
 
 It plays 32 rounds in seconds, several at a time. Never write a loop of your
 own for this, and never run two of these at once: each takes its share of the
@@ -108,8 +113,9 @@ lists the files the compiler won't tell you about.
   catches, so solid hits do nothing. `'out'` works everywhere.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
-- **The pitch, range and canvas drop no crates.** Crate rules do nothing in
-  football, zCatch or Paint Fight until their map has `crates` spots.
+- **Football, zCatch and Paint Fight start with `crates: false`.** A mix that
+  sets any crate field turns them on. Only grenades and bomb boomerangs paint, so
+  other weapons in Paint Fight cost ground.
 - **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
   in gaps, off every floor, and leave the outer sides clear.
 - **Ball events need their own kind of court.** On the raft, volley ends in

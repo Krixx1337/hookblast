@@ -6,15 +6,17 @@ From three independent audits on 2026-12-24 (simulation; modes, bots and present
 
 ## Status after weapon modifiers
 
-Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, 3c, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
+Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, 3c, 3d, [random bot temperaments](bot-temperament-plan.md), and from 3e the rating key and `--mixes` are in.
 
-**Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The nine decks in `src/party/shell/variants.ts` have three to six picks each. Weight affects order within a deck. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
+**Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The cards in `src/party/shell/variants.ts` are written once, by what they change: loadout, crates or world. Each of the nine decks deals six to eight of them, never the same kind twice in a row. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Next up** is revisiting the decks with kits and pools (3d), Switcheroo, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+**Next up** is Switcheroo, and dropping what the owner dislikes (3e). Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
 
-**New in the decks** are Ice Crates in Last One Dry, Big Hammers in Sky Volley, Strong Hammers in Bomb Tag and Quick Lasers in zCatch. Ice Crates gave 2.2 pickups and 1.1 freezes per round in 32 bot rounds (37 s median, 6% ties). All nine plain modes kept their play codes when compared with the old pickup names. Bot reports now include both the modifier and weapon on pickups.
+**New in the decks** are Grab Bag (a random weapon each), Lucky Dip (one powered-up weapon for all), Power Crates, quick and freeze grenades, three boomerang rounds, Quick Bonks and Bouncy Lasers. Football, zCatch and Paint Fight can have crates now, but only on a crate card. All nine plain modes kept their play codes.
 
-**Playtest notes** from 32 bot rounds per mix. One-hit grenades in Last One Dry and hammer zCatch lasted a median of 5 s and 12 s, so both stayed out. One-hit boomerangs lasted 18 s, grenade zCatch 16 s. Check whether those feel too fast and whether Moon Bounce Football draws too often (13%).
+**Left out after 160 bot rounds each:** Grab Bag in Paint Fight (grenades win 86%, as little else paints) and in zCatch (a hammer wins 43%, a boomerang 12%). One-Hit Boomerangs in Last One Dry went too: that is the Boomerang mode.
+
+**Playtest notes** from 32 bot rounds per mix. One-hit grenades in Last One Dry and hammer zCatch lasted a median of 5 s and 12 s, so both stayed out. One-hit boomerangs lasted 18 s, grenade zCatch 16 s. Check whether those feel too fast. Moon Bounce Football draws in 6% of 160 rounds, so the 13% before was luck. Plain Sky Volley draws in 12% of 320, and its crate cards in about as many.
 
 **Waiting for the owner to play**
 
@@ -133,21 +135,19 @@ A **pool** is a list of weapons and kits, each with an optional weight: `['hamme
 - [x] `crates.pool`. **Removes** `weapons` and `rare`. 3b already removed `powers`.
 - [x] Crates change field by field, like `freeze` does, and `crates: false` turns them off.
 
-**Verified** in `loadouts.slow.test.ts`: "random weapon each, rare powered-up crates" is one line and plays in every event. The maps of football, zCatch and Paint Fight have no spots for crates yet, so there only the loadout shows.
+**Verified** in `loadouts.slow.test.ts`: "random weapon each, rare powered-up crates" is one line and plays in every event. Football, zCatch and Paint Fight have spots for crates since 3d.
 
 ### 3d. The mixer: Play is one big shuffle
 
 Agreed with the owner on 2026-12-24. The Play button deals a random mode, map and one change each round. Everything is in from the first match, nothing gets unlocked. A new weapon, mod or map is one line in a list, and Play starts using it.
 
-The first pass uses the current rules. Revisit the list after kits and pools arrive.
-
-- [x] Weighted picks per mode covering weapons, crates, world changes and Bounty. Only Bounty needs a scoring flag.
+- [x] Picks per mode covering weapons, crates, world changes and Bounty. Only Bounty needs a scoring flag.
 - [x] One change per round. Each deck deals every pick before reshuffling.
 - [x] Play and Events both keep the first round and deciders plain.
 - [x] Bonk & Freeze and Boomerang stay as cards using the shared ingredient rules.
 - [x] Dealer, tests and bot reports check mixes with `problemWith(event, rules)`.
 - [x] The intro names the change and hints follow the current rules and equipment.
-- [ ] After 3c, group picks by loadout, crates and world, and use the new pools.
+- [x] After 3c, group picks by loadout, crates and world, and use the new pools.
 
 **Done when** ten rounds of any one mode in Events feel different, and each says why on its intro.
 
@@ -155,7 +155,7 @@ The first pass uses the current rules. Revisit the list after kits and pools arr
 
 ### 3e. Find the fun faster
 
-- [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient in every mode, worst first. Bots sift out broken mixes, they can't judge fun.
+- [x] `npm run bots -- <mode|all> --mixes`: 32 rounds of every card in every mode, worst first. Bots sift out broken mixes, they can't judge fun.
 - [x] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
 - [x] A dev-only key after a round: G for good, B for bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
 - [ ] Drop or down-weight ingredients the owner dislikes. A small good deck beats a big one.
