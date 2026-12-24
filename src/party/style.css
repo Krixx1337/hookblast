@@ -157,8 +157,9 @@ kbd svg { height: 1.2em }
 }
 .waves i + i { top: 26px; animation-duration: 4.5s; animation-direction: reverse; filter: hue-rotate(14deg) brightness(.86) }
 @keyframes drift { to { transform: translateX(160px) } }
-.older { position: absolute; right: 20px; bottom: 9px; font-size: 15px; color: #dff2ff }
-.older a { color: white; margin-left: 10px; text-underline-offset: 3px }
+.older { position: absolute; right: 16px; bottom: 9px; font-size: 15px }
+.older a { display: block; padding: 3px 12px 4px; color: white; text-decoration: none; background: var(--ink); border-radius: 12px }
+.older a:hover { background: var(--pink) }
 /* Floats in behind the first wave. */
 .source { --gummy: var(--purple); position: absolute; left: 34px; bottom: 50px; display: flex; align-items: flex-end; gap: 14px; color: white; text-decoration: none; transition: scale .2s var(--bounce) }
 .source span { width: 118px } .source svg { display: block; width: 86px; margin: auto; rotate: -8deg; transition: rotate .4s var(--bounce) }
@@ -168,7 +169,7 @@ kbd svg { height: 1.2em }
 .source small { display: block; font-size: 14px }
 .source:hover, .source.is-focused { scale: 1.1 } .source:hover svg, .source.is-focused svg { rotate: 352deg }
 .source.is-focused b { outline: 4px solid white; outline-offset: 3px }
-.older .is-focused { outline: 3px solid white; outline-offset: 3px; border-radius: 4px }
+.older .is-focused { outline: 3px solid white }
 
 /* ---- Cards: events, gummies, couch ---- */
 
