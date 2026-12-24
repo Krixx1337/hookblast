@@ -22,7 +22,7 @@ For modes, maps, blocks, weapons and rules, read the [party-modes skill](.agents
 Add its id in `src/party/sim/types.ts` and run `npx tsc -b`: for a weapon or event it lists most of the files, for a block only the drawing. **It can't see these:**
 
 - **Block:** what it does is spread over `sim/terrain.ts`, `sim/queries.ts`, `sim/beachball.ts`, `sim/volleyball.ts`, `sim/boomerangs.ts`, and for bots `bots/survey.ts`, `bots/plans.ts`, `bots/threats.ts` and `bots/carve.ts`.
-- **Weapon:** `sim/crates.ts` to have crates drop it, `shell/hints.ts`, `shell/sound/cues.ts`, `shell/rumble.ts`, and `bots/fight.ts` so that bots can use it. Its row in `sim/interactions.test.ts` says what it does to everything else.
+- **Weapon:** `sim/crates.ts` to have crates drop it, `shell/hints.ts`, `shell/sound/cues.ts`, `shell/rumble.ts`, and `bots/fight.ts` so that bots can use it, `bots/swat.ts` on a ball. It moves balls through `pushBall`. Its row in `sim/interactions.test.ts` says what it does to everything else.
 - **Event:** a brain in `bots/`, chosen in `bots/index.ts` (without one, bots play it like `dry`). Then `shell/hud.ts`, `shell/headlines.ts`, `shell/hints.ts`, `shell/sound/cues.ts` and `.mode.<id>` and `.intro.<id>` in `style.css`.
 - **Recipe or map:** see the skill.
 
