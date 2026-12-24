@@ -11,8 +11,9 @@ export const CORES = Number(process.env.BOTS_CORES) || Math.max(1, Math.min(6, M
 export async function playAll(fixtures: readonly Fixture[], settings: Settings = {}, cores = CORES): Promise<Played[]> {
   const results: Played[] = [];
   let next = 0;
+  // Not as JSON: that would lose `crates: undefined`, and the crates would be back.
   const work = () => new Promise<void>((done, fail) => {
-    const child = fork(fileURLToPath(new URL('./worker.ts', import.meta.url)), [JSON.stringify(settings)], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'inherit', 'pipe', 'ipc'] });
+    const child = fork(fileURLToPath(new URL('./worker.ts', import.meta.url)), [JSON.stringify(settings)], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'inherit', 'pipe', 'ipc'], serialization: 'advanced' });
     try { setPriority(child.pid!, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* It only runs less politely. */ }
     let busy: number | undefined;
     let trouble = '';

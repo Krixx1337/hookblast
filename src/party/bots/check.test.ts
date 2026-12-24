@@ -11,6 +11,13 @@ it('rounds played side by side are the ones played here, in the same order', asy
   expect(fingerprint(changed)).not.toBe(fingerprint(apart));
 }, 30_000);
 
+it('rounds keep the switches that a mode turns off', async () => {
+  const fixture: Fixture = { event: 'dry', arena: 'raft', seed: 1, level: 'normal', who: 'bots', rules: { weapon: 'hammer', endless: true, crates: undefined } };
+  const [apart] = await playAll([fixture], {}, 1);
+  expect(apart.seen.crate).toBeUndefined();
+  expect(apart.print).toBe(play(fixture).print);
+}, 30_000);
+
 it('numbers that do not exist are refused', async () => {
   await expect(playAll(FIXTURES.slice(0, 1), { 'habits.nope': 1 }, 1)).rejects.toThrow('no such number: habits.nope');
 }, 30_000);
