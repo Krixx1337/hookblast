@@ -274,6 +274,16 @@ describe('mix checks', () => {
     expect(problemWith('volley', { freeze })).toMatch(/hurt off/);
   });
 
+  it.each([
+    { event: 'catch', rules: {} },
+    { event: 'dry', rules: { strike: 'out' } },
+  ] as const)('allows only weak hits to freeze when solid hits decide the fight in $event', ({ event, rules }) => {
+    for (const weapon of ['hammer', 'laser', 'boomerang'] as const) {
+      expect(problemWith(event, { ...rules, weapon, freeze: { by: [weapon] } })).toMatch(`${weapon} hits are always solid`);
+    }
+    expect(problemWith(event, { ...rules, weapon: 'grenade', freeze: { by: ['grenade'] } })).toBeUndefined();
+  });
+
   it('only counts weapons from crates that can drop', () => {
     const crates = rulesOf({ event: 'dry' }).crates!;
     const freeze = { by: ['laser'] } as const;

@@ -132,11 +132,17 @@ export function problemWith(event: EventId, rules: Changes): string | undefined 
     if (!crates.rare || crates.rare.odds < 1) available.push(...crates.weapons);
     if (crates.rare && crates.rare.odds > 0) available.push(crates.rare.weapon);
   }
-  // The default laser can freeze if it turns up. A mix explicitly choosing freeze weapons must make them available.
-  if (!rules.freeze?.by?.length) return;
+  // Only validate weapons a mix explicitly asks to freeze with.
+  const freezing = rules.freeze?.by;
+  if (!freezing?.length) return;
   if (!hurt) return 'weapons cannot freeze players with hurt off';
-  const missing = rules.freeze.by.find(one => !available.includes(one));
+  const missing = freezing.find(one => !available.includes(one));
   if (missing) return `freeze needs a ${missing}, but nobody can get one`;
+  if (strike !== 'throw') {
+    // Only grenade blasts can graze. Boomerang bombs also land solid hits.
+    const solid = freezing.find(one => one !== 'grenade');
+    if (solid) return `${solid} hits are always solid, so they cannot freeze with strike '${strike}'`;
+  }
 }
 
 /** Teeworlds, then Party, then the mode, the twist and the recipe. */
