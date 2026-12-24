@@ -1,8 +1,11 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
+import { rallyPace } from '../sim/queries';
+import { DT, VOLLEY } from '../sim/tuning';
 import { HEIGHT, type Ball, type Round } from '../sim/types';
+import { forecast } from '../sim/volleyball';
 import { Spring } from './spring';
-import { INK, WHITE } from './style';
+import { clamp01, INK, WHITE } from './style';
 
 const R = 30;
 
@@ -20,13 +23,31 @@ export class BallView {
   readonly view = new Container();
   readonly shadow = new Graphics().ellipse(0, 0, 40, 7).fill({ color: INK, alpha: 0.6 })
     .ellipse(0, 0, 40, 7).stroke({ color: WHITE, width: 2.5, alpha: 0.9 });
+  /** Where a smash comes down, closing in as it gets there. */
+  readonly target = new Graphics();
+  private landing: { at: Vec2; tick: number; from: number } | undefined;
+  /** Gets warmer as a rally speeds up. */
+  private readonly heat = new Graphics().circle(0, 0, R + 15).fill({ color: 0xff8a1f, alpha: 0.55 }).circle(0, 0, R + 8).fill({ color: 0xffe04d, alpha: 0.9 });
+  /** Turned back upright inside `view`, which points where the ball flies so it can stretch that way. */
+  private readonly upright = new Container();
   private readonly shine = new Graphics().ellipse(-11, -17, 8, 4.5).fill({ color: WHITE, alpha: 0.85 });
   private readonly squash = new Spring(620, 15);
   private readonly spinning = new Container();
 
   constructor() {
     this.spinning.addChild(beachBall());
-    this.view.addChild(this.spinning, this.shine);
+    this.upright.addChild(this.heat, this.spinning, this.shine);
+    this.view.addChild(this.upright);
+  }
+
+  /** Once per step. Walls are part of the forecast, so only a touch needs a new one. */
+  observe(round: Round): void {
+    const { ball, tick } = round;
+    if (!ball?.smashed || round.over || tick < ball.servedAt) this.landing = undefined;
+    else if (!this.landing || round.events.some(({ type }) => type === 'touch')) {
+      const path = forecast(round, ball);
+      this.landing = { at: path[path.length - 1], from: tick, tick: tick + path.length - 1 };
+    }
   }
 
   hit(power: number): void {
@@ -35,12 +56,21 @@ export class BallView {
 
   update(ball: Ball | undefined, round: Round, at: Vec2, time: number, dt: number): void {
     this.view.visible = this.shadow.visible = !!ball;
+    this.aim(round);
     if (!ball) return;
     const waiting = round.tick < ball.servedAt;
     const s = this.squash.advance(dt) * 0.5 + (waiting ? Math.sin(time * 9) * 0.06 : 0);
     const size = ball.radius / R;
     this.view.position.set(at.x, at.y);
-    this.view.scale.set(size * (1 - s), size * (1 + s));
+    const { x, y } = ball.velocity;
+    const pace = round.setup.event === 'volley' ? rallyPace(round) : 1;
+    const long = waiting ? 0 : 0.2 * clamp01((Math.hypot(x, y) * pace - 800) / 1400);
+    const way = Math.atan2(y, x);
+    this.view.rotation = way;
+    this.view.scale.set(1 + long, 1 - long * 0.7);
+    this.upright.rotation = -way;
+    this.upright.scale.set(size * (1 - s), size * (1 + s));
+    this.heat.alpha = clamp01((pace - 1) / (VOLLEY.hottest - 1));
     this.spinning.rotation = ball.spin;
     const floor = floorUnder(round, at);
     const height = Math.max(0, Math.min(1, (floor - at.y) / 520));
@@ -48,6 +78,19 @@ export class BallView {
     // Wide and faint while high, tight and dark when about to land.
     this.shadow.scale.set(1.25 - height * 0.55);
     this.shadow.alpha = 1 - height * 0.55;
+  }
+
+  private aim(round: Round): void {
+    this.target.clear();
+    if (!this.landing) return;
+    const { at, from, tick } = this.landing;
+    const left = clamp01((tick - round.tick) / Math.max(1, tick - from));
+    // Fades in, so a smash that is answered at once doesn't flicker.
+    const alpha = clamp01((round.tick - from) * DT / 0.06);
+    const y = at.y + VOLLEY.radius + 5;
+    const wide = 46 + 80 * left;
+    this.target.ellipse(at.x, y, wide, wide * 0.2).fill({ color: INK, alpha: alpha * 0.18 }).ellipse(at.x, y, wide, wide * 0.2).stroke({ color: INK, width: 11, alpha })
+      .ellipse(at.x, y, wide, wide * 0.2).stroke({ color: 0xffe23d, width: 5, alpha });
   }
 }
 
