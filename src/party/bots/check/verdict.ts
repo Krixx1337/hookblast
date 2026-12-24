@@ -1,4 +1,5 @@
 import { add, type Played, type Tally } from './play';
+import { byTemper, uneven } from './tempers';
 
 const ORDER = (a: number, b: number) => a - b;
 export const at = (values: readonly number[], share: number): number => [...values].sort(ORDER)[Math.floor((values.length - 1) * share)] ?? 0;
@@ -66,12 +67,11 @@ export const fingerprint = (rounds: readonly Played[]): string => {
   return (sum >>> 0).toString(16).padStart(8, '0');
 };
 
-/** Wins by who it was, out of the rounds they were in. */
+/** Wins of the person and of a bot. Between bots they say nothing. */
 function winsOf(rounds: readonly Played[]): string {
-  const wins: Tally = {};
-  const played: Tally = {};
-  for (const { names, winners } of rounds) names.forEach((name, seat) => { add(played, name); if (winners.includes(seat)) add(wins, name); });
-  return Object.keys(played).sort((a, b) => Number(b in NOT_BOTS) - Number(a in NOT_BOTS) || a.localeCompare(b)).map(name => `${name} ${percent(wins[name], played[name])}`).join('  ');
+  if (!(rounds[0].names[0] in NOT_BOTS)) return '';
+  const wins = (seats: readonly number[]) => percent(rounds.flatMap(({ winners }) => seats.filter(seat => winners.includes(seat))).length, rounds.length * seats.length);
+  return `wins ${rounds[0].names[0]} ${wins([0])}  bots ${wins([1, 2, 3])}  `;
 }
 
 const spread = (values: readonly number[]) => [0.1, 0.5, 0.9].map(share => at(values, share).toFixed(0)).join('/') + 's';
@@ -79,7 +79,7 @@ const spread = (values: readonly number[]) => [0.1, 0.5, 0.9].map(share => at(va
 /** One line: enough to compare by. */
 export function line(rounds: readonly Played[]): string {
   const seconds = rounds.map(one => one.seconds);
-  return `${spread(seconds).padEnd(10)} longest ${at(seconds, 1).toFixed(0).padStart(3)}s  ties ${percent(rounds.filter(({ tie }) => tie).length, rounds.length).padStart(3)}  wins ${winsOf(rounds)}  [${fingerprint(rounds)}]`;
+  return `${spread(seconds).padEnd(10)} longest ${at(seconds, 1).toFixed(0).padStart(3)}s  ties ${percent(rounds.filter(({ tie }) => tie).length, rounds.length).padStart(3)}  ${winsOf(rounds)}temper ${uneven(rounds)}  [${fingerprint(rounds)}]`;
 }
 
 /** Everything about one kind of round. */
@@ -106,7 +106,9 @@ export function details(rounds: readonly Played[]): string {
     }
   }
   out.push(`a round: ${Object.entries(seen).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${(value / count).toFixed(1)}`).join('  ')}`);
-  const names = [...new Set(rounds.flatMap(one => one.names))].sort();
+  out.push(`wins by temper, low/high half: ${byTemper(rounds)}`);
+  // Between bots, the line above says it all.
+  const names = rounds[0].names[0] in NOT_BOTS ? [rounds[0].names[0], 'bots'] : [];
   const keys = Object.entries(seen).sort((a, b) => b[1] - a[1]).map(([key]) => key);
   for (const name of names) {
     const own = rounds.flatMap(one => one.names.flatMap((other, seat) => (other === name ? [one.by[seat]] : [])));

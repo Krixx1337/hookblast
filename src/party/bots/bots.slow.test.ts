@@ -4,20 +4,17 @@ import { createRound, step } from '../sim';
 import { block, deck, anchor } from '../sim/arenas/arena';
 import { room, run } from '../sim/fixtures';
 import { LOW_GRAVITY } from '../sim/tuning';
-import { WIDTH, type BotId, type Difficulty, type Round, type RoundSetup } from '../sim/types';
+import { WIDTH, type BotId, type Difficulty, type RoundSetup } from '../sim/types';
 import { mindOf } from './mind';
-import { strength } from './personalities/pip';
+import { PREYS, RANGES, rollOf, seedOf, strength, type PreyId } from './temper';
 import { isMine } from './volley';
 
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 
 const match = (seed: number, difficulty: Difficulty = 'normal', event: RoundSetup['event'] = 'dry'): RoundSetup => ({
   event, arena: event === 'dry' ? 'raft' : 'court', seed, difficulty, standings: [1, 3, 0, 2],
-  drivers: BOTS.map((_, i) => ({ kind: 'bot', bot: BOTS[(i + seed) % 4] })),
+  drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
 });
-
-const seatOf = (round: Round, bot: BotId): number =>
-  round.players.findIndex(({ driver }) => driver.kind === 'bot' && driver.bot === bot);
 
 describe.each(['dry', 'volley'] as const)('%s', event => {
   it('plays the same round again from the same setup', () => {
@@ -32,10 +29,10 @@ describe.each(['dry', 'volley'] as const)('%s', event => {
 });
 
 /** One bot among broken ground, with a rival who does nothing far away. */
-function alone(bot: BotId, seed: number, position = vec(300, 485), places = [...deck(200, 500, 384), anchor(100, 250), block('solid', 1100, 500, 150)]) {
+function alone(seed: number, position = vec(300, 485), places = [...deck(200, 500, 384), anchor(100, 250), block('solid', 1100, 500, 150)]) {
   const round = room([position, vec(1170, 485)], places);
   Object.assign(round.setup, { seed, difficulty: 'normal' });
-  round.players[0].driver = { kind: 'bot', bot };
+  round.players[0].driver = { kind: 'bot', bot: 'pip' };
   return round;
 }
 
@@ -47,7 +44,7 @@ describe('getting back to safety', () => {
   ])('usually works when %s', (_, position, velocity, airJumpsUsed) => {
     let saved = 0;
     for (let seed = 0; seed < 20; seed++) {
-      const round = alone(BOTS[seed % 4], seed, position);
+      const round = alone(seed, position);
       Object.assign(round.players[0], { velocity: { ...velocity }, airJumpsUsed, grounded: false });
       run(round, 200);
       if (!round.players[0].out) saved++;
@@ -58,7 +55,7 @@ describe('getting back to safety', () => {
 
 it('retries failed crossings when gravity changes', () => {
   const spot = vec(300, 486);
-  const round = alone('pip', 1, spot);
+  const round = alone(1, spot);
   round.players[0].grounded = true;
   const mind = mindOf(round, 0);
   Object.assign(mind, { spot, spotUntil: round.tick + 10, hopAt: round.tick + 10 });
@@ -77,33 +74,43 @@ it('retries failed crossings when gravity changes', () => {
   expect(mind.barred.size).toBe(0);
 });
 
-it.each(BOTS)('%s never walks off a ledge by itself', bot => {
-  for (let seed = 0; seed < 6; seed++) {
-    const round = alone(bot, seed, vec(300, 485), [block('solid', 200, 500, 220), block('solid', 1100, 500, 150)]);
+it('never walks off a ledge by itself, whatever it rolled', () => {
+  for (let seed = 0; seed < 24; seed++) {
+    const round = alone(seed, vec(300, 485), [block('solid', 200, 500, 220), block('solid', 1100, 500, 150)]);
     run(round, 900);
     expect(round.players[0].out).toBeUndefined();
   }
 });
 
-it('gives every bot its own way of playing', () => {
-  const stats = Object.fromEntries(BOTS.map(bot => [bot, { grabs: 0, planks: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0 }]));
+it('bots play the way they rolled', () => {
+  const keys = ['grabs', 'floorShots', 'range', 'rest'] as const;
+  const blank = () => ({ grabs: 0, planks: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0, alive: 0 });
+  const bots: { much: Record<string, boolean>; after: PreyId; stat: ReturnType<typeof blank> }[] = [];
   for (let seed = 0; seed < 24; seed++) {
     const round = createRound(match(seed));
-    const names = round.players.map(({ driver }) => (driver.kind === 'bot' ? driver.bot : 'pip'));
+    const own = round.players.map(({ seat }) => {
+      const { after, traits } = rollOf(seedOf(round, seat));
+      const much = Object.fromEntries(keys.map(key => [key, traits[key] > (RANGES[key].low + RANGES[key].high) / 2]));
+      // All the way to the end they are nearest to, to see what each does. All are eager, or they hardly mind how far away they are.
+      const mind = mindOf(round, seat);
+      mind.style = { ...mind.style, drive: RANGES.drive.high, ...Object.fromEntries(keys.map(key => [key, RANGES[key][much[key] ? 'high' : 'low']])) };
+      return { much, after, stat: blank() };
+    });
+    bots.push(...own);
     while (!round.over && round.tick < 3000) {
       step(round, []);
       for (const event of round.events) {
-        if (event.type === 'grab') stats[names[event.seat]].grabs++;
-        if (event.type === 'fire' && event.weapon === 'grenade') stats[names[event.seat]].shots++;
-        if (event.type === 'break' && event.by !== undefined) stats[names[event.by]].planks += event.blocks.length;
+        if (event.type === 'grab') own[event.seat].stat.grabs++;
+        if (event.type === 'fire' && event.weapon === 'grenade') own[event.seat].stat.shots++;
+        if (event.type === 'break' && event.by !== undefined) own[event.by].stat.planks += event.blocks.length;
       }
-      for (const bot of BOTS) {
-        const self = round.players[seatOf(round, bot)];
+      for (const self of round.players) {
         const { target } = mindOf(round, self.seat);
         const rivals = round.players.filter(player => player !== self && !player.out);
+        if (!self.out && round.tick > round.startsAt) own[self.seat].stat.alive++;
         if (self.out || target === undefined || rivals.length < 3) continue;
         const best = (value: (player: typeof self) => number) => value(round.players[target]) >= Math.max(...rivals.map(value)) - 0.01;
-        const stat = stats[bot];
+        const { stat } = own[self.seat];
         stat.ticks++;
         stat.away += distance(round.players[target].position, self.position);
         if (best(player => strength(round, player))) stat.leader++;
@@ -111,15 +118,37 @@ it('gives every bot its own way of playing', () => {
       }
     }
   }
-  const most = (value: (stat: (typeof stats)[string]) => number) => [...BOTS].sort((a, b) => value(stats[b]) - value(stats[a]))[0];
-  expect(most(({ grabs, ticks }) => grabs / ticks)).toBe('mochi');
-  expect(most(({ planks, shots }) => planks / shots)).toBe('zest');
-  expect(most(({ leader, ticks }) => leader / ticks)).toBe('pip');
-  expect(most(({ wobbliest, ticks }) => wobbliest / ticks)).toBe('taffy');
-  // Pip and Mochi get in your face; Zest and Taffy keep their distance.
-  const away = (bot: BotId) => stats[bot].away / stats[bot].ticks;
-  expect(Math.max(away('pip'), away('mochi'))).toBeLessThan(Math.min(away('zest'), away('taffy')));
+  type Count = keyof ReturnType<typeof blank>;
+  /** So many of one for each of the other, of everybody who rolled like this. */
+  const rate = (one: Count, each: Count, which: (bot: (typeof bots)[0]) => boolean) => {
+    const some = bots.filter(which);
+    const sum = (key: Count) => some.reduce((total, { stat }) => total + stat[key], 0);
+    return sum(one) / sum(each);
+  };
+  /** How many times as much of it those with the most of a trait do as those with the least. */
+  const more = (trait: (typeof keys)[number], one: Count, each: Count) => rate(one, each, ({ much }) => much[trait]) / rate(one, each, ({ much }) => !much[trait]);
+  expect(more('grabs', 'grabs', 'alive')).toBeGreaterThan(1.5);
+  expect(more('floorShots', 'planks', 'shots')).toBeGreaterThan(1.2);
+  expect(more('range', 'away', 'ticks')).toBeGreaterThan(1.05);
+  expect(more('rest', 'shots', 'alive')).toBeLessThan(0.95);
+  const keenest = (count: Count) => [...PREYS].sort((a, b) => rate(count, 'ticks', ({ after }) => after === b) - rate(count, 'ticks', ({ after }) => after === a))[0];
+  expect(keenest('leader')).toBe('leader');
+  expect(keenest('wobbliest')).toBe('wobbly');
 }, 30_000);
+
+it('two equally careful partners still share the court', () => {
+  // The same roll for everybody, so nobody is the more careful one.
+  const drivers = BOTS.map(bot => ({ kind: 'bot', bot, temper: 7 }) as const);
+  const round = createRound({ ...match(1, 'normal', 'volley'), drivers });
+  round.ball!.servedAt = Infinity;
+  for (let i = 0; i < 300; i++) {
+    // Too high for anybody, over the other side: only the front and the back are left to choose.
+    Object.assign(round.ball!, { position: vec(WIDTH * 0.9, 100), velocity: vec() });
+    step(round, []);
+  }
+  const [a, b] = round.players.map(({ position }) => position.x);
+  expect(Math.abs(a - b)).toBeGreaterThan(200);
+});
 
 describe('a volley bot next to a person', () => {
   function pair(human: { x: number; speed: number }) {

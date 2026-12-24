@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { play, type Fixture } from './check/play';
 import { playAll } from './check/pool';
+import { byTemper, uneven, type Rolled } from './check/tempers';
 import { fingerprint, judge } from './check/verdict';
 
 const FIXTURES = [1, 2, 3, 4].map((seed): Fixture => ({ event: 'dry', arena: 'raft', seed, level: 'normal', who: 'bots' }));
@@ -26,7 +27,27 @@ it('rounds keep the switches that a mode turns off', async () => {
 
 it('numbers that do not exist are refused', async () => {
   await expect(playAll(FIXTURES.slice(0, 1), { 'habits.nope': 1 }, 1)).rejects.toThrow('no such number: habits.nope');
+  await expect(playAll(FIXTURES.slice(0, 1), { 'pip.range': 200 }, 1)).rejects.toThrow('no such number: pip.range. Every bot rolls a temper now');
 }, 30_000);
+
+it('what bots can roll is a range that can be moved, or made one number for all', async () => {
+  const [low, all] = [await playAll(FIXTURES, { 'temper.grabs.low': 0.9 }, 1), await playAll(FIXTURES, { 'temper.grabs': 0.9 }, 1)];
+  expect(new Set([play(FIXTURES[0]), low[0], all[0]].map(({ print }) => print)).size).toBe(3);
+}, 30_000);
+
+it('says which half of a trait wins, and only complains when it is more than luck', () => {
+  const round = play(FIXTURES[0]);
+  const [eager, calm]: Rolled[] = [{ after: 'near', high: ['drive', 'rest'] }, { after: 'floor', high: ['rest'] }];
+  const won = (seat: number, tempers: Rolled[], winners = [seat]) => ({ ...round, tempers, winners });
+  // The two with a lot of drive always win. Everybody has the same rest.
+  const rigged = Array.from({ length: 40 }, (_, i) => won(i % 2, [eager, eager, calm, calm]));
+  expect(byTemper(rigged)).toContain('drive 0/50%');
+  expect(uneven(rigged)).toBe('drive 0/50%  after near 50%  after floor 0%');
+  // The same in teams, where a win counts for two. A round nobody won says nothing.
+  expect(uneven(rigged.map(one => won(0, one.tempers as Rolled[], [0, 1])))).toBe(uneven(rigged));
+  expect(byTemper([...rigged, won(0, [calm, calm, calm, eager], [])])).toBe(byTemper(rigged));
+  expect(uneven(Array.from({ length: 40 }, (_, i) => won(i % 4, [eager, eager, calm, calm])))).toBe('even');
+});
 
 it('rounds that never end are broken, and luck is not', () => {
   const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 } };

@@ -38,7 +38,7 @@ function measure(arena: ArenaId, difficulty: Difficulty, who: Person | 'bots', r
   let ties = 0; let hits = 0; let outs = 0; let stuck = 0; let botTicks = 0; let thinking = 0; let steps = 0; let unfinished = 0; let freeings = 0; let late = 0;
   for (let seed = 1; seed <= rounds; seed++) {
     const round = createRound(setupFor(arena, difficulty, who, seed));
-    const names = round.players.map(({ driver }) => (driver.kind === 'bot' ? driver.bot : who));
+    const names = round.players.map(({ driver }) => (driver.kind === 'bot' ? 'bots' : who));
     const still = round.players.map(({ position }) => ({ at: { ...position }, since: 0 }));
     const inputs: (Input | undefined)[] = [];
     let freed = false;

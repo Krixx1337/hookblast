@@ -18,7 +18,7 @@ const from = performance.now();
 for (let seed = 1; seed <= Number(rounds); seed++) {
   const cast = BOTS.map((_, i) => BOTS[(i + seed) % 4]);
   if (seed & 4) cast.reverse();
-  const names: string[] = [...cast];
+  const names: string[] = cast.map(() => 'bots');
   if (who !== 'bots') names[0] = who;
   const round = createRound({
     event: 'paint', arena: 'canvas', seed, difficulty: difficulty as Difficulty,

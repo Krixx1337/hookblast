@@ -1,14 +1,14 @@
 import type { Vec2 } from '@hookblast/physics';
-import type { BotId, Input, Round, Seat } from '../sim/types';
+import type { Input, Round, Seat } from '../sim/types';
 import type { Body } from '../sim/state';
 import { BOOMERANG, SLASH } from '../sim/tuning';
 import type { Hand } from './hand';
 import type { Prey } from './ice';
 import type { Run } from './moves';
-import { PERSONALITIES, type Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
 import { watch, type Read } from './reads';
 import type { Snipe } from './snipe';
+import { seedOf, temperOf, type Temper } from './temper';
 import type { Toss } from './toss';
 
 /** A rival as last noticed. */
@@ -28,7 +28,7 @@ export interface Sight {
 export interface Mind extends Hand {
   seat: Seat;
   skill: Skill;
-  style: Personality;
+  style: Temper;
   random: number;
   /** What everyone looked like over the last few ticks, newest last. */
   sights: Sight[][];
@@ -107,7 +107,7 @@ export function mindOf(round: Round, seat: Seat): Mind {
 }
 
 /** Put a chosen skill and style in a seat, for measuring how imitations of people do. */
-export function coach(round: Round, seat: Seat, skill: Skill, style: Personality): void {
+export function coach(round: Round, seat: Seat, skill: Skill, style: Temper): void {
   Object.assign(mindOf(round, seat), { skill, style });
 }
 
@@ -115,12 +115,11 @@ export function coach(round: Round, seat: Seat, skill: Skill, style: Personality
 const OPENING = 300;
 
 function createMind(round: Round, seat: Seat): Mind {
-  const { driver, aim } = round.players[seat];
-  const bot: BotId = driver.kind === 'bot' ? driver.bot : 'pip';
+  const { aim } = round.players[seat];
   const { setup } = round;
   const nobody = round.players.map(() => 0);
   return {
-    seat, skill: SKILLS[round.setup.difficulty], style: PERSONALITIES[bot],
+    seat, skill: SKILLS[round.setup.difficulty], style: temperOf(seedOf(round, seat)),
     random: Math.imul(round.setup.seed + 1, 0x9e3779b1) ^ Math.imul(seat + 1, 0x85ebca6b),
     angle: Math.atan2(aim.y, aim.x), sights: [], targetUntil: 0, grudge: nobody, heat: [...nobody], heldBy: [],
     saving: false, hopeful: false, spotUntil: 0, barred: new Set(), barredFrom: '', planAt: 0, startledUntil: 0, wasHitAt: -Infinity, hadFooting: true, hopAt: 0,

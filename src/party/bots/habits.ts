@@ -7,7 +7,7 @@ export const odds = ({ base, tricks }: Odds, skill: Skill): number => base + ski
 
 /**
  * What every bot does with a boomerang, in numbers. How well it does that is in `skill.ts`, and what each one
- * likes in `personalities/`. Try others without editing: `npm run bots -- boomerang --set habits.parry.base=0.2`.
+ * likes is rolled in `temper.ts`. Try others without editing: `npm run bots -- boomerang --set habits.parry.base=0.2`.
  * Times are in ticks, distances in pixels.
  */
 export const HABITS = {
