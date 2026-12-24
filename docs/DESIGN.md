@@ -1,6 +1,6 @@
 # Hookblast design notes
 
-Evergreen product and architecture notes. For maps see [`map-design-lessons.md`](map-design-lessons.md) and [`maps/README.md`](../maps/README.md). For package boundaries see [`packages/game-core/README.md`](../packages/game-core/README.md) and [`packages/physics/README.md`](../packages/physics/README.md).
+Evergreen product and architecture notes. The feel, pillars and ideas go for both games. **Core mechanics**, **Modes** and **Architecture** describe Classic; for Party see [`party-plan.md`](party-plan.md) and [`AGENTS.md`](../AGENTS.md). The original brainstorm is [`early-mvp-design.md`](archive/early-mvp-design.md). For maps see [`map-design-lessons.md`](map-design-lessons.md) and [`maps/README.md`](../maps/README.md). For package boundaries see [`packages/game-core/README.md`](../packages/game-core/README.md) and [`packages/physics/README.md`](../packages/physics/README.md).
 
 ## Feel
 
@@ -12,6 +12,25 @@ Players should immediately get: **Move fast. Hook things. Blast people.**
 
 Depth comes from timing, aim, momentum, and geometry — not ability wheels or builds.
 
+## Where it sits
+
+Somewhere between:
+
+- **Teeworlds** movement
+- **zCatch**-style grenade momentum
+- **Boomerang Fu** accessibility
+- **Stick Fight** chaos
+- **Rounds**-style party potential
+- **Rocket League**-style mechanical mastery
+
+## The question to ask
+
+Before adding, removing or changing anything:
+
+> Does this make moving, fighting, or mastering momentum more fun?
+
+If not, it probably doesn't belong. Growth means players getting better with a few expressive mechanics, not an ever longer list of abilities.
+
 ## Pillars
 
 1. **Movement is the game** — An empty arena should still be fun (nade jumps, hook swings, chaining).
@@ -21,6 +40,41 @@ Depth comes from timing, aim, momentum, and geometry — not ability wheels or b
 5. **Readable chaos** — Chaotic is fine; identity, grenades, hooks, and streak status must stay clear.
 
 Sessions aim for short matches (~2–4 minutes) and “one more” rematches with almost no lobby friction.
+
+## Techniques players should discover
+
+None of these is a scripted ability. They come out of the physics, and finding ways to "break" movement is part of mastering the game.
+
+- **Grenade jump:** blast yourself for speed or height.
+- **Hook redirect:** gain speed from a blast, then hook a wall or ceiling to turn it.
+- **Slingshot:** hook at speed, build an arc, let go at the right moment.
+- **Blast slingshot:** set off a blast while hooked.
+- **Momentum chain:** blasts, hooks, jumps and walls in a row without losing speed.
+
+## Signs it works
+
+- You would happily spend five minutes moving around an empty arena.
+- A new player gets the controls within a minute, and basic actions forgive mistakes.
+- You can see skill in how somebody moves, not only in who wins.
+- Attacking on the move beats standing still.
+- Surprising, funny moments keep happening.
+- People want another match without unlocks or rewards. **This is the most important one.**
+
+## Ways it goes wrong
+
+| Problem | What to do |
+|---|---|
+| Blasts barely move you, and the game loses its identity | Strong push, keep existing speed, tune a lot |
+| Holding the hook solves everything | Easy to use, but reward aim, timing, release and geometry |
+| Camping and grenade spam work | Tune arenas, reload, knock-back and vulnerability to favour moving |
+| Too fast to read, or you can't tell what got you | Camera, visible shots, arena scale, a sensible top speed |
+| Extras pull attention from the core | Movement first |
+
+## Power-ups
+
+They should change how something works and open up new movement, never add a dull "+10% damage".
+
+Ideas: triple, bouncy or cluster grenades, a much bigger blast, rapid fire, a super hook.
 
 ## Core mechanics
 
@@ -33,7 +87,12 @@ Sessions aim for short matches (~2–4 minutes) and “one more” rematches wit
 
 Default: FFA deathmatch (first to kill target). Architecture should stay mode-pluggable.
 
-Backlog ideas (not commitments): team deathmatch, last player standing, Rounds-style modifier parties, bounty-on-streak, CTF / KOTH, movement challenges.
+Backlog ideas (not commitments):
+
+- **Blastbound:** a Rounds-style party mode. Short elimination rounds, with an odd upgrade picked between them: triple, bouncing or cluster grenades, a stronger hook, bigger blasts, faster reload, strange movement.
+- **Bounty:** the longer somebody's streak, the more they are worth, so the leader becomes everyone's target.
+- **Races and trick challenges** that are about movement alone.
+- Team deathmatch, last player standing, capture the flag, king of the hill, community modes.
 
 ## Architecture
 
