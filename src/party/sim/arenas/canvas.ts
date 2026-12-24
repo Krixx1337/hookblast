@@ -1,5 +1,5 @@
 import type { Arena } from './arena';
-import { both, box, on } from './grid';
+import { both, box, on, over } from './grid';
 
 /** A closed room, all of it permanent. Its corners are far apart by foot and close by hook. */
 export const canvas: Arena = {
@@ -20,5 +20,6 @@ export const canvas: Arena = {
       ...both([box('solid', 8, 24, 14, 2), box('solid', 1, 15, 9, 2), box('solid', 16, 10, 10, 2)]),
     ],
     spawns: [on(14, 24), on(45, 24), on(20, 31), on(39, 31)],
+    crates: over(5, 13, 46, 54),
   }),
 };

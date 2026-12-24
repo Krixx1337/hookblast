@@ -1,5 +1,5 @@
 import type { Arena } from './arena';
-import { both, box, hold, on } from './grid';
+import { both, box, hold, on, over } from './grid';
 
 /** One big room with a net in either side wall, four tiles up. Nothing breaks, nobody can fall out. */
 export const pitch: Arena = {
@@ -18,5 +18,6 @@ export const pitch: Arena = {
     ],
     // By seat: one up front and one at the back on either side.
     spawns: [on(20, 31), on(10, 31), on(39, 31), on(49, 31)],
+    crates: over(8, 19, 40, 51),
   }),
 };

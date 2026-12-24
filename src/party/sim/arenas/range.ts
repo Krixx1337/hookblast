@@ -1,5 +1,5 @@
 import type { Arena } from './arena';
-import { box, on } from './grid';
+import { box, on, over } from './grid';
 
 /**
  * A closed hall of long sightlines, each cut once by something big. Every stand can be seen from at
@@ -20,5 +20,6 @@ export const range: Arena = {
       box('solid', 10, 8, 2, 10), box('solid', 48, 8, 2, 10),
     ],
     spawns: [on(3, 31), on(56, 31), on(25, 16), on(34, 16)],
+    crates: over(14, 24, 35, 45),
   }),
 };

@@ -104,9 +104,9 @@ const MODES: Readonly<Record<EventId, Changes>> = {
     crates: { pool: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },
   },
   fuse: { loadout: ['hammer'], endless: true, carrierOnly: true, deadly: true, crates: { pool: [{ weapon: 'laser', mod: 'freeze' }], most: 1, first: [150, 60], gap: [240, 120], shots: 1, lasts: 600 } },
-  football: { teams: true, shuffled: false },
-  catch: { bowl: false, loadout: ['laser'], endless: true, strike: 'catch' },
-  paint: { knock: PAINT.knock },
+  football: { teams: true, shuffled: false, crates: false },
+  catch: { bowl: false, loadout: ['laser'], endless: true, strike: 'catch', crates: false },
+  paint: { knock: PAINT.knock, crates: false },
   playground: { shuffled: false },
 };
 

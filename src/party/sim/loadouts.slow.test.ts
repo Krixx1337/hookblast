@@ -21,8 +21,6 @@ it.each((Object.keys(EVENTS) as EventId[]).filter(event => event !== 'playground
   let pickups = 0;
   const wins = [1, 2, 3, 4, 5, 6].filter(seed => {
     const round = createRound({ ...setup(event, id, seed), rules: GRAB_BAG, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
-    // Not every map drops crates: the pitch, the range and the canvas have no place for them.
-    if (!round.crateSpots.length) round.crateSpots = round.spawns.map(({ x }) => x);
     expect(new Set(round.players.map(({ weapon }) => weapon)).size).toBe(round.rules.teams ? 2 : 4);
     while (!round.over && round.tick < LONGEST) {
       step(round, []);
