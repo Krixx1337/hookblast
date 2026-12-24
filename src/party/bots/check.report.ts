@@ -6,9 +6,11 @@ import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
 import { over, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
+import { TRAITS } from './temper';
 import { turn, type Settings } from './check/knobs';
 import type { Fixture, Played } from './check/play';
 import { CORES, playAll } from './check/pool';
+import { byTemper } from './check/tempers';
 import { details, judge, line } from './check/verdict';
 
 const HELP = `Plays rounds without a screen, several at a time, and says how they went.
@@ -21,10 +23,15 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
 
   --twist moon                                  any mix with a round twist
   --level easy,normal,hard     --who bots,idle,weak,decent,thrower,slasher     --rounds 60
-  --set habits.sly.tricks=0.8,pip.drive=2     against the same rounds without it
+  --set habits.sly.tricks=0.8,normal.error=0.1   against the same rounds without it
   --try 'habits.parry.base=0.1,0.2,0.3'       a line for each; more numbers with ;
+  --set temper.range.low=200                  the least or most (.high) a bot can roll; temper.range=300 gives it to all of them
+                                              ${TRAITS.join(' ')}
 
-Of the first 32 rounds, a win rate can be 15 points off by luck. The [code] at the end only changes when play or its events did.
+"temper slash 12/38%" at the end of a line: bots with a slash in the lower half of what they can roll win 12%, in the upper half 38%.
+25% is fair, also in teams, who share a win. The line only says what is more than luck, the details say all of it.
+
+The [code] at the end only changes when play or its events did.
 Whether it is fun, only a person can say.`;
 
 const QUICK = 32;
@@ -111,6 +118,7 @@ for (const way of ways) {
     for (const text of [...broken, ...odd]) console.log(`${' '.repeat(wide)} - ${text}`);
     if (groups.length === 1 && !values.try) console.log(details(rounds[i]));
   });
+  if (groups.length > 1) console.log(`wins by temper, low/high half, all together: ${byTemper(rounds.flat())}`);
 }
 console.log(`${played} rounds in ${((performance.now() - began) / 1000).toFixed(1)}s on ${CORES} cores`);
 if (bad) process.exitCode = 1;

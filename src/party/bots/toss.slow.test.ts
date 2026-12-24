@@ -11,6 +11,7 @@ import { damageBlocks } from '../sim/terrain';
 import type { BotId, Difficulty } from '../sim/types';
 import { arm, equip } from '../sim/weapons';
 import { mindOf } from './mind';
+import { RANGES } from './temper';
 import { tossOf } from './toss';
 
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
@@ -31,6 +32,12 @@ function alone(seed: number, positions: readonly Vec2[], difficulty: Difficulty 
 
 const dropped = (round: State, position: Vec2): Disc =>
   ({ id: round.nextId++, kind: 'boomerang' as const, owner: 0, position, velocity: vec(), age: 60, charge: 0.5, turnAt: 40, bounces: 0, struck: [], resting: true });
+
+/** Gives seat 0 the most or the least it can roll of one thing. */
+function taste(round: State, trait: 'curve' | 'orbit', end: 'low' | 'high'): void {
+  const mind = mindOf(round, 0);
+  mind.style = { ...mind.style, likes: { ...mind.style.likes, [trait]: RANGES[trait][end] } };
+}
 
 /** It is out there, so not in the hand of whoever owns it. */
 function leave(round: State, disc: Disc): void {
@@ -185,31 +192,30 @@ describe('up close and on the way in', () => {
 });
 
 it('bots keep it circling when somebody is close, the keen ones more often', () => {
-  const circles = (bot: BotId) => MANY.filter(seed => {
+  const circles = (keen: 'low' | 'high') => MANY.filter(seed => {
     const round = alone(seed, [vec(900, 606), vec(1100, 606)]);
-    round.players[0].driver = { kind: 'bot', bot };
+    taste(round, 'orbit', keen);
     round.tick += 400;
     leave(round, { ...dropped(round, vec(500, 560)), resting: false, returning: true, turnAt: 60, velocity: vec(1200, 0) });
     return only(run(round, 60), 'boomerang').some(({ action }) => action === 'orbit');
   }).length / MANY.length;
-  expect(circles('mochi')).toBeGreaterThan(0.5);
-  expect(circles('taffy')).toBeLessThan(circles('mochi'));
+  expect(circles('high')).toBeGreaterThan(0.5);
+  expect(circles('low')).toBeLessThan(circles('high'));
 });
 
 it('bots throw curves on purpose, those who like them and are quick enough', () => {
-  const curves = (bot: BotId, difficulty: Difficulty) => share(seed => {
+  const curves = (keen: 'low' | 'high', difficulty: Difficulty) => MANY.filter(seed => {
     const round = alone(seed, [vec(500, 606), vec(1000, 606)], difficulty, [FLOOR, block('solid', 740, 520, 40, 100)]);
-    round.players[0].driver = { kind: 'bot', bot };
+    taste(round, 'curve', keen);
     for (let i = 0; i < 700 && !round.over; i++) {
       run(round, 1);
       if (round.shots.some(({ curve }) => curve && Math.abs(curve) > 0.2)) return true;
     }
     return false;
-  });
-  expect(curves('zest', 'hard')).toBeGreaterThan(0.4);
-  expect(curves('pip', 'hard')).toBeLessThan(curves('zest', 'hard'));
+  }).length / MANY.length;
+  expect(curves('high', 'hard')).toBeGreaterThan(curves('low', 'hard') * 3);
   // Too slow a wrist, and never by accident either.
-  expect(curves('zest', 'easy')).toBeLessThan(0.1);
+  expect(curves('high', 'easy')).toBeLessThan(0.1);
 });
 
 it('bots set off a bomb next to somebody, not next to nobody', () => {
@@ -269,13 +275,16 @@ describe('bamboo', () => {
   });
 
   it('they cut it loose on whoever stands under it', () => {
-    let loose = 0;
-    for (const seed of MANY) {
-      const round = alone(seed, [vec(400, 606), vec(960, 606)], 'hard', [
+    const loose = (x: number) => MANY.reduce((sum, seed) => {
+      const round = alone(seed, [vec(400, 606), vec(x, 606)], 'hard', [
         FLOOR, block('solid', 700, 0, 520, 32), ...bamboo(hanging(30, 1, 8), 1), ...hung(1, mass(28, 9, 5)),
       ]);
-      loose += only(run(round, 500), 'timber').filter(({ phase, by }) => phase === 'creak' && by === 0).length;
-    }
-    expect(loose).toBeGreaterThan(MANY.length * 0.2);
+      // One that likes curves throws those instead.
+      taste(round, 'curve', 'low');
+      return sum + only(run(round, 500), 'timber').filter(({ phase, by }) => phase === 'creak' && by === 0).length;
+    }, 0);
+    expect(loose(960)).toBeGreaterThan(MANY.length * 0.2);
+    // Nobody there, nothing to cut.
+    expect(loose(1500)).toBe(0);
   });
 });

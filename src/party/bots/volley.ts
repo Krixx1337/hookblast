@@ -102,7 +102,8 @@ export function playVolley(round: Round, mind: Mind): Input {
   const mate = round.players[seat ^ 1];
   // Cover the opposite zone from a human partner; between bots, the careful one stays back.
   const humanFront = Math.abs(mate.position.x - MIDDLE) < MIDDLE * 0.52;
-  const front = mate.driver.kind === 'human' ? !humanFront : style.caution < mindOf(round, mate.seat).style.caution;
+  const care = mate.driver.kind === 'human' ? 0 : style.caution - mindOf(round, mate.seat).style.caution;
+  const front = mate.driver.kind === 'human' ? !humanFront : care < 0 || care === 0 && seat < mate.seat;
   let to = MIDDLE - way * MIDDLE * (front ? 0.34 : 0.72);
   let jump = false;
   if (homeSide(seat, drop.x)) {

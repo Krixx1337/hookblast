@@ -53,6 +53,7 @@ once at the end, before you trust ties or seats:
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
+- `temper even`. Otherwise some rolls are too strong or too weak here: `--help` says how to read it.
 - `tide` under about 25%. Above that the water ends the round, not the players.
 
 Reading it: in the `a round`
@@ -114,8 +115,9 @@ lists the files the compiler won't tell you about.
   on people when `hurt` is off. Check how often each weapon is used in the
   report first.
 - **Tune by `--set` and `--try`, then write down what won.** Bot habits are in
-  `bots/habits.ts`, skill by level in `bots/skill.ts`, taste in
-  `bots/personalities/`. Stop when it is good enough to play: the owner
+  `bots/habits.ts`, skill by level in `bots/skill.ts`. Taste is
+  rolled every match, from the ranges in `bots/temper.ts` (`--set temper.range.low=200`).
+  No range per mode: a new weapon or mix has to work with whatever they roll. Stop when it is good enough to play: the owner
   would rather try rough bots today than wait an hour for tuned ones.
 - **Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.** They
   may not see more than a player could.

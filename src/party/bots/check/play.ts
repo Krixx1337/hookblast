@@ -4,6 +4,8 @@ import type { Changes } from '../../sim/rules';
 import type { ArenaId, BotId, Difficulty, EventId, Input, Round, RoundEvent, TwistId, WeaponId } from '../../sim/types';
 import { TILE } from '../../sim/tuning';
 import { imitate, type Person } from '../people';
+import { seedOf } from '../temper';
+import { rolled, type Rolled } from './tempers';
 
 /** One round to play without a screen. Seat 0 is the person, if there is one. */
 export interface Fixture {
@@ -26,7 +28,10 @@ export interface Played {
   over: boolean;
   tie: boolean;
   winners: number[];
+  /** The person's, or just `bots`. */
   names: string[];
+  /** What every bot had rolled. */
+  tempers: (Rolled | undefined)[];
   score: [number, number];
   /** Seconds until the first one was out, and who. */
   first?: { at: number; seat: number };
@@ -63,20 +68,18 @@ export const worksIn = (events: readonly RoundEvent[], weapon: WeaponId): number
   event.type === 'hit' && event.weapon === weapon && event.by !== event.seat || event.type === 'touch' && event.weapon === weapon
   || event.type === 'caught' || event.type === 'splash' && (event.how === 'cut' || event.how === 'burst') && event.by !== undefined && event.by !== event.seat).length;
 
-/** Every bot gets every seat. The person always has the first. */
-function start({ event, arena, rules, twist, seed, level, who }: Fixture): { round: Round; names: string[] } {
-  const cast = BOTS.map((_, i) => BOTS[(i + seed) % 4]);
-  if (seed & 4) cast.reverse();
-  const round = createRound({
+/** The person always has the first seat. */
+function start({ event, arena, rules, twist, seed, level, who }: Fixture): Round {
+  return createRound({
     event, arena, seed, difficulty: level, ...(rules && { rules }), twist,
-    drivers: cast.map((bot, i) => (i === 0 && who !== 'bots' ? { kind: 'human' } : { kind: 'bot', bot })),
+    drivers: BOTS.map((bot, i) => (i === 0 && who !== 'bots' ? { kind: 'human' } : { kind: 'bot', bot })),
   });
-  return { round, names: cast.map((bot, i) => (i === 0 && who !== 'bots' ? who : bot)) };
 }
 
 export function play(fixture: Fixture): Played {
   const { who } = fixture;
-  const { round, names } = start(fixture);
+  const round = start(fixture);
+  const names = round.players.map((_, seat) => (seat ? 'bots' : who));
   const seen: Tally = {};
   const how: Tally = {};
   const tricks: Tally = {};
@@ -130,7 +133,7 @@ export function play(fixture: Fixture): Played {
   const thinking = performance.now() - began;
   hash.update(JSON.stringify([round.tick, round.winners, round.score, seen, how, tricks, round.players.map(({ position, velocity }) => [position, velocity])]));
   return {
-    map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, score: [round.score[0], round.score[1]],
+    map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, tempers: names.map((name, seat) => (name === 'bots' ? rolled(seedOf(round, seat)) : undefined)), score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
     seen, by, how, weapon: round.rules.weapon, worked, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),

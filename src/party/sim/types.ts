@@ -33,8 +33,8 @@ export interface Input {
   hook: boolean;
 }
 
-/** Who sits where. Humans send inputs; bots think for themselves. */
-export type Driver = { kind: 'human' } | { kind: 'bot'; bot: BotId };
+/** Who sits where. Humans send inputs; bots think for themselves. `temper` is what a bot rolled for this match, see `bots/temper.ts`. */
+export type Driver = { kind: 'human' } | { kind: 'bot'; bot: BotId; temper?: number };
 
 export interface RoundSetup {
   event: EventId;
