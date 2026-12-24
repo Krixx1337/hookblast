@@ -2,7 +2,7 @@ import { distance, vec, type Vec2 } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block, type Place } from './arenas/arena';
 import { explode } from './combat';
-import { FLOOR, only, room, run, shoot } from './fixtures';
+import { FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { orbOf } from './queries';
 import { mates, rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
@@ -73,6 +73,41 @@ describe('a stuck orb', () => {
     expect(orbOf(round, 0)).toBeUndefined();
     expect(orbOf(round, 1)?.resting).toBeUndefined();
     expect(orbOf(round, 1)!.velocity.x).toBeLessThan(0);
+  });
+
+  it.each([
+    ['floor', vec(900, 600), vec(0, 700), vec(780, 605), vec(1, 0.1)],
+    ['wall', vec(880, 480), vec(700, 0), vec(800, 470), vec(1, 0)],
+  ] as const)('really flies off the %s, by hammer and by blast', (_, from, way, at, aim) => {
+    for (const how of ['hammer', 'grenade'] as const) {
+      const round = orbs([vec(300, 605), at, ...FAR], [FLOOR, block('solid', 900, 400, 48, 160)]);
+      Object.assign(round.players[1], { weapon: how, ammo: 9 });
+      addShot(round, 'yank', 0, from, way);
+      for (let i = 0; i < 10 && !orbOf(round, 0)?.resting; i++) run(round, 1);
+      const spot = { ...orbOf(round, 0)!.position };
+      Object.assign(round.players[1], { position: { ...at }, velocity: vec(0, 0) });
+      if (how === 'hammer') run(round, 1, [idle, press(aim)]);
+      else explode(round, vec(spot.x - 25, spot.y), 1, 'grenade');
+      run(round, 5);
+      expect(orbOf(round, 1), how).toBeDefined();
+      expect(distance(orbOf(round, 1)!.position, spot), how).toBeGreaterThan(30);
+    }
+  });
+
+  it('is only for what it hits: out of time right next to a wall, it goes off', () => {
+    const round = orbs([vec(300, 605), vec(1300, 605), ...FAR], [FLOOR, block('solid', 900, 400, 48, 160)]);
+    addShot(round, 'yank', 0, vec(890, 480), vec(0, 0));
+    orbOf(round, 0)!.age = YANK.life - 1;
+    expect(yanks(run(round, 2))).toHaveLength(1);
+  });
+
+  it('is not set off by thawing with the button held', () => {
+    const round = orbs([vec(300, 605), vec(980, 605), ...FAR]);
+    stuck(round, 900);
+    round.players[0].ice = { from: round.tick, until: round.tick + 5, by: 1 };
+    expect(yanks(run(round, 12, [press()]))).toEqual([]);
+    run(round, 1);
+    expect(yanks(run(round, 1, [press()]))).toHaveLength(1);
   });
 });
 

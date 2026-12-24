@@ -130,6 +130,8 @@ export interface Shot {
   returning?: boolean;
   /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, about to go off. */
   resting?: boolean;
+  /** Orbs: which way the wall or floor it hit faces. */
+  wall?: Vec2;
   /** Orbs: the block it is stuck to, and where on it. */
   stuckTo?: { block: number; x: number; y: number };
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */

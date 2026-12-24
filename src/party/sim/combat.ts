@@ -1,4 +1,4 @@
-import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { add, applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { batAway, type Disc } from './boomerangs';
 import { pushBall } from './events';
 import { chillOf, freeze, smashIce } from './ice';
@@ -115,9 +115,15 @@ export function selfPush(round: State, player: Body, weapon: WeaponId, delta: Ve
 export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   if (shot.kind === 'boomerang') return batAway(shot as Disc, direction);
   shot.velocity = scale(direction, DEFLECT_SPEED);
+  if (shot.wall) {
+    // Off what it is stuck to, or it would hit that again at once.
+    const into = Math.min(0, dot(shot.velocity, shot.wall));
+    shot.velocity = sub(shot.velocity, scale(shot.wall, 2 * into));
+    shot.position = add(shot.position, scale(shot.wall, 0.6));
+  }
   shot.owner = by;
   shot.age = 0;
-  shot.fresh = shot.resting = shot.stuckTo = undefined;
+  shot.fresh = shot.resting = shot.stuckTo = shot.wall = undefined;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */

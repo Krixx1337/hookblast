@@ -85,7 +85,10 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
   if (struck) return true;
   if (impact?.kind === 'terrain') {
     const bumper = blockAt(round, impact.position, 'bumper');
-    if (!bumper) return true;
+    if (!bumper) {
+      if (shot.kind === 'yank') shot.wall = { ...impact.normal };
+      return true;
+    }
     bounce(shot, impact.normal);
     emit(round, { type: 'bounce', block: bumper.id, position: { ...impact.position }, strength: Math.hypot(shot.velocity.x, shot.velocity.y) });
   } else if (impact) return true;

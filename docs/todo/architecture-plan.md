@@ -123,7 +123,7 @@ A **kit** is a weapon plus at most one modifier: `{ weapon: 'grenade', mod: 'fre
 - [x] Add hammer and laser numbers to `Physics`, so reach, reload and lunge can change like a grenade's.
 - [x] Start with six: `freeze`, `strong`, `big`, `quick`, and the boomerang's `triple` and `bomb`. Its `giant` is `big`. **Removes** `Power`, `freeze.by` and the ice hammer's special case in `gummy.ts`. The boomerang code itself stays.
 - [x] Every mod shows on the weapon: one shared tint or glow and a HUD badge per mod, not new art per combination.
-- [x] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break Switcheroo too.
+- [x] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break the Yank Orb too.
 
 **Verified** in `interactions.test.ts` for all 12 compatible pairs. `mods.test.ts` checks that the shot retains its modifier after a deflection or parry. See `sim/mods.ts` for compatibility.
 
@@ -162,17 +162,17 @@ Agreed with the owner on 2026-12-24. The Play button deals a random mode, map an
 
 ## Order
 
-3a → random bot temperaments → good or bad key (3e) → small shuffle (3d) → 3b → Switcheroo → 3c → revisit 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → random bot temperaments → good or bad key (3e) → small shuffle (3d) → 3b → Yank Orb → 3c → revisit 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
 The good or bad key from 3e comes early, right after the bot temperaments: it's small, and it makes every playtest count.
 
-Switcheroo from [weapons-plan.md](weapons-plan.md) comes right after 3b, as a crate drop. It's strange enough to show whether the blocks are too narrow, before the mixer is built on them. The other new weapons come after 3c.
+The Yank Orb came right after 3b, as a crate drop. The other new weapons from [weapons-plan.md](weapons-plan.md) come after 3c.
 
 ## 4. Build only together with the feature that needs it
 
 | Feature | Block to build with it |
 |---|---|
-| Switcheroo | Small bot tables: how to use a weapon, whom to chase, what is dangerous |
+| Next weapon | Small bot tables: how to use a weapon, whom to chase, what is dangerous |
 | Tow Rocket | One hook system for rivals, crates, balls and moving objects. **Highest risk to feel:** record today's hooks first and match them |
 | Wind, slow time | Areas that push, and that also affect balls, crates and timber |
 | Next timed or zone mode | A shared clock, and an objective spot that bots understand |

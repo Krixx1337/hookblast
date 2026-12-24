@@ -39,8 +39,9 @@ const SIZE = 1.3;
 class ShotView {
   readonly view = new Container();
   private readonly pull?: Graphics;
+  private readonly tinted: Graphics;
 
-  constructor(kind: keyof typeof art, color: number, mod?: ModId) {
+  constructor(kind: keyof typeof art, private readonly colors: readonly number[], mod?: ModId) {
     if (kind === 'grenade' && mod) {
       const glow = this.view.addChild(new Graphics(modGlow));
       glow.tint = MOD_COLORS[mod];
@@ -51,15 +52,15 @@ class ShotView {
       glow.tint = YANKY;
       glow.scale.set(1.35);
       this.pull = this.view.addChild(new Graphics(pull));
-      this.pull.tint = color;
     }
-    const tinted = new Graphics(art[kind].tinted);
-    tinted.tint = color;
-    this.view.addChild(tinted, new Graphics(art[kind].plain));
+    this.tinted = new Graphics(art[kind].tinted);
+    this.view.addChild(this.tinted, new Graphics(art[kind].plain));
   }
 
   update(shot: Shot, time: number): void {
     const { kind, velocity: v } = shot;
+    // Whoever sends it back owns it.
+    this.tinted.tint = this.colors[shot.owner];
     // Shots start in the middle of the body, so they grow as they clear the muzzle.
     const grow = Math.min(1, 0.3 + shot.age / 4);
     this.view.scale.set(SIZE * grow);
@@ -73,6 +74,7 @@ class ShotView {
       this.view.scale.set(SIZE * beat);
       this.view.rotation = time * (shot.resting ? 2.5 : 7);
       this.pull!.visible = !!shot.resting;
+      this.pull!.tint = this.colors[shot.owner];
       this.pull!.scale.set(1 / (SIZE * beat));
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
@@ -178,4 +180,4 @@ class BoomerangView {
 }
 
 export const shotView = (shot: Shot, colors: readonly number[]): ShotView | BoomerangView =>
-  (shot.kind === 'boomerang' ? new BoomerangView(colors, shot.owner) : new ShotView(shot.kind, colors[shot.owner], shot.mod));
+  (shot.kind === 'boomerang' ? new BoomerangView(colors, shot.owner) : new ShotView(shot.kind, colors, shot.mod));

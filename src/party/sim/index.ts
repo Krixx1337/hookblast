@@ -13,7 +13,7 @@ import { createGeyser, stepGeysers } from './hazards/geysers';
 import { stepTimber } from './hazards/timber';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
-import { restrain, stepIce } from './ice';
+import { isFrozen, restrain, stepIce } from './ice';
 import { movePlayers } from './motion';
 import { physicsOf, rulesOf } from './rules';
 import { stepShots } from './shots';
@@ -109,6 +109,8 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   useWeapons(round, chosen);
   // Whoever leans on the button through the 3-2-1 has to let go first.
   if (round.tick <= round.startsAt) for (const player of round.players) player.trigger = inputs[player.seat]?.fire ? 'spent' : 'up';
+  // So does whoever leans on it while frozen, or thawing would count as a press.
+  round.players.forEach((player, seat) => { if (inputs[seat]?.fire && !chosen[seat].fire && isFrozen(player)) player.trigger = 'spent'; });
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
   const sweeps = movePlayers(round, chosen);
   bowl(round, before);

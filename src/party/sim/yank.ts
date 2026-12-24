@@ -5,7 +5,7 @@ import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
-import { blockAt, terrainOf } from './terrain';
+import { blockAt } from './terrain';
 import { HURT_RADIUS } from './tuning';
 import type { Seat, Shot } from './types';
 
@@ -59,9 +59,8 @@ export function landOrb(round: State, orb: Shot): void {
 
 /** Leave an orb on the wall or floor it hit. False if it is not at one, because its time ran out in the air. */
 function stick(round: State, orb: Shot): boolean {
+  if (!orb.wall) return false;
   const { position } = orb;
-  const reach = physicsAt(round, position).yank.radius + 2;
-  if (!terrainOf(round).shots.overlapsBox(position, { x: reach, y: reach })) return false;
   const block = blockAt(round, position);
   round.shots.push(Object.assign(orb, {
     resting: true, age: 0, velocity: { x: 0, y: 0 }, ...(block && { stuckTo: { block: block.id, x: position.x - block.x, y: position.y - block.y } }),
