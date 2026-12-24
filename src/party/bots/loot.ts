@@ -15,7 +15,7 @@ export function lootFor(round: Round, self: Player): readonly Loot[] {
   // Hands are free for one while somebody else has the bomb.
   if (round.bomb) return round.bomb.holder !== seat && weapon === round.rules.weapon ? round.crates : [];
   if (weapon !== 'grenade' && weapon !== 'boomerang') return [];
-  const crates = weapon === 'grenade' ? round.crates : mod ? [] : round.crates.filter(crate => crate.mod);
+  const crates = weapon === 'grenade' ? round.crates : mod ? [] : round.crates.filter(crate => crate.weapon === 'boomerang' && crate.mod);
   const strays = round.shots.filter(shot => shot.stray && shot.owner !== seat && mayTake(round as State, self as Body, shot as Disc));
   return strays.length ? [...crates, ...strays] : crates;
 }
