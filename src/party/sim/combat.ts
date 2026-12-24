@@ -9,7 +9,7 @@ import { canHurt, mates } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BOWL, DEFLECT_SPEED, HIT_LIFT, STAGGER, TUNING,
+  BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
 import type { Seat, Shot, Trick, WeaponId } from './types';
 
@@ -34,11 +34,11 @@ export function forgetInfluences(round: State): void {
   }
 }
 
-interface Credit { by?: Seat; how: Influence['how'] | 'cut' | 'crush'; trick?: Trick }
+interface Credit { by?: Seat; how: Influence['how'] | 'cut' | 'burst' | 'crush'; trick?: Trick }
 
-/** Who gets the knockout: whose boomerang it was, else the hook holding them now, else the strongest push, fading with age. */
+/** Who gets the knockout: whoever took them out, else the hook holding them now, else the strongest push, fading with age. */
 export function creditFor(round: State, victim: Body): Credit | undefined {
-  if (victim.cutBy !== undefined) return { by: victim.cutBy, how: 'cut', trick: victim.trick };
+  if (victim.taken) return victim.taken;
   if (victim.crushedBy !== undefined) return { by: victim.crushedBy === 'nobody' ? undefined : victim.crushedBy, how: 'crush' };
   if (victim.heldBy !== undefined) return { by: victim.heldBy, how: 'hook' };
   const weight = ({ strength, tick }: Influence) => strength * (1 - (round.tick - tick) / (CREDIT_TICKS * 1.5));
@@ -62,9 +62,26 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
   return clamp((radius - distance) / (radius - core), 0, 1);
 }
 
-/** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
-export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
+/** Where hits catch or take out, they pass right through whoever just came back, and everybody once it is decided. */
+export const untouchable = ({ rules: { strike }, over, tick }: State, { immuneUntil, safeUntil = 0 }: Body): boolean =>
+  strike !== 'throw' && (over || (strike === 'catch' ? safeUntil : immuneUntil) > tick);
+
+/**
+ * Every weapon's hit on a rival comes through here, and `Rules.strike` says what a solid one does. A throw goes further
+ * the wobblier the victim, and leaves them wobblier.
+ */
+export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number, { solid = strength >= SOLID, trick }: { solid?: boolean; trick?: Trick } = {}): void {
   const { rules } = round;
+  if (untouchable(round, victim)) return;
+  if (solid && rules.strike === 'catch') {
+    round.strikes.push({ by, victim: victim.seat });
+    return;
+  }
+  if (solid && rules.strike === 'out') {
+    // The first to get them gets the credit.
+    victim.taken ??= { by, how: weapon === 'boomerang' ? 'cut' : 'burst', ...(trick && { trick }) };
+    return;
+  }
   const chill = chillOf(round, victim, weapon);
   const force = chill === 'freeze' ? rules.freeze.push : chill ? rules.freeze.smash : 1;
   knock(round, victim, by, weapon, direction, hitPower(round, victim, weapon) * strength * rules.knock * force, physicsAt(round, victim.position).hits[weapon].wobble * (0.35 + 0.65 * strength));
@@ -121,26 +138,27 @@ export function bowl(round: State, before: readonly Vec2[]): void {
   }
 }
 
-interface Charge { radius: number; core: number; /** Speed for its owner. */ self: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Takes out rivals in plain view instead of throwing them. */ deadly: boolean }
+interface Charge { radius: number; core: number; /** Speed for its owner. */ self: number; /** How near it breaks tiles. */ bite: number; strength: number; /** Solid right to its edge, for rivals in plain view. */ solid?: boolean }
 /** A blast this near the middle of a body has no side to push from. Only point-blank shots get there. */
 const INSIDE = 10;
 
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge: Charge = { ...physicsAt(round, center).blast, strength: 1, deadly: false }, way?: Vec2): void {
-  const { radius, bite, strength: force, deadly } = charge;
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge: Charge = { ...physicsAt(round, center).blast, strength: 1 }, way?: Vec2): void {
+  const { radius, bite, strength: force, solid } = charge;
   const position = { ...center };
   emit(round, { type: 'blast', position, radius, weapon, owner });
   for (const player of alive(round)) {
     const offset = sub(player.position, position);
     const strength = blastFalloff(length(offset), charge);
     if (!strength) continue;
-    if (deadly && player.seat !== owner) {
-      if (canHurt(round, owner, player.seat) && player.immuneUntil <= round.tick && !terrainOf(round).bodies.castSegment(position, player.position)) player.cutBy ??= owner;
-      continue;
-    }
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, charge.self * strength));
-    else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force);
+    else if (canHurt(round, owner, player.seat)) {
+      // Nobody is caught or taken out through a wall.
+      const covered = round.rules.strike !== 'throw' && !!terrainOf(round).bodies.castSegment(position, player.position);
+      if (solid && covered) continue;
+      hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force, { solid: !covered && (solid || strength * force >= SOLID) });
+    }
   }
   for (const shot of round.shots) {
     if (shot.owner === owner || mates(round, shot.owner, owner) || shot.kind === 'balloon') continue;

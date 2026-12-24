@@ -1,6 +1,7 @@
 import './style.css';
 import { startApp } from './shell/app';
 import { fitInterface } from './shell/juice';
+import { readLink } from './shell/link';
 
 const root = document.querySelector<HTMLElement>('#ui')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!;
@@ -9,7 +10,12 @@ new ResizeObserver(() => fitInterface(root, canvas.clientWidth, canvas.clientHei
 
 startApp(root, canvas).then((app) => {
   document.querySelector('#loading')?.remove();
-  if (import.meta.env.DEV) Object.assign(window, { party: app.dev });
+  if (!import.meta.env.DEV) return;
+  Object.assign(window, { party: app.dev });
+  try {
+    const link = readLink(location.search);
+    if (link) app.dev.start(...link);
+  } catch (error) { console.error('This link plays nothing.', error); }
 }).catch((error: unknown) => {
   console.error(error);
   document.querySelector('#loading')!.innerHTML = 'The pool won’t fill.<small>Check that WebGL is on, then reload.</small>';

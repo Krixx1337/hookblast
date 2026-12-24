@@ -1,7 +1,7 @@
 import {
   add, applyImpulse, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, stepBallistic, sub, type BallisticImpact, type Vec2,
 } from '@hookblast/physics';
-import { explode, hit, influence } from './combat';
+import { explode, hit, influence, untouchable } from './combat';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
@@ -138,6 +138,7 @@ export function throwDisc(round: State, player: Body): void {
 export function slash(round: State, player: Body): void {
   const aim = { ...player.aim };
   player.charge = undefined;
+  player.safeUntil = undefined;
   player.slashAt = round.tick;
   player.swing = { aim, struck: [] };
   player.cooldown = player.reload = SLASH.lead + SLASH.ticks + SLASH.rest;
@@ -473,20 +474,12 @@ function trickOf({ sentBy, orbiting, returning, banked, swerved = 0 }: Disc): Tr
   return Math.abs(swerved) >= CURVE.shows ? 'curve' : undefined;
 }
 
-/** Out on the spot, where one hit is enough. The first to get them gets the credit. */
-function cutDown(rival: Body, by: Seat, trick?: Trick): void {
-  if (rival.cutBy !== undefined) return;
-  rival.cutBy = by;
-  rival.trick = trick;
-}
-
 function strike(round: State, disc: Disc, from: Vec2): void {
-  const { oneHit } = round.rules;
-  if (disc.resting || oneHit && round.over) return;
+  if (disc.resting) return;
   const by = cutterOf(disc);
   for (const rival of alive(round)) {
     const { seat, position } = rival;
-    if (!harms(round, disc, seat) || round.tick - (disc.struck[seat] ?? -Infinity) < BOOMERANG.again || oneHit && rival.immuneUntil > round.tick) continue;
+    if (!harms(round, disc, seat) || round.tick - (disc.struck[seat] ?? -Infinity) < BOOMERANG.again || untouchable(round, rival)) continue;
     const nearest = closest(from, disc.position, position);
     // Anywhere along its way this tick counts, also for somebody who ran into it from behind. Walls still cover.
     if (distance(nearest, position) > reachOf(disc) + BODY_RADIUS || terrainOf(round).bodies.castSegment(nearest, position)) continue;
@@ -495,13 +488,10 @@ function strike(round: State, disc: Disc, from: Vec2): void {
       return detonate(disc);
     }
     disc.struck[seat] = round.tick;
-    if (oneHit) cutDown(rival, by, trickOf(disc));
-    else {
-      // One that circles throws them outwards.
-      const middle = disc.orbiting ? round.players[disc.owner].position : disc.position;
-      const direction = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(position, middle));
-      hit(round, rival, by, 'boomerang', direction, between(1, 1.8, disc.charge!) * (disc.returning ? 1.5 : 1));
-    }
+    // One that circles throws them outwards.
+    const middle = disc.orbiting ? round.players[disc.owner].position : disc.position;
+    const direction = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(position, middle));
+    hit(round, rival, by, 'boomerang', direction, between(1, 1.8, disc.charge!) * (disc.returning ? 1.5 : 1), { trick: trickOf(disc) });
   }
 }
 
@@ -516,22 +506,17 @@ function slashTiles(round: State): void {
 }
 
 function slashRivals(round: State): void {
-  const { oneHit } = round.rules;
-  if (oneHit && round.over) return;
   for (const player of alive(round)) {
     const { seat, position, swing } = player;
     if (!swing || !cuts(round, player)) continue;
     for (const rival of alive(round)) {
-      if (!canHurt(round, seat, rival.seat) || swing.struck.includes(rival.seat) || oneHit && rival.immuneUntil > round.tick
+      if (!canHurt(round, seat, rival.seat) || swing.struck.includes(rival.seat) || untouchable(round, rival)
         || outOfHalf(round, rival.position.x, seat) || !inSwing(round, position, swing.aim, rival.position)) continue;
       swing.struck.push(rival.seat);
-      if (oneHit) cutDown(rival, seat, 'slash');
-      else {
-        hit(round, rival, seat, 'boomerang', normalizeOrZero(add(scale(swing.aim, 1.4), normalizeOrZero(sub(rival.position, position)))), SLASH.strength);
-        // From a crate, a slash that lands is one use. Swinging at nothing is free.
-        player.ammo -= 1;
-        player.hand = Math.min(player.hand!, player.ammo);
-      }
+      hit(round, rival, seat, 'boomerang', normalizeOrZero(add(scale(swing.aim, 1.4), normalizeOrZero(sub(rival.position, position)))), SLASH.strength, { trick: 'slash' });
+      // From a crate, a slash that lands is one use. Swinging at nothing is free.
+      player.ammo -= 1;
+      player.hand = Math.min(player.hand!, player.ammo);
     }
     if (player.ammo <= 0) arm(round, player);
   }
@@ -540,7 +525,7 @@ function slashRivals(round: State): void {
 /** The bomb goes off, and a normal boomerang drops out of it. */
 function blow(round: State, disc: Disc): void {
   const { blast: radius, core, self, bite, strength } = POWERS;
-  if (!round.over || !round.rules.oneHit) explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, core, self, bite, strength, deadly: round.rules.oneHit });
+  if (!round.over || round.rules.strike === 'throw') explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, core, self, bite, strength, solid: true });
   disc.lit = undefined;
   disc.velocity = { x: 0, y: 0 };
   drop(round, disc);

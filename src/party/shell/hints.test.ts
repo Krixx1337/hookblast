@@ -7,7 +7,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules: { freeze: { by: [] as WeaponId[] } },
+    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules: { strike: 'throw', freeze: { by: [] as WeaponId[] } },
     players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0 })),
   } as unknown as Round;
   const run = (ticks: number, ...events: RoundEvent[]) => {

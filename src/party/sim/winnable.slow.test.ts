@@ -10,9 +10,7 @@ import { WEAPONS } from './weapons';
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 /** Longer than any round should take. */
 const LONGEST = 150 * 60;
-/** Nobody can win these yet: see `catches` in interactions.test.ts. */
-const GAPS = ['catch grenade', 'catch hammer', 'catch boomerang'];
-/** These do nothing to the ball yet, and nobody can be hurt: see `beachBall` there. */
+/** These do nothing to the ball yet, and nobody can be hurt: see `beachBall` in interactions.test.ts. */
 const IDLE = ['volley boomerang', 'volley laser'];
 /** Smashes by hammer or blast in three rounds. Bodies manage one or two in volley. */
 const SMASHES = 10;
@@ -41,5 +39,5 @@ function playOut(event: EventId, weapon: WeaponId): { won: boolean; used: boolea
 
 it.each(pairs)('somebody wins $event with a $weapon', ({ event, weapon }) => {
   const pair = `${event} ${weapon}`;
-  expect(playOut(event, weapon)).toEqual({ won: !GAPS.includes(pair), used: !IDLE.includes(pair) });
+  expect(playOut(event, weapon)).toEqual({ won: true, used: !IDLE.includes(pair) });
 }, 30_000);

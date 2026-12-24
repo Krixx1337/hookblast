@@ -31,10 +31,8 @@ export interface Rules {
   endless: boolean;
   /** Only whoever has the bomb may use the usual weapon. */
   carrierOnly: boolean;
-  /** Lasers only point somebody out, and the event decides what that means. Otherwise they hit like any weapon. */
-  catching: boolean;
-  /** A boomerang takes out whoever it hits. Otherwise it knocks them away. */
-  oneHit: boolean;
+  /** What a solid hit does to a rival, whatever the weapon: throws them, catches them (only zCatch knows how), or takes them out. A weak splash always throws. */
+  strike: 'throw' | 'catch' | 'out';
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
   freeze: FreezeRules;
@@ -82,7 +80,7 @@ const CRATES: CrateRules = { weapons: ['hammer', 'boomerang'], most: 2, first: [
 
 const BASE: Rules = {
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
-  weapon: 'grenade', endless: false, carrierOnly: false, catching: false, oneHit: false, deadly: false, crates: CRATES,
+  weapon: 'grenade', endless: false, carrierOnly: false, strike: 'throw', deadly: false, crates: CRATES,
   freeze: { ...FREEZE, by: ['laser'], keeps: [] },
 };
 
@@ -100,7 +98,7 @@ const MODES: Readonly<Record<EventId, Changes>> = {
   },
   fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: { ...CRATES, weapons: ['laser'], most: 1, first: [150, 60], gap: [240, 120], shots: 1, lasts: 600 } },
   football: { teams: true, shuffled: false },
-  catch: { bowl: false, weapon: 'laser', endless: true, catching: true },
+  catch: { bowl: false, weapon: 'laser', endless: true, strike: 'catch' },
   paint: { knock: PAINT.knock },
   playground: { shuffled: false },
 };

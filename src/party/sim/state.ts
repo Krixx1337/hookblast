@@ -27,12 +27,10 @@ export interface Body extends Player {
   immuneUntil: number;
   /** When a rival's hook last let go of them. */
   flungAt?: number;
-  /** Cut by this player's boomerang where one hit is enough: out, as soon as the event looks. */
-  cutBy?: Seat;
+  /** Hit where one hit is enough, and the move that did it: out, as soon as the event looks. */
+  taken?: { by: Seat; how: 'cut' | 'burst'; trick?: Trick };
   /** Something heavy came down on them, cut loose by this player if anyone. Out, as soon as the event looks. */
   crushedBy?: Seat | 'nobody';
-  /** The move that got them. */
-  trick?: Trick;
   /** The fire button. `spent` is held down, but has to come up before it does anything. */
   trigger: 'up' | 'down' | 'spent';
   /** Tick the button went down, or the wind-up began if that was later. A short press is a slash, or takes a circling boomerang back in hand. */
@@ -78,6 +76,8 @@ export interface Timber {
 /** A Round as the simulation sees it. Plain data, so a clone plays on exactly like the original. */
 export interface State extends Round {
   players: Body[];
+  /** Solid hits of this step, where they catch. The event judges them once all are in. */
+  strikes: { by: Seat; victim: Seat }[];
   random: number;
   nextId: number;
   /** Where everyone starts, by seat. */

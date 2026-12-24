@@ -21,8 +21,6 @@ const by = (event: RoundEvent, people: readonly Seat[]): boolean => 'seat' in ev
 const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
   round.tick > round.startsAt + seconds * 60 && people.some((seat) => !round.players[seat].out);
 
-const catching = ({ round }: Moment): boolean => round.setup.event === 'catch';
-
 const tagging = ({ round }: Moment): boolean => round.setup.event === 'fuse';
 
 const layered = ({ round }: Moment): boolean => round.setup.arena === 'cake';
@@ -45,7 +43,7 @@ const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
 };
 
 /** Hits with what somebody playing holds freeze. */
-const icy = ({ round, people }: Moment): boolean => people.some((seat) => !round.players[seat].out && round.rules.freeze.by.includes(round.players[seat].weapon)) && !round.rules.catching;
+const icy = ({ round, people }: Moment): boolean => people.some((seat) => !round.players[seat].out && round.rules.freeze.by.includes(round.players[seat].weapon)) && round.rules.strike === 'throw';
 
 const HINTS: readonly Hint[] = [
   {
@@ -61,14 +59,17 @@ const HINTS: readonly Hint[] = [
   {
     id: 'bomb', text: 'Hit someone with <k fire> to pass the bomb',
     when: (moment) => tagging(moment) && moment.people.some((seat) => moment.round.bomb?.holder === seat),
-    done: (event, people) => event.type === 'hit' && event.weapon === 'hammer' && people.includes(event.by),
+    done: (event, people) => event.type === 'hit' && event.weapon !== 'body' && event.weapon !== 'balloon' && event.seat !== event.by && people.includes(event.by),
   },
   { id: 'run', text: 'Only the bomb carrier can hit', when: (moment) => tagging(moment) && settled(0.5)(moment) },
   {
     id: 'caught', text: 'You’re free when your captor gets caught',
-    when: (moment) => catching(moment) && moment.people.some((seat) => moment.round.players[seat].caught),
+    when: ({ round, people }) => people.some((seat) => round.players[seat].caught),
   },
-  { id: 'laser', text: 'Lasers bounce once', when: (moment) => catching(moment) && settled(0.5)(moment) },
+  {
+    id: 'laser', text: 'Lasers bounce once',
+    when: (moment) => moment.round.rules.strike === 'catch' && settled(0.5)(moment) && moment.people.some((seat) => moment.round.players[seat].weapon === 'laser'),
+  },
   {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.

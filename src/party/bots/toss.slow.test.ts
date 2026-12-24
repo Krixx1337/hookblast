@@ -14,7 +14,7 @@ import { mindOf } from './mind';
 import { tossOf } from './toss';
 
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined };
+const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
 const SEEDS = Array.from({ length: 24 }, (_, i) => i);
 const MANY = Array.from({ length: 48 }, (_, i) => i);
 const share = (yes: (seed: number) => boolean) => SEEDS.filter(yes).length / SEEDS.length;

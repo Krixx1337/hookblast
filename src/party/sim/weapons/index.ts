@@ -39,6 +39,8 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
     const { reload, fire, hold } = WEAPONS[weapon];
     if (hold ? !hold(round, player, pressed) : !input.fire || player.cooldown) continue;
     player.cooldown = player.reload = reload(physicsAt(round, position));
+    // Whoever attacks can be hit again.
+    player.safeUntil = undefined;
     emit(round, { type: 'fire', seat: player.seat, weapon, position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
     fire(round, player);
     // What comes back is not used up yet.

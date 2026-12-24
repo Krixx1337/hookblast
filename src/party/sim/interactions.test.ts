@@ -16,10 +16,10 @@ import { arm, WEAPONS } from './weapons';
  */
 type Does = Record<keyof typeof TRIALS, boolean | 'gap'>;
 const DOES: Record<WeaponId, Does> = {
-  grenade: { rival: true, beachBall: true, football: true, tile: true, weight: true, shot: true, freezes: true, paints: true, passesBomb: 'gap', catches: 'gap', takesOut: 'gap' },
-  hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: true, paints: true, passesBomb: true, catches: 'gap', takesOut: 'gap' },
-  boomerang: { rival: true, beachBall: 'gap', football: 'gap', tile: true, weight: false, shot: false, freezes: true, paints: true, passesBomb: 'gap', catches: 'gap', takesOut: true },
-  laser: { rival: true, beachBall: 'gap', football: 'gap', tile: false, weight: false, shot: false, freezes: true, paints: true, passesBomb: 'gap', catches: true, takesOut: 'gap' },
+  grenade: { rival: true, beachBall: true, football: true, tile: true, weight: true, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  boomerang: { rival: true, beachBall: 'gap', football: 'gap', tile: true, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  laser: { rival: true, beachBall: 'gap', football: 'gap', tile: false, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
 };
 
 interface Trial {
@@ -75,7 +75,7 @@ const TRIALS = {
     worked: (_, events) => events.some(event => event.type === 'tag' && event.by === 0),
   },
   catches: { event: 'catch', worked: (_, events) => events.some(event => event.type === 'caught' && event.by === 0) },
-  takesOut: { event: 'dry', rules: { oneHit: true }, worked: round => round.players[1].out !== undefined },
+  takesOut: { event: 'dry', rules: { strike: 'out' }, worked: round => round.players[1].out !== undefined },
 } satisfies Record<string, Trial>;
 
 /** Shoot for long enough to throw what has to be wound up, let go, and see. Everyone stays where they are. */

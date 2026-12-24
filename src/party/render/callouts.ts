@@ -12,6 +12,7 @@ export const words = {
   slip: ['OOPS!', 'BUTTERFEET!', 'NOBODY SAW!', 'WHOOPSIE!', 'SELF-OWN!'],
   tide: ['GLUB GLUB!', 'SOGGY!', 'BATH TIME!', 'TIDE TAX!'],
   cut: ['SLICED!', 'HALVED!', 'JELLY SPLIT!', 'TWO FOR ONE!'],
+  burst: ['POPPED!', 'DIRECT HIT!', 'BULLSEYE!', 'SPLAT!'],
   crush: ['TIMBER!', 'SQUASHED!', 'FLAT AS A PANCAKE!'],
   slash: ['CHOP CHOP!', 'SNICKER-SNACK!', 'UP CLOSE!', 'EN GARDE!'],
   parry: ['RETURN TO SENDER!', 'NO THANKS!', 'REFUNDED!'],
@@ -23,7 +24,7 @@ export const words = {
   smash: ['SMASH!', 'BOOM!', 'SPIKED!'],
   body: ['STRIKE!', 'BOWLED OVER!', 'DOMINO!', 'BODY SLAM!', 'INCOMING!'],
   hit: ['BONK!', 'POW!', 'WHAM!', 'BOING!'],
-  caught: ['CAUGHT!', 'GOTCHA!', 'BAGGED!', 'ZAPPED!'],
+  caught: ['CAUGHT!', 'GOTCHA!', 'BAGGED!', 'NABBED!'],
   rising: ['WATER RISING!'],
 };
 

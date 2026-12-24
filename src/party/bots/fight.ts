@@ -11,7 +11,7 @@ import { roll, wander, type Mind, type Sight } from './mind';
 import { chooseRival, hunting, splash } from './paint';
 import { incoming as noticed } from './reads';
 import { tilesOf } from './scene';
-import { snipe } from './snipe';
+import { choosePrey, snipe } from './snipe';
 import { floorAt } from './survey';
 import { flick, toss } from './toss';
 
@@ -32,6 +32,7 @@ export function chooseTarget(round: Round, mind: Mind): void {
     }
     return;
   }
+  if (round.rules.strike === 'catch') return choosePrey(round, mind);
   if (target !== undefined && !round.players[target].out && round.tick < mind.targetUntil) return;
   mind.targetUntil = round.tick + 90 + skill.think + Math.floor(roll(mind) * 150);
   if (round.paint) {

@@ -2,7 +2,7 @@ import { isFrozen } from '../sim/ice';
 import type { Input, Round, Seat } from '../sim/types';
 import { stayDry } from './dry';
 import { playFootball } from './football';
-import { hunt } from './hunt';
+import { chase, hunt } from './hunt';
 import { mindOf, notice } from './mind';
 import { viewOf } from './scene';
 import { playVolley } from './volley';
@@ -24,7 +24,7 @@ function decide(round: Round, seat: Seat): Input {
     mind.run = undefined;
     return { ...mind.last, move: 0, jump: false, hook: false, fire: false };
   }
-  if (round.setup.event === 'catch') return hunt(viewOf(round), mind);
+  if (round.rules.strike === 'catch') return (round.players[seat].weapon === 'laser' ? hunt : chase)(viewOf(round), mind);
   if (round.setup.event === 'football') return playFootball(round, mind);
   return round.ball ? playVolley(round, mind) : stayDry(viewOf(round), mind);
 }

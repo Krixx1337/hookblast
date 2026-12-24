@@ -1,9 +1,10 @@
 import { parseArgs } from 'node:util';
+import { parseRules } from '../shell/link';
 import { createMatch, MODES, type MatchMode } from '../shell/match';
 import { TWISTS } from '../shell/words';
 import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
-import { over, physicsOf, rulesOf, type Changes } from '../sim/rules';
+import { over, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
 import { turn, type Settings } from './check/knobs';
 import type { Fixture, Played } from './check/play';
@@ -15,7 +16,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   npm run bots                                      every mode, quickly
   npm run bots -- boomerang                         one mode, with details
   npm run bots -- boomerang --full                  160 rounds; stops after the first 32 if something is broken
-  npm run bots -- fuse@grove --rules '{"oneHit":true}'  any mix of event, map and rules
+  npm run bots -- fuse@grove --rules '{"strike":"out"}'  any mix of event, map and rules
   npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'   and physics, of which physics.ts has the list
 
   --twist moon                                  any mix with a round twist
@@ -50,10 +51,8 @@ if (!(all > 0)) stop('--rounds wants a number');
 
 /** The maps and rules a mode deals by itself, or the ones asked for. */
 function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] {
-  const extra = values.rules ? JSON.parse(values.rules) as Changes : undefined;
-  const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && !['crates', 'spells', 'physics'].includes(key));
-  if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')} physics`);
-  try { physicsOf({ event: 'dry', rules: extra }); } catch (error) { stop((error as Error).message); }
+  let extra: Changes | undefined;
+  try { extra = values.rules ? parseRules(values.rules) : undefined; } catch (error) { stop((error as Error).message); }
   const mixed = (rules?: Changes) => (rules || extra ? { rules: over(rules, extra) } : {});
   if (mode.includes('@')) {
     const [event, arena] = mode.split('@');

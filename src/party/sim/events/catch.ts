@@ -29,7 +29,7 @@ function catchPlayer(round: State, victim: Body, by: Seat): void {
   victim.caught = { by, tick: round.tick };
   victim.hook.phase = 'idle';
   victim.velocity = vec();
-  victim.safeUntil = undefined;
+  victim.safeUntil = victim.ice = undefined;
   for (const seat of catchesOf(round, victim.seat)) free(round, round.players[seat]);
 }
 
@@ -48,7 +48,7 @@ function trailBubbles(round: State): void {
   }
 }
 
-/** zCatch: one hit catches. Whoever gets caught lets go of everyone they had. */
+/** zCatch: one solid hit catches, with any weapon. Whoever gets caught lets go of everyone they had. */
 export const catching: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
@@ -58,7 +58,7 @@ export const catching: GameEvent = {
   judge(round) {
     if (round.tick <= round.startsAt) return;
     round.clock = Math.max(0, round.clock! - 1);
-    const hits = round.events.flatMap(event => (event.type === 'beam' && event.hit !== undefined ? [{ by: event.seat, victim: event.hit }] : []));
+    const hits = [...round.strikes];
     // Two who hit each other in the same tick: luck decides, not the seat.
     while (hits.length) {
       const [{ by, victim }] = hits.splice(hits.length > 1 ? Math.floor(random(round) * hits.length) : 0, 1);

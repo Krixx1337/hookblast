@@ -10,7 +10,7 @@ import { BODY_RADIUS, BOOMERANG, CURVE, ORBIT, PARRY, POWERS, SLASH, TILE } from
 import type { EventId, Input, Power } from './types';
 import { arm, equip } from './weapons';
 
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined };
+const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
 const far = vec(1800, 606);
 
 function duel(positions: readonly Vec2[], places?: readonly Place[], rules = MODE, event: EventId = 'dry'): State {
@@ -132,7 +132,7 @@ describe('a slash', () => {
   it('ends with whoever swings, and with the round', () => {
     const round = duel([vec(500, 606), vec(700, 606), far]);
     tap(round);
-    round.players[0].cutBy = 2;
+    round.players[0].taken = { by: 2, how: 'cut' };
     run(round, 1);
     expect(round.players[0].hand).toBeUndefined();
     round.players[1].position = vec(500, round.water! - 20);
@@ -354,7 +354,7 @@ describe('circling', () => {
   it('ends when its owner is out, and does not follow them back to their spot', () => {
     const { round } = orbiting();
     round.players.push(...room([far, far, far]).players.slice(2));
-    round.players[0].cutBy = 1;
+    round.players[0].taken = { by: 1, how: 'cut' };
     run(round, 2, [shoot]);
     expect(round.shots).toEqual([]);
 
@@ -363,7 +363,7 @@ describe('circling', () => {
     paint.players[0].trigger = 'spent';
     run(paint, 2, [shoot]);
     expect(disc.orbiting).toBe(true);
-    paint.players[0].cutBy = 1;
+    paint.players[0].taken = { by: 1, how: 'cut' };
     run(paint, 2, [shoot]);
     expect(disc.orbiting).toBeUndefined();
     expect(paint.players[0].hand! + mine(paint, 0).length).toBe(1);

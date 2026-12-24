@@ -6,8 +6,8 @@ import { alive, createBody, emit, type Body, type State } from './state';
 import { BODY_RADIUS } from './tuning';
 import { arm } from './weapons';
 
-/** Water knocks out, and so do heavy things from above, and a boomerang where one hit is enough. Off the sides you can still hook, jump or blast your way back. */
-export const isOut = (round: State, { position: { y }, cutBy, crushedBy }: Body): boolean => cutBy !== undefined || crushedBy !== undefined || y + BODY_RADIUS > (round.water ?? Infinity);
+/** Water knocks out, and so do heavy things from above, and any solid hit where one is enough. Off the sides you can still hook, jump or blast your way back. */
+export const isOut = (round: State, { position: { y }, taken, crushedBy }: Body): boolean => taken !== undefined || crushedBy !== undefined || y + BODY_RADIUS > (round.water ?? Infinity);
 
 /** Where falling in costs nothing but time: a splash, and back to the start, or to another one that still has floor. */
 export function bringBack(round: State): void {
@@ -21,6 +21,6 @@ export function bringBack(round: State): void {
     arm(round, back);
     // What they threw before is still out there.
     if (back.hand && discOf(round, seat)) back.hand = 0;
-    round.players[seat] = Object.assign(back, { immuneUntil: round.tick + 60, trigger: 'spent' });
+    round.players[seat] = Object.assign(back, { immuneUntil: round.tick + 60, ...(round.rules.strike === 'catch' && { safeUntil: round.tick + 60 }), trigger: 'spent' });
   }
 }

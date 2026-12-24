@@ -26,7 +26,7 @@ The code is the list. Read it there, not here:
 
 ```
 npm run bots -- <event>@<arena> --rules '<rules as JSON>'
-npm run bots -- dry@grove --rules '{"weapon":"boomerang","endless":true,"oneHit":true,"crates":null}'
+npm run bots -- dry@grove --rules '{"weapon":"boomerang","endless":true,"strike":"out","crates":null}'
 npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'
 npm run bots -- --help
 ```
@@ -38,13 +38,17 @@ cores.
 JSON can't say `undefined`, so `"crates":null` turns crates off. In a recipe
 write `crates: undefined`.
 
+To play a mix by hand, in dev builds only:
+`/party.html?play=catch&map=range&seed=7&rules={"weapon":"grenade"}`. `map`,
+`seed` and `rules` can be left out. If it shows the menu, the console says why.
+
 What healthy looks like at normal. The quick run to sift and to tune by, `--full`
 once at the end, before you trust ties or seats:
 
 - `never ended` means a broken mix, except for the deliberately endless
   `playground` event. Compare its 150 s reports by play code.
-- Middle length 20–45 s, or 16–32 s with `oneHit`. Under 15 s nobody gets to play.
-  `<event>@<arena>` is judged by its event, so with `oneHit` ignore a "look" for
+- Middle length 20–45 s, or 16–32 s with `"strike":"out"`. Under 15 s nobody gets to play.
+  `<event>@<arena>` is judged by its event, so with that ignore a "look" for
   length.
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
@@ -97,6 +101,8 @@ lists the files the compiler won't tell you about.
 - **`teams` is not a free switch.** Partners stop hurting each other, but who
   wins, the seating and the score display still go by the event. `dry` with
   `teams` ends with one player left, not one pair.
+- **`strike: 'catch'` only does something in zCatch.** Elsewhere nobody judges
+  catches, so solid hits do nothing. `'out'` works everywhere.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
 - **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
