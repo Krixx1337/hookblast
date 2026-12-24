@@ -45,7 +45,7 @@ describe('round variants', () => {
     expect(turns['variant:catch']).not.toContain('grenades');
   });
 
-  it.each(['volley', 'fuse', 'boomerang'] as const)('keeps the usual %s crates in Crate Rain', (mode) => {
+  it.each(['dry', 'cake', 'volley', 'fuse', 'boomerang'] as const)('keeps the usual %s crates in Crate Rain', (mode) => {
     const match = createMatch(mode, 1, undefined, { [`variant:${mode}`]: ['crates'] });
     const plain = rulesOf(match.next());
     const fixture = match.next();

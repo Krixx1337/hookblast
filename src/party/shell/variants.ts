@@ -54,8 +54,8 @@ function rainOn(event: EventId, rules?: Changes): Ingredient {
 }
 
 export const VARIANTS: Readonly<Record<VariantMode, readonly Ingredient[]>> = {
-  dry: [bounty, hammers, rain, moon, oneHit],
-  cake: [rain, moon, floorBusters],
+  dry: [bounty, hammers, rainOn('dry'), moon, oneHit],
+  cake: [rainOn('dry'), moon, floorBusters],
   bonk: [heavy, moon, longHooks],
   boomerang: [rainOn('dry', BOOMERANG_RULES), moon, longHooks],
   volley: [grenades, rainOn('volley'), moon],
