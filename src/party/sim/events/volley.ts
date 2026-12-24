@@ -1,13 +1,13 @@
 import {
-  add, clamp, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, RectCollisionWorld, scale, sub, vec,
+  add, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
   type Vec2,
 } from '@hookblast/physics';
-import { rallyPace } from '../queries';
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
-import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, DT, HAMMER, TICK_RATE, VOLLEY } from '../tuning';
+import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HAMMER, TICK_RATE, VOLLEY } from '../tuning';
 import { WIDTH, type Team } from '../types';
+import { courtOf, fly, isFloor, rebound } from '../volleyball';
 import type { GameEvent } from '.';
 
 /** Which way a team attacks. */
@@ -54,19 +54,10 @@ function playBall(round: State): void {
   const ball = round.ball!;
   const r = ball.radius;
   const { rally } = round;
-  // The centre against walls grown by the ball's radius. Like bodies, it passes anchors.
-  const court = new RectCollisionWorld(round.blocks.filter(({ kind, broken }) => !broken && kind !== 'anchor').map(({ x, y, width, height }) => ({
-    x: x - r, y: y - r, width: width + r * 2, height: height + r * 2,
-  })));
   // Players and floor share one timeline: running in after the ball has landed saves nothing.
-  const time = DT * rallyPace(round);
-  const gravity = VOLLEY.gravity * time;
-  const speed = length(ball.velocity);
-  // Smashes start fast and lose the excess, so there is a chance to answer.
-  ball.velocity = clampLength(ball.velocity, Math.min(VOLLEY.fastest, Math.max(speed * 0.992, Math.min(speed, VOLLEY.cruise))));
-  const move = scale(add(ball.velocity, vec(0, gravity / 2)), time);
+  const { move, speedAt } = fly(round, ball);
   const path = { start: ball.position, end: add(ball.position, move) };
-  const wall = court.castSegment(path.start, path.end);
+  const wall = courtOf(round).castSegment(path.start, path.end);
   let first = wall?.fraction ?? Infinity;
   let receiver: Body | undefined;
   for (const player of round.over ? [] : round.players) {
@@ -75,16 +66,16 @@ function playBall(round: State): void {
   }
   const fraction = Math.min(1, first);
   ball.position = add(path.start, scale(move, fraction));
-  ball.velocity.y += gravity * fraction;
-  ball.spin += ball.velocity.x / r * time;
+  ball.velocity = speedAt(fraction);
+  ball.spin += move.x / r;
 
   if (!round.over && ball.position.y > (round.water ?? Infinity)) return land(round);
   if (receiver) bump(round, receiver, fraction);
   else if (wall) {
-    if (!round.over && wall.normal.y < -0.5 && ball.position.y >= round.blocks[0].y - r - 0.01) return land(round);
+    if (!round.over && isFloor(round, wall)) return land(round);
     const power = Math.abs(dot(wall.normal, ball.velocity));
     ball.position = add(ball.position, scale(wall.normal, 0.01));
-    ball.velocity = sub(ball.velocity, scale(wall.normal, 1.8 * dot(wall.normal, ball.velocity)));
+    ball.velocity = rebound(round, ball.velocity, wall);
     if (power > 40) emit(round, { type: 'ball-bounce', position: { ...ball.position }, power });
   }
 
@@ -112,19 +103,24 @@ function bump(round: State, player: Body, fraction: number): void {
   }
   // Coming down on top of the ball spikes it.
   if (normal.y > 0.35) {
-    ball.velocity = vec(forward(team) * 1200 + player.velocity.x * 0.4, 520);
-    return touch(round, player.seat, true);
+    const { x, y, more, full } = VOLLEY.spike;
+    const force = 1 + more * clamp(player.velocity.y / full, 0, 1);
+    return touch(round, player.seat, vec(forward(team) * x * force + player.velocity.x * 0.4, y * force), true);
   }
-  ball.velocity = vec(
+  const { lift, usual, live, least, most } = VOLLEY.bump;
+  touch(round, player.seat, vec(
     // Where you stand and run decides whether it is a pass or a return.
     (forward(team) * 330 + normal.x * 340 + player.velocity.x * 0.45) * (stung ? 0.6 : 1),
-    clamp(-1000 + player.velocity.y * 0.35, -1180, -800),
-  );
-  touch(round, player.seat, false);
+    -clamp(lift + live * (length(incoming) - usual) - player.velocity.y * 0.35, least, most),
+  ), false);
 }
 
-function touch(round: State, seat: number, smash: boolean): void {
-  const { position, velocity } = round.ball!;
+/** Everything that sends the ball somewhere goes through here. */
+function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean): void {
+  const ball = round.ball!;
+  const velocity = ball.velocity = vec(x, Math.max(y, -VOLLEY.rise));
+  ball.smashed = smash;
+  const { position } = ball;
   round.rally.touches += 1;
   round.rally.last = seat;
   emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash });
@@ -145,11 +141,10 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
     const still = { start: ball.position, end: ball.position };
     if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
     const pull = scale(normalizeOrZero(sub(player.position, ball.position)), 480);
-    ball.velocity = vec(pull.x, Math.min(pull.y, 0) - 560);
     player.hookedTo = undefined;
     player.hook.phase = 'retracting';
     rally.tugged = team;
-    touch(round, player.seat, false);
+    touch(round, player.seat, vec(pull.x, Math.min(pull.y, 0) - 560), false);
   }
 }
 
@@ -168,8 +163,7 @@ export function spikeBall(round: State, player: Body): boolean {
   const high = ball.position.y < 640;
   const lift = high && player.aim.y > 0.15 ? 0 : -0.28 * Math.abs(player.aim.x);
   const aimed = normalizeOrZero(vec(player.aim.x, player.aim.y + lift));
-  ball.velocity = scale(aimed, VOLLEY.smash);
-  touch(round, player.seat, true);
+  touch(round, player.seat, scale(aimed, VOLLEY.smash), true);
   return true;
 }
 
@@ -183,8 +177,7 @@ export function smashBall(round: State, center: Vec2, owner: number): void {
   const direction = length(offset) ? normalizeOrZero(offset) : vec(0, -1);
   // A little lift carries a level hit over the net. From above it stays a spike.
   const aimed = normalizeOrZero(vec(direction.x, direction.y - 0.22 * Math.abs(direction.x)));
-  ball.velocity = add(scale(ball.velocity, 1 - 0.75 * strength), scale(aimed, VOLLEY.smash * strength));
-  touch(round, owner, strength > 0.5);
+  touch(round, owner, add(scale(ball.velocity, 1 - 0.75 * strength), scale(aimed, VOLLEY.smash * strength)), strength > 0.5);
 }
 
 function land(round: State): void {

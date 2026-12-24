@@ -183,6 +183,8 @@ export interface Ball {
   spin: number;
   /** Frozen until this tick, before a serve. */
   servedAt: number;
+  /** Volley: the last touch was a smash, so it falls harder. */
+  smashed?: boolean;
 }
 
 export interface Bomb {

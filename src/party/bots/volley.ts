@@ -1,9 +1,10 @@
-import { add, clampLength, distance, dot, RectCollisionWorld, scale, sub, vec, type Vec2 } from '@hookblast/physics';
+import { distance, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { BODY_RADIUS, DT, HAMMER, TILE, VOLLEY } from '../sim/tuning';
-import { aimAt, rallyPace } from '../sim/queries';
+import { aimAt } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
+import { courtOf, forecast } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
@@ -16,41 +17,12 @@ const bumping = (round: Round): number => standing(round) - VOLLEY.radius - BODY
 const forward = (seat: Seat): number => (seat < 2 ? 1 : -1);
 const homeSide = (seat: Seat, x: number): boolean => (x < MIDDLE) === (seat < 2);
 
-/** Follow the ball until it lands, one spot per tick. Players and their blasts are not in the picture. */
-export function flight(round: Round, position: Vec2, velocity: Vec2, longest = 240): Vec2[] {
-  const { radius: r } = round.ball!;
-  const court = courtOf(round, r);
-  const floor = round.blocks[0].y - r;
-  const time = DT * rallyPace(round);
-  const gravity = VOLLEY.gravity * time;
-  const spots = [position];
-  let at = position;
-  let speed = velocity;
-  while (spots.length < longest) {
-    const fast = Math.hypot(speed.x, speed.y);
-    speed = clampLength(speed, Math.min(VOLLEY.fastest, Math.max(fast * 0.992, Math.min(fast, VOLLEY.cruise))));
-    const move = scale(add(speed, vec(0, gravity / 2)), time);
-    const wall = court.castSegment(at, add(at, move));
-    at = add(at, scale(move, wall?.fraction ?? 1));
-    speed = { x: speed.x, y: speed.y + gravity * (wall?.fraction ?? 1) };
-    spots.push(at);
-    if (!wall) continue;
-    if (at.y >= floor - 0.01) break;
-    at = add(at, scale(wall.normal, 0.01));
-    speed = sub(speed, scale(wall.normal, 1.8 * dot(wall.normal, speed)));
-  }
-  return spots;
-}
-
 const courts = new WeakMap<Round, RectCollisionWorld>();
 
-function courtOf(round: Round, r: number): RectCollisionWorld {
+/** Walls don't move here, so one look per round will do. */
+function wallsOf(round: Round): RectCollisionWorld {
   let court = courts.get(round);
-  if (!court) {
-    courts.set(round, court = new RectCollisionWorld(round.blocks.filter(({ kind }) => kind !== 'anchor').map(({ x, y, width, height }) => ({
-      x: x - r, y: y - r, width: width + r * 2, height: height + r * 2,
-    }))));
-  }
+  if (!court) courts.set(round, court = courtOf(round));
   return court;
 }
 
@@ -60,8 +32,7 @@ const paths = new WeakMap<Round, { tick: number; path: Vec2[] }>();
 function pathOf(round: Round): Vec2[] {
   const known = paths.get(round);
   if (known?.tick === round.tick) return known.path;
-  const { position, velocity } = round.ball!;
-  const path = flight(round, position, velocity);
+  const path = forecast(round, round.ball!, wallsOf(round));
   paths.set(round, { tick: round.tick, path });
   return path;
 }

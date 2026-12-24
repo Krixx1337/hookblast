@@ -151,7 +151,7 @@ export type HookTarget =
 
 /** How much faster than at the serve the volleyball flies in this rally. */
 export const rallyPace = (round: Round): number =>
-  Math.min(VOLLEY.hottest, 1 + Math.max(0, (round as State).rally.touches - VOLLEY.calm) * VOLLEY.heat);
+  Math.min(VOLLEY.hottest, 1 + Math.max(0, ((round as Partial<State>).rally?.touches ?? 0) - VOLLEY.calm) * VOLLEY.heat);
 
 /** What a hook thrown now would catch, with everyone standing still. */
 export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | undefined {

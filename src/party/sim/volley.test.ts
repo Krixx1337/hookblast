@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
 import { idle, only, run, setup, shoot } from './fixtures';
 import type { State } from './state';
-import { VOLLEY } from './tuning';
+import { DT, VOLLEY } from './tuning';
 import { WIDTH } from './types';
+import { forecast } from './volleyball';
 
 const MIDDLE = WIDTH / 2;
 /** Where the ball's middle is when it touches the floor, and a player's when standing. */
@@ -115,7 +116,7 @@ describe('Sky Volley', () => {
       return { ticks, x, touches: round.rally.touches };
     };
     const [calm, hot] = [fly(VOLLEY.calm), fly(100)];
-    expect(calm.ticks / hot.ticks).toBeCloseTo(VOLLEY.hottest, 0);
+    expect(calm.ticks / hot.ticks).toBeCloseTo(VOLLEY.hottest, 1);
     expect(Math.abs(calm.x - hot.x)).toBeLessThan(25);
     expect(hot.touches).toBe(0);
   });
@@ -207,6 +208,96 @@ describe('Sky Volley', () => {
       run(round, 1, [{ ...idle, move: 1 }]);
       expect(round.players[0].position.x).toBeLessThanOrEqual(914);
     }
+  });
+});
+
+describe('how the ball flies', () => {
+  /** A rally with everybody out of the way. */
+  function free(x: number, y: number, velocity: { x: number; y: number }, smashed = false): State {
+    const round = rally();
+    round.players.forEach(({ seat }) => { round.players[seat].position = vec(seat < 2 ? 40 : WIDTH - 40, STANDING); });
+    Object.assign(round.ball!, { position: vec(x, y), velocity: { ...velocity }, smashed });
+    return round;
+  }
+
+  it.each([[0, 0], [300, -1000], [1700, 200], [1200, -1300], [1500, 1300]])('gravity pulls just as hard at %i,%i', (x, y) => {
+    for (const smashed of [false, true]) {
+      const round = free(400, 500, { x, y }, smashed);
+      step(round, []);
+      expect(round.ball!.velocity.y - y).toBeCloseTo(VOLLEY.gravity * DT * (smashed ? VOLLEY.dip : 1));
+    }
+  });
+
+  it('loses only speed along the court over the cruising speed', () => {
+    const speedAfter = (x: number) => {
+      const round = free(400, 300, { x, y: 0 });
+      step(round, []);
+      return round.ball!.velocity.x;
+    };
+    expect(speedAfter(900)).toBe(900);
+    expect(speedAfter(-900)).toBe(-900);
+    expect(speedAfter(1700)).toBeLessThan(1700);
+    expect(speedAfter(1700)).toBeGreaterThan(VOLLEY.cruise);
+  });
+
+  it.each([[false, 0], [true, 0], [true, 20]])('lands where the forecast says (smashed %s, after %i touches)', (smashed, touches) => {
+    // Off the ceiling on the way, and clear of everybody.
+    const round = free(500, 400, { x: 100, y: -1300 }, smashed);
+    round.rally.touches = touches;
+    const path = forecast(round, round.ball!);
+    const events = run(round, path.length - 1);
+    const [point] = only(events, 'point');
+    expect(point.position.x).toBeCloseTo(path[path.length - 1].x);
+  });
+
+  it('comes off the net dead, off the walls lively and off the ceiling dull', () => {
+    const net = free(860, 850, { x: 800, y: 0 });
+    run(net, 5);
+    expect(net.ball!.velocity.x).toBeCloseTo(-800 * VOLLEY.bounce.net);
+    const side = free(60, 400, { x: -800, y: 0 });
+    run(side, 5);
+    expect(side.ball!.velocity.x).toBeCloseTo(800 * VOLLEY.bounce.side);
+    const ceiling = free(500, 50, { x: 0, y: -1000 });
+    run(ceiling, 2);
+    expect(ceiling.ball!.velocity.y).toBeGreaterThan(400);
+    expect(ceiling.ball!.velocity.y).toBeLessThan(1000 * VOLLEY.bounce.ceiling + 50);
+  });
+
+  it('never leaves a hammer faster upwards than it may rise', () => {
+    const round = rally();
+    round.players[0].position = vec(500, STANDING);
+    round.ball!.position = vec(500, STANDING - 70);
+    round.ball!.velocity = vec();
+    round.ball!.smashed = false;
+    const events = run(round, 8, [{ ...shoot, aim: vec(0, -1) }]);
+    expect(only(events, 'touch')[0]).toMatchObject({ smash: true, power: VOLLEY.rise });
+  });
+
+  it('bumps a hard ball higher than a soft one', () => {
+    const height = (speed: number) => {
+      const round = rally();
+      round.players[0].position = vec(500, STANDING);
+      round.ball!.position = vec(500, STANDING - 60);
+      round.ball!.velocity = vec(0, speed);
+      expect(only(run(round, 1), 'touch')).toHaveLength(1);
+      return -round.ball!.velocity.y;
+    };
+    expect(height(1100)).toBeGreaterThan(height(700) + 50);
+  });
+
+  it('spikes harder the faster you come down on it, at the same angle', () => {
+    const spike = (fall: number) => {
+      const round = rally();
+      round.players[0].position = vec(500, 600);
+      round.players[0].velocity = vec(0, fall);
+      round.ball!.position = vec(500, 652);
+      round.ball!.velocity = vec();
+      expect(only(run(round, 1), 'touch')).toMatchObject([{ smash: true }]);
+      return round.ball!.velocity;
+    };
+    const [soft, hard] = [spike(200), spike(900)];
+    expect(hard.x).toBeGreaterThan(soft.x * 1.1);
+    expect(hard.y / hard.x).toBeCloseTo(soft.y / soft.x, 1);
   });
 });
 
