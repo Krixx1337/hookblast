@@ -131,7 +131,7 @@ A **pool** is a list of kits with weights: `[{ kit, weight }]`.
 
 ## Order
 
-3a → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → [random bot temperaments](bot-temperament-plan.md) → 3b → Switcheroo → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
 A small first version of 3e's notes can come early, as soon as there is something to rate.
 
