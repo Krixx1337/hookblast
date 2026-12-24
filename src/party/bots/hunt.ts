@@ -6,10 +6,20 @@ import { roll, type Mind } from './mind';
 import { choosePrey, snipe, snipeOf } from './snipe';
 import { floorAt } from './survey';
 
-/** zCatch, for one tick. Getting about is the same as in Last One Dry; the laser and the dodging are not. */
+const HELD: Omit<Input, 'aim'> = { move: 0, jump: false, hook: false, fire: false };
+
+/** zCatch with anything but a laser: a fight like any other, on a map where the way down is off the edge. */
+export function chase(round: Round, mind: Mind): Input {
+  const self = round.players[mind.seat];
+  if (self.caught) return { ...HELD, aim: self.aim };
+  const input = stayDry(round, mind);
+  return mind.run ? input : descend(round, mind, input);
+}
+
+/** zCatch with a laser, for one tick. Getting about is the same as in Last One Dry; the laser and the dodging are not. */
 export function hunt(round: Round, mind: Mind): Input {
   const self = round.players[mind.seat] as Body;
-  if (self.caught) return { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
+  if (self.caught) return { ...HELD, aim: self.aim };
   choosePrey(round, mind);
   const other = self.holding ?? self.heldBy;
   if (other !== undefined) {
@@ -20,14 +30,15 @@ export function hunt(round: Round, mind: Mind): Input {
   }
   const input = stayDry(round, mind);
   if (mind.run) return input;
-  const down = wayDown(round, mind);
-  if (down) {
-    input.move = down;
-    input.jump = false;
-  }
+  Object.assign(input, descend(round, mind, input));
   watchOut(round, mind);
   if (round.tick >= mind.dodgeUntil) return input;
   return { ...input, move: mind.dodgeWay, jump: self.grounded && !self.previousJump && mind.dodgeUntil - round.tick > 12 };
+}
+
+function descend(round: Round, mind: Mind, input: Input): Input {
+  const down = wayDown(round, mind);
+  return down ? { ...input, move: down, jump: false } : input;
 }
 
 /** Nothing down there but floor, so for a lower spot it just walks off the edge nearest to it. */
