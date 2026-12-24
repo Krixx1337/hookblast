@@ -15,7 +15,7 @@ export const DRY = ARENAS.filter(({ event, alone }) => event === 'dry' && !alone
 export function layoutsOf(id: ArenaId): State[] {
   const known = new Map<string, State>();
   for (let seed = 0; seed < 40; seed++) {
-    const round = createRound({ event: 'playground', arena: id, seed, difficulty: 'normal', drivers: [{ kind: 'human' }] }) as State;
+    const round = createRound({ event: 'playground', arena: id, seed, difficulty: 'normal', rules: { crates: {} }, drivers: [{ kind: 'human' }] }) as State;
     round.nextCrate = Infinity;
     known.set(JSON.stringify(round.blocks), round);
   }

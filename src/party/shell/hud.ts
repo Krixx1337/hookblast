@@ -2,9 +2,10 @@ import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
-import { hasWeapon, isTeamEvent, sameKit } from '../sim/rules';
+import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
+import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
 import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
@@ -33,6 +34,7 @@ export class Hud {
   private readonly count: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly skip: HTMLElement;
+  private readonly pickers: HTMLElement;
   private shownCount = '';
   private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
@@ -42,22 +44,24 @@ export class Hud {
 
   constructor(private readonly root: HTMLElement) {
     root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
-      <div class="hint"></div><div class="skip"><p></p><i></i></div>`;
+      <div class="hint"></div><div class="skip"><p></p><i></i></div><div class="pickers"></div>`;
     const find = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
     this.middle = find('middle');
     this.count = find('count');
     this.hint = find('hint');
     this.skip = find('skip');
+    this.pickers = find('pickers');
   }
 
-  startRound(cast: readonly Contender[], { event, seats }: Fixture, points: readonly number[]): void {
+  startRound(cast: readonly Contender[], fixture: Fixture, points: readonly number[]): void {
+    const { event, seats } = fixture;
+    const { practice } = rulesOf(fixture);
     this.seats = seats;
     this.looks = cast.map(({ look }) => look);
     // In volley the badges stand on their owner's side of the net.
     const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
-    this.root.querySelector('.badges')!.innerHTML = order.map((id) => {
-      if (event === 'playground') return `<div class="badge practice" data-id="${id}"><span class="kit"></span></div>`;
+    this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
       const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
       const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
       const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
@@ -70,6 +74,8 @@ export class Hud {
     this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
       : event === 'paint' ? `<span class="clock"></span><span class="shares">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
+    const people = practice ? seats.filter((id) => cast[id].human !== undefined) : [];
+    this.pickers.innerHTML = people.map((id) => `<div class="picker" data-id="${id}" style="${tint(cast[id].look)}"></div>`).join('');
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
     this.shownCount = '';
     this.count.className = 'count';
@@ -117,6 +123,7 @@ export class Hud {
       }
     }
     if (round.paint) this.updateShares(round);
+    this.updatePickers(round);
     if (round.setup.event === 'catch') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       const seconds = Math.ceil((round.clock ?? 0) / 60);
@@ -133,7 +140,7 @@ export class Hud {
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
       const finite = Number.isFinite(ammo);
       const spares = weapon === 'boomerang' ? Math.max(0, hand - 1) : 0;
-      const modifierOnly = event === 'catch' || event === 'playground';
+      const modifierOnly = event === 'catch';
       // Who holds what matters once players start with different kits.
       const varied = round.players.some(({ own }) => !sameKit(own, round.players[0].own));
       const show = !player.out && hasWeapon(round, seat) && (mod || varied || !modifierOnly && (weapon !== 'grenade' || finite));
@@ -156,6 +163,28 @@ export class Hud {
     if (offer && offer.kind !== this.offered) {
       this.offered = offer.kind;
       this.skip.firstElementChild!.innerHTML = withCaps(offer.kind === 'stay' ? '<k fire> <span>Stay and throw balloons</span>' : '<k jump> <span>Hold to skip</span>');
+    }
+  }
+
+  /** Practice: every weapon and what fits the one in hand. With more people there is only room for what each one holds. */
+  private updatePickers(round: Round): void {
+    const pickers = [...this.pickers.children] as HTMLElement[];
+    for (const picker of pickers) {
+      const seat = this.seats.indexOf(Number(picker.dataset.id));
+      const { weapon, mod } = round.players[seat].own;
+      const held = `${weapon}/${mod ?? ''}`;
+      if (picker.dataset.kit === held) continue;
+      picker.dataset.kit = held;
+      const look = this.looks[this.seats[seat]];
+      const chip = (id: typeof mod) => `<span class="mod-badge ${id === mod ? 'on' : ''}" style="--mod:${id ? hex(MOD_COLORS[id]) : 'white'}">${id ? MODS[id].name : 'Plain'}</span>`;
+      if (pickers.length > 1) {
+        picker.innerHTML = `<b>${look.name}</b>${weaponIcon(weapon, look, mod)}<span>${WEAPON_NAMES[weapon]}</span>${mod ? chip(mod) : ''}`;
+        continue;
+      }
+      const mods = modsOf(weapon, round.rules);
+      picker.innerHTML = `<div class="mods"><b>${WEAPON_NAMES[weapon]}</b>${mods.length > 1 ? mods.map(chip).join('') : ''}</div>
+        <div class="toys">${WEAPON_IDS.map((id, index) => `<span class="${id === weapon ? 'on' : ''}">${weaponIcon(id, look, id === weapon ? mod : undefined)}<kbd>${index + 1}</kbd></span>`).join('')}
+        <p>${withCaps('<k again> Start over')}</p></div>`;
     }
   }
 

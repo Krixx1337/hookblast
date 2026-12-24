@@ -11,17 +11,17 @@ const RELAXED = 0.35;
 export class PadPresses {
   private readonly down = new Map<number, Set<string>>();
 
-  read(pads: readonly ConnectedPad[]): { pad: { index: number; style: PadStyle }; press: PadPress }[] {
+  read(pads: readonly ConnectedPad[]): { pad: { index: number; style: PadStyle }; press: PadPress; button?: number }[] {
     const presses: ReturnType<PadPresses['read']> = [];
     for (const pad of pads) {
       const before = this.down.get(pad.index);
       const now = new Set<string>();
-      const hold = (key: string, press: PadPress) => {
+      const hold = (key: string, press: PadPress, button?: number) => {
         now.add(key);
         // What is held when a controller shows up isn't news.
-        if (before && !before.has(key)) presses.push({ pad: { index: pad.index, style: padStyle(pad.id ?? '') }, press });
+        if (before && !before.has(key)) presses.push({ pad: { index: pad.index, style: padStyle(pad.id ?? '') }, press, ...(button !== undefined && { button }) });
       };
-      pad.buttons.forEach(({ pressed, value }, button) => { if (pressed || value > 0.4) hold(String(button), BUTTONS[button] ?? 'other'); });
+      pad.buttons.forEach(({ pressed, value }, button) => { if (pressed || value > 0.4) hold(String(button), BUTTONS[button] ?? 'other', button); });
       const tilt = pad.axes[0] ?? 0;
       for (const [side, press] of [[-1, 'left'], [1, 'right']] as const) {
         const key = `stick ${side}`;

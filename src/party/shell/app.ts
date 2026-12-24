@@ -1,5 +1,5 @@
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
-import { createRound, step } from '../sim';
+import { createRound, pickKit, startAgain, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
 import type { ArenaId, Input, Round, RoundSetup, Seat, TwistId } from '../sim/types';
@@ -15,6 +15,7 @@ import { matchHeadline, roundHeadline } from './headlines';
 import { Hints } from './hints';
 import { FpsCounter } from './fps';
 import { Hud } from './hud';
+import { PAD_PRESSES, picked, pressOf, type Press } from './kits';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
 import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
@@ -271,6 +272,24 @@ export class App {
   private everyoneIsOut(): boolean {
     const people = this.peopleSeats();
     return people.length > 0 && people.every((seat) => this.round.players[seat].out);
+  }
+
+  // ---- Practice ----
+
+  private get practising(): boolean { return this.playing && this.round.rules.practice; }
+
+  /** Somebody trades their weapon, or puts everybody back to the start. */
+  private practise(human: number, press: Press | 'again'): void {
+    if (press === 'again') {
+      startAgain(this.round);
+      this.audio.ui('stroke', 0.4);
+      return;
+    }
+    const seat = this.game!.fixture.seats.indexOf(human);
+    const kit = seat < 0 ? undefined : picked(this.round.players[seat].own, press, this.round.rules);
+    if (!kit) return;
+    pickKit(this.round, seat, kit);
+    this.audio.ui('hover', 0.3);
   }
 
   // ---- Matches ----
@@ -739,6 +758,10 @@ export class App {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code === 'KeyM' && !this.waiting && !Object.values(this.settings.keys).flat().includes('KeyM')) this.toggleMute();
       if (event.code === 'KeyG' || event.code === 'KeyB') this.rate(event.code === 'KeyG');
+      // Whoever moved an action to one of these keys wants that instead.
+      const press = this.practising && !Object.values(this.settings.keys).flat().includes(event.code) ? pressOf(event.code) : undefined;
+      const human = this.inputs.assigned.findIndex((device) => typeof device !== 'object');
+      if (press && human >= 0) this.practise(human, press);
       if (this.screen === 'couch') this.couchKey(event);
       else if (event.defaultPrevented) return;
       else if (!this.screen && event.code === 'Escape' && this.phase !== 'play') this.pause();
@@ -789,7 +812,7 @@ export class App {
 
   private pollPads(now: number): void {
     const pads = connectedPads();
-    for (const { pad, press } of this.pads.read(pads)) {
+    for (const { pad, press, button } of this.pads.read(pads)) {
       this.audio.unlock();
       this.device = this.lastStyle = pad.style;
       if (this.screen === 'couch') {
@@ -809,7 +832,11 @@ export class App {
         return;
       }
       if (this.screen) continue;
-      if (press === 'start' && this.phase !== 'play') this.pause();
+      const practice = button === undefined || Object.values(this.settings.buttons).flat().includes(button) ? undefined : PAD_PRESSES[button];
+      if (practice && this.practising) {
+        const player = this.inputs.assigned.findIndex((device) => device === 'any' || typeof device === 'object' && device.pad === pad.index);
+        if (player >= 0) this.practise(player, practice);
+      } else if (press === 'start' && this.phase !== 'play') this.pause();
       else if (press === 'confirm') this.skipCard();
     }
     if (this.screen && this.deaf <= 0) this.nav.pollPads(mergePads(pads), now);

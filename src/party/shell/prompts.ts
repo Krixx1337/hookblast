@@ -9,6 +9,7 @@ const MENU = {
   join: { key: 'Space', button: 0 },
   start: { key: 'Enter', button: PAUSE_BUTTON },
   pause: { key: 'Esc', button: PAUSE_BUTTON },
+  again: { key: 'R', button: 8 },
 } as const;
 export type PromptKey = Action | keyof typeof MENU;
 

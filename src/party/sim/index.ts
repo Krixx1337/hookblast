@@ -16,6 +16,7 @@ import { hookRivals } from './hooks';
 import { isFrozen, restrain, stepIce } from './ice';
 import { movePlayers } from './motion';
 import { physicsOf, rulesOf } from './rules';
+import { stepPractice } from './practice';
 import { stepShots } from './shots';
 import { keepSides } from './sides';
 import { stepSpells } from './spells';
@@ -29,6 +30,7 @@ export * from './queries';
 export type { Rules } from './rules';
 export * from './tuning';
 export { hitPower } from './combat';
+export { pickKit, startAgain } from './practice';
 
 export const ARENAS: readonly { id: ArenaId; name: string; event: EventId; alone?: boolean }[] = arenas.map(({ id, name, event, alone }) => ({ id, name, event, alone }));
 
@@ -84,6 +86,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   round.strikes = [];
   const decided = round.over;
   round.tick += 1;
+  stepPractice(round);
   stepSpells(round);
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);

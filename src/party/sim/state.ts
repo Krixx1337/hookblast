@@ -96,6 +96,8 @@ export interface State extends Round {
   /** Volley: this rally, and where players stood before this tick. */
   rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
   pitch?: Pitch;
+  /** Practice: everybody starts over in the next step. */
+  again?: boolean;
 }
 
 /** What a football round keeps track of. */

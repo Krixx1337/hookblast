@@ -21,6 +21,8 @@ export interface GameEvent {
   judge(round: State): void;
   /** Takes over from `judge` once the round is decided, while the last knockout plays out. */
   epilogue?(round: State): void;
+  /** Practice: a fresh start, once everybody is back in their places. */
+  again?(round: State): void;
   /** How a push lands on its ball, if it has one. Ignores what comes while the ball is not in play. */
   push?(round: State, push: Push): void;
 }

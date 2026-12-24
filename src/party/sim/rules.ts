@@ -38,6 +38,8 @@ export interface Rules {
   strike: 'throw' | 'catch' | 'out';
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
+  /** Nothing counts and it never ends. People pick their own weapons, and start over whenever they like. */
+  practice: boolean;
   freeze: FreezeRules;
   crates?: CrateRules;
   /** Now and then the physics change for a while. */
@@ -80,7 +82,7 @@ const CRATES: CrateRules = { pool: ['hammer', 'boomerang'], most: 2, first: [150
 
 const BASE: Rules = {
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
-  loadout: ['grenade'], deal: 'same', endless: false, carrierOnly: false, strike: 'throw', deadly: false, crates: CRATES,
+  loadout: ['grenade'], deal: 'same', endless: false, carrierOnly: false, strike: 'throw', deadly: false, practice: false, crates: CRATES,
   freeze: { ...FREEZE, keeps: [] },
 };
 
@@ -118,7 +120,7 @@ const MODES: Readonly<Record<EventId, Changes>> = {
   football: { teams: true, shuffled: false, crates: false },
   catch: { bowl: false, loadout: ['laser'], endless: true, strike: 'catch', crates: false },
   paint: { knock: PAINT.knock, crates: false },
-  playground: { shuffled: false },
+  playground: { shuffled: false, practice: true, endless: true, crates: false },
 };
 
 /** Switches behind old twist IDs that can still be replayed. Bounty lives with its event. */
@@ -162,10 +164,12 @@ export function poolProblem(name: string, pool: Pool): string | undefined {
 
 /** Why these switches can't work together once the event's defaults are in place. */
 export function problemWith(event: EventId, rules: Changes): string | undefined {
-  const { carrierOnly, crates, hurt, loadout, strike } = rulesOf({ event, rules });
+  const { carrierOnly, crates, hurt, loadout, practice, strike } = rulesOf({ event, rules });
   if (event === 'catch' && (strike !== 'catch' || !hurt)) return 'zCatch needs hits that catch';
   if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
   if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
+
+  if (practice && event !== 'playground') return 'only the playground is for practice';
 
   const problem = poolProblem('loadout', loadout) ?? (crates && poolProblem('crates.pool', crates.pool));
   if (problem) return problem;
