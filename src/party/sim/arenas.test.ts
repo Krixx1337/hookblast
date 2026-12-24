@@ -4,6 +4,7 @@ import { ARENAS } from './arenas';
 import { inSight } from './beam';
 import { cutOff, DRY, explore, groundsOf, layoutsOf, odds } from './explore';
 import { run, setup } from './fixtures';
+import { inFrost } from './ice';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF, TILE, TUNING } from './tuning';
@@ -91,7 +92,9 @@ describe.each(DRY)('getting around %s', id => {
   }, 30_000);
 
   it('can still save you just above the water, nearly everywhere', () => {
-    for (const round of layouts) {
+    for (const layout of layouts) {
+      // Nobody hooks out of frost, which is what it is for. The floors around it still have to allow it.
+      const round = { ...structuredClone(layout), frost: [] };
       const grounds = groundsOf(round);
       // Nobody falls through permanent floor, so there is no open water right below it.
       const open = Array.from({ length: 29 }, (_, i) => (i * 2 + 1.5) * TILE)
@@ -151,4 +154,18 @@ describe('Bamboo Grove', () => {
       for (const x of crateSpots) expect(blocks.some(block => block.y < 3 * TILE && block.y > 0 && Math.abs(block.x + block.width / 2 - x) < block.width / 2 + 20 && block.kind === 'brittle')).toBe(false);
     }
   });
+});
+
+it('keeps frost off the floors: nobody freezes just by standing or walking somewhere', () => {
+  let zones = 0;
+  for (const { id } of ARENAS) {
+    for (const round of layoutsOf(id)) {
+      zones += round.frost.length;
+      for (const { left, right, y } of groundsOf(round)) {
+        for (let x = left; x <= right; x += 8) expect(inFrost(round, { x, y: y - BODY_HALF.y }), `${id} ${x}, ${y}`).toBe(false);
+      }
+      for (const spot of round.spawns) expect(inFrost(round, spot)).toBe(false);
+    }
+  }
+  expect(zones).toBeGreaterThan(0);
 });

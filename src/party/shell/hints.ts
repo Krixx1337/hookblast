@@ -44,7 +44,20 @@ const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
   return !out && grounded && blocks.some(({ kind, broken, y, height }) => kind === 'brittle' && !broken && y + height < position.y - 40);
 };
 
+/** Hits with what somebody playing holds freeze. */
+const icy = ({ round, people }: Moment): boolean => people.some((seat) => !round.players[seat].out && round.rules.freeze.by.includes(round.players[seat].weapon)) && !round.rules.catching;
+
 const HINTS: readonly Hint[] = [
+  {
+    id: 'smash-ice', text: 'Frozen! Hit them again to launch them',
+    when: ({ round, people }) => round.players.some(({ seat, ice, out }) => ice && !ice.smashed && !out && !people.includes(seat) && ice.by !== undefined && people.includes(ice.by)),
+    done: (event, people) => event.type === 'smash' && people.includes(event.by),
+  },
+  {
+    id: 'freeze', text: 'Hit someone with <k fire> to freeze them',
+    when: (moment) => icy(moment) && settled(0.5)(moment),
+    done: (event, people) => event.type === 'freeze' && event.by !== undefined && people.includes(event.by),
+  },
   {
     id: 'bomb', text: 'Hit someone with <k fire> to pass the bomb',
     when: (moment) => tagging(moment) && moment.people.some((seat) => moment.round.bomb?.holder === seat),

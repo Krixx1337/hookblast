@@ -227,6 +227,9 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       cue('boing', 0.45 * closeness(event.seat), event.position, { priority: 3, rate: 1.3 }),
       say('phew', event.seat, 0.4, { delay: 0.15 }),
     ];
+    case 'freeze': return [cue('freeze', 0.6 * closeness(event.seat, event.by), event.position, { priority: 3, gap: 0.08 })];
+    case 'smash': return [cue('shatter', 0.7 * closeness(event.seat), event.position, { priority: 4, gap: 0.08 })];
+    case 'thaw': return [cue('shatter', 0.22 * closeness(event.seat), event.position, { rate: 1.35, gap: 0.08 })];
     case 'over': return [cue('cheer', 0.55, undefined, { delay: 0.1, priority: 5 })];
   }
 }

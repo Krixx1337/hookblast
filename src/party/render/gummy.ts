@@ -7,10 +7,12 @@ import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import type { Feelings } from './feelings';
 import { BODY } from './frame';
+import { IceBlock } from './ice';
+import { isFrozen } from '../sim/ice';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
 import { SLASH } from './slash';
-import { boomerangArt, emptyHanded, HELD, weaponArt } from './weapons';
+import { boomerangArt, emptyHanded, HELD, iceHammer, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 const FEET = 14;
@@ -97,6 +99,7 @@ export class Gummy {
   private readonly duckFront = new Graphics(duckArt.front);
   private readonly balloon = new Graphics(duckArt.balloon);
   private readonly collar = new Graphics();
+  private readonly ice = new IceBlock();
   private readonly squash = new Spring(420, 13);
   private readonly swing = new Spring(150, 7);
   private readonly pop = new Spring(500, 16);
@@ -150,14 +153,14 @@ export class Gummy {
 
     this.counter.addChild(body);
     this.axis.addChild(this.counter);
-    this.spinner.addChild(this.axis);
+    this.spinner.addChild(this.axis, this.ice.view);
     this.collar.moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: INK, width: 8, cap: 'round' })
       .moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: look.color, width: 4.5, cap: 'round' });
     this.balloon.tint = look.color;
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.bombGlow, this.raft, this.spinner, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars);
+    this.figure.addChild(this.bombGlow, this.raft, this.spinner, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -167,7 +170,9 @@ export class Gummy {
 
   /** `dt` runs with the world, so freezes and slow motion hold the jelly still too. `at` is the drawn position. */
   update(player: Player, round: Round, feelings: Feelings, at: Vec2, dt: number, frozen: boolean): void {
-    this.time += dt;
+    // Whoever is in the ice holds still, mid-flail.
+    if (!isFrozen(player)) this.time += dt;
+    this.ice.update(player, round);
     const { time, body, view } = this;
     const { velocity: v, aim, wobble } = player;
     const mood = feelings.mood(player, round);
@@ -331,7 +336,8 @@ export class Gummy {
 
   private hands(player: Player, round: Round, at: Vec2, facing: number, dt: number, afloat: boolean, holding: boolean): void {
     const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
-    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD, player.power) : weaponArt[player.weapon];
+    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD, player.power)
+      : player.weapon === 'hammer' && round.rules.freeze.by.includes('hammer') ? iceHammer : weaponArt[player.weapon];
     const empty = emptyHanded(round, player);
     if (gun.context !== art) {
       gun.context = art;

@@ -41,9 +41,10 @@ function jump(round: State, player: Body, pressed: boolean, terrain: Terrain, mo
 
 /**
  * Teeworlds air control cancels 600 px/s in ten ticks, which makes every hit feel weightless. After a
- * strong one it fades back in over a moment. Jump, hook and trigger always work.
+ * strong one it fades back in over a moment. Jump, hook and trigger always work. Ice slides.
  */
-function tuningFor(player: Body, move: Readonly<PhysicsTuning>): Readonly<PhysicsTuning> {
+function tuningFor(player: Body, move: Readonly<PhysicsTuning>, { slide, glide }: State['rules']['freeze']): Readonly<PhysicsTuning> {
+  if (player.ice) return { ...move, groundFriction: slide, airFriction: glide };
   if (!player.tumble) return move;
   const loss = clamp(player.tumble / 14, 0, 1) * 0.88;
   return {
@@ -77,7 +78,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const from = wasFlying ? { ...player.hook.position } : { ...player.position };
     const falling = player.velocity.y;
     const events = stepCharacter(
-      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move), DT,
+      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move, round.rules.freeze), DT,
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));

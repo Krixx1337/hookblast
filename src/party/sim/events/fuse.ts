@@ -5,7 +5,14 @@ import { detach } from '../hooks';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, SIDE_MARGIN } from '../tuning';
 import { WIDTH } from '../types';
+import { arm } from '../weapons';
 import type { GameEvent } from '.';
+
+/** The bomb comes with its hammer, whatever they had in hand. */
+function handOver(round: State, player: Body): void {
+  player.powerUntil = undefined;
+  if (player.weapon !== round.rules.weapon) arm(round, player);
+}
 
 function assignBomb(round: State, shrink = 0): void {
   const candidates = alive(round);
@@ -17,6 +24,7 @@ function assignBomb(round: State, shrink = 0): void {
   const span = Math.max(FUSE.minNextFuse, FUSE.minFuse - shrink);
   const fuseMax = span + Math.floor(random(round) * Math.max(60, FUSE.maxFuse - FUSE.minFuse));
   round.bomb = { holder: holder.seat, fuse: fuseMax, fuseMax, cooldown: FUSE.passCooldown };
+  handOver(round, holder);
   emit(round, { type: 'touch', seat: holder.seat, position: { ...holder.position }, power: 600, smash: false });
 }
 
@@ -90,6 +98,7 @@ export const fuse: GameEvent = {
             : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
           if (tagged) {
             bomb.holder = tagged.seat;
+            handOver(round, tagged);
             bomb.cooldown = FUSE.passCooldown;
             // Brief swing lock on the newly tagged player so the passer can get away instead of instant hammer spam.
             tagged.cooldown = Math.max(tagged.cooldown, 45);

@@ -26,7 +26,7 @@ const player = (extra: Partial<Player> = {}): Player => ({
 });
 const round = (extra: Partial<Round> = {}): Round => ({
   setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), physics: physicsOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],
-  blocks: [], shots: [], crates: [], geysers: [], areas: [], water: 680, score: [0, 0], events: [], over: false, winners: [], ...extra,
+  blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [], water: 680, score: [0, 0], events: [], over: false, winners: [], ...extra,
 });
 
 describe('time', () => {

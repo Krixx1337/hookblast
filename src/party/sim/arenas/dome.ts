@@ -1,5 +1,5 @@
 import type { Arena } from './arena';
-import { box, hold, on } from './grid';
+import { box, hold, on, over } from './grid';
 
 /** Enclosed, waterless arena for Bomb Tag: nobody can fall off, only the ticking bomb eliminates you. */
 export const dome: Arena = {
@@ -26,6 +26,7 @@ export const dome: Arena = {
       hold(29, 7),
       hold(29, 24),
     ],
+    crates: over(16, 26, 33, 43),
     spawns: [on(12, 31), on(22, 31), on(37, 31), on(47, 31)],
   }),
 };

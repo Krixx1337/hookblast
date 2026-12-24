@@ -27,6 +27,7 @@ export function room(positions: readonly Vec2[], places: readonly Place[] = [FLO
   round.pendulums = [];
   round.geysers = [];
   round.areas = [];
+  round.frost = [];
   round.blocks = places.map(place => ({ ...place, id: round.nextId++, broken: false }));
   round.players.forEach((player, seat) => Object.assign(player, createCharacterState(positions[seat]), { immuneUntil: 0 }));
   return round;

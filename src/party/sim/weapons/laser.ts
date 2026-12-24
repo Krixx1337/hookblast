@@ -8,7 +8,7 @@ import type { Weapon } from '.';
 /** Where lasers catch, the event decides what a hit means, so shots in the same tick are fair. */
 export const laser: Weapon = {
   reload: () => LASER.reload,
-  shots: Infinity,
+  shots: LASER.shots,
   fire(round, player) {
     player.safeUntil = undefined;
     const beam = traceBeam(round, player.seat, player.aim);

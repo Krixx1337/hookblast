@@ -284,6 +284,16 @@ const RECIPES = {
   }),
   // Treasure, but this one has plans.
   special: plain(0.75, (t) => notes(t, [392, 523.25, 783.99, 1046.5, 1568], 0.05, 8) + 0.45 * slide(t - 0.22, 500, 1700, 5) * (0.6 + 0.4 * tone(t, 19)) * fall(t - 0.22, 7) * rise(t - 0.22, 0.03)),
+  // Water going stiff: small bells running up, and a crackle.
+  freeze: noisy(0.5, ({ noise, filter }) => {
+    const frost = filter();
+    return (t) => 0.8 * notes(t, [1318.5, 1760, 2349.3, 3136], 0.035, 13) + 0.9 * frost(noise() * fall(t % 0.045, 70), 3400, 0.4).band * fall(t, 7) * rise(0.5 - t, 0.1);
+  }),
+  // A window, but a small one.
+  shatter: noisy(0.6, ({ noise, filter }) => {
+    const glass = filter();
+    return (t) => drive(1.2 * glass(noise(), 3800, 0.5).band * fall(t, 13) + [2093, 2794, 3520, 4186].reduce((sum, pitch, index) => sum + 0.4 * tone(t - index * 0.03, pitch) * fall(t - index * 0.03, 15), 0) + 0.7 * slide(t, 260, 80, 30) * fall(t, 22), 1.4) * rise(0.6 - t, 0.1);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

@@ -25,7 +25,10 @@ export function chooseTarget(round: Round, mind: Mind): void {
       rivals.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
       mind.target = rivals[0]?.seat;
     } else {
-      mind.target = round.bomb.holder;
+      // Ice for another runner: that is who the bomb goes to next.
+      const icy = self.weapon === 'laser' ? round.players.filter(({ seat: other, out }) => !out && other !== seat && other !== round.bomb!.holder) : [];
+      icy.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
+      mind.target = icy[0]?.seat ?? round.bomb.holder;
     }
     return;
   }
@@ -90,7 +93,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const { weapon } = self;
   if (weapon === 'laser') return snipe(round, mind);
   const busy = self.charge !== undefined || !!mind.toss?.spinning || !!mind.toss?.tapping || noticed(round, mind) !== undefined;
-  const gift = free && (weapon === 'grenade' || weapon === 'boomerang' && !busy) ? wantedCrate(round, mind) : undefined;
+  const gift = free && (weapon === 'grenade' || round.bomb && round.bomb.holder !== mind.seat || weapon === 'boomerang' && !busy) ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
     const hook = off < 0.05 && !self.previousHook;

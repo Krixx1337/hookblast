@@ -117,6 +117,7 @@ const boxArt = (main: number, light: number, dark: number): GraphicsContext =>
 function crateArt(weapon: Crate['weapon']): GraphicsContext {
   const [main, light, dark] = weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
     : weapon === 'boomerang' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
+    : weapon === 'laser' ? [0x8fe3ff, 0xffffff, 0x3f9fd8]
     : [0xff8c42, 0xffd6a5, 0xc94214];
   return boxArt(main, light, dark);
 }
@@ -124,7 +125,7 @@ const specials: Record<Power, GraphicsContext> = {
   triple: boxArt(0x3be0d6, 0xb8fff9, 0x169aa0), giant: boxArt(0xa77bff, 0xe0ceff, 0x6a3fd0), bomb: boxArt(0xff6a4d, 0xffc2ad, 0xc22f22),
 };
 const crates: Record<Crate['weapon'], GraphicsContext> = {
-  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'),
+  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'),
 };
 
 class Parcel {

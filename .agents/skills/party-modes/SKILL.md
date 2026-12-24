@@ -19,6 +19,7 @@ The code is the list. Read it there, not here:
 | Maps | `arenas/`, one file each |
 | Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle`. `stem` holds up whatever has the same number as `load`; build both with `hung()` and `bamboo()` in `arenas/grid.ts`, never over a start |
 | Weapons | `weapons/`, their numbers in `tuning.ts` |
+| Freezing | `freeze` in `Rules`: which weapons do it (`by`), for how long, what still works. `{"freeze":{"by":["hammer"]}}` is enough, the rest keeps its numbers. `frost` in a map's layout does the same to whoever touches it |
 | Recipes in the game now | `RECIPES` in `../shell/match.ts` |
 
 ## 1. Try it
@@ -61,15 +62,15 @@ fun, the owner decides by playing.
 
 A recipe on existing maps touches only the shell (`src/party/shell/`):
 
-- `match.ts`: a line in `RECIPES`, and in `QUICK` to have Quick Play deal it.
+- `match.ts`: a line in `RECIPES`, and in `MODES` to have Quick Play deal it.
 - `words.ts`: a card in `MODES`, its line starting with "Prototype.", and its
   name and goal in `MIXES`.
 - `art.ts`: an icon. `style.css`: a fill for `.mode.<id>` and `.intro.<id>`.
 - `hints.ts`: read every tip and switch off the ones your rules make false.
   "Shoot the floor to blast off" is bad advice without grenades.
 - `match.test.ts`: which event, maps and rules the recipe deals.
-- The menu must fit 1280x720. Ten cards fill two rows of five at the size of
-  `.modes .card`; one more means smaller cards, or asking which mode can go.
+- The menu must fit 1280x720. Its two rows hold twelve cards at the size of
+  `.modes .card`, and eleven are taken. Past that, ask which mode can go.
 
 A new map: `ArenaId` in `types.ts`, `sim/arenas/<id>.ts` and its index,
 `render/arenas/index.ts` (a look, or borrow one), `ARENAS` in `words.ts`.
@@ -95,6 +96,8 @@ A new way to win is the expensive kind: a file in `events/` plus a bot brain in
   breaking floor still work.
 - **A tied match is settled by a round of `dry` on the recipe's own maps.** So a
   recipe on maps without water can end up in a decider nobody loses.
+- **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
+  in gaps, off every floor, and leave the outer sides clear.
 - **Ball events need their own kind of court.** On the raft, volley ends in
   seconds or in a tie when the clock runs out.
 - **Bots only know what they were taught.** A bot that ignores a

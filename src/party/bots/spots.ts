@@ -1,9 +1,11 @@
 import { distance, type Vec2 } from '@hookblast/physics';
+import { inFrost } from '../sim/ice';
 import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
 import { HABITS } from './habits';
 import { lootFor, type Loot } from './loot';
+import { preyOf, wayOff } from './ice';
 import { roll, type Mind } from './mind';
 import { hunting, richness } from './paint';
 import { tilesOf } from './scene';
@@ -18,7 +20,7 @@ export function chooseSpot(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   let best = -Infinity;
   let spot: Vec2 | undefined;
-  const loot = self.weapon === 'boomerang' ? lootFor(round, self) : round.crates;
+  const loot = self.weapon === 'boomerang' || round.bomb ? lootFor(round, self) : round.crates;
   const shaky = tilesOf(round).filter(({ broken, cracked, crumbleAt }) => !broken && (cracked || crumbleAt !== undefined));
   for (const floor of floorsOf(round)) {
     const y = floor.y - BODY_RADIUS;
@@ -52,6 +54,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   for (const { x: left, y: top, width: wide, crumbleAt } of shaky) {
     if (top === floor.y && Math.abs(left + wide / 2 - x) < 50) score -= crumbleAt === undefined ? 0.1 : 1.5;
   }
+  if (round.frost.length && inFrost(round, spot)) score -= 3;
   // Drifting out of the picture.
   const soon = x + (floor.velocity?.x ?? 0) * 1.5;
   if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;
@@ -71,6 +74,8 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
     const rival = round.players[target].position;
     const range = { grenade: style.range, hammer: 75 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
+    // Behind somebody frozen, so the smash sends them towards the water.
+    if (preyOf(round, mind)) score += wayOff(round, rival) === Math.sign(rival.x - x) ? HABITS.behind : 0;
     // Keen hookers stand between their prey and the drop.
     const under = floorUnder(round, rival);
     if (under) {
@@ -86,8 +91,8 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
     if (player !== self && !player.out && player.seat !== target && distance(player.position, spot) < 120) score -= 0.3;
   }
   for (const crate of loot) {
-    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang')) {
-      score += 0.3 + style.crates * 1.8 - Math.max(0, y - crate.position.y) / 500;
+    if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang' || round.bomb)) {
+      score += 0.3 + style.crates * 1.8 + (round.bomb ? HABITS.iceCrate : 0) - Math.max(0, y - crate.position.y) / 500;
     }
   }
   for (const { x: jet, y: foot, width: wide, height, phase } of round.geysers) {

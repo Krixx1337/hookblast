@@ -69,6 +69,15 @@ export const HABITS = {
   /** Everybody stops for a moment when somebody goes out. */
   calm: 135,
 
-  /** The one that is not about boomerangs: how long anybody with a gun or hammer stays put before other spots start to look better. */
+  /** Going for somebody frozen, from this far away at most, unless this many are nearer. */
+  pounce: { base: 0.35, tricks: 0.6 },
+  pounceFrom: 460,
+  pack: 2,
+  /** Bomb Tag: what a crate is worth to whoever runs from the bomb. */
+  iceCrate: 4,
+  /** What it is worth to stand on the side that sends them into the water. */
+  behind: 1.2,
+
+  /** Another that is not about boomerangs: how long anybody with a gun or hammer stays put before other spots start to look better. */
   settled: 100,
 };

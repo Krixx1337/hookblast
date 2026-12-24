@@ -1,7 +1,7 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { isTeamEvent } from '../sim/rules';
-import { HEIGHT, WIDTH, type PhysicsArea, type Player, type Round, type Shot } from '../sim/types';
+import { HEIGHT, WIDTH, type Frost, type PhysicsArea, type Player, type Round, type Shot } from '../sim/types';
 import type { Crosshair } from '.';
 import { Veil } from './veil';
 import { aimedNow, AimGuide } from './aim';
@@ -16,6 +16,7 @@ import { Floaty } from './floaty';
 import { ZOOM, type Frame } from './frame';
 import { drawGoals } from './goals';
 import { Gummy } from './gummy';
+import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
 import { Lasers } from './lasers';
@@ -50,6 +51,7 @@ export class Stage {
   private readonly paint;
   private readonly water;
   private readonly areas = new Roster((_: PhysicsArea) => new AreaView());
+  private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
   private readonly ball = new BallView();
   private readonly shots;
@@ -100,7 +102,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.floaty.view, this.water.behind, this.veil.view, this.areas.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.floaty.view, this.water.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -135,6 +137,7 @@ export class Stage {
     this.backdrop(round);
     this.water.update(round.water, world, this.rising);
     this.areas.update(round.areas, (view, area) => view.update(area, this.time));
+    this.frost.update(round.frost, (view, zone) => view.update(zone, this.time));
     this.blocks.update(round, history, alpha, world);
     this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);

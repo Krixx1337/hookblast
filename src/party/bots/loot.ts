@@ -12,6 +12,8 @@ export interface Loot {
 /** What this player would like to have: crates for whoever has the usual weapon, and boomerangs that others left lying. */
 export function lootFor(round: Round, self: Player): readonly Loot[] {
   const { weapon, power, seat } = self;
+  // Hands are free for one while somebody else has the bomb.
+  if (round.bomb) return round.bomb.holder !== seat && weapon === round.rules.weapon ? round.crates : [];
   if (weapon !== 'grenade' && weapon !== 'boomerang') return [];
   const crates = weapon === 'grenade' ? round.crates : power ? [] : round.crates.filter(crate => crate.power);
   const strays = round.shots.filter(shot => shot.stray && shot.owner !== seat && mayTake(round as State, self as Body, shot as Disc));

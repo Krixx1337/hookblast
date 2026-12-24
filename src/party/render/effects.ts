@@ -13,6 +13,7 @@ import { Camera } from './camera';
 import { LIGHT } from './floaty';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
+import { COLD } from './ice';
 import { Halves } from './halves';
 import { Particles } from './particles';
 import { SLASH } from './slash';
@@ -26,7 +27,7 @@ import { MUZZLE } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'LASER!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'ICE LASER!' };
 const powerNames: Record<Power, string> = { triple: 'TRIPLE!', giant: 'GIANT!', bomb: 'BOOMBERANG!' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
@@ -183,6 +184,11 @@ export class Effects {
         this.say(round, 1, 'FREE!', this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 40 : 28, 0.9);
         break;
       }
+      case 'freeze': return this.freeze(event, round);
+      case 'smash': return this.shatter(event, round);
+      case 'thaw':
+        this.shards(event.position, 6, 200);
+        break;
       case 'over': {
         if (round.setup.event === 'playground') break;
         const last = round.events.find(e => e.type === 'splash' || e.type === 'point' || e.type === 'caught');
@@ -583,6 +589,30 @@ export class Effects {
     const words = weapon === 'body' ? 'body' : 'hit';
     if (words === 'body' || power > 650 && (mine || Math.random() < 0.35)) {
       this.say(round, 0, this.callouts.pick(words), { x, y: y - 74 }, looks[by].color, mine ? 40 : 28, 0.7);
+    }
+  }
+
+  private freeze({ seat, by, position: { x, y } }: Of<'freeze'>, round: Round): void {
+    const mine = this.human(seat, by ?? seat);
+    this.sparks.add({ look: 'ring', x, y, life: 0.26, size: 150, end: 50, color: COLD });
+    this.pop({ x, y }, WHITE, 8, 260);
+    this.shards({ x, y }, 5, 220);
+    if (mine) this.camera.shake(0.2);
+    this.say(round, this.cast.looks[seat].tag ? 1 : 0, 'FROZEN!', this.above(seat, round), COLD, mine ? 34 : 24, 0.8);
+  }
+
+  private shatter({ seat, position }: Of<'smash'>, round: Round): void {
+    this.shards(position, 16, 620);
+    this.sparks.add({ look: 'ring', x: position.x, y: position.y, life: 0.3, size: 40, end: 170, color: WHITE });
+    this.say(round, 0, 'SMASH!', this.above(seat, round), COLD, this.cast.looks[seat].tag ? 38 : 28, 0.8);
+  }
+
+  private shards({ x, y }: Vec2, count: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      this.sparks.add({
+        look: 'shard', x: x + spread(16), y: y + spread(16), vx: spread(speed), vy: -Math.random() * speed, gravity: 1300,
+        life: 0.45 + Math.random() * 0.25, size: 24, end: 8, color: i % 3 ? COLD : WHITE, angle: Math.random() * 6, spin: spread(14),
+      });
     }
   }
 

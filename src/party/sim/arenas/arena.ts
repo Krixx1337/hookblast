@@ -1,7 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { State } from '../state';
 import { TILE } from '../tuning';
-import { WIDTH, type ArenaId, type Block, type EventId, type PhysicsArea } from '../types';
+import { WIDTH, type ArenaId, type Block, type EventId, type Frost, type PhysicsArea } from '../types';
 
 /** A block before it gets its id. */
 export type Place = Omit<Block, 'id' | 'broken'>;
@@ -15,6 +15,7 @@ export interface Layout {
   /** Middle, foot and reach of each jet. */
   geysers?: { x: number; y: number; height: number; width?: number }[];
   areas?: Omit<PhysicsArea, 'id'>[];
+  frost?: Omit<Frost, 'id'>[];
   weights?: { pivot: Vec2; length: number; angle: number; size: number }[];
 }
 
@@ -56,6 +57,7 @@ export function mirror(layout: Layout): Layout {
     crates: layout.crates?.map(x => WIDTH - x),
     geysers: layout.geysers?.map(geyser => ({ ...geyser, x: WIDTH - geyser.x })),
     areas: layout.areas?.map(area => ({ ...area, x: WIDTH - area.x })),
+    frost: layout.frost?.map(zone => ({ ...zone, x: WIDTH - zone.x - zone.width })),
     weights: layout.weights?.map(weight => ({ ...weight, pivot: { x: WIDTH - weight.pivot.x, y: weight.pivot.y }, angle: -weight.angle })),
   };
 }

@@ -16,6 +16,7 @@ interface Recipe {
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
   cake: { event: 'dry', arenas: ['cake'] },
+  bonk: { event: 'dry', rules: { weapon: 'hammer', endless: true, crates: undefined, freeze: { by: ['hammer'], ticks: 60 } } },
   boomerang: { event: 'dry', arenas: ['grove'], rules: { weapon: 'boomerang', endless: true, oneHit: true, crates: { weapons: ['boomerang'], powers: ['triple', 'giant', 'bomb'], most: 1, first: [480, 120], gap: [600, 240], from: 70 } } },
 } satisfies Record<string, Recipe>;
 
@@ -24,7 +25,7 @@ export type MatchMode = 'quick' | MixId | EventId;
 
 type QuickMode = Exclude<MatchMode, 'quick' | 'playground'>;
 /** What Quick Play deals. Every one comes up before any comes back. */
-export const MODES: readonly QuickMode[] = ['dry', 'cake', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
+export const MODES: readonly QuickMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
 
 /** Maps made for something else that an event is fun on too. */
 const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
@@ -162,8 +163,12 @@ const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates', 'moon'];
 const pickTwist = (event: EventId, next: Random): TwistId | undefined =>
   (event === 'dry' ? DRY_TWISTS[Math.floor(next() * DRY_TWISTS.length)] : undefined);
 
-const arenasOf = (mode: MatchMode): readonly ArenaId[] => recipeOf(mode)?.arenas
-  ?? [...ARENAS.filter(({ event, alone }) => event === mode && !alone).map(({ id }) => id), ...GUESTS[mode as EventId] ?? []];
+/** A recipe without maps of its own plays on those of its event. */
+function arenasOf(mode: MatchMode): readonly ArenaId[] {
+  const recipe = recipeOf(mode);
+  const of = recipe?.event ?? mode as EventId;
+  return recipe?.arenas ?? [...ARENAS.filter(({ event, alone }) => event === of && !alone).map(({ id }) => id), ...GUESTS[of] ?? []];
+}
 
 /** Too much of the same in a row: two fights to stay dry, or two ball games. */
 function alike(a: QuickMode, b: QuickMode): boolean {
