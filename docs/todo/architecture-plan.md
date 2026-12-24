@@ -2,9 +2,9 @@
 
 **Temporary file:** delete it once every step is done or dropped.
 
-From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done.
+From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done. Step 3 was rewritten around variants the same day.
 
-## Verdict: 6.5/10
+## Verdict: 6.5/10, before steps 1 and 2
 
 Cheap to remix, expensive to extend. Recipes, rules, physics and maps are real building blocks. Weapons, balls, hooks and win conditions only partly are. The biggest problem for AI agents is silence: a half-finished feature can pass every check. No rewrite is needed.
 
@@ -45,15 +45,97 @@ The best value for AI-assisted work. Do it before new content.
 - [x] Let `party.start` take rules, so an agent can look at a mix without building a recipe.
 - [x] A short `AGENTS.md`: Party is `src/party`; Classic is `src/game`, `src/net` and most of `packages/`. Add the commands and "touch these files" lists for a block, weapon and event. Archive `docs/party-handoff.md`.
 
-## 3. Share the pieces that only look shared (medium)
+## The goal from here: variants
 
-The gaps are listed in `sim/interactions.test.ts`, which fails as soon as one closes. Keep today's numbers, so nothing feels different. Compare `npm run bots` before and after.
+Every mode should have many variants, made by configuration, so that even the same mode plays differently next time. The owner finds out what is fun by playing.
 
-- [ ] **What a hit does comes from rules, not weapon names.** Bomb Tag passes only on hammer hits, zCatch catches only with lasers, `oneHit` works only for boomerangs. Copy `freeze.by`, which already does this right.
-- [ ] **One way to push a ball.** Boomerang and laser ignore both balls, and a hammer uses volley's spike in football. Each ball event says how a push lands; every weapon calls the same function.
-- [ ] **One traits table per block kind:** solid, standable, hookable, stops shots, stops balls. Replaces lists in `terrain.ts`, `beachball.ts`, `volleyball.ts`, `queries.ts` and `bots/survey.ts`.
-- [ ] **UI follows rules.** Ask `rules.teams`, `rules.deadly` and `round.ball` in HUD, headlines, hints, mood, stage and seating, not the event's name.
-- [ ] **Running out of ammo is its own setting.** A weapon with `hold` now never runs out by itself, which would break Switcheroo's second press.
+What works today, tried with 32 bot rounds each on `9692634`:
+
+| Idea | Today |
+|---|---|
+| Last One Dry with lasers, boomerangs or strong hammers | Works by configuration. Boomerangs lean on the tide (33%) |
+| Freeze grenades for everyone | Works |
+| Other crate weapons, more crates | Works, but every weapon is equally likely, plus one `rare` |
+| Paint Fight with hammers | Works |
+| zCatch with grenades or hammers | **Broken: 100% ties.** Only a laser beam can catch |
+| Volleyball with boomerangs | **Does nothing to the ball**, and the bot check still says "ok" |
+| One freeze grenade in a crate among normal ones | **Impossible.** Freezing belongs to a weapon's name, for the whole round |
+| A hammer with more reach or a faster swing | **Impossible.** Only its force can be changed |
+| Different weapons per player | **Impossible.** There is one `weapon` for all |
+| Random mixes | Four handwritten twists, in 20% of Quick Play's plain Last One Dry rounds. A mode picked from Events never varies |
+
+So the layers in `rules.ts` are right. What's missing: hits that follow rules, weapons that carry modifiers, and something that deals mixes.
+
+### Rules for all of step 3
+
+- **A variant is data.** If one needs an `if` for its name, a block is missing.
+- **Replace, don't add.** Each piece below names what it removes. Two systems for one thing is worse than either.
+- **Chance is settled before the round.** The dealer turns it into plain `rules` in the fixture, so the sim, bots, tests and replays only see a concrete mix. Only what happens during a round (crates, who gets what) uses `random(round)`.
+- **The plain version of every mode stays the same.** Its `[code]` in `npm run bots` may not change, unless events were renamed.
+
+## 3. Variants (each piece is playable on its own)
+
+### 3a. Hits follow rules, not weapon names
+
+First, because it unlocks zCatch with anything.
+
+- [ ] One switch for what a hit on a rival does: `strike: 'throw' | 'catch' | 'out'`. **Removes** `catching` and `oneHit`.
+- [ ] All weapons report a hit on a rival the same way, and zCatch judges those instead of `beam` events. Keep today's fairness: hits in the same tick are all collected first.
+- [ ] Splash needs a limit, or grenades catch far too easily: only a solid hit catches or takes out. Start at half strength, one number in `tuning.ts`.
+- [ ] Bomb Tag passes on a hit with whatever the holder has, not only the hammer.
+- [ ] One way to push a ball: each ball event says how a push lands, every weapon calls the same function. Closes the four ball gaps.
+- [ ] Bots: zCatch uses its laser brain only with a laser, otherwise the normal fighting brain. Rough is fine.
+
+**Done when** every `'gap'` in `sim/interactions.test.ts` is gone, `GAPS` and `IDLE` in `winnable.slow.test.ts` are empty, and `catch` with grenades has under 8% ties.
+
+### 3b. Weapons carry modifiers
+
+A **kit** is a weapon plus at most one modifier: `{ weapon: 'grenade', mod: 'freeze' }`. Players, crates and shots carry one, so a freeze grenade stays one in flight and when it gets deflected.
+
+- [ ] A typed `MODS` table. Each entry has a name, which weapons it fits, and either changed numbers (the existing `PhysicsChange`) or one effect.
+- [ ] Add hammer and laser numbers to `Physics`, so reach, reload and lunge can change like a grenade's.
+- [ ] Start with six: `freeze`, `strong`, `big`, `quick`, and the boomerang's `triple` and `bomb`. Its `giant` is `big`. **Removes** `Power`, `freeze.by` and the ice hammer's special case in `gummy.ts`. The boomerang code itself stays.
+- [ ] Every mod shows on the weapon: one shared tint or glow and a HUD badge per mod, not new art per combination.
+- [ ] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break Switcheroo too.
+
+**Done when** one crate can hold a freeze grenade while everyone else throws normal ones, and `interactions.test.ts` tries every mod on every weapon it fits.
+
+### 3c. Loadouts and crates draw from one kind of list
+
+A **pool** is a list of kits with weights: `[{ kit, weight }]`.
+
+- [ ] `loadout`: a pool and how to deal it: `same` for all, or `each` their own. **Removes** `weapon`. In team modes both teams get the same two kits.
+- [ ] `crates.pool`. **Removes** `weapons`, `rare` and `powers`.
+- [ ] Crates change field by field, like `freeze` does, and `crates: false` turns them off. Today a change needs all fields, and `crates: undefined` was already lost once on its way to the bots.
+
+**Done when** "random weapon each, rare powered-up crates" is one line of configuration in every mode that fights.
+
+### 3d. The mixer
+
+- [ ] **Decks per mode.** A small list of ingredients per axis: loadout, crates, world (gravity, knock, spells). Each has a weight, a name and one line for the intro. **Removes** `TWISTS`, except Bounty, which is about points and becomes an ingredient of its own.
+- [ ] **At most two changes per round**, from different axes. More than that and nobody can tell what was fun, and too much chaos is a known complaint.
+- [ ] **A deck, not dice:** every ingredient comes up before one comes back, like maps do now.
+- [ ] **In Events too, not only Quick Play.** The first round of a match is plain, later ones vary. Deciders stay plain.
+- [ ] **`Bonk & Freeze` and `Boomerang` stay as cards**, written as fixed picks from the same ingredients. New variants need no card, so the full menu isn't a limit.
+- [ ] **One check for nonsense:** `problemWith(event, rules)` returns why a mix can't work, such as "freeze on hammers, but nobody can get one". Dealer, tests and bots all ask it.
+- [ ] The intro names what is different, and hints follow the rules: no grenade tips without grenades.
+
+**Done when** ten rounds of any one mode in Events feel different, and each says why on its intro.
+
+### 3e. Find the fun faster
+
+- [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient and a sample of pairs, worst first. Bots sift out broken mixes, they can't judge fun.
+- [ ] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
+- [ ] A dev-only key after a round: good or bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
+- [ ] Drop or down-weight ingredients the owner dislikes. A small good deck beats a big one.
+
+## Order
+
+3a → 3b → 3c → 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+
+A small first version of 3e's notes can come early, as soon as there is something to rate.
+
+New weapons from [weapons-plan.md](weapons-plan.md) come after 3c. They then work in every mode, crate and mix without extra wiring.
 
 ## 4. Build only together with the feature that needs it
 
@@ -63,6 +145,8 @@ The gaps are listed in `sim/interactions.test.ts`, which fails as soon as one cl
 | Tow Rocket | One hook system for rivals, crates, balls and moving objects. **Highest risk to feel:** record today's hooks first and match them |
 | Wind, slow time | Areas that push, and that also affect balls, crates and timber |
 | Next timed or zone mode | A shared clock, and an objective spot that bots understand |
+| Next block | One traits table per block kind: solid, standable, hookable, stops shots, stops balls. Replaces lists in `terrain.ts`, `beachball.ts`, `volleyball.ts`, `queries.ts` and `bots/survey.ts` |
+| Teams in a mode that has none | UI, seating and who wins ask `rules.teams` and `round.ball`, not the event's name |
 
 ## Leave alone
 
@@ -73,6 +157,9 @@ The gaps are listed in `sim/interactions.test.ts`, which fails as soon as one cl
 ## Don't build
 
 - An entity-component system, plugin system or scripting language for modes. The compiler already lists what is missing wherever a typed table is used.
+- Free stacking of modifiers. One per kit until playing shows that two are fun.
+- A rule engine for which ingredients go together. One function with a few checks is enough.
+- A custom-game screen for players. Mixing is for whoever builds the game.
 - One big weapon definition with simulation, art, sound and bots in it.
 - A general physics engine, or code shared with Classic.
 
