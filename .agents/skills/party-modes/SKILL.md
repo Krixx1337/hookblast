@@ -18,9 +18,9 @@ The code is the list. Read it there, not here:
 | Switches, with what each does | `Rules` in `rules.ts`; what each event turns by default is `MODES` there |
 | Maps | `arenas/`, one file each |
 | Blocks | `BlockKind` and `Block` in `types.ts`; `tough` and `crumbleAt` are options of `brittle`. `stem` holds up whatever has the same number as `load`; build both with `hung()` and `bamboo()` in `arenas/grid.ts`, never over a start |
-| Weapons | `weapons/`, their numbers in `tuning.ts` |
-| Freezing | `freeze` in `Rules`: which weapons do it (`by`), for how long, what still works. `{"freeze":{"by":["hammer"]}}` is enough, the rest keeps its numbers. `frost` in a map's layout does the same to whoever touches it |
-| Recipes in the game now | `RECIPES` in `../shell/match.ts` |
+| Weapons | `weapons/`, numbers in `tuning.ts`, compatible modifiers in `mods.ts`. Starting rules and `crates.weapons` accept kits such as `{"weapon":"hammer","mod":"freeze"}`. Use the shot's mod after launch, even if its owner changes |
+| Freezing | `Rules.freeze` controls duration and what still works. The freeze modifier and map frost both use it |
+| Recipes and round changes | `RECIPES` in `../shell/match.ts`, decks and fixed kits in `../shell/variants.ts` |
 
 ## 1. Try it
 
@@ -69,7 +69,7 @@ fun, the owner decides by playing.
 
 A recipe on existing maps touches only the shell (`src/party/shell/`):
 
-- `match.ts`: a line in `RECIPES`, and in `MODES` to have Quick Play deal it.
+- `match.ts`: a line in `RECIPES`, and in `MODES` to have Quick Play deal it. Add its deck to `VARIANTS` in `variants.ts`.
 - `words.ts`: a card in `MODES`, its line starting with "Prototype.", and its
   name and goal in `MIXES`.
 - `art.ts`: an icon. `style.css`: a fill for `.mode.<id>` and `.intro.<id>`.
