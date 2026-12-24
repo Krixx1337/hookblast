@@ -152,7 +152,7 @@ export const FUSE = {
  * Paint Fight. `splash` is how far a blast paints, and `lateSplash` in the last `hurry` ticks. `knock` scales
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
-export const PAINT = { seconds: 45, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
+export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
 export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
