@@ -2,7 +2,7 @@ import { length, normalizeOrZero } from '@hookblast/physics';
 import { keepHand, noteTurn } from '../boomerangs';
 import { alive, emit, type Body, type State } from '../state';
 import { physicsAt, type Physics } from '../physics';
-import { hasWeapon } from '../rules';
+import { hasWeapon, sameKit } from '../rules';
 import type { Input, ModId, WeaponId } from '../types';
 import { boomerang, oneThrowMod } from './boomerang';
 import { grenade } from './grenade';
@@ -73,7 +73,8 @@ export function arm({ rules }: State, player: Body): void {
 export function rearm(round: State): void {
   for (const player of alive(round)) {
     if (player.kitUntil === undefined) {
-      if (!round.rules.endless || player.weapon === round.rules.weapon && oneThrowMod(player)) continue;
+      if (!round.rules.endless) continue;
+      if (oneThrowMod(player) && player.weapon === round.rules.weapon && !sameKit(player, round.rules)) continue;
     } else if (round.tick < player.kitUntil) continue;
     arm(round, player);
   }

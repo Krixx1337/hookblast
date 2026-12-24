@@ -476,6 +476,17 @@ describe('stealing', () => {
 });
 
 describe('specials', () => {
+  it('restores an endless modified kit after throwing the last crate disc', () => {
+    const round = duel([vec(300, 606), far], undefined, {
+      ...MODE, mod: 'bomb', crates: { ...rulesOf({ event: 'dry' }).crates!, shots: 1 },
+    });
+    round.crates.push({ id: 99, weapon: 'boomerang', mod: 'triple', position: vec(300, 590), falling: false });
+    run(round, 1);
+    expect(round.players[0]).toMatchObject({ mod: 'triple', ammo: 1 });
+    toss(round);
+    expect(round.players[0]).toMatchObject({ mod: 'bomb', ammo: Infinity });
+  });
+
   const armed = (mod: ModId, positions: readonly Vec2[], places?: readonly Place[], rules = MODE) => {
     const round = duel(positions, places, rules);
     round.players[0].mod = mod;
