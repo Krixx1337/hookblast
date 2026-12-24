@@ -1,7 +1,7 @@
 import { BrowserAdapter, Container, DOMAdapter, Graphics } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ARENAS, createRound } from '../sim';
-import { HEIGHT, WIDTH, type Block } from '../sim/types';
+import { HEIGHT, WIDTH, type ArenaId, type Block } from '../sim/types';
 import { arenaLook } from './arenas';
 import { Blocks } from './blocks';
 import { History } from './history';
@@ -33,14 +33,14 @@ it.each(ARENAS.map(({ id, event }) => ({ id, event })))('paints every block of $
   }
 });
 
-it.each<[string, Partial<Block>]>([
-  ['solid', { kind: 'solid' }], ['a raft', { kind: 'raft' }], ['a bumper', { kind: 'bumper' }],
-  ['foam', {}], ['chocolate', { tough: true }], ['cracked chocolate', { tough: true, cracked: true }],
-])('draws %s as big as it is', (_, extra) => {
+it.each<[string, Partial<Block>, ArenaId?]>([
+  ['solid', { kind: 'solid' }], ['a raft', { kind: 'raft' }], ['a bumper', { kind: 'bumper' }], ['a net', { kind: 'net' }],
+  ['foam', {}], ['chocolate', { tough: true }], ['cracked chocolate', { tough: true, cracked: true }], ['stone', { kind: 'solid' }, 'grove'],
+])('draws %s as big as it is', (_, extra, look = 'cake') => {
   const round = createRound({ event: 'dry', arena: 'cake', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
   const wide = extra.kind ? 160 : 32;
   round.blocks = Array.from({ length: 160 / wide }, (_, i) => ({ id: i + 1, kind: 'brittle', x: 320 + i * wide, y: 640, width: wide, height: 32, broken: false, ...extra }));
-  const blocks = new Blocks(round, arenaLook('cake'));
+  const blocks = new Blocks(round, arenaLook(look));
   const history = new History();
   history.start(round);
   blocks.update(round, history, 1, 0);

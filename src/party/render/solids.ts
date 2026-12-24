@@ -11,7 +11,7 @@ const SHADE = 24;
 /** A weld on every third tile line of the world, so they line up from one block to the next. */
 const WELD = TILE * 3;
 
-type Box = Pick<Block, 'x' | 'y' | 'width' | 'height'>;
+export type Box = Pick<Block, 'x' | 'y' | 'width' | 'height'>;
 interface Point { x: number; y: number }
 /** One straight side with air on it. It goes clockwise round the shape. `from` and `to` say whether those corners stick out. */
 export interface Side { a: Point; b: Point; from: boolean; to: boolean }
@@ -19,7 +19,7 @@ export interface Side { a: Point; b: Point; from: boolean; to: boolean }
 export interface Loop { sides: Side[]; hole: boolean }
 
 /** Everything the boxes cover, cut along their own edges and the tile lines. Boxes may touch or overlap. */
-class Cover {
+export class Cover {
   readonly xs: number[];
   readonly ys: number[];
   private readonly full: boolean[];
@@ -103,6 +103,7 @@ const clear = (color: number) => `#${color.toString(16).padStart(6, '0')}00`;
 
 const long = ({ a, b }: Side) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
 
+/** Rounded off where it sticks out. */
 function path(g: Graphics, { sides }: Loop): Graphics {
   sides.forEach((side, i) => {
     const next = sides[(i + 1) % sides.length];
@@ -191,22 +192,36 @@ function welds(g: Graphics, cover: Cover, look: Vinyl, floor: number): void {
  */
 export function vinyl(g: Graphics, blocks: readonly Box[], look: Vinyl, size: Size, court = false): void {
   if (!blocks.length) return;
-  // Ground at the bottom of the arena goes on down, for tall windows.
+  const { cover, loops } = shapeOf(blocks, size);
+  fill(g, loops, look.main);
+  for (const { sides } of loops) for (const side of sides) light(g, side, look);
+  welds(g, cover, look, size.height);
+  if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b);
+  edge(g, loops, look.edge);
+}
+
+/** What these blocks make together. Ground at the bottom of the arena goes on down, for tall windows. */
+export function shapeOf(blocks: readonly Box[], size: Size): { cover: Cover; loops: Loop[] } {
   const cover = new Cover(blocks.map(({ x, y, width, height }) => ({ x, y, width, height: y + height >= size.height ? height + BEYOND : height })));
-  const loops = trace(cover);
+  return { cover, loops: trace(cover) };
+}
+
+/** Everything inside these outlines, but not their holes. */
+export function fill(g: Graphics, loops: readonly Loop[], color: number): void {
   for (const loop of loops) {
     if (loop.hole) continue;
-    path(g, loop).fill(look.main);
+    path(g, loop).fill(color);
     const holes = loops.filter(other => other.hole && within(loop, inside(other)) && !loops.some(nearer => !nearer.hole && nearer !== loop && within(nearer, inside(other)) && within(loop, inside(nearer))));
     if (holes.length) {
       for (const hole of holes) path(g, hole);
       g.cut();
     }
   }
-  for (const { sides } of loops) for (const side of sides) light(g, side, look);
-  welds(g, cover, look, size.height);
-  if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b);
-  for (const loop of loops) path(g, loop).stroke({ color: look.edge, width: 4, alignment: loop.hole ? 0 : 1, join: 'round' });
+}
+
+/** The dark line round a shape, all of it on the inside. */
+export function edge(g: Graphics, loops: readonly Loop[], color: number): void {
+  for (const loop of loops) path(g, loop).stroke({ color, width: 4, alignment: loop.hole ? 0 : 1, join: 'round' });
 }
 
 /** A point just on the shape's side of a loop's first corner, clear of every line. */

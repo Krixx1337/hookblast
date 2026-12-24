@@ -5,7 +5,7 @@ import type { Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
 import { edgeFade } from './floors';
 import type { History } from './history';
-import { gradient, INK, mix, WHITE } from './style';
+import { INK } from './style';
 
 /** Slim and lime, or fat and deep green: the same everywhere, so it only has to be learned once. */
 export const THIN: Vinyl = { light: 0xf6ffb0, main: 0xcfe858, dark: 0x8fb52a, edge: 0x3d5a14 };
@@ -222,34 +222,3 @@ export class Cuttings {
     return this.live.length;
   }
 }
-
-/** Whole boulders, mortared together, with moss on top. Nobody would try to cut that. */
-export function stone(g: Graphics, w: number, h: number, look: Vinyl, seed: number): void {
-  const roll = (n: number) => { const v = Math.sin(seed * 12.9 + n * 78.2) * 43758.5; return v - Math.floor(v); };
-  g.roundRect(0, 0, w, h, Math.min(9, w * 0.3, h * 0.3)).fill(gradient(look.main, look.dark)).stroke({ color: look.edge, width: 4, alignment: 1 });
-  const rows = Math.max(1, Math.round(h / 34));
-  const tall = h / rows;
-  let n = 0;
-  for (let row = 0; row < rows; row++) {
-    for (let x = 0; x < w - 1;) {
-      let wide = Math.min(w - x, 46 + roll(n++) * 40);
-      if (w - x - wide < 26) wide = w - x;
-      const tint = mix(look.main, roll(n) > 0.5 ? look.light : look.dark, 0.15 + roll(n + 0.5) * 0.3);
-      g.roundRect(x + 2.5, row * tall + 2.5, wide - 5, tall - 5, Math.min(11, wide * 0.3)).fill(tint);
-      g.moveTo(x + 11, row * tall + 7).lineTo(x + wide - 14, row * tall + 7).stroke({ color: look.light, width: 3, alpha: 0.75, cap: 'round' });
-      if (roll(n + 0.2) > 0.72) g.ellipse(x + wide * 0.55, row * tall + tall * 0.62, 9, 4.5).fill({ color: MOSS, alpha: 0.75 });
-      x += wide;
-    }
-  }
-  if (w < 50) return;
-  // It hangs over the edge in tufts, and never sticks out above what you stand on.
-  g.moveTo(0, 7).lineTo(0, 0).lineTo(w, 0).lineTo(w, 7);
-  for (let x = w; x > 0;) {
-    const next = Math.max(0, x - 17 - roll(n++) * 20);
-    g.quadraticCurveTo((x + next) / 2, 11 + roll(n) * 13, next, 7);
-    x = next;
-  }
-  g.closePath().fill(MOSS).stroke({ color: 0x1f4a3c, width: 2.4, alpha: 0.8, join: 'round' });
-  g.roundRect(8, 1.5, w - 16, 2.6, 1.3).fill({ color: mix(MOSS, WHITE, 0.5), alpha: 0.8 });
-}
-const MOSS = 0x5d9c72;

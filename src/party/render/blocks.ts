@@ -2,12 +2,12 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { HEIGHT, type Block, type Round, type Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
-import { Bamboo, isBamboo, isLog, stone } from './bamboo';
+import { Bamboo, isBamboo, isLog } from './bamboo';
 import { edgeFade, Floors } from './floors';
-import { BEYOND } from './frame';
 import type { History } from './history';
 import { gloss, vinyl } from './solids';
 import { Spring } from './spring';
+import { stone } from './stone';
 import { gradient, HOOKABLE, INK, mix, WHITE } from './style';
 import { teardown } from './teardown';
 import { hungBy, lash, timber } from './timber';
@@ -18,8 +18,8 @@ function cell(g: Graphics, w: number, h: number, r: number, look: Vinyl) {
   g.roundRect(4, h * 0.74, w - 8, h * 0.13, h * 0.065).fill({ color: look.light, alpha: 0.5 });
 }
 
-/** Floors and walls that stay where they are are one drawing. Stone is laid block by block. */
-const isFixed = ({ kind, velocity, load }: Block, look: ArenaLook): boolean => kind === 'solid' && !look.garden && !velocity && load === undefined;
+/** Floors and walls that stay where they are are one drawing. */
+const isFixed = ({ kind, velocity, load }: Block): boolean => kind === 'solid' && !velocity && load === undefined;
 
 /** Hot pink with white targets, on every bumper in the park and nothing else. */
 function bumper(g: Graphics, w: number, h: number) {
@@ -84,9 +84,9 @@ function weight(g: Graphics, w: number, h: number) {
 
 function net(g: Graphics, w: number, h: number) {
   g.roundRect(0, 0, w, h, 6).fill(0xf4f8ff);
-  for (let y = 22; y < h; y += 34) g.poly([0, y + 9, w, y, w, y + 17, 0, y + 26]).fill(0xff4f6e);
+  for (let y = 22; y + 26 <= h; y += 34) g.poly([0, y + 9, w, y, w, y + 17, 0, y + 26]).fill(0xff4f6e);
   g.roundRect(0, 0, w, h, 6).stroke({ color: INK, width: 3, alignment: 1 });
-  g.roundRect(-4, -3, w + 8, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3 });
+  g.roundRect(0, 0, w, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3, alignment: 1 });
 }
 
 function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Block[], size: Size): void {
@@ -97,11 +97,7 @@ function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Bloc
     return;
   }
   switch (block.kind) {
-    case 'solid': {
-      if (!look.garden) return vinyl(g, [{ x: 0, y: 0, width: w, height: h }], look.solid, size);
-      // Ground at the bottom of the arena goes on down, for tall windows.
-      return stone(g, w, block.y + h >= size.height ? h + BEYOND : h, look.solid, block.id);
-    }
+    case 'solid': return (look.garden ? stone : vinyl)(g, [{ x: 0, y: 0, width: w, height: h }], look.solid, size);
     case 'anchor': return anchor(g, w, h);
     case 'bumper': return bumper(g, w, h);
     case 'raft': return raft(g, w, h, look.raft);
@@ -133,7 +129,9 @@ export class Blocks {
     this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isLog(block)), look.brittle);
     this.bamboo = new Bamboo(round.blocks, look.garden);
     const solids = new Graphics({ zIndex: 1 });
-    vinyl(solids, round.blocks.filter(block => isFixed(block, look)), look.solid, round.size, round.setup.event === 'volley');
+    const fixed = round.blocks.filter(isFixed);
+    if (look.garden) stone(solids, fixed, look.solid, round.size);
+    else vinyl(solids, fixed, look.solid, round.size, round.setup.event === 'volley');
     this.view.addChild(this.floors.view, this.bamboo.view, solids);
   }
 
@@ -157,7 +155,7 @@ export class Blocks {
     for (const block of round.blocks) if (block.broken) broken++;
     for (const block of round.blocks) {
       const { load } = block;
-      if (block.kind === 'brittle' && !isLog(block) || isFixed(block, this.look)) continue;
+      if (block.kind === 'brittle' && !isLog(block) || isFixed(block)) continue;
       let view = this.views.get(block.id);
       const key = block.kind + block.width + 'x' + block.height + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
       if (!view || view.key !== key) {
