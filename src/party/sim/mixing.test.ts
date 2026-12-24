@@ -47,6 +47,27 @@ describe.each(EVENTS)('%s', event => {
     expect(round.physics).toEqual(usual);
   }, 20_000);
 
+  it.each(['hammer', 'grenade', 'boomerang', 'laser'] as const)('goes on when every %s freezes', weapon => {
+    const rules = { weapon, endless: true, crates: undefined, freeze: { by: [weapon] } };
+    const round = createRound({ ...setup(event, 'icebox', 7), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
+    while (!round.over && round.tick < 900) {
+      step(round, []);
+      check(round);
+      for (const { ice, out, caught } of round.players) if (ice && out?.tick !== round.tick) expect(out ?? caught).toBeUndefined();
+    }
+  }, 20_000);
+
+  it('freezes whoever touches frost, and lets them go again', () => {
+    const round = room([vec(500, 605), vec(900, 605)], floor, event);
+    round.frost = [{ id: round.nextId++, x: 880, y: 560, width: 64, height: 64 }];
+    // Whoever has it is too hot to freeze.
+    if (event === 'fuse') round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
+    expect(only(run(round, 5), 'freeze').map(({ seat }) => seat)).toEqual([1]);
+    round.frost = [];
+    run(round, round.rules.freeze.ticks + 5);
+    expect(round.players[1].ice).toBeUndefined();
+  });
+
   it('lets players fall more slowly inside a low-gravity area', () => {
     const round = room([vec(500, 300), vec(900, 300)], floor, event);
     round.areas = [{ id: round.nextId++, x: 500, y: 300, radius: 150, change: LOW_GRAVITY }];

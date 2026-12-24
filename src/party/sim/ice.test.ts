@@ -160,3 +160,32 @@ it('the bomb is too hot for ice', () => {
   round.bomb.holder = 2;
   expect(only(run(round, 1), 'thaw')).toHaveLength(1);
 });
+
+describe('the ice crate in Bomb Tag', () => {
+  function tag() {
+    const round = room([{ x: 300, y: 605 }, { x: 900, y: 605 }, { x: 1300, y: 605 }, { x: 1700, y: 605 }], [FLOOR], 'fuse');
+    for (const player of round.players) player.weapon = 'hammer';
+    round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
+    return round;
+  }
+
+  it('is for runners only, holds one shot, and then the hammer is back', () => {
+    const round = tag();
+    round.crates = [{ id: 70, weapon: 'laser', position: { x: 300, y: 600 }, falling: false }];
+    expect(only(run(round, 5), 'pickup')).toEqual([]);
+    round.crates[0].position.x = 900;
+    expect(only(run(round, 1), 'pickup')).toMatchObject([{ seat: 1, weapon: 'laser' }]);
+    expect(round.players[1].ammo).toBe(1);
+    expect(only(run(round, 1, [idle, shoot]), 'freeze')).toMatchObject([{ seat: 2, by: 1 }]);
+    expect(round.players[1].weapon).toBe('hammer');
+  });
+
+  it('is gone the moment they get the bomb, as passing it on takes a hammer', () => {
+    const round = tag();
+    Object.assign(round.players[1], { position: vec(340, 605), weapon: 'laser', ammo: 1, powerUntil: 5000 });
+    freeze(round, round.players[1], 2);
+    run(round, 2, [shoot]);
+    expect(round.bomb?.holder).toBe(1);
+    expect(round.players[1]).toMatchObject({ weapon: 'hammer', ammo: Infinity, ice: undefined });
+  });
+});

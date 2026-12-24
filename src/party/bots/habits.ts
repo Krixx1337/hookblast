@@ -73,6 +73,8 @@ export const HABITS = {
   pounce: { base: 0.35, tricks: 0.6 },
   pounceFrom: 460,
   pack: 2,
+  /** Bomb Tag: what a crate is worth to whoever runs from the bomb. */
+  iceCrate: 4,
   /** What it is worth to stand on the side that sends them into the water. */
   behind: 1.2,
 

@@ -92,7 +92,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   }
   for (const crate of loot) {
     if (Math.abs(crate.position.x - x) < 40 && crate.position.y < y + 30 && (self.weapon === 'grenade' || self.weapon === 'boomerang' || round.bomb)) {
-      score += 0.3 + style.crates * 1.8 - Math.max(0, y - crate.position.y) / 500;
+      score += 0.3 + style.crates * 1.8 + (round.bomb ? HABITS.iceCrate : 0) - Math.max(0, y - crate.position.y) / 500;
     }
   }
   for (const { x: jet, y: foot, width: wide, height, phase } of round.geysers) {
