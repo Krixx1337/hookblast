@@ -74,6 +74,18 @@ it('replays old ice and boomerang cards with kits, leaving new plain lasers alon
   ]);
 });
 
+it('applies old freeze settings to inherited weapons and crates', () => {
+  const saved = { arena: 'raft', seed: 2, seconds: 15, good: true };
+  const { notes } = fresh(JSON.stringify([
+    { ...saved, mode: 'dry', rules: { freeze: { by: ['grenade'] } } },
+    { ...saved, mode: 'fuse', rules: { freeze: { by: [] } } },
+  ]));
+  const [fuse, dry] = notes.list().split('\n').map(line => started(line)[3] as Changes);
+  expect(fuse.crates?.weapons).toEqual(['laser']);
+  expect(dry.mod).toBe('freeze');
+  expect(dry.crates?.rare).toEqual({ weapon: 'laser', odds: 0.2 });
+});
+
 it('takes a second thought about the same round, and only that one', () => {
   const { notes } = fresh();
   notes.rate(plain, 30, true);

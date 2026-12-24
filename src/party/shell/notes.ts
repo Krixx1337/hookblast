@@ -1,7 +1,7 @@
-import type { Changes } from '../sim/rules';
+import { kitOf, rulesOf, type Changes } from '../sim/rules';
 import type { ArenaId, TwistId } from '../sim/types';
 import type { SafeStore } from './controls/storage';
-import type { Fixture, MatchMode } from './match';
+import { createMatch, MODES, type Fixture, type MatchMode } from './match';
 
 /** For whoever builds the game: which rounds were fun, each with what plays it again. */
 
@@ -36,10 +36,23 @@ const codeOf = (rules: Record<string, unknown>): string => `{ ${Object.entries(r
 /** Read older rated rounds without changing the saved copy. */
 function withKits(note: Note): Note {
   if (note.kits || !note.rules) return note;
-  const { freeze, crates, ...rules } = note.rules;
+  const { freeze, ...rules } = note.rules;
+  let { crates } = rules;
   const { by, ...ice } = freeze as Record<string, unknown> ?? {};
   const frosty = Array.isArray(by) ? by : ['laser'];
-  if (frosty.includes(rules.weapon)) rules.mod = 'freeze';
+  if (Array.isArray(by) && (note.mode === 'playground' || MODES.includes(note.mode))) {
+    // The old switch also applied to the mode's starting weapon and inherited crates.
+    const fixture = createMatch(note.mode, note.seed).next();
+    const base = rulesOf({ ...fixture, twist: note.twist });
+    rules.mod = frosty.includes(rules.weapon ?? base.weapon) ? 'freeze' : null;
+    if (!('crates' in rules) && base.crates) {
+      const { weapons, rare, ...drops } = base.crates;
+      crates = {
+        ...drops, weapons: weapons.map(entry => kitOf(entry).weapon),
+        ...(rare && { rare: { weapon: rare.weapon, odds: rare.odds } }),
+      };
+    }
+  } else if (frosty.includes(rules.weapon)) rules.mod = 'freeze';
   if (Object.keys(ice).length) rules.freeze = ice;
   if (crates && typeof crates === 'object') {
     const { weapons, powers, rare, ...drops } = crates as Record<string, unknown>;
@@ -53,7 +66,7 @@ function withKits(note: Note): Note {
     }
     if (rare && typeof rare === 'object' && 'weapon' in rare) drops.rare = frosty.includes(rare.weapon) ? { ...rare, mod: 'freeze' } : rare;
     rules.crates = drops;
-  } else if ('crates' in note.rules) rules.crates = crates;
+  }
   return { ...note, rules, kits: true };
 }
 
