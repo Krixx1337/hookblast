@@ -7,7 +7,7 @@ import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
 import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, TICK_RATE, VOLLEY } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
-import { courtOf, fly, isFloor, rebound } from '../volleyball';
+import { courtOf, fly, isFloor, rebound, swatted } from '../volleyball';
 import type { GameEvent, Push } from '.';
 
 /** Which way a team attacks. */
@@ -157,9 +157,7 @@ function push(round: State, { by, weapon, ...how }: Push): void {
     const { way, strength } = how;
     // Nobody reaches over the net.
     if ((ball.position.x - WIDTH / 2) * forward(teamOf(by)) > ball.radius + 16) return;
-    const lift = ball.position.y < 640 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
-    const aimed = normalizeOrZero(vec(way.x, way.y + lift));
-    return touch(round, by, add(scale(ball.velocity, 1 - strength), scale(aimed, VOLLEY.smash * strength)), strength > 0.5, weapon);
+    return touch(round, by, swatted(ball, way, strength), strength > 0.5, weapon);
   }
   const offset = sub(ball.position, how.blast);
   const strength = blastFalloff(length(offset) - ball.radius / 2, BALL_BLAST);

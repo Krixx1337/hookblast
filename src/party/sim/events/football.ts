@@ -143,7 +143,7 @@ function touch(round: State, seat: number, power: number, smash: boolean, weapon
   const last = touches[teamOf(seat)];
   touches[teamOf(seat)] = { seat, tick: round.tick };
   // Dribbling is one long touch.
-  if (weapon || smash || power > 90 && (last?.seat !== seat || round.tick - last.tick > 6)) {
+  if (smash || power > 90 && (last?.seat !== seat || round.tick - last.tick > 6)) {
     emit(round, { type: 'touch', seat, position: { ...round.ball!.position }, power, smash, ...(weapon && { weapon }) });
   }
 }

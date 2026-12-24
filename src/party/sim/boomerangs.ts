@@ -2,13 +2,14 @@ import {
   add, applyImpulse, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, stepBallistic, sub, type BallisticImpact, type Vec2,
 } from '@hookblast/physics';
 import { explode, hit, influence } from './combat';
+import { pushBall } from './events';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
 import { blockAt, blockDistance, damageBlocks, free, isWeak, supportOf, terrainOf } from './terrain';
-import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH } from './tuning';
+import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, SWAT } from './tuning';
 import { WIDTH, type Block, type Player, type Round, type Seat, type Shot, type Trick } from './types';
 import { arm, equip } from './weapons';
 
@@ -20,6 +21,8 @@ export interface Disc extends Shot {
   bounces: number;
   /** By seat: when it last hit somebody. */
   struck: number[];
+  /** When it last touched the ball. */
+  ballAt?: number;
   /** It bounced off something, bumpers too, since it was thrown or called. */
   banked?: boolean;
   /** Radians its own curve has turned it so far. */
@@ -209,8 +212,9 @@ export function stepBoomerangs(round: State): void {
   slashTiles(round);
   parry(round, discs, starts);
   clash(round, discs, starts);
-  discs.forEach((disc, i) => strike(round, disc, starts[i]));
+  discs.forEach((disc, i) => { strike(round, disc, starts[i]); strikeBall(round, disc, starts[i]); });
   slashRivals(round);
+  slashBall(round);
   for (const disc of discs) if (disc.lit) blow(round, disc);
   for (const disc of discs) {
     if (disc.hunting && dot(disc.velocity, sub(round.players[disc.owner].position, disc.position)) <= 0) disc.hunting = undefined;
@@ -505,6 +509,24 @@ function strike(round: State, disc: Disc, from: Vec2): void {
   }
 }
 
+/** It takes the ball along and flies on. Once per pass: while they stay together, that is one touch. */
+function strikeBall(round: State, disc: Disc, from: Vec2): void {
+  const { ball } = round;
+  if (disc.resting || disc.lit || !ball || round.tick < ball.servedAt) return;
+  const nearest = closest(from, disc.position, ball.position);
+  if (distance(nearest, ball.position) > reachOf(disc) + ball.radius || terrainOf(round).bodies.castSegment(nearest, ball.position)) return;
+  if (disc.power === 'bomb') {
+    disc.position = { ...nearest };
+    return detonate(disc);
+  }
+  const passing = round.tick - (disc.ballAt ?? -Infinity) < BOOMERANG.pass;
+  disc.ballAt = round.tick;
+  if (passing) return;
+  // One that circles sends it outwards.
+  const way = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(ball.position, disc.orbiting ? round.players[disc.owner].position : disc.position));
+  pushBall(round, { by: cutterOf(disc), weapon: 'boomerang', way, strength: between(...SWAT.throw, disc.charge!) });
+}
+
 /** A swing cuts the tile it is aimed at, just as a throw would. */
 function slashTiles(round: State): void {
   for (const { seat, position, swing } of alive(round)) {
@@ -533,6 +555,21 @@ function slashRivals(round: State): void {
         player.hand = Math.min(player.hand!, player.ammo);
       }
     }
+    if (player.ammo <= 0) arm(round, player);
+  }
+}
+
+function slashBall(round: State): void {
+  const { ball } = round;
+  if (!ball || round.tick < ball.servedAt) return;
+  for (const player of alive(round)) {
+    const { seat, position, swing } = player;
+    if (!swing || swing.batted || !cuts(round, player) || !inSwing(round, position, swing.aim, ball.position, ball.radius)) continue;
+    swing.batted = true;
+    pushBall(round, { by: seat, weapon: 'boomerang', way: swing.aim, strength: SWAT.slash });
+    // One use, as for a rival.
+    player.ammo -= 1;
+    player.hand = Math.min(player.hand!, player.ammo);
     if (player.ammo <= 0) arm(round, player);
   }
 }

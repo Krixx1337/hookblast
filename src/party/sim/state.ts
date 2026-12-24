@@ -40,7 +40,7 @@ export interface Body extends Player {
   /** How far the aim turned in each of the last few ticks, with a boomerang in play. */
   turns?: number[];
   /** A slash that is still going: which way, and who it hit already. */
-  swing?: { aim: Vec2; struck: Seat[] };
+  swing?: { aim: Vec2; struck: Seat[]; /** It has hit the ball. */ batted?: boolean };
   influences: Influence[];
   /** Ticks spent standing on something. */
   footing: number;

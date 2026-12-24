@@ -65,6 +65,8 @@ export const BOOMERANG = {
   bounces: 2,
   /** Ticks until it turns back after getting knocked away, and until it can hit the same player again. */
   knocked: 14, again: 30,
+  /** Ticks away from the ball until the next touch counts as another pass. */
+  pass: 10,
   /** It cuts through weak tiles this near, keeps `keen` of its speed each time, and is too slow to below `blunt`. */
   cut: 20, keen: 0.92, blunt: 600,
   /** Ticks until there is a new one for a lost one, where it never runs out. */
