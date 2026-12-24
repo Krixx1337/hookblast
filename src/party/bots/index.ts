@@ -1,3 +1,4 @@
+import { isFrozen } from '../sim/ice';
 import type { Input, Round, Seat } from '../sim/types';
 import { stayDry } from './dry';
 import { playFootball } from './football';
@@ -19,6 +20,10 @@ export function think(round: Round, seat: Seat): Input {
 function decide(round: Round, seat: Seat): Input {
   const mind = mindOf(round, seat);
   notice(round, mind);
+  if (isFrozen(round.players[seat])) {
+    mind.run = undefined;
+    return { ...mind.last, move: 0, jump: false, hook: false, fire: false };
+  }
   if (round.setup.event === 'catch') return hunt(viewOf(round), mind);
   if (round.setup.event === 'football') return playFootball(round, mind);
   return round.ball ? playVolley(round, mind) : stayDry(viewOf(round), mind);

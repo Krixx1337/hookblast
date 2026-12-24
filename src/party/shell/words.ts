@@ -17,6 +17,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
 /** Mixed modes by their own name, and what to do in them. */
 export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   cake: { name: 'Layer Cake', goal: 'Shoot the floor out from under them. Stay out of the water.' },
+  bonk: { name: 'Bonk & Freeze', goal: 'Bonk to freeze. Bonk again to launch.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
 };
 
@@ -24,6 +25,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'cake', name: 'Layer Cake', line: 'Prototype. Shoot the floor. Drop your friends.' },
+  { mode: 'bonk', name: 'Bonk & Freeze', line: 'Prototype. Freeze them. Launch them.' },
   { mode: 'boomerang', name: 'Boomerang', line: 'Prototype. Slash, throw, send it back.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },

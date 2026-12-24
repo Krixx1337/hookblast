@@ -18,14 +18,14 @@ const play = (match: Match, rounds: number) => Array.from({ length: rounds }, ()
 
 describe('Quick Play', () => {
   const nameOf = ({ mix, event }: Fixture) => mix ?? event;
-  const EIGHT = ['boomerang', 'cake', 'catch', 'dry', 'football', 'fuse', 'paint', 'volley'];
+  const ALL = ['bonk', 'boomerang', 'cake', 'catch', 'dry', 'football', 'fuse', 'paint', 'volley'];
 
-  it('plays all eight modes before any comes back, and never two of a kind in a row', () => {
+  it('plays every mode before any comes back, and never two of a kind in a row', () => {
     const openers = new Set<string>();
     for (const seed of seeds) {
-      const rounds = play(createMatch('quick', seed), 32);
+      const rounds = play(createMatch('quick', seed), 36);
       openers.add(nameOf(rounds[0]));
-      for (let turn = 0; turn < 32; turn += 8) expect(rounds.slice(turn, turn + 8).map(nameOf).sort()).toEqual(EIGHT);
+      for (let turn = 0; turn < 36; turn += 9) expect(rounds.slice(turn, turn + 9).map(nameOf).sort()).toEqual(ALL);
       const kinds = rounds.map(({ event }) => (event === 'volley' || event === 'football' ? 'teams' : event));
       expect(kinds.some((kind, i) => kind === kinds[i + 1])).toBe(false);
     }
@@ -36,10 +36,10 @@ describe('Quick Play', () => {
     for (const seed of seeds) {
       const turns: Turns = {};
       const first = play(createMatch('quick', seed, undefined, turns), 5);
-      const second = play(createMatch('quick', seed, undefined, JSON.parse(JSON.stringify(turns))), 11);
+      const second = play(createMatch('quick', seed, undefined, JSON.parse(JSON.stringify(turns))), 13);
       const names = [...first, ...second].map(nameOf);
-      expect(names.slice(0, 8).sort()).toEqual(EIGHT);
-      expect(names.slice(8).sort()).toEqual(EIGHT);
+      expect(names.slice(0, 9).sort()).toEqual(ALL);
+      expect(names.slice(9).sort()).toEqual(ALL);
     }
   });
 
@@ -55,6 +55,7 @@ describe('Quick Play', () => {
       else expect(twist).toBeUndefined();
       if (mix === 'boomerang') expect([arena, rules?.oneHit]).toEqual(['grove', true]);
       if (mix === 'cake') expect(arena).toBe('cake');
+      if (mix === 'bonk') expect(rules).toMatchObject({ weapon: 'hammer', freeze: { by: ['hammer'] } });
     }
   });
 
@@ -78,7 +79,7 @@ describe('Quick Play', () => {
 
   it('never repeats a dry arena before seeing the others', () => {
     for (const seed of seeds) {
-      const arenas = play(createMatch('quick', seed), 64).filter(({ event, mix }) => event === 'dry' && !mix).map(({ arena }) => arena);
+      const arenas = play(createMatch('quick', seed), 72).filter(({ event, mix }) => event === 'dry' && !mix).map(({ arena }) => arena);
       arenas.slice(1).forEach((arena, index) => expect(arena).not.toBe(arenas[index]));
       expect(new Set(arenas).size).toBe(8);
     }

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { Round, RoundEvent, Shot } from '../sim/types';
+import type { Round, RoundEvent, Shot, WeaponId } from '../sim/types';
 import { Hints } from './hints';
 
 function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
@@ -7,7 +7,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [],
+    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules: { freeze: { by: [] as WeaponId[] } },
     players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0 })),
   } as unknown as Round;
   const run = (ticks: number, ...events: RoundEvent[]) => {
@@ -141,4 +141,15 @@ it('teaches the slash, then the parry only while something flies at them, and gr
   expect(run(110)).toBeUndefined();
   round.shots = [{ kind: 'boomerang', owner: 1, age: 9, returning: true } as Shot];
   expect(run(110)).toBe('orbit');
+});
+
+it('teaches freezing first, and the smash once somebody is in the ice', () => {
+  const { round, run } = game();
+  round.players[1].weapon = 'hammer';
+  Object.assign(round.rules.freeze, { by: ['hammer'] });
+  expect(run(40)).toBe('freeze');
+  expect(run(1, { type: 'freeze', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
+  round.players[2].ice = { from: 40, until: 400, by: 1 };
+  expect(run(110)).toBe('smash-ice');
+  expect(run(1, { type: 'smash', seat: 2, position: { x: 0, y: 0 } })).toBeUndefined();
 });

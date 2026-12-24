@@ -170,7 +170,7 @@ export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
  * and leaves `left` ticks of ice. Then nothing can freeze them for `safe` ticks. `slide` is how much speed ice keeps per
  * step on the floor, and `glide` in the air.
  */
-export const FREEZE = { ticks: 75, safe: 120, push: 0.35, smash: 1.3, left: 30, slide: 0.97, glide: 0.995 };
+export const FREEZE = { ticks: 75, safe: 120, push: 0.2, smash: 1.3, left: 20, slide: 0.97, glide: 0.98 };
 
 /** `calm` is how long Last One Dry waits for its first crate. */
 export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };

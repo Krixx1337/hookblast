@@ -7,6 +7,7 @@ import { WIDTH, type Input, type Player, type Round } from '../sim/types';
 import { footwork } from './blade';
 import { poleAhead } from './carve';
 import { chooseTarget, drag, fight, struggle } from './fight';
+import { pounce, preyOf } from './ice';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { wayDown } from './paint';
@@ -22,6 +23,7 @@ export function stayDry(round: Round, mind: Mind): Input {
   // Ducks may throw balloons, but only people do: those still in have enough to dodge.
   if (self.out) return { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
   chooseTarget(round, mind);
+  if (!round.bomb && !round.paint) pounce(round, mind);
   if (self.weapon === 'boomerang') restless(round, mind);
   // Still taking in the hit: fingers stay where they were.
   if (round.tick < mind.startledUntil) return { ...mind.last, jump: false, fire: false, hook: mind.last.hook && self.holding === undefined };
@@ -158,7 +160,7 @@ function roam(round: Round, mind: Mind, self: Player): Pick<Input, 'move' | 'jum
   }
   if (!mind.spot || round.tick >= mind.spotUntil) {
     mind.spot = chooseSpot(round, mind);
-    const chase = round.bomb?.holder === mind.seat;
+    const chase = round.bomb?.holder === mind.seat || preyOf(round, mind);
     mind.spotUntil = round.tick + (chase ? 12 : skill.think * (0.7 + roll(mind) * 0.8));
   }
   if (round.bomb?.holder === mind.seat && mind.target !== undefined) {

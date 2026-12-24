@@ -3,6 +3,7 @@ import type { BotId, Input, Round, Seat } from '../sim/types';
 import type { Body } from '../sim/state';
 import { BOOMERANG, SLASH } from '../sim/tuning';
 import type { Hand } from './hand';
+import type { Prey } from './ice';
 import type { Run } from './moves';
 import { PERSONALITIES, type Personality } from './personalities';
 import { SKILLS, type Skill } from './skill';
@@ -89,6 +90,7 @@ export interface Mind extends Hand {
   ropeUntil?: number;
   /** What it makes of every boomerang out there, by id. */
   reads?: Map<number, Read>;
+  prey?: Prey;
   /** Football: whether it goes for the ball or stays back. */
   chasing?: boolean;
   last: Input;
