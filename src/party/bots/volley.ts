@@ -7,6 +7,7 @@ import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/ty
 import { courtOf, forecast, swatted } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
+import { orbAtBall } from './orb';
 import { steer } from './moves';
 import { callsBack, swat } from './swat';
 
@@ -179,6 +180,13 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     const aim = pointing(mind);
     if (off > 0.12) return { ...wait, aim };
     return { aim, fire: true, hook: false };
+  }
+  if (self.weapon === 'swap') {
+    // Only a ball that would come down over there.
+    const trade = orbAtBall(round, mind, path, ({ position, velocity }) => !homeSide(seat, forecast(round, { position, velocity: vec(velocity.x, Math.max(velocity.y, -VOLLEY.rise)) }, wallsOf(round)).at(-1)!.x));
+    if (trade) return trade;
+    turnTo(mind, sub(ball.position, self.position), skill.turn);
+    return { ...wait, aim: pointing(mind) };
   }
   if (self.weapon !== 'hammer') {
     const aimed = homeSide(seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;

@@ -12,6 +12,7 @@ import { reelsIn } from './loot';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { wantedCrate } from './fight';
 import { steer } from './moves';
+import { orb, orbAtBall } from './orb';
 import { swat } from './swat';
 import { toss } from './toss';
 
@@ -202,6 +203,16 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     if (hit) return hit;
   }
   if (self.weapon === 'laser') return zap(round, mind, self);
+  if (self.weapon === 'swap') {
+    const before = worth(path.slice(0, AFTER), way);
+    const trade = orbAtBall(round, mind, path.map(({ position }) => position), ({ position, velocity }) => worth(foresee(round, { position, velocity }, AFTER), way) - before > (danger ? 60 : 190));
+    if (trade) return trade;
+    mind.target = markOf(round, self);
+    // Whoever is nearer to the net they want to get to has the better spot.
+    if ((round.players[mind.target].position.x - self.position.x) * way > 200 || danger) return orb(round, mind);
+    turnTo(mind, sub(now.position, self.position), skill.turn);
+    return { ...rest, aim: pointing(mind) };
+  }
   if (self.weapon === 'boomerang') {
     mind.target = markOf(round, self);
     return toss(round, mind);

@@ -11,6 +11,7 @@ import { roll, wander, type Mind, type Sight } from './mind';
 import { chooseRival, hunting, splash } from './paint';
 import { incoming as noticed } from './reads';
 import { tilesOf } from './scene';
+import { orb } from './orb';
 import { choosePrey, snipe, snipeOf } from './snipe';
 import { floorAt } from './survey';
 import { flick, toss } from './toss';
@@ -106,6 +107,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   if (weapon === 'laser') return snipe(round, mind);
   if (weapon === 'boomerang') return toss(round, mind);
+  if (weapon === 'swap') return orb(round, mind);
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
     ? round.shots.find(({ owner, position, age, resting }) => owner !== mind.seat && !resting && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
@@ -177,7 +179,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const self = round.players[mind.seat];
   const reach = distance(self.position, spot);
   if (self.weapon === 'hammer') return reach < physicsAt(round, self.position, self.mod).hammer.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
-  if (self.weapon === 'boomerang' || self.weapon === 'laser') return false;
+  if (self.weapon !== 'grenade') return false;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   // Do not blow up in your own face, or saw off your own branch.
   if (distance(self.position, position) < 85) return false;
