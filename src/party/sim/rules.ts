@@ -169,7 +169,7 @@ export function problemWith(event: EventId, rules: Changes): string | undefined 
   if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
   if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
 
-  if (practice && event !== 'playground') return 'only the playground is for practice';
+  if (practice && event !== 'playground' && event !== 'football' && event !== 'volley') return 'only the playground and the ball games can be practised';
 
   const problem = poolProblem('loadout', loadout) ?? (crates && poolProblem('crates.pool', crates.pool));
   if (problem) return problem;

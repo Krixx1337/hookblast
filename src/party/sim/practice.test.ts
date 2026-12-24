@@ -1,9 +1,12 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { FLOOR, idle, only, room, run, shoot } from './fixtures';
+import { createRound, step } from '.';
 import { MODS } from './mods';
 import { pickKit, startAgain } from './practice';
-import type { Kit, ModId } from './types';
+import { FOOTBALL, VOLLEY } from './tuning';
+import type { State } from './state';
+import { WIDTH, type Kit, type ModId } from './types';
 import { WEAPONS } from './weapons';
 
 const KITS = (Object.keys(WEAPONS) as Kit['weapon'][]).flatMap((weapon): Kit[] =>
@@ -76,4 +79,96 @@ it('starting over puts everybody back, unhurt, and clears what is in the air', (
     expect(Math.hypot(position.x - round.spawns[seat].x, position.y - round.spawns[seat].y)).toBeLessThan(2);
     expect({ wobble, phase: hook.phase, heldBy, holding }).toEqual({ wobble: 0, phase: 'idle', heldBy: undefined, holding: undefined });
   });
+});
+
+const court = (event: 'football' | 'volley', people = 1) => createRound({
+  event, arena: event === 'volley' ? 'court' : 'pitch', seed: 3, difficulty: 'normal',
+  rules: { practice: true, endless: true, crates: false }, drivers: Array.from({ length: people }, () => ({ kind: 'human' as const })),
+}) as State;
+
+describe.each(['football', 'volley'] as const)('practising %s', event => {
+  it.each([1, 2, 3, 4])('starts at once and never ends or counts, with %i playing', people => {
+    const round = court(event, people);
+    expect(round.startsAt).toBe(0);
+    let serves = 0;
+    // Longer than a whole match and its overtime.
+    for (let i = 0; i < 200 * 60; i++) {
+      step(round, [{ ...idle, move: Math.sin(i / 90), jump: i % 50 === 0, hook: i % 80 < 40, fire: i % 60 === 0, aim: vec(Math.sin(i / 37), -0.6) }]);
+      serves += only(round.events, 'serve').length;
+    }
+    expect(round).toMatchObject({ over: false, score: [0, 0] });
+    expect(round.clock).toBeUndefined();
+    expect(serves).toBeGreaterThan(2);
+  });
+
+  it.each(KITS.filter(({ mod }) => event === 'football' || mod !== 'freeze'))('$weapon $mod works on the ball', kit => {
+    const round = court(event);
+    pickKit(round, 0, kit);
+    let hits = 0;
+    for (let i = 0; i < 400 && !hits; i++) {
+      // Hang it in front of them.
+      const { position } = round.players[0];
+      const ball = round.ball!;
+      Object.assign(ball, { position: vec(position.x + 90, position.y - 10), velocity: vec(), servedAt: 0 });
+      step(round, [{ ...idle, fire: i % 60 < 5, aim: vec(1, 0) }]);
+      hits += only(round.events, 'touch').filter(({ weapon }) => weapon === kit.weapon).length;
+    }
+    expect(hits).toBeGreaterThan(0);
+  });
+
+  it('lets you hook the ball, and it comes to you', () => {
+    const round = court(event);
+    const { position } = round.players[0];
+    Object.assign(round.ball!, { position: vec(position.x + 150, position.y - 150), velocity: vec(), servedAt: 0 });
+    let [caught, nearest] = [false, Infinity];
+    for (let i = 0; i < 50; i++) {
+      const [at, ball] = [round.players[0].position, round.ball!.position];
+      step(round, [{ ...idle, hook: true, aim: vec(ball.x - at.x, ball.y - at.y) }]);
+      if (round.players[0].hauling === undefined) continue;
+      caught = true;
+      nearest = Math.min(nearest, Math.hypot(round.ball!.position.x - round.players[0].position.x, round.ball!.position.y - round.players[0].position.y));
+    }
+    expect(caught).toBe(true);
+    expect(nearest).toBeLessThan(110);
+  });
+
+  it('starting over brings a new ball and the same kit', () => {
+    const round = court(event);
+    pickKit(round, 0, { weapon: 'hammer', mod: 'big' });
+    for (let i = 0; i < 90; i++) step(round, [{ ...idle, move: 1 }]);
+    startAgain(round);
+    step(round, []);
+    expect(only(round.events, 'serve')).toHaveLength(1);
+    const { x, y } = (event === 'volley' ? VOLLEY : FOOTBALL).serve;
+    expect(round.ball!.position).toEqual({ x, y });
+    expect(round.players[0]).toMatchObject({ weapon: 'hammer', mod: 'big' });
+    expect(Math.abs(round.players[0].position.x - round.spawns[0].x)).toBeLessThan(2);
+  });
+});
+
+it('serves to whoever is there: always to you when alone, and to both sides with people on each', () => {
+  const sides = (people: number) => {
+    const round = court('volley', people);
+    const seen = new Set<number>();
+    for (let i = 0; i < 60 * 60; i++) {
+      step(round, []);
+      // Land one on the other side now and then.
+      if (i % 400 === 0) round.ball!.position.x = WIDTH * 0.75;
+      for (const { team } of only(round.events, 'serve')) seen.add(team);
+    }
+    return [...seen].sort();
+  };
+  expect(sides(1)).toEqual([0]);
+  expect(sides(4)).toEqual([0, 1]);
+});
+
+it('a football goal in practice blows up and brings the next ball', () => {
+  const round = court('football');
+  for (let i = 0; i < 120; i++) step(round, []);
+  round.ball!.position = vec(WIDTH - 60, 760);
+  const events = run(round, 60 * 8);
+  expect(only(events, 'point')).toHaveLength(1);
+  expect(only(events, 'bang')).toHaveLength(1);
+  expect(only(events, 'serve').length).toBeGreaterThan(0);
+  expect(round.over).toBe(false);
 });

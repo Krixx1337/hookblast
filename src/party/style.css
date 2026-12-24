@@ -278,7 +278,7 @@ kbd svg { height: 1.2em }
 .break .subheading { font-size: 26px; font-weight: 700 }
 .break:has(.subheading) .heading { font-size: 84px }
 .break .big { margin: 38px 0 26px; font-size: 58px; padding: 10px 92px 18px; animation: breathe 1.5s ease-in-out infinite }
-.break .legend { margin-top: 22px }
+.break .legend { margin-top: 22px } .break .yards { margin-bottom: 20px }
 .break .pool { gap: 86px; bottom: 34px }
 .break .swimmer { position: relative; width: 150px; text-align: center }
 .tally { position: absolute; z-index: 1; right: -14px; top: -6px; min-width: 54px; font-size: 38px; line-height: 50px; border-radius: 30px; background: var(--gummy); border: 5px solid var(--ink); box-shadow: inset 0 5px 0 #fff7; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; rotate: 8deg }

@@ -26,7 +26,7 @@ const CREDIT_TICKS = 4 * TICK_RATE;
 export const football: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
-    round.clock = FOOTBALL.seconds * TICK_RATE;
+    if (!round.rules.practice) round.clock = FOOTBALL.seconds * TICK_RATE;
     round.pitch = {
       starts: [], touches: [], stillAt: vec(), stillTicks: 0, golden: 0,
     };
@@ -34,6 +34,10 @@ export const football: GameEvent = {
   },
   prepare(round) {
     round.pitch!.starts = round.players.map(({ position }) => ({ ...position }));
+  },
+  again(round) {
+    round.pitch!.kickoffAt = undefined;
+    drop(round, 0, round.tick + FOOTBALL.drop);
   },
   epilogue: celebrate,
   push,
@@ -57,7 +61,7 @@ export const football: GameEvent = {
     const team = goalFor(ball.position, WIDTH);
     if (team !== undefined) return score(round, team);
     if (round.clock) round.clock -= 1;
-    else pitch.golden += 1;
+    else if (!round.rules.practice) pitch.golden += 1;
     if (!round.clock && round.score[0] !== round.score[1] || pitch.golden >= FOOTBALL.golden * TICK_RATE) return finish(round);
     if (distance(pitch.stillAt, ball.position) > ball.radius) {
       pitch.stillAt = { ...ball.position };
@@ -94,12 +98,12 @@ function score(round: State, team: Team): void {
   const [slow, fast] = FOOTBALL.bang.speed;
   ball.fuse = { at: round.tick + FOOTBALL.bang.ticks, force: clamp((length(ball.velocity) - slow) / (fast - slow), 0, 1), team };
   const [ours, theirs] = [pitch.touches[team], pitch.touches[team ? 0 : 1]];
-  round.score[team] += 1;
+  if (!round.rules.practice) round.score[team] += 1;
   pitch.cheering = team;
   const scorer = ours && (!theirs || ours.tick >= theirs.tick || round.tick - ours.tick < CREDIT_TICKS) ? ours.seat : undefined;
   emit(round, { type: 'point', team, seat: scorer, own: scorer === undefined ? theirs?.seat : undefined, position: { ...ball.position } });
   for (const player of round.players) if (player.hauling !== undefined) dropHook(round, player);
-  if (round.score[team] >= FOOTBALL.goals || !round.clock) finish(round);
+  if (!round.rules.practice && (round.score[team] >= FOOTBALL.goals || !round.clock)) finish(round);
   else pitch.kickoffAt = round.tick + FOOTBALL.celebrate;
 }
 

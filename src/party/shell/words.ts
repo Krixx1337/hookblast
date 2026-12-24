@@ -1,7 +1,7 @@
 import type { PreyId } from '../bots/temper';
 import type { CharacterId } from '../render/style';
 import type { ArenaId, Difficulty, EventId, TwistId } from '../sim/types';
-import type { MatchMode, MixId } from './match';
+import type { MatchMode, MixId, Yard } from './match';
 
 /** `<k jump>` in any text becomes the key or button the player has for it. */
 
@@ -21,6 +21,8 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   bonk: { name: 'Bonk & Freeze', goal: 'Bonk to freeze. Bonk again to launch.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
 };
+
+export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
 
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
   { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },

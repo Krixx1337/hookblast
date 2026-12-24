@@ -70,7 +70,7 @@ export function createRound(setup: RoundSetup): Round {
   const [left, right] = [spawns.filter(({ x }) => x < WIDTH / 2), spawns.filter(({ x }) => x >= WIDTH / 2)];
   round.spawns = rules.teams ? [...left.slice(0, 2), ...right.slice(0, 2)] : spawns;
   round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, round.spawns[seat]));
-  round.startsAt = eventOf(round).countdown;
+  round.startsAt = rules.practice ? 0 : eventOf(round).countdown;
   const [first, more] = rules.crates?.first ?? [0, 0];
   round.nextCrate = round.startsAt + first + Math.floor(random(round) * more);
   deal(round);

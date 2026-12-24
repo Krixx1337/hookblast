@@ -48,6 +48,8 @@ of the mode's own. `"crates":false` turns crates off. A `loadout` or
 To play a mix by hand, in dev builds only:
 `/party.html?play=catch&map=range&seed=7&rules={"loadout":["grenade"]}`. `map`,
 `seed` and `rules` can be left out. If it shows the menu, the console says why.
+To feel out a weapon, `?play=playground`: every kit on the number keys. With
+`&map=pitch` or `&map=court` it has the ball of that game, with no clock or score.
 
 What healthy looks like at normal. The quick run to sift and to tune by, `--full`
 once at the end, before you trust ties or seats:

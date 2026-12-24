@@ -71,7 +71,7 @@ export class Hud {
         <span class="equipment"><span class="toy"></span><span class="kit"></span></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
+    this.middle.innerHTML = practice ? '' : teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
       : event === 'paint' ? `<span class="clock"></span><span class="shares">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
     this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
     const people = practice ? seats.filter((id) => cast[id].human !== undefined) : [];
@@ -105,7 +105,8 @@ export class Hud {
   update(round: Round, hint: { id: string; text: string } | undefined, offer: Offer | undefined): void {
     this.updateCount(round);
     this.stepAside(round);
-    if (isTeamEvent(round.setup.event)) {
+    if (round.rules.practice) this.updatePickers(round);
+    else if (isTeamEvent(round.setup.event)) {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(round.score[0]));
       setText(right, String(round.score[1]));
@@ -123,7 +124,6 @@ export class Hud {
       }
     }
     if (round.paint) this.updateShares(round);
-    this.updatePickers(round);
     if (round.setup.event === 'catch') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       const seconds = Math.ceil((round.clock ?? 0) / 60);
@@ -184,7 +184,7 @@ export class Hud {
       const mods = modsOf(weapon, round.rules);
       picker.innerHTML = `<div class="mods"><b>${WEAPON_NAMES[weapon]}</b>${mods.length > 1 ? mods.map(chip).join('') : ''}</div>
         <div class="toys">${WEAPON_IDS.map((id, index) => `<span class="${id === weapon ? 'on' : ''}">${weaponIcon(id, look, id === weapon ? mod : undefined)}<kbd>${index + 1}</kbd></span>`).join('')}
-        <p>${withCaps('<k again> Start over')}</p></div>`;
+        <p>${withCaps('<k again> Start over')}</p><p>${withCaps(`<k pause> ${round.ball ? 'Other courts' : 'Ball courts'}`)}</p></div>`;
     }
   }
 

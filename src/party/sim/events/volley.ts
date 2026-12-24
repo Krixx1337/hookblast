@@ -18,24 +18,27 @@ const forward = (team: Team): number => team ? -1 : 1;
 export const volley: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
-    round.clock = VOLLEY.seconds * TICK_RATE;
+    if (!round.rules.practice) round.clock = VOLLEY.seconds * TICK_RATE;
     serve(round, random(round) < 0.5 ? 0 : 1, round.startsAt + 10);
   },
   prepare(round) {
     round.rally.starts = round.players.map(({ position }) => ({ ...position }));
   },
+  again: round => serve(round, 0, round.tick + VOLLEY.pause),
   epilogue: playBall,
   push,
   judge(round) {
     if (round.tick <= round.startsAt) return;
     if (round.clock) round.clock -= 1;
-    else round.rally.overtime += 1;
+    else if (!round.rules.practice) round.rally.overtime += 1;
     if (round.tick >= round.ball!.servedAt) playBall(round);
     if (!round.over && round.rally.overtime >= VOLLEY.overtime * TICK_RATE) finish(round);
   },
 };
 
-function serve(round: State, team: Team, at: number): void {
+/** To this team, or to the other one when nobody plays for it, as in practice. */
+function serve(round: State, wanted: Team, at: number): void {
+  const team = round.players.some(({ seat }) => teamOf(seat) === wanted) ? wanted : wanted ? 0 : 1;
   const { x, y } = VOLLEY.serve;
   letGo(round);
   round.ball = {
@@ -198,9 +201,10 @@ function land(round: State): void {
   const loser: Team = position.x < WIDTH / 2 ? 0 : 1;
   const team: Team = loser ? 0 : 1;
   const { last } = round.rally;
-  round.score[team] += 1;
+  const { practice } = round.rules;
+  if (!practice) round.score[team] += 1;
   emit(round, { type: 'point', team, seat: last !== undefined && teamOf(last) === team ? last : undefined, position });
   const level = round.score[0] === round.score[1];
-  if (round.score[team] === VOLLEY.points || !round.clock && !level) finish(round);
+  if (!practice && (round.score[team] === VOLLEY.points || !round.clock && !level)) finish(round);
   else serve(round, loser, round.tick + VOLLEY.pause);
 }

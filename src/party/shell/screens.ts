@@ -8,13 +8,13 @@ import type { Human } from './couch';
 import { GAUGES, shareOf, type Gauge } from './gauge';
 import { tint } from './hud';
 import type { Device } from './input';
-import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode } from './match';
+import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode, type Yard } from './match';
 import { ICONS, IMPACT, LOGO, WAVES, wobbly } from './art';
 import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
 import { cap, keyLabel, withCaps } from './prompts';
 import { ACTION_NAMES, ACTIONS, BUTTON_ACTIONS, type Level, type Settings, type Toggle } from './settings';
-import { ARENAS, DIFFICULTY_NAMES, EVENTS, GUMMIES, MIXES, MODES, TWISTS } from './words';
+import { ARENAS, DIFFICULTY_NAMES, EVENTS, GUMMIES, MIXES, MODES, TWISTS, YARD_NAMES } from './words';
 
 /** Every screen as HTML. `data-do` names what a button does; app.ts decides what that means. */
 
@@ -124,7 +124,7 @@ export function settingsScreen(settings: Readonly<Settings>, style: PadStyle, ca
     <div class="row">${button('back', 'Done', 'big')}${button('reset', 'Reset all', 'pill blue')}</div></div>`;
 }
 
-export function pause(mode: MatchMode, points: readonly number[], cast: readonly Contender[], lost?: string): string {
+export function pause(mode: MatchMode, points: readonly number[], cast: readonly Contender[], lost?: string, yard?: Yard): string {
   const scored = mode !== 'playground';
   const most = Math.max(...points);
   // Everyone floats about while they wait, whoever is ahead looking pleased about it.
@@ -135,6 +135,7 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
   return `<div class="break">${WAVES}<div class="pool">${floaters}</div>
     ${heading(wobbly(lost ? 'Controller’s gone!' : 'Paused'), lost)}
     ${button('resume', lost ? 'Carry on' : 'Back in!', 'big')}
+    ${scored ? '' : `<div class="row yards">${(Object.keys(YARD_NAMES) as Yard[]).map((id) => button('yard', YARD_NAMES[id], `pill ${id === yard ? 'purple' : 'blue'}`, id)).join('')}</div>`}
     <div class="row">${mode === 'playground' ? button('again', 'Start over', 'pill green') : ''}${button('open', 'Settings', 'pill blue', 'settings')}${button('quit', 'Leave', 'pill pink')}</div>
     ${legend('<k jump> Jump', '<k fire> Fire', '<k hook> Hook')}</div>`;
 }

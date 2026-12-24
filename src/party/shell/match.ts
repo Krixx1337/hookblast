@@ -63,6 +63,15 @@ export interface Outcome {
   bounty?: Seat;
 }
 
+/** What the playground can be: a bit of everything, or the real thing with a ball and nobody keeping score. */
+export type Yard = 'playground' | 'football' | 'volley';
+const BALL_GAME: Changes = { practice: true, endless: true, crates: false };
+export const YARDS: Readonly<Record<Yard, Pick<Fixture, 'event' | 'arena' | 'rules'>>> = {
+  playground: { event: 'playground', arena: 'playground' },
+  football: { event: 'football', arena: 'pitch', rules: BALL_GAME },
+  volley: { event: 'volley', arena: 'court', rules: BALL_GAME },
+};
+
 export interface Match {
   readonly mode: MatchMode;
   readonly points: number[];

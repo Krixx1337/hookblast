@@ -18,7 +18,7 @@ import { Hud } from './hud';
 import { PAD_PRESSES, picked, pressOf, type Press } from './kits';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
-import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
+import { createMatch, outcomeOf, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
 import { Excitement } from './mood';
 import { Notes } from './notes';
 import { PadPresses } from './padPresses';
@@ -78,6 +78,8 @@ export class App {
   private humans: Human[] = [];
   private couch = new Couch([], GUMMY_IDS);
   private mode: MatchMode = 'quick';
+  /** What the playground is right now. */
+  private yard: Yard = 'playground';
   private game?: Game;
   private round!: Round;
   private phase: Phase = 'demo';
@@ -317,6 +319,7 @@ export class App {
 
   private startMatch(mode: MatchMode): void {
     this.mode = mode;
+    this.yard = (Object.keys(YARDS) as Yard[]).find((id) => YARDS[id].arena === this.forced?.arena) ?? 'playground';
     const opening = this.profile.stats.matches === 0 && mode !== 'playground' ? 'raft' : undefined;
     const vary = this.forced === undefined && this.twist === undefined;
     const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), opening, vary ? this.profile.turns : {}, vary);
@@ -330,15 +333,16 @@ export class App {
     const seen = game.match.fixtures.map(({ mix, event }) => mix ?? event);
     const next = game.match.next();
     const { standings, ...forced } = this.forced ?? {};
-    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, forced, forced.rules && { rules: over(next.rules, forced.rules) });
+    game.fixture = Object.assign(next, this.mode === 'playground' && YARDS[this.yard], this.twist && { twist: this.twist }, forced, forced.rules && { rules: over(this.mode === 'playground' ? YARDS[this.yard].rules : next.rules, forced.rules) });
     this.saveProfile();
     this.forced = undefined;
     const { cast, match, fixture } = game;
     const { event, arena, seed } = fixture;
-    // The playground needs no bots, just someone to bully.
-    const seats = event === 'playground' ? fixture.seats.slice(0, Math.min(4, this.humans.length + 1)) : fixture.seats;
+    // The playground needs no bots, just someone to bully. With a ball it is only people.
+    const practice = this.mode === 'playground';
+    const seats = practice ? fixture.seats.slice(0, this.humans.length + (event === 'playground' ? 1 : 0)) : fixture.seats;
     const seated = seats.map((id) => cast[id]);
-    const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummyOf(contender) : contender)) : seated;
+    const crew = practice ? seated.map((contender) => (contender.human === undefined ? dummyOf(contender) : contender)) : seated;
     // Someone may have paused while the wave rolled in.
     if (this.screen !== 'pause') this.closeScreen();
     this.bountyBy = undefined;
@@ -356,9 +360,9 @@ export class App {
     this.phase = 'intro';
     const first = !seen.includes(fixture.mix ?? event);
     const longer = first || fixture.decider || fixture.variant || fixture.twist;
-    this.timer = event === 'playground' ? 0.6 : longer ? INTRO_FIRST : INTRO;
+    this.timer = practice ? 0.6 : longer ? INTRO_FIRST : INTRO;
     this.deaf = 0.25;
-    this.show('card', event === 'playground' ? '' : screens.intro(fixture, cast, match.points, first));
+    this.show('card', practice ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;
     const close = fixture.decider || Math.max(...match.points) === 4;
     this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
@@ -508,7 +512,7 @@ export class App {
       case 'gummy': return screens.gummyPicker(this.humans[0].gummy);
       case 'couch': return screens.couch(this.couch.humans, connectedPads().length);
       case 'settings': return screens.settingsScreen(settings, this.padStyle, castOf(this.humans), this.waiting);
-      case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost);
+      case 'pause': return screens.pause(this.mode, this.game!.match.points, this.game!.cast, this.lost, this.yard);
       case 'podium': return this.podium;
       default: return '';
     }
@@ -557,6 +561,12 @@ export class App {
     this.justClosed = true;
     this.clock.reset();
     if (this.phase === 'play') this.inputs.reset();
+  }
+
+  /** On to another round from the pause menu, which would stay open otherwise. */
+  private leavePause(): void {
+    this.closeScreen();
+    this.nextRound();
   }
 
   private loseController(): void {
@@ -615,7 +625,13 @@ export class App {
         break;
       case 'back': this.back(); break;
       case 'resume': this.resume(); break;
-      case 'again': this.sweep(() => this.nextRound()); break;
+      case 'again': this.sweep(() => this.leavePause()); break;
+      case 'yard':
+        this.sweep(() => {
+          this.yard = value as Yard;
+          this.leavePause();
+        });
+        break;
       case 'quit': this.sweep(() => this.goHome()); break;
       case 'harder':
         this.profile.difficulty = value as Profile['difficulty'];
