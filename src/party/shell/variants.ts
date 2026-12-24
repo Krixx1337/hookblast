@@ -1,4 +1,5 @@
 import { LEGACY_TWISTS, over, problemWith, rulesOf, type Changes } from '../sim/rules';
+import { CRATE } from '../sim/tuning';
 import type { EventId } from '../sim/types';
 import type { Fixture, MatchMode, Turns } from './match';
 import type { Random } from './random';
@@ -27,6 +28,22 @@ const oneHit: Ingredient = {
 const grenades: Ingredient = {
   id: 'grenades', name: 'Grenade Round', line: 'Start with grenades!', weight: 1,
   rules: { weapon: 'grenade' },
+};
+const iceCrates: Ingredient = {
+  id: 'ice-crates', name: 'Ice Crates', line: 'Each crate gives one freeze grenade!', weight: 1,
+  rules: { crates: { weapons: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
+};
+const bigHammer: Ingredient = {
+  id: 'big-hammer', name: 'Big Hammers', line: 'Reach farther on every swing!', weight: 1,
+  rules: { mod: 'big' },
+};
+const strongHammer: Ingredient = {
+  id: 'strong-hammer', name: 'Strong Hammers', line: 'Lunge farther and hit harder!', weight: 1,
+  rules: { mod: 'strong' },
+};
+const quickLaser: Ingredient = {
+  id: 'quick-laser', name: 'Quick Lasers', line: 'Your laser reloads faster!', weight: 1,
+  rules: { mod: 'quick' },
 };
 const heavy: Ingredient = {
   id: 'heavy', name: 'Heavy Hits', line: 'Every bonk sends rivals farther!', weight: 1,
@@ -57,14 +74,14 @@ function rainOn(event: EventId, rules?: Changes): Ingredient {
 }
 
 export const VARIANTS: Readonly<Record<VariantMode, readonly Ingredient[]>> = {
-  dry: [bounty, hammers, rainOn('dry'), moon, oneHit],
+  dry: [bounty, hammers, rainOn('dry'), moon, oneHit, iceCrates],
   cake: [rainOn('dry'), moon, floorBusters],
   bonk: [heavy, moon, longHooks],
   boomerang: [rainOn('dry', BOOMERANG_RULES), moon, longHooks],
-  volley: [grenades, rainOn('volley'), moon],
+  volley: [grenades, rainOn('volley'), moon, bigHammer],
   football: [hammers, moon, longHooks],
-  fuse: [rainOn('fuse'), moon, longHooks],
-  catch: [grenades, moon, longHooks],
+  fuse: [rainOn('fuse'), moon, longHooks, strongHammer],
+  catch: [grenades, moon, longHooks, quickLaser],
   paint: [hammers, moon, longHooks],
 };
 

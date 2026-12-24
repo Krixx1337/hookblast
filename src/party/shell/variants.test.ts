@@ -56,6 +56,15 @@ describe('round variants', () => {
     expect(varied.weapon).toBe(plain.weapon);
   });
 
+  it('deals one freeze grenade per crate without changing the starting grenades', () => {
+    const match = createMatch('dry', 1, undefined, { 'variant:dry': ['ice-crates'] });
+    match.next();
+    const rules = rulesOf(match.next());
+    expect(rules.weapon).toBe('grenade');
+    expect(rules.mod).toBeUndefined();
+    expect(rules.crates).toMatchObject({ weapons: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1 });
+  });
+
   it('resolves one-hit boomerangs into normal round rules', () => {
     const match = createMatch('dry', 1, undefined, { 'variant:dry': ['one-hit'] });
     match.next();
