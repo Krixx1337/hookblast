@@ -1,5 +1,5 @@
 import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
-import { WIDTH, type Driver, type Player, type Round, type RoundEvent, type Seat, type Shot, type Team, type Trick, type WeaponId } from './types';
+import { WIDTH, type Driver, type ModId, type Player, type Round, type RoundEvent, type Seat, type Shot, type Team, type Trick, type WeaponId } from './types';
 
 /** Something a rival did that could end up knocking this player out. */
 export interface Influence {
@@ -44,8 +44,8 @@ export interface Body extends Player {
   footing: number;
   /** Falling towards the water because of someone else. */
   danger: boolean;
-  /** Timed weapon powerup expiry tick (e.g. Rocket powerup in Sky Volley). */
-  powerUntil?: number;
+  /** Tick when a crate kit expires. */
+  kitUntil?: number;
 }
 
 /** A weight on a rope. Hits add spin; it settles back to its natural swing. */
@@ -141,6 +141,6 @@ export function random(round: { random: number }): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function addShot(round: State, kind: Shot['kind'], owner: Seat, position: Vec2, velocity: Vec2): void {
-  round.shots.push({ id: round.nextId++, kind, owner, position: { ...position }, velocity, age: 0 });
+export function addShot(round: State, kind: Shot['kind'], owner: Seat, position: Vec2, velocity: Vec2, mod?: ModId): void {
+  round.shots.push({ id: round.nextId++, kind, owner, position: { ...position }, velocity, age: 0, ...(mod && { mod }) });
 }

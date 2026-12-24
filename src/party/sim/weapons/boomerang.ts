@@ -1,11 +1,15 @@
 import { detonate, flyingBombs, mine, recall, slash, throwDisc } from '../boomerangs';
 import { BOOMERANG, SLASH } from '../tuning';
+import type { Kit } from '../types';
 import type { Weapon } from '.';
+
+export const oneThrowMod = ({ weapon, mod }: Kit): boolean => weapon === 'boomerang' && (mod === 'big' || mod === 'bomb' || mod === 'triple');
 
 /** Tap to slash, hold to wind up and let go to throw. With an empty hand, a press calls back all that are out. */
 export const boomerang: Weapon = {
   reload: () => BOOMERANG.reload,
   shots: BOOMERANG.shots,
+  returnsAmmo: true,
   hold(round, player, pressed) {
     if (pressed) player.woundAt = round.tick;
     if (pressed && flyingBombs(round, player.seat).length) {
@@ -32,6 +36,10 @@ export const boomerang: Weapon = {
   },
   fire(round, player) {
     throwDisc(round, player);
+    // The three special crate discs change one throw. A starting kit stays equipped.
+    if (oneThrowMod(player)) {
+      player.mod = round.rules.weapon === 'boomerang' ? round.rules.mod : undefined;
+    }
     player.charge = undefined;
   },
 };

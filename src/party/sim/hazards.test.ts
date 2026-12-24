@@ -160,7 +160,7 @@ describe('crate weapons', () => {
     expect(only(events, 'crate').filter(crate => crate.id === id).map(({ action }) => action)).toEqual(['drop', 'land']);
     const crate = round.crates.find(candidate => candidate.id === id)!;
     round.players[0].position = vec(crate.position.x, crate.position.y - 20);
-    expect(only(run(round, 1), 'pickup')).toEqual([{ type: 'pickup', seat: 0, weapon: crate.weapon }]);
-    expect(round.players[0]).toMatchObject({ weapon: crate.weapon });
+    expect(only(run(round, 1), 'pickup')).toEqual([{ type: 'pickup', seat: 0, weapon: crate.weapon, ...(crate.mod && { mod: crate.mod }) }]);
+    expect(round.players[0]).toMatchObject({ weapon: crate.weapon, mod: crate.mod });
   });
 });

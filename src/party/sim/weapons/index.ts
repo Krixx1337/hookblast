@@ -3,8 +3,8 @@ import { keepHand, noteTurn } from '../boomerangs';
 import { alive, emit, type Body, type State } from '../state';
 import { physicsAt, type Physics } from '../physics';
 import { hasWeapon } from '../rules';
-import type { Input, WeaponId } from '../types';
-import { boomerang } from './boomerang';
+import type { Input, ModId, WeaponId } from '../types';
+import { boomerang, oneThrowMod } from './boomerang';
 import { grenade } from './grenade';
 import { hammer } from './hammer';
 import { laser } from './laser';
@@ -14,6 +14,8 @@ export interface Weapon {
   reload(physics: Physics): number;
   /** Shots in a crate. */
   shots: number;
+  /** Can recover a spent shot and handles running out itself. */
+  returnsAmmo?: boolean;
   fire(round: State, player: Body): void;
   /** Takes over the trigger, for weapons that do more than go off. Returns true to fire. `pressed` on the tick it goes down. */
   hold?(round: State, player: Body, pressed: boolean): boolean;
@@ -35,41 +37,44 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
       player.charge = undefined;
       continue;
     }
-    const { weapon, position, aim } = player;
-    const { reload, fire, hold } = WEAPONS[weapon];
+    const { weapon, mod, position, aim } = player;
+    const { reload, fire, hold, returnsAmmo } = WEAPONS[weapon];
     if (hold ? !hold(round, player, pressed) : !input.fire || player.cooldown) continue;
-    player.cooldown = player.reload = reload(physicsAt(round, position));
+    player.cooldown = player.reload = reload(physicsAt(round, position, mod));
     // Whoever attacks can be hit again.
     player.safeUntil = undefined;
-    emit(round, { type: 'fire', seat: player.seat, weapon, position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
+    emit(round, { type: 'fire', seat: player.seat, weapon, ...(mod && { mod }), position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
     fire(round, player);
-    // What comes back is not used up yet.
-    if (--player.ammo <= 0 && !hold) arm(round, player);
+    if (--player.ammo <= 0 && !returnsAmmo) arm(round, player);
   }
 }
 
-export function equip(player: Body, weapon: WeaponId): void {
+export function equip(player: Body, weapon: WeaponId, mod?: ModId): void {
   if (weapon !== player.weapon) {
-    player.charge = player.power = player.swing = player.turns = undefined;
+    player.charge = player.swing = player.turns = undefined;
     player.hand = weapon === 'boomerang' ? 1 : undefined;
     // Holding fire while the weapon changes is no reason to throw the new one.
     if (player.trigger === 'down') player.trigger = 'spent';
   }
+  if (mod !== player.mod && (mod === 'freeze' || player.mod === 'freeze')) player.swing = undefined;
   player.weapon = weapon;
+  player.mod = mod;
   player.ammo = WEAPONS[weapon].shots;
 }
 
-/** Hand over the mode's own weapon. */
+/** Hand over the mode's starting kit. */
 export function arm({ rules }: State, player: Body): void {
-  equip(player, rules.weapon);
+  equip(player, rules.weapon, rules.mod);
+  player.kitUntil = undefined;
   if (rules.endless) player.ammo = Infinity;
 }
 
-/** Where the usual weapon is endless, anything else goes away once its time is up. */
+/** Restore the starting kit as timed pickups expire. */
 export function rearm(round: State): void {
   for (const player of alive(round)) {
-    if (player.powerUntil !== undefined && round.tick < player.powerUntil) continue;
-    player.powerUntil = undefined;
+    if (player.kitUntil === undefined) {
+      if (!round.rules.endless || player.weapon === round.rules.weapon && oneThrowMod(player)) continue;
+    } else if (round.tick < player.kitUntil) continue;
     arm(round, player);
   }
 }

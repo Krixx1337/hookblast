@@ -1,12 +1,14 @@
+import { MODS } from './mods';
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
 import { CRATE, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
-import type { Crate, EventId, Power, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
+import type { EventId, Kit, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
  * The switches a mode is made of. Shared code asks these and never which mode it is, so a new mode gets every
  * weapon, block and map for free. What wins a round is the only part that lives in `events`.
  */
-export interface Rules {
+/** The kit everyone holds at the start, and again once a crate kit is used up. */
+export interface Rules extends Kit {
   /** Two against two. Partners can't hurt or hook each other, and start on their own side. */
   teams: boolean;
   /** Seats get their starting spots by chance. */
@@ -25,9 +27,7 @@ export interface Rules {
   spareJump: boolean;
   /** Everyone, and every shot, stays on their team's half. */
   halves: boolean;
-  /** What everyone holds at the start, and again once a crate weapon is empty. */
-  weapon: WeaponId;
-  /** That weapon never runs out, and nobody keeps another one. */
+  /** The starting kit never runs out, and crate kits wear off over time. */
   endless: boolean;
   /** Only whoever has the bomb may use the usual weapon. */
   carrierOnly: boolean;
@@ -43,8 +43,6 @@ export interface Rules {
 
 /** The numbers are explained at `FREEZE`. Frost on a map uses them too. */
 export interface FreezeRules extends Readonly<typeof FREEZE> {
-  /** Hits with these freeze. */
-  by: readonly WeaponId[];
   /** What somebody frozen can still do. */
   keeps: readonly ('move' | 'jump' | 'hook' | 'fire')[];
 }
@@ -58,11 +56,9 @@ export interface SpellRules {
 }
 
 export interface CrateRules {
-  weapons: readonly Crate['weapon'][];
+  weapons: readonly (WeaponId | Kit)[];
   /** Now and then it is this one instead: how often, from 0 to 1. */
-  rare?: { weapon: WeaponId; odds: number };
-  /** Boomerang crates are one of these. */
-  powers?: readonly Power[];
+  rare?: Kit & { odds: number };
   /** How many lie around at once. */
   most: number;
   /** Ticks to the first one and between two, each with up to how many more by chance. */
@@ -72,7 +68,7 @@ export interface CrateRules {
   from: number;
   /** How many shots are in one, if not the usual. */
   shots?: number;
-  /** Ticks until the weapon is gone again, where the usual one is endless. `CRATE.lasts` if not given. */
+  /** Ticks until the kit is gone again. `CRATE.lasts` for endless loadouts or unlimited crate ammo if omitted. */
   lasts?: number;
 }
 
@@ -81,22 +77,27 @@ const CRATES: CrateRules = { weapons: ['hammer', 'boomerang'], most: 2, first: [
 const BASE: Rules = {
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
   weapon: 'grenade', endless: false, carrierOnly: false, strike: 'throw', deadly: false, crates: CRATES,
-  freeze: { ...FREEZE, by: ['laser'], keeps: [] },
+  freeze: { ...FREEZE, keeps: [] },
 };
 
 /** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. */
 export type Changes = Partial<Omit<Rules, 'freeze'>> & { freeze?: Partial<FreezeRules>; physics?: PhysicsChange };
 
-/** Both, with `more` on top. */
-export const over = (rules: Changes = {}, more: Changes = {}): Changes => ({ ...rules, ...more, ...((rules.freeze || more.freeze) && { freeze: { ...rules.freeze, ...more.freeze } }) });
+/** Both, with `more` on top. Changing the weapon replaces its modifier as well. */
+export const over = (rules: Changes = {}, more: Changes = {}): Changes => ({
+  ...rules,
+  ...(rules.mod && more.weapon !== undefined && more.weapon !== rules.weapon && { mod: undefined }),
+  ...more,
+  ...((rules.freeze || more.freeze) && { freeze: { ...rules.freeze, ...more.freeze } }),
+});
 
 const MODES: Readonly<Record<EventId, Changes>> = {
-  dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0], rare: { weapon: 'laser', odds: 0.2 } } },
+  dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0], rare: { weapon: 'laser', mod: 'freeze', odds: 0.2 } } },
   volley: {
     teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, weapon: 'hammer', endless: true,
     crates: { ...CRATES, weapons: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },
   },
-  fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: { ...CRATES, weapons: ['laser'], most: 1, first: [150, 60], gap: [240, 120], shots: 1, lasts: 600 } },
+  fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: { ...CRATES, weapons: [{ weapon: 'laser', mod: 'freeze' }], most: 1, first: [150, 60], gap: [240, 120], shots: 1, lasts: 600 } },
   football: { teams: true, shuffled: false },
   catch: { bowl: false, weapon: 'laser', endless: true, strike: 'catch' },
   paint: { knock: PAINT.knock },
@@ -114,34 +115,45 @@ type Mix = Pick<RoundSetup, 'event' | 'twist' | 'rules'>;
 const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (twist && twist !== 'bounty' ? LEGACY_TWISTS[twist] : undefined) ?? {}, rules ?? {}];
 
 export function rulesOf(mix: Mix): Rules {
-  const layers = layersOf(mix);
-  const { physics: _, ...rules }: Omit<Rules, 'freeze'> & { physics?: PhysicsChange } = Object.assign({}, BASE, ...layers);
-  return { ...rules, freeze: Object.assign({}, BASE.freeze, ...layers.map(({ freeze }) => freeze)) };
+  const { physics: _, freeze, ...rules } = layersOf(mix).reduce<Changes>(over, BASE);
+  return { ...BASE, ...rules, freeze: { ...BASE.freeze, ...freeze } };
+}
+
+export const kitOf = (choice: WeaponId | Kit): Kit => typeof choice === 'string' ? { weapon: choice } : choice;
+
+export const sameKit = (a: Kit, b: Kit): boolean => a.weapon === b.weapon && a.mod === b.mod;
+
+export function kitProblem({ weapon, mod }: Kit): string | undefined {
+  if (mod === undefined) return;
+  if (!Object.hasOwn(MODS, mod)) return `unknown modifier '${mod}'`;
+  if (!MODS[mod].weapons.includes(weapon)) return `${mod} does not fit ${weapon}`;
 }
 
 /** Why these switches can't work together once the event's defaults are in place. */
 export function problemWith(event: EventId, rules: Changes): string | undefined {
-  const { carrierOnly, crates, hurt, strike, weapon } = rulesOf({ event, rules });
+  const mixed = rulesOf({ event, rules });
+  const { carrierOnly, crates, hurt, strike } = mixed;
   if (event === 'catch' && (strike !== 'catch' || !hurt)) return 'zCatch needs hits that catch';
   if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
   if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
 
-  const available = [weapon];
-  if (crates && crates.most > 0) {
-    if (!crates.weapons.length) return 'crates need at least one weapon';
-    if (!crates.rare || crates.rare.odds < 1) available.push(...crates.weapons);
-    if (crates.rare && crates.rare.odds > 0) available.push(crates.rare.weapon);
+  if (crates && crates.most > 0 && !crates.weapons.length) return 'crates need at least one weapon';
+  const packed = crates?.weapons.map(kitOf) ?? [];
+  for (const kit of [mixed, ...packed, ...(crates?.rare ? [crates.rare] : [])]) {
+    const problem = kitProblem(kit);
+    if (problem) return problem;
   }
-  // Only validate weapons a mix explicitly asks to freeze with.
-  const freezing = rules.freeze?.by;
-  if (!freezing?.length) return;
-  if (!hurt) return 'weapons cannot freeze players with hurt off';
-  const missing = freezing.find(one => !available.includes(one));
-  if (missing) return `freeze needs a ${missing}, but nobody can get one`;
-  if (strike !== 'throw') {
-    // Only grenade blasts can graze. Boomerang bombs also land solid hits.
-    const solid = freezing.find(one => one !== 'grenade');
-    if (solid) return `${solid} hits are always solid, so they cannot freeze with strike '${strike}'`;
+  // The event's default crates can still land solid hits when a mix changes the strike rule.
+  const available: Kit[] = [mixed];
+  if (rules.crates && crates && crates.most > 0) {
+    if (!crates.rare || crates.rare.odds < 1) available.push(...packed);
+    if (crates.rare && crates.rare.odds > 0) available.push(crates.rare);
+  }
+  for (const { weapon, mod } of available) {
+    if (mod !== 'freeze') continue;
+    if (!hurt) return 'weapons cannot freeze players with hurt off';
+    // Only grenade blasts can graze.
+    if (strike !== 'throw' && weapon !== 'grenade') return `${weapon} hits are always solid, so they cannot freeze with strike '${strike}'`;
   }
 }
 
@@ -152,7 +164,7 @@ export const physicsOf = (mix: Mix): Physics => layersOf(mix).reduce((so, { phys
 export const isTeamEvent = (event: EventId): boolean => rulesOf({ event }).teams;
 
 /** Whether this player may use what they hold. Something out of a crate is anybody's. */
-export const hasWeapon = ({ rules, bomb, players }: Pick<Round, 'rules' | 'bomb' | 'players'>, seat: Seat): boolean => !rules.carrierOnly || bomb?.holder === seat || players[seat].weapon !== rules.weapon;
+export const hasWeapon = ({ rules, bomb, players }: Pick<Round, 'rules' | 'bomb' | 'players'>, seat: Seat): boolean => !rules.carrierOnly || bomb?.holder === seat || !sameKit(players[seat], rules);
 
 /** Partners don't hurt or hook each other. The ball counts as nobody. */
 export const mates = ({ rules }: Pick<Round, 'rules'>, a: Seat, b: Seat): boolean => rules.teams && a !== b && a >> 1 === b >> 1;

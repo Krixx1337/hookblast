@@ -2,6 +2,7 @@ import { clamp, distance, vec } from '@hookblast/physics';
 import { creditFor } from '../combat';
 import { isOut } from '../comeback';
 import { detach } from '../hooks';
+import { sameKit } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
 import { WIDTH } from '../types';
@@ -11,8 +12,8 @@ import { float } from './dry';
 
 /** The bomb comes with the usual weapon, whatever they had in hand. */
 function handOver(round: State, player: Body): void {
-  player.powerUntil = undefined;
-  if (player.weapon !== round.rules.weapon) arm(round, player);
+  player.kitUntil = undefined;
+  if (!sameKit(player, round.rules)) arm(round, player);
 }
 
 function assignBomb(round: State, shrink = 0): void {

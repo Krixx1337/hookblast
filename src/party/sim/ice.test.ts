@@ -7,15 +7,16 @@ import { freeze } from './ice';
 import { rulesOf, type Changes } from './rules';
 import type { State } from './state';
 import { FREEZE } from './tuning';
-import type { EventId } from './types';
+import type { EventId, ModId } from './types';
+import { arm } from './weapons';
 
 const close = [{ x: 900, y: 605 }, { x: 960, y: 605 }, { x: 100, y: 605 }, { x: 1800, y: 605 }];
 function icy(rules: Changes = {}, event: EventId = 'dry', spots = close): State {
   const round = room(spots, [FLOOR], event);
-  return Object.assign(round, { rules: rulesOf({ event, rules: { freeze: { by: ['hammer'] }, weapon: 'hammer', endless: true, ...rules } }) });
+  return Object.assign(round, { rules: rulesOf({ event, rules: { weapon: 'hammer', mod: 'freeze', endless: true, ...rules } }) });
 }
 const armed = (round: State): State => {
-  for (const player of round.players) player.weapon = round.rules.weapon;
+  for (const player of round.players) arm(round, player);
   return round;
 };
 
@@ -35,15 +36,15 @@ describe('freezing', () => {
   });
 
   it('pushes less than a normal hit, and the next hit throws harder and takes the ice', () => {
-    const power = (frozen: boolean, by: State['rules']['freeze']['by']) => {
-      const round = icy({ freeze: { by } });
+    const power = (frozen: boolean, mod?: ModId) => {
+      const round = icy();
       if (frozen) freeze(round, round.players[1], 0);
-      hit(round, round.players[1], 0, 'hammer', vec(1, 0), 1);
+      hit(round, round.players[1], 0, 'hammer', vec(1, 0), 1, { mod });
       return { power: only(round.events, 'hit')[0].power, ice: round.players[1].ice, round };
     };
-    const normal = power(false, []).power;
-    expect(power(false, ['hammer']).power).toBeCloseTo(normal * FREEZE.push);
-    const smashed = power(true, ['hammer']);
+    const normal = power(false).power;
+    expect(power(false, 'freeze').power).toBeCloseTo(normal * FREEZE.push);
+    const smashed = power(true, 'freeze');
     expect(smashed.power).toBeCloseTo(normal * FREEZE.smash);
     expect(smashed.ice).toMatchObject({ smashed: true, until: smashed.round.tick + FREEZE.left });
     // Only the first hit gets the bonus, and none of them makes it last longer.
@@ -103,19 +104,19 @@ describe('freezing', () => {
   });
 
   it('can leave some things possible', () => {
-    const round = icy({ freeze: { by: ['hammer'], keeps: ['jump'] } });
+    const round = icy({ freeze: { keeps: ['jump'] } });
     freeze(round, round.players[1], 0);
     const events = run(round, 10, [idle, { ...shoot, jump: true }]);
     expect(only(events, 'jump')).toHaveLength(1);
     expect(only(events, 'fire')).toHaveLength(0);
   });
 
-  it('comes with the laser out of a crate in any mode, but never in zCatch', () => {
+  it('comes from a freeze laser except when its hit catches', () => {
     for (const event of ['dry', 'fuse', 'football', 'paint', 'catch'] as const) {
       const round = room(close, [FLOOR], event);
       // Seats 0 and 1 are partners in football.
       const by = event === 'football' ? 2 : 0;
-      Object.assign(round.players[by], { position: vec(900, 605), weapon: 'laser', ammo: 2, powerUntil: Infinity });
+      Object.assign(round.players[by], { position: vec(900, 605), weapon: 'laser', mod: 'freeze', ammo: 2, kitUntil: Infinity });
       if (by) round.players[0].position = vec(100, 605);
       const inputs = Array.from({ length: 4 }, (_, seat) => (seat === by ? shoot : idle));
       if (event === 'fuse') round.bomb = { holder: 3, fuse: 500, fuseMax: 500, cooldown: 0 };
@@ -171,10 +172,10 @@ describe('the ice crate in Bomb Tag', () => {
 
   it('is for runners only, holds one shot, and then the hammer is back', () => {
     const round = tag();
-    round.crates = [{ id: 70, weapon: 'laser', position: { x: 300, y: 600 }, falling: false }];
+    round.crates = [{ id: 70, weapon: 'laser', mod: 'freeze', position: { x: 300, y: 600 }, falling: false }];
     expect(only(run(round, 5), 'pickup')).toEqual([]);
     round.crates[0].position.x = 900;
-    expect(only(run(round, 1), 'pickup')).toMatchObject([{ seat: 1, weapon: 'laser' }]);
+    expect(only(run(round, 1), 'pickup')).toMatchObject([{ seat: 1, weapon: 'laser', mod: 'freeze' }]);
     expect(round.players[1].ammo).toBe(1);
     expect(only(run(round, 1, [idle, shoot]), 'freeze')).toMatchObject([{ seat: 2, by: 1 }]);
     expect(round.players[1].weapon).toBe('hammer');
@@ -182,7 +183,7 @@ describe('the ice crate in Bomb Tag', () => {
 
   it('is gone the moment they get the bomb, as passing it on takes a hammer', () => {
     const round = tag();
-    Object.assign(round.players[1], { position: vec(340, 605), weapon: 'laser', ammo: 1, powerUntil: 5000 });
+    Object.assign(round.players[1], { position: vec(340, 605), weapon: 'laser', mod: 'freeze', ammo: 1, kitUntil: 5000 });
     freeze(round, round.players[1], 2);
     run(round, 2, [shoot]);
     expect(round.bomb?.holder).toBe(1);

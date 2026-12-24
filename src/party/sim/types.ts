@@ -14,9 +14,9 @@ export const SEATS = 4;
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser';
+export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
+export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
-/** What a special boomerang does. It is used up by one throw. */
-export type Power = 'triple' | 'giant' | 'bomb';
 /** The move behind a knockout, for the callout. */
 export type Trick = 'slash' | 'parry' | 'bank' | 'curve' | 'back' | 'orbit';
 export type BotId = 'pip' | 'zest' | 'mochi' | 'taffy';
@@ -51,14 +51,13 @@ export interface RoundSetup {
   twist?: TwistId;
 }
 
-export interface Player extends CharacterState {
+export interface Player extends CharacterState, Kit {
   seat: Seat;
   driver: Driver;
   aim: Vec2;
   /** 0 when fresh, 1 when any hit sends you flying. May pass 1. */
   wobble: number;
-  weapon: WeaponId;
-  /** Shots left in a crate weapon. Infinity for the grenade. */
+  /** Shots left. Infinity for a weapon that never runs out. */
   ammo: number;
   cooldown: number;
   /** The cooldown the last shot started from. */
@@ -67,8 +66,6 @@ export interface Player extends CharacterState {
   charge?: number;
   /** Boomerangs in hand. 0 while the only one is out there; more than 1 with a stolen one. Undefined with any other weapon. */
   hand?: number;
-  /** What the next throw will be. */
-  power?: Power;
   /** Tick of the last slash. */
   slashAt?: number;
   /** Who this player's hook holds, and who holds this player. */
@@ -139,14 +136,11 @@ export interface Shot {
   orbiting?: boolean;
   /** Boomerangs: how hard it bends by itself, −1 to 1. Positive is clockwise on screen. */
   curve?: number;
-  power?: Power;
+  mod?: ModId;
 }
 
-export interface Crate {
+export interface Crate extends Kit {
   id: number;
-  weapon: WeaponId;
-  /** A special boomerang. */
-  power?: Power;
   position: Vec2;
   /** Hanging from its parachute, or resting. */
   falling: boolean;
@@ -227,7 +221,7 @@ export interface Paint {
 export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
   | { type: 'land'; seat: Seat; speed: number }
-  | { type: 'fire'; seat: Seat; weapon: WeaponId; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number }
+  | ({ type: 'fire'; seat: Seat; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number } & Kit)
   /** A swing with the boomerang in hand. */
   | { type: 'slash'; seat: Seat; position: Vec2; aim: Vec2 }
   /** What became of a thrown boomerang. `clash` is two of them meeting, `parry` a slash that sent one back (`seat` slashed), `orbit` and `fling` the start and end of circling, `stray` when anybody may take it, `steal` when a rival did. */
@@ -250,7 +244,7 @@ export type RoundEvent =
   | { type: 'bounce'; block: number; position: Vec2; strength: number }
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
-  | { type: 'pickup'; seat: Seat; weapon: WeaponId; power?: Power }
+  | ({ type: 'pickup'; seat: Seat } & Kit)
   /** Out of the round. Where one hit is enough, `cut` is a boomerang and `burst` any other weapon, and `crush` is something heavy: those can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
   | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */

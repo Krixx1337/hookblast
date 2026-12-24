@@ -123,7 +123,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   if (round.tick > round.startsAt) stepCrates(round, decided ? [] : round.crateSpots);
   stepDucks(round, chosen);
   if (round.rules.halves) keepSides(round);
-  if (round.rules.endless && !decided) rearm(round);
+  if (!decided) rearm(round);
   const { judge, epilogue } = eventOf(round);
   if (decided) epilogue?.(round);
   else judge(round);

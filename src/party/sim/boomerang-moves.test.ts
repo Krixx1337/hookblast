@@ -7,7 +7,7 @@ import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { rulesOf, type Rules } from './rules';
 import type { Body, State } from './state';
 import { BODY_RADIUS, BOOMERANG, CURVE, ORBIT, PARRY, POWERS, SLASH, TILE } from './tuning';
-import type { EventId, Input, Power } from './types';
+import type { EventId, Input, Kit, ModId } from './types';
 import { arm, equip } from './weapons';
 
 const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
@@ -465,37 +465,39 @@ describe('stealing', () => {
 });
 
 describe('specials', () => {
-  const armed = (power: Power, positions: readonly Vec2[], places?: readonly Place[], rules = MODE) => {
+  const armed = (mod: ModId, positions: readonly Vec2[], places?: readonly Place[], rules = MODE) => {
     const round = duel(positions, places, rules);
-    round.players[0].power = power;
+    round.players[0].mod = mod;
     return round;
   };
 
   it('come from a crate, and change nothing about what is in hand', () => {
     const round = duel([vec(300, 606), far]);
     round.players[0].hand = 2;
-    round.crates.push({ id: 99, weapon: 'boomerang', power: 'giant', position: vec(300, 590), falling: false });
-    expect(only(run(round, 1), 'pickup')).toEqual([{ type: 'pickup', seat: 0, weapon: 'boomerang', power: 'giant' }]);
-    expect(round.players[0]).toMatchObject({ hand: 2, power: 'giant' });
+    round.crates.push({ id: 99, weapon: 'boomerang', mod: 'big', position: vec(300, 590), falling: false });
+    expect(only(run(round, 1), 'pickup')).toEqual([{ type: 'pickup', seat: 0, weapon: 'boomerang', mod: 'big' }]);
+    run(round, 500);
+    expect(round.players[0]).toMatchObject({ hand: 2, mod: 'big' });
     toss(round);
-    expect(discOf(round, 0)!.power).toBe('giant');
-    expect(round.players[0].power).toBeUndefined();
+    expect(discOf(round, 0)!.mod).toBe('big');
+    expect(round.players[0].mod).toBeUndefined();
     run(round, 100);
     toss(round);
-    expect(mine(round, 0).some(({ power }) => power)).toBe(false);
+    expect(mine(round, 0).some(({ mod }) => mod)).toBe(false);
   });
 
   it('are dealt by the round, and only where the rules have any', () => {
-    const powers = (list?: Power[]) => {
+    const mods = (weapons: readonly ('boomerang' | Kit)[]) => {
       const round = duel([vec(300, 606), far]);
-      Object.assign(round.rules, { crates: { weapons: ['boomerang'], powers: list, most: 40, first: [0, 0], gap: [1, 0], from: 0 } });
+      Object.assign(round.rules, { crates: { weapons, most: 40, first: [0, 0], gap: [1, 0], from: 0 } });
       round.crateSpots = [900, 1000];
       round.nextCrate = 0;
       run(round, 40);
-      return new Set(round.crates.map(({ power }) => power));
+      return new Set(round.crates.map(({ mod }) => mod));
     };
-    expect(powers(['triple', 'giant', 'bomb'])).toEqual(new Set(['triple', 'giant', 'bomb']));
-    expect(powers()).toEqual(new Set([undefined]));
+    const specials: Kit[] = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
+    expect(mods(specials)).toEqual(new Set(['triple', 'big', 'bomb']));
+    expect(mods(['boomerang'])).toEqual(new Set([undefined]));
   });
 
   it('triple: a fan of three, and one of them stays', () => {
@@ -519,9 +521,9 @@ describe('specials', () => {
     expect(mine(round, 0)).toHaveLength(1);
   });
 
-  it('giant: reaches twice as far and goes through tough tiles', () => {
+  it('big: reaches twice as far and goes through tough tiles', () => {
     const wall = [0, 1, 2, 3].map(i => ({ ...block('brittle', 700, 492 + i * TILE, TILE), tough: true }));
-    const round = armed('giant', [vec(300, 606), vec(900, 540), far], [FLOOR, ...wall, block('solid', 910, 554, 80, 20)]);
+    const round = armed('big', [vec(300, 606), vec(900, 540), far], [FLOOR, ...wall, block('solid', 910, 554, 80, 20)]);
     const events = [...toss(round), ...run(round, 45)];
     expect(only(events, 'break')).not.toEqual([]);
     expect(only(events, 'splash').map(({ seat }) => seat)).toEqual([1]);
@@ -549,7 +551,7 @@ describe('specials', () => {
         const events = [...toss(round), ...run(round, 10), ...run(round, 1, early ? [shoot] : []), ...run(round, 60)];
         expect(blasts(events)).toEqual([expect.objectContaining({ owner: 0, radius: POWERS.blast })]);
         expect(round.shots).toHaveLength(1);
-        expect(round.shots[0]).toMatchObject({ resting: true, power: undefined });
+        expect(round.shots[0]).toMatchObject({ resting: true, mod: undefined });
       }
     });
 
@@ -563,7 +565,7 @@ describe('specials', () => {
 
     it('belongs to whoever parried it', () => {
       const round = duel([vec(500, 606), vec(1000, 606), far]);
-      put(round, vec(620, 606), vec(-1300, 0), 1, { power: 'bomb' });
+      put(round, vec(620, 606), vec(-1300, 0), 1, { mod: 'bomb' });
       Object.assign(round.players[0], { swing: { aim: vec(1, 0), struck: [] }, slashAt: round.tick });
       run(round, 4);
       const events = run(round, 40, input(1, { fire: true }));
@@ -574,7 +576,7 @@ describe('specials', () => {
     it('only throws people about where one hit is not enough', () => {
       const round = room([vec(300, 606), vec(700, 606)]);
       equip(round.players[0], 'boomerang');
-      round.players[0].power = 'bomb';
+      round.players[0].mod = 'bomb';
       const events = [...toss(round), ...run(round, 40)];
       expect(only(events, 'splash')).toEqual([]);
       expect(only(events, 'hit').some(({ seat }) => seat === 1)).toBe(true);
@@ -638,7 +640,8 @@ describe('any mix', () => {
   });
 
   it.each(RULES)('%s on %s keeps the count, and a copy plays on just the same', (event, arena, rules) => {
-    const crates = { weapons: ['boomerang'] as const, powers: ['triple', 'giant', 'bomb'] as const, most: 2, first: [60, 0] as const, gap: [120, 0] as const, from: 70 };
+    const weapons: Kit[] = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
+    const crates = { weapons, most: 2, first: [60, 0] as const, gap: [120, 0] as const, from: 70 };
     for (let seed = 1; seed <= 4; seed++) {
       let round = createRound({ ...setup(event, arena, seed), rules: { ...rules, crates } }) as State;
       let copy = structuredClone(round);
