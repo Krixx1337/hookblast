@@ -9,6 +9,7 @@ import { emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
+import { arm } from '../weapons';
 import { finish } from './volley';
 import type { GameEvent, Push } from '.';
 
@@ -80,6 +81,8 @@ function kickOff(round: State): void {
   for (const player of round.players) {
     Object.assign(player, { position: { ...round.spawns[player.seat] }, velocity: vec(), tumble: 0, cooldown: 0, influences: [], haulAgainAt: undefined, ice: undefined });
     player.hook.position = { ...player.position };
+    // The last throw from a crate was still out there, and is gone now.
+    if (player.ammo <= 0) arm(round, player);
   }
   drop(round, teamOf(round.players.length - 1), round.tick + FOOTBALL.drop);
 }

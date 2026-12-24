@@ -8,6 +8,7 @@ import { footwork } from './blade';
 import { poleAhead } from './carve';
 import { chooseTarget, drag, fight, struggle } from './fight';
 import { pounce, preyOf } from './ice';
+import { reelsIn } from './loot';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
 import { wayDown } from './paint';
@@ -47,7 +48,7 @@ export function stayDry(round: Round, mind: Mind): Input {
 
 /** Keep the button down until a thrown hook has had time to bite, or the crate is here. */
 const throwing = (round: Round, mind: Mind, self: Player): boolean =>
-  round.tick < mind.grabUntil && self.hook.phase === 'flying' || (self as Body).reeling !== undefined;
+  round.tick < mind.grabUntil && self.hook.phase === 'flying' || reelsIn(round, mind, self as Body);
 
 /** With a boomerang circling: up a rope and right through somebody, once for each time it circles. */
 function swoop(round: Round, mind: Mind): void {

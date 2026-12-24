@@ -68,6 +68,8 @@ export interface Mind extends Hand {
   grabUntil: number;
   /** No reeling in crates before this tick. */
   crateAt: number;
+  /** Since when it has been pulling something in. */
+  reelSince?: number;
   /** Shots it has already decided about. */
   judged: Map<number, boolean>;
   dodgeUntil: number;
