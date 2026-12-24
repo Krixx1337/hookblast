@@ -53,7 +53,7 @@ once at the end, before you trust ties or seats:
 - Ties under 8%, wins spread over all four seats.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
-- `temper even`. Otherwise some rolls are too strong or too weak here: `--help` says how to read it.
+- `temper even` with `--full`; 32 rounds only show the worst. Otherwise some rolls are too strong or too weak here: `--help` says how to read it.
 - `tide` under about 25%. Above that the water ends the round, not the players.
 
 Reading it: in the `a round`

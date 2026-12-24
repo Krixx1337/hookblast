@@ -27,6 +27,7 @@ it('rounds keep the switches that a mode turns off', async () => {
 
 it('numbers that do not exist are refused', async () => {
   await expect(playAll(FIXTURES.slice(0, 1), { 'habits.nope': 1 }, 1)).rejects.toThrow('no such number: habits.nope');
+  await expect(playAll(FIXTURES.slice(0, 1), { 'temper.range.low': 500 }, 1)).rejects.toThrow('temper.range runs from 500 to 400');
   await expect(playAll(FIXTURES.slice(0, 1), { 'pip.range': 200 }, 1)).rejects.toThrow('no such number: pip.range. Every bot rolls a temper now');
 }, 30_000);
 
@@ -43,6 +44,8 @@ it('says which half of a trait wins, and only complains when it is more than luc
   const rigged = Array.from({ length: 40 }, (_, i) => won(i % 2, [eager, eager, calm, calm]));
   expect(byTemper(rigged)).toContain('drive 0/50%');
   expect(uneven(rigged)).toBe('drive 0/50%  after near 50%  after floor 0%');
+  // 15 against 35% is no luck after 60 rounds: there is one win a round, not a chance for every bot.
+  expect(uneven(Array.from({ length: 60 }, (_, i) => won(i % 10 < 7 ? 0 : 2, [eager, eager, calm, calm])))).toContain('drive 15/35%');
   // The same in teams, where a win counts for two. A round nobody won says nothing.
   expect(uneven(rigged.map(one => won(0, one.tempers as Rolled[], [0, 1])))).toBe(uneven(rigged));
   expect(byTemper([...rigged, won(0, [calm, calm, calm, eager], [])])).toBe(byTemper(rigged));

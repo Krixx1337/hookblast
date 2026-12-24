@@ -29,7 +29,8 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
                                               ${TRAITS.join(' ')}
 
 "temper slash 12/38%" at the end of a line: bots with a slash in the lower half of what they can roll win 12%, in the upper half 38%.
-25% is fair, also in teams, who share a win. The line only says what is more than luck, the details say all of it.
+25% is fair between bots, also in teams, who share a win. The line only says what is more than luck, the details say all of it.
+32 rounds only show the worst of it, so "even" means little without --full.
 
 The [code] at the end only changes when play or its events did.
 Whether it is fun, only a person can say.`;

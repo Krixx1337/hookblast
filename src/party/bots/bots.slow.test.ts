@@ -84,7 +84,7 @@ it('never walks off a ledge by itself, whatever it rolled', () => {
 
 it('bots play the way they rolled', () => {
   const keys = ['grabs', 'floorShots', 'range', 'rest'] as const;
-  const blank = () => ({ grabs: 0, planks: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0, alive: 0 });
+  const blank = () => ({ grabs: 0, floored: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0, alive: 0 });
   const bots: { much: Record<string, boolean>; after: PreyId; stat: ReturnType<typeof blank> }[] = [];
   for (let seed = 0; seed < 24; seed++) {
     const round = createRound(match(seed));
@@ -102,12 +102,12 @@ it('bots play the way they rolled', () => {
       for (const event of round.events) {
         if (event.type === 'grab') own[event.seat].stat.grabs++;
         if (event.type === 'fire' && event.weapon === 'grenade') own[event.seat].stat.shots++;
-        if (event.type === 'break' && event.by !== undefined) own[event.by].stat.planks += event.blocks.length;
       }
       for (const self of round.players) {
-        const { target } = mindOf(round, self.seat);
+        const { target, atFloor } = mindOf(round, self.seat);
         const rivals = round.players.filter(player => player !== self && !player.out);
         if (!self.out && round.tick > round.startsAt) own[self.seat].stat.alive++;
+        if (!self.out && atFloor) own[self.seat].stat.floored++;
         if (self.out || target === undefined || rivals.length < 3) continue;
         const best = (value: (player: typeof self) => number) => value(round.players[target]) >= Math.max(...rivals.map(value)) - 0.01;
         const { stat } = own[self.seat];
@@ -128,7 +128,7 @@ it('bots play the way they rolled', () => {
   /** How many times as much of it those with the most of a trait do as those with the least. */
   const more = (trait: (typeof keys)[number], one: Count, each: Count) => rate(one, each, ({ much }) => much[trait]) / rate(one, each, ({ much }) => !much[trait]);
   expect(more('grabs', 'grabs', 'alive')).toBeGreaterThan(1.5);
-  expect(more('floorShots', 'planks', 'shots')).toBeGreaterThan(1.2);
+  expect(more('floorShots', 'floored', 'alive')).toBeGreaterThan(2);
   expect(more('range', 'away', 'ticks')).toBeGreaterThan(1.05);
   expect(more('rest', 'shots', 'alive')).toBeLessThan(0.95);
   const keenest = (count: Count) => [...PREYS].sort((a, b) => rate(count, 'ticks', ({ after }) => after === b) - rate(count, 'ticks', ({ after }) => after === a))[0];

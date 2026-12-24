@@ -10,30 +10,36 @@ export function rolled(seed: number): Rolled {
 }
 
 /** A win shared by a team or in a tie counts as a part of one, so 25% is fair in every mode. */
-interface Share { bots: number; wins: number }
-const percent = ({ bots, wins }: Share): string => `${Math.round(100 * wins / (bots || 1))}`;
+interface Share { bots: number; wins: number; /** No further from fair than luck explains. */ lucky: boolean }
+const percent = ({ bots, wins }: Pick<Share, 'bots' | 'wins'>): string => `${Math.round(100 * wins / (bots || 1))}`;
 
 /** Shares of the wins, by what the bots had rolled. Only `lucky` ones differ by no more than luck. */
 function sharesOf(rounds: readonly Played[]) {
-  const all: { roll: Rolled; win: number }[] = [];
-  for (const { tempers, winners } of rounds) {
-    if (winners.length) tempers.forEach((roll, seat) => { if (roll) all.push({ roll, win: winners.includes(seat) ? 1 / winners.length : 0 }); });
-  }
+  const played = rounds.filter(({ winners }) => winners.length).map(({ tempers, winners }) =>
+    tempers.flatMap((roll, seat) => (roll ? [{ roll, win: winners.includes(seat) ? 1 / winners.length : 0 }] : [])));
   const share = (which: (roll: Rolled) => boolean): Share => {
-    const some = all.filter(({ roll }) => which(roll));
-    return { bots: some.length, wins: some.reduce((sum, { win }) => sum + win, 0) };
+    let [bots, wins, off, spread] = [0, 0, 0, 0];
+    // Round by round: there is one win to share in each, so its bots don't win or lose on their own.
+    for (const all of played) {
+      const some = all.filter(({ roll }) => which(roll));
+      const won = (of: typeof all) => of.reduce((sum, { win }) => sum + win, 0);
+      const extra = all.length ? won(some) - some.length * won(all) / all.length : 0;
+      bots += some.length;
+      wins += won(some);
+      off += extra;
+      spread += extra ** 2;
+    }
+    return { bots, wins, lucky: Math.abs(off) <= 3 * Math.sqrt(spread) };
   };
-  const everyone = share(() => true);
-  const fair = everyone.wins / (everyone.bots || 1);
-  const lucky = ({ bots, wins }: Share) => Math.abs(wins - bots * fair) <= 3 * Math.sqrt(bots * fair * (1 - fair));
   return [
-    ...TRAITS.map(trait => {
+    ...TRAITS.flatMap(trait => {
       const [low, high] = [share(roll => !roll.high.includes(trait)), share(roll => roll.high.includes(trait))];
-      return { text: `${trait} ${percent(low)}/${percent(high)}%`, lucky: lucky(low) && lucky(high) };
+      // Set to one number for all, it has no halves.
+      return low.bots && high.bots ? [{ text: `${trait} ${percent(low)}/${percent(high)}%`, lucky: low.lucky && high.lucky }] : [];
     }),
     ...PREYS.map(id => {
       const own = share(({ after }) => after === id);
-      return { text: `after ${id} ${percent(own)}%`, lucky: lucky(own) };
+      return { text: `after ${id} ${percent(own)}%`, lucky: own.lucky };
     }),
   ];
 }

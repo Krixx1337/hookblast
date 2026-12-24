@@ -14,7 +14,7 @@ it('bots cover the whole room, and none of them is left behind', () => {
     const { edges, counts } = round.paint!;
     return { covered: counts.reduce((a, b) => a + b) / edges.length, last: Math.min(...counts) / edges.length };
   });
-  // On average: whoever plays, one round in four covers less than this, and one in 200 has somebody under 8%.
+  // On average: whoever plays, one round in three covers less than this, and one in 200 has somebody under 8%.
   const mean = (key: 'covered' | 'last') => rounds.reduce((sum, round) => sum + round[key], 0) / rounds.length;
   expect(mean('covered')).toBeGreaterThan(0.85);
   expect(mean('last')).toBeGreaterThan(0.12);

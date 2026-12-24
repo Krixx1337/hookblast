@@ -25,4 +25,5 @@ export function turn(settings: Settings): void {
     if (!names.length || typeof home?.[last] !== 'number' || !Number.isFinite(value)) throw new Error(`no such number: ${path}=${value}. It starts with one of: ${Object.keys(ROOTS).filter(key => typeof ROOTS[key] === 'object').join(' ')}`);
     home[last] = value;
   }
+  for (const [trait, { low, high }] of Object.entries(RANGES)) if (low > high) throw new Error(`temper.${trait} runs from ${low} to ${high}. Its low end has to be the lower one`);
 }

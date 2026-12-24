@@ -213,7 +213,9 @@ it('bots throw curves on purpose, those who like them and are quick enough', () 
     }
     return false;
   }).length / MANY.length;
-  expect(curves('high', 'hard')).toBeGreaterThan(curves('low', 'hard') * 3);
+  const keen = curves('high', 'hard');
+  expect(keen).toBeGreaterThan(0.25);
+  expect(keen).toBeGreaterThan(curves('low', 'hard') * 3);
   // Too slow a wrist, and never by accident either.
   expect(curves('high', 'easy')).toBeLessThan(0.1);
 });
