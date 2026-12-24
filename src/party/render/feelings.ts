@@ -30,6 +30,11 @@ export class Feelings {
         this.smug = 0;
         if (event.power > LAUNCH) this.launch();
         break;
+      case 'bang':
+        if (!event.thrown.some(({ seat: who, power }) => who === seat && power > LAUNCH)) return;
+        this.ouch = 16;
+        this.launch();
+        break;
       case 'fling':
         if (event.victim === seat && event.speed > LAUNCH) this.launch();
         break;

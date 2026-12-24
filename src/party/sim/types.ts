@@ -196,6 +196,8 @@ export interface Ball {
   servedAt: number;
   /** Volley: the last touch was a smash, so it falls harder. */
   smashed?: boolean;
+  /** Football: it is in the net and blows up at tick `at`. `force` is how hard it was shot, 0 to 1. */
+  fuse?: { at: number; force: number; team: Team };
 }
 
 export interface Bomb {
@@ -266,6 +268,8 @@ export type RoundEvent =
   | { type: 'serve'; team: Team }
   /** `own` is who put it in their own net, in football. */
   | { type: 'point'; team: Team; seat?: Seat; own?: Seat; position: Vec2 }
+  /** The football blew up after a goal, for the `team` that scored. The harder the shot, the more `force`, 0 to 1. */
+  | { type: 'bang'; team: Team; position: Vec2; force: number; thrown: readonly { seat: Seat; power: number }[] }
   /** Edges that changed colour, by index, and how many of them were somebody else's. */
   | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
   /** The physics are about to change, do, and are about to change back. */

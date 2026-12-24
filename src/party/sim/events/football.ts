@@ -1,14 +1,15 @@
 import {
-  add, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec, type Vec2,
+  add, clamp, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec, type Vec2,
 } from '@hookblast/physics';
 import { blasted, goalFor, rollBall, swatted, wallsOf } from '../beachball';
+import { blastFalloff } from '../combat';
 import { detach, dropBall, dropHook } from '../hooks';
-import type { Sweep } from '../motion';
+import { stagger, type Sweep } from '../motion';
 import { physicsAt } from '../physics';
-import { emit, teamOf, type Body, type State } from '../state';
+import { alive, emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
-import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
-import { WIDTH, type Team, type WeaponId } from '../types';
+import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HAUL_REST_TICKS, HIT_LIFT, HOLD_TICKS, TICK_RATE } from '../tuning';
+import { WIDTH, type Ball, type Team, type WeaponId } from '../types';
 import { arm } from '../weapons';
 import { finish } from './volley';
 import type { GameEvent, Push } from '.';
@@ -34,7 +35,7 @@ export const football: GameEvent = {
   prepare(round) {
     round.pitch!.starts = round.players.map(({ position }) => ({ ...position }));
   },
-  epilogue: play,
+  epilogue: celebrate,
   push,
   judge(round) {
     const pitch = round.pitch!;
@@ -45,7 +46,7 @@ export const football: GameEvent = {
     for (const player of round.players) player.wobble = 0;
     if (round.tick <= round.startsAt) return;
     if (pitch.kickoffAt !== undefined) {
-      play(round);
+      celebrate(round);
       if (round.tick >= pitch.kickoffAt) kickOff(round);
       return;
     }
@@ -89,14 +90,49 @@ function kickOff(round: State): void {
 
 function score(round: State, team: Team): void {
   const pitch = round.pitch!;
+  const ball = round.ball!;
+  const [slow, fast] = FOOTBALL.bang.speed;
+  ball.fuse = { at: round.tick + FOOTBALL.bang.ticks, force: clamp((length(ball.velocity) - slow) / (fast - slow), 0, 1), team };
   const [ours, theirs] = [pitch.touches[team], pitch.touches[team ? 0 : 1]];
   round.score[team] += 1;
+  pitch.cheering = team;
   const scorer = ours && (!theirs || ours.tick >= theirs.tick || round.tick - ours.tick < CREDIT_TICKS) ? ours.seat : undefined;
-  emit(round, { type: 'point', team, seat: scorer, own: scorer === undefined ? theirs?.seat : undefined, position: { ...round.ball!.position } });
+  emit(round, { type: 'point', team, seat: scorer, own: scorer === undefined ? theirs?.seat : undefined, position: { ...ball.position } });
   for (const player of round.players) if (player.hauling !== undefined) dropHook(round, player);
   if (round.score[team] >= FOOTBALL.goals || !round.clock) finish(round);
   else pitch.kickoffAt = round.tick + FOOTBALL.celebrate;
 }
+
+/** After a goal the net catches the ball, and then it blows up. After a draw it just rolls on. */
+function celebrate(round: State): void {
+  const { ball } = round;
+  if (!ball) return;
+  if (!ball.fuse) return play(round);
+  ball.velocity = scale(ball.velocity, FOOTBALL.bang.catch);
+  play(round);
+  if (round.tick >= ball.fuse.at) blowUp(round, ball.position, ball.fuse);
+}
+
+/** Throws everybody up and away, whoever scored. It is nobody's hit, so it can't catch, freeze or take out, and counts for nothing. */
+function blowUp(round: State, position: Vec2, { force, team }: NonNullable<Ball['fuse']>): void {
+  const { reach, push: speeds, core } = FOOTBALL.bang;
+  const radius = mix(reach, force);
+  const thrown: { seat: number; power: number }[] = [];
+  for (const player of alive(round)) {
+    const offset = sub(player.position, position);
+    const power = mix(speeds, force) * blastFalloff(length(offset), { radius, core: radius * core });
+    if (power < 40) continue;
+    const { x, y } = length(offset) ? normalizeOrZero(offset) : vec(0, -1);
+    player.velocity = add(player.velocity, scale(normalizeOrZero(vec(x, -Math.abs(y) - HIT_LIFT * Math.abs(x))), power));
+    player.footing = 0;
+    stagger(player, power);
+    thrown.push({ seat: player.seat, power });
+  }
+  round.ball = undefined;
+  emit(round, { type: 'bang', team, position: { ...position }, force, thrown });
+}
+
+const mix = ([low, high]: readonly number[], share: number): number => low + (high - low) * share;
 
 /** Move the ball through walls and players for a tick. */
 function play(round: State): void {
@@ -151,7 +187,7 @@ function touch(round: State, seat: number, power: number, smash: boolean, weapon
   }
 }
 
-const inPlay = (round: State): boolean => !round.over && round.tick >= round.ball!.servedAt && round.pitch!.kickoffAt === undefined;
+const inPlay = (round: State): boolean => !round.over && !!round.ball && round.tick >= round.ball.servedAt && round.pitch!.kickoffAt === undefined;
 
 /** The ball flies away from a blast, and where a hit sends it. */
 function push(round: State, { by, weapon, ...how }: Push): void {
@@ -165,8 +201,8 @@ function push(round: State, { by, weapon, ...how }: Push): void {
 
 /** Hook the ball to reel it in and let go to throw it, like a rival. Rival hooks can fight over it. */
 export function hookBall(round: State, sweeps: readonly Sweep[]): void {
-  if (!round.pitch) return;
-  const ball = round.ball!;
+  const { ball } = round;
+  if (!round.pitch || !ball) return;
   const live = inPlay(round);
   for (const { player, from, to } of live ? sweeps : []) {
     if (player.reeling !== undefined || round.tick < (player.haulAgainAt ?? 0)) continue;

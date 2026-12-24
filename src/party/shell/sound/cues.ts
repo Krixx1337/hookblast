@@ -215,6 +215,17 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       cue('point', 0.42, event.position, { delay: 0.1, priority: 4 }),
       cue('cheer', 0.3, undefined, { delay: 0.05, priority: 3 }),
     ];
+    case 'bang': {
+      const { force, position, thrown } = event;
+      // One that trickled in only lets its air out.
+      if (force < 0.15) return [cue('squeak', 0.4, position, { priority: 4, rate: 0.55 }), cue('pop', 0.3, position, { priority: 4, rate: 1.3 })];
+      return [
+        cue('pop', 0.75, position, { priority: 5, rate: 1.15 - 0.5 * force }),
+        cue('boom', 0.35 + 0.45 * force, position, { priority: 5, rate: 1.25 - 0.45 * force }),
+        ...(force > 0.5 ? [cue('explosion', 0.3 * force, position, { priority: 4, rate: 0.9 })] : []),
+        ...thrown.filter(({ power }) => power > 450).map(({ seat }) => say('wail', seat, 0.4, { delay: 0.1, gap: 0.2 })),
+      ];
+    }
     case 'paint': return event.how === 'touch' ? []
       : [cue('splat', (0.16 + 0.24 * share(event.edges.length, 0, 14)) * closeness(event.seat), event.position, { rate: 1.15 - 0.3 * share(event.edges.length, 0, 14) })];
     case 'hurry': return [event.seconds > 3

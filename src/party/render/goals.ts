@@ -1,23 +1,71 @@
-import { Graphics } from 'pixi.js';
+import type { Vec2 } from '@hookblast/physics';
+import { Container, Graphics } from 'pixi.js';
 import { FOOTBALL } from '../sim/tuning';
 import { WIDTH } from '../sim/types';
+import { Spring } from './spring';
 import { INK, TEAMS, WHITE } from './style';
 
-/** Both football nets, each in the colour of the team that guards it. */
-export function drawGoals(): Graphics {
-  const g = new Graphics();
-  const { depth, top, bottom } = FOOTBALL.goal;
-  const back = 32;
-  TEAMS.forEach((color, team) => {
-    const at = (x: number) => (team ? WIDTH - x : x);
-    const box = (from: number, to: number, y: number, height: number) => g.rect(Math.min(at(from), at(to)), y, to - from, height);
-    box(back, depth, top, bottom - top).fill({ color, alpha: 0.42 });
-    for (let x = back + 20; x < depth; x += 24) g.moveTo(at(x), top).lineTo(at(x), bottom);
-    for (let y = top + 20; y < bottom; y += 24) g.moveTo(at(back), y).lineTo(at(depth), y);
+const BACK = 32;
+const { depth, top, bottom } = FOOTBALL.goal;
+/** Mirrors a distance from the side for the goal on the right. */
+const across = (side: number, x: number): number => (side ? WIDTH - x : x);
+
+/** Both football nets, each in the colour of the team that guards it. They bulge when the ball blows up in them. */
+export class Goals {
+  readonly view = new Container();
+  private readonly nets = TEAMS.map(() => new Graphics());
+  private readonly spring = new Spring(300, 9);
+  private side = 0;
+  private at: Vec2 = { x: 0, y: 0 };
+
+  constructor() {
+    TEAMS.forEach((color, side) => {
+      this.weave(side);
+      this.view.addChild(this.nets[side], frame(color, side));
+    });
+  }
+
+  bulge(at: Vec2, force: number): void {
+    // The other net may still be swinging from the last one.
+    this.weave(this.side);
+    this.side = at.x < WIDTH / 2 ? 0 : 1;
+    this.at = { ...at };
+    this.spring.value = 0;
+    this.spring.velocity = 300 + 900 * force;
+  }
+
+  advance(dt: number): void {
+    const { spring, side } = this;
+    if (!spring.value && !spring.velocity) return;
+    spring.advance(dt);
+    if (Math.abs(spring.value) < 0.3 && Math.abs(spring.velocity) < 6) spring.value = spring.velocity = 0;
+    this.weave(side, spring.value);
+  }
+
+  /** The strings, pushed away from the ball by up to `push` pixels. */
+  private weave(side: number, push = 0): void {
+    const g = this.nets[side].clear();
+    const { x: cx, y: cy } = this.at;
+    const pushed = (x: number, y: number): [number, number] => {
+      const [dx, dy] = [across(side, x) - cx, y - cy];
+      const gap = Math.hypot(dx, dy) || 1;
+      const by = push * Math.exp(-((gap - 50) ** 2) / 9000);
+      return [across(side, x) + dx / gap * by, y + dy / gap * by];
+    };
+    const string = (points: [number, number][]) => points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    const steps = (from: number, to: number) => Array.from({ length: 13 }, (_, i) => from + (to - from) * i / 12);
+    g.rect(Math.min(across(side, BACK), across(side, depth)), top, depth - BACK, bottom - top).fill({ color: TEAMS[side], alpha: 0.42 });
+    for (let x = BACK + 20; x < depth; x += 24) string(steps(top, bottom).map(y => pushed(x, y)));
+    for (let y = top + 20; y < bottom; y += 24) string(steps(BACK, depth).map(x => pushed(x, y)));
     g.stroke({ color: WHITE, width: 2.5, alpha: 0.75 });
-    // Crossbar, sill and the goal line the whole ball has to pass.
-    for (const y of [top - 9, bottom - 9]) box(back, depth + 8, y, 18).fill(color).stroke({ color: INK, width: 3.5 });
-    for (let y = top + 16; y < bottom - 16; y += 28) box(depth - 3, depth + 3, y, 16).fill({ color: WHITE, alpha: 0.9 });
-  });
+  }
+}
+
+/** Crossbar, sill and the goal line the whole ball has to pass. */
+function frame(color: number, side: number): Graphics {
+  const g = new Graphics();
+  const box = (from: number, to: number, y: number, height: number) => g.rect(Math.min(across(side, from), across(side, to)), y, to - from, height);
+  for (const y of [top - 9, bottom - 9]) box(BACK, depth + 8, y, 18).fill(color).stroke({ color: INK, width: 3.5 });
+  for (let y = top + 16; y < bottom - 16; y += 28) box(depth - 3, depth + 3, y, 16).fill({ color: WHITE, alpha: 0.9 });
   return g;
 }

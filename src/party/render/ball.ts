@@ -1,7 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { rallyPace } from '../sim/queries';
-import { DT, VOLLEY } from '../sim/tuning';
+import { DT, FOOTBALL, VOLLEY } from '../sim/tuning';
 import { HEIGHT, type Ball, type Round } from '../sim/types';
 import { forecast } from '../sim/volleyball';
 import { Spring } from './spring';
@@ -9,10 +9,11 @@ import { clamp01, INK, WHITE } from './style';
 
 const R = 30;
 
+export const BALL_COLORS = [0xff3f63, WHITE, 0xffcb2e, WHITE, 0x2f8cff, WHITE];
+
 function beachBall(): Graphics {
   const g = new Graphics();
-  const colors = [0xff3f63, WHITE, 0xffcb2e, WHITE, 0x2f8cff, WHITE];
-  colors.forEach((color, i) => {
+  BALL_COLORS.forEach((color, i) => {
     const a = i * Math.PI / 3;
     g.moveTo(-5, -6).arc(0, 0, R, a, a + Math.PI / 3).closePath().fill(color);
   });
@@ -60,8 +61,11 @@ export class BallView {
     if (!ball) return;
     const waiting = round.tick < ball.servedAt;
     const s = this.squash.advance(dt) * 0.5 + (waiting ? Math.sin(time * 9) * 0.06 : 0);
-    const size = ball.radius / R;
-    this.view.position.set(at.x, at.y);
+    const { fuse } = ball;
+    // In the net it swells and shakes until it bursts.
+    const full = fuse ? clamp01(1 - (fuse.at - round.tick) / FOOTBALL.bang.ticks) : 0;
+    const size = ball.radius / R * (1 + full * (0.2 + 0.45 * (fuse?.force ?? 0)));
+    this.view.position.set(at.x + Math.sin(time * 95) * 7 * full, at.y + Math.sin(time * 83 + 1) * 7 * full);
     const { x, y } = ball.velocity;
     const pace = round.setup.event === 'volley' ? rallyPace(round) : 1;
     const long = waiting ? 0 : 0.2 * clamp01((Math.hypot(x, y) * pace - 800) / 1400);

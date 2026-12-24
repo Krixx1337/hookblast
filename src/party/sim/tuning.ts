@@ -164,6 +164,11 @@ export const FOOTBALL = {
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300, serve: { x: 960, y: 300 },
   /** The mouths, as distance from the sides and height. */
   goal: { depth: 160, top: 608, bottom: 864 },
+  /**
+   * The ball blows up this many ticks after a goal and throws everybody within `reach`, at full `push` within `core`.
+   * Pairs are for a shot as slow as the first `speed` and as fast as the second.
+   */
+  bang: { ticks: 14, catch: 0.8, speed: [500, 1300], reach: [190, 430], push: [300, 1350], core: 0.4 },
 };
 
 /**

@@ -2,7 +2,7 @@
 
 **Temporary file:** delete it once this is built or dropped.
 
-The owner's idea from 2026-12-24: when somebody scores in football, the ball should blow up or disappear in a fun way. Nothing here is built yet.
+The owner's idea from 2026-12-24: when somebody scores in football, the ball should blow up or disappear in a fun way. Built, waits for the owner to play it.
 
 ## Today
 
@@ -33,12 +33,12 @@ Why it fits: it's a game about being thrown around, and the throw costs nothing,
 
 ## Steps
 
-- [ ] Sim: a `pop` on the round's event list, with where, how strong and for which team. Tuning beside `FOOTBALL`: ticks until the bang, reach and push, each for the softest and the hardest shot.
-- [ ] Sim tests: thrown whoever it is, score and touches unchanged, nobody out or caught with `strike: 'catch'` and `'out'`, works on the winning goal, kick-off brings a new ball.
-- [ ] Drawing: swelling, bang, pieces, bulging net. Reuse the sparks, confetti and camera shake there are. "GOAL!" stays in the middle, the confetti moves to the net.
-- [ ] Sound: a pop that gets deeper with the shot's strength, and the "pfff". A rumble for everybody who gets thrown.
-- [ ] Bots: check that they don't chase a ball that is gone, and don't stand still either.
-- [ ] `npm run bots -- football`: length, ties and wins stay about the same. The `[code]` changes.
+- [x] Sim: a `pop` on the round's event list, with where, how strong and for which team. Tuning beside `FOOTBALL`: ticks until the bang, reach and push, each for the softest and the hardest shot.
+- [x] Sim tests: thrown whoever it is, score and touches unchanged, nobody out or caught with `strike: 'catch'` and `'out'`, works on the winning goal, kick-off brings a new ball.
+- [x] Drawing: swelling, bang, pieces, bulging net. Reuse the sparks, confetti and camera shake there are. "GOAL!" stays in the middle, the confetti moves to the net.
+- [x] Sound: a pop that gets deeper with the shot's strength, and the "pfff". A rumble for everybody who gets thrown.
+- [x] Bots: check that they don't chase a ball that is gone, and don't stand still either.
+- [x] `npm run bots -- football`: length, ties and wins stay about the same. The `[code]` changes.
 
 ## Is it fun?
 

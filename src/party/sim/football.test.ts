@@ -126,7 +126,7 @@ it('plays the same in a mirror, whoever sits where', () => {
     for (let i = 0; i < 360; i++) {
       if (i % 12 === 0) {
         inputs = one.players.map(({ position }) => {
-          const { x, y } = one.ball!.position;
+          const { x, y } = one.ball?.position ?? FOOTBALL.serve;
           return {
             move: Math.sign(x - position.x) * (random(dice) < 0.7 ? 1 : -1), jump: random(dice) < 0.3, fire: random(dice) < 0.3,
             hook: random(dice) < 0.4, aim: vec(x - position.x + 0.5, y - position.y),
@@ -135,8 +135,83 @@ it('plays the same in a mirror, whoever sits where', () => {
       }
       step(one, inputs);
       step(other, inputs.map((_, seat) => ({ ...inputs[across(seat)], move: -inputs[across(seat)].move, aim: vec(-inputs[across(seat)].aim.x, inputs[across(seat)].aim.y) })));
-      expect(Math.abs(other.ball!.position.x + one.ball!.position.x - WIDTH), `seed ${seed}, tick ${i}`).toBeLessThan(0.001);
+      expect(!other.ball, `seed ${seed}, tick ${i}`).toBe(!one.ball);
+      if (one.ball) expect(Math.abs(other.ball!.position.x + one.ball.position.x - WIDTH), `seed ${seed}, tick ${i}`).toBeLessThan(0.001);
+      // The bang has to be fair as well.
+      else for (const { seat, position } of one.players) expect(Math.abs(other.players[across(seat)].position.x + position.x - WIDTH), `seed ${seed}, tick ${i}`).toBeLessThan(0.001);
     }
     expect(other.score).toEqual([one.score[1], one.score[0]]);
   }
+});
+
+/** A shot flying into the right net, with one player right in front of it and the others wherever they are told. */
+function shot(speed: number, change: (round: State) => void = () => {}): State {
+  const round = kicked(vec(1770, 740), vec(speed, -60));
+  round.pitch!.touches[0] = { seat: 0, tick: round.tick };
+  [vec(1690, 780), vec(300, FLOOR - 15), vec(1700, 700), vec(700, FLOOR - 15)].forEach((at, seat) => place(round, seat, at));
+  change(round);
+  return round;
+}
+
+/** Until the ball has blown up. */
+function untilBang(round: State): Extract<RoundEvent, { type: 'bang' }> {
+  for (let i = 0; i < 60; i++) {
+    const [bang] = only(run(round, 1), 'bang');
+    if (bang) return bang;
+  }
+  throw new Error('nothing blew up');
+}
+
+it('blows the ball up in the net, and throws the scorer and the keeper alike', () => {
+  const round = shot(1300);
+  const bang = untilBang(round);
+  expect(round.ball).toBeUndefined();
+  expect(bang.team).toBe(0);
+  expect(bang.position.x).toBeGreaterThan(WIDTH - FOOTBALL.goal.depth);
+  expect(bang.thrown.map(({ seat }) => seat)).toEqual([0, 2]);
+  for (const seat of [0, 2]) {
+    expect(round.players[seat].velocity.x).toBeLessThan(-300);
+    expect(round.players[seat].velocity.y).toBeLessThan(0);
+  }
+  expect(Math.abs(round.players[1].velocity.x)).toBeLessThan(1);
+});
+
+it('makes a bigger bang the harder the shot', () => {
+  const [soft, hard] = [450, 1300].map(speed => untilBang(shot(speed)));
+  expect(soft.force).toBe(0);
+  expect(hard.force).toBeGreaterThan(0.8);
+  const most = ({ thrown }: typeof soft) => Math.max(0, ...thrown.map(({ power }) => power));
+  expect(most(hard)).toBeGreaterThan(most(soft) * 2.5);
+});
+
+it('changes nothing but where people are, whatever hits do in this round', () => {
+  for (const strike of ['throw', 'catch', 'out'] as const) {
+    const round = shot(1300, state => { Object.assign(state, { rules: { ...state.rules, strike } }); });
+    const events = run(round, 40);
+    expect(only(events, 'bang')[0].thrown.length, strike).toBeGreaterThan(0);
+    expect(round.score, strike).toEqual([1, 0]);
+    expect(only(events, 'point'), strike).toHaveLength(1);
+    for (const type of ['hit', 'touch', 'caught', 'splash', 'freeze'] as const) expect(only(events, type), `${strike} ${type}`).toEqual([]);
+    expect(round.players.every(({ out, caught, wobble }) => !out && !caught && !wobble), strike).toBe(true);
+  }
+});
+
+it('goes on without a ball until the kick-off, even with shots and hooks about', () => {
+  const round = shot(1300);
+  untilBang(round);
+  place(round, 0, vec(1000, FLOOR - 15));
+  run(round, 30, [{ ...idle, aim: vec(1, 0.3), fire: true, hook: true }]);
+  expect(round.ball).toBeUndefined();
+  run(round, FOOTBALL.celebrate);
+  expect(round.ball!.position).toEqual(FOOTBALL.serve);
+  expect(round.ball!.fuse).toBeUndefined();
+});
+
+it('blows up after the winning goal too', () => {
+  const round = shot(1300, ({ score }) => { score[0] = FOOTBALL.goals - 1; });
+  untilBang(round);
+  expect(round.over).toBe(true);
+  expect(round.winners).toEqual([0, 1]);
+  run(round, 120);
+  expect(round.score).toEqual([FOOTBALL.goals, 0]);
 });

@@ -110,6 +110,8 @@ export interface Pitch {
   golden: number;
   /** After a goal: when everyone goes back to their places. */
   kickoffAt?: number;
+  /** Who scored last. */
+  cheering?: Team;
 }
 
 export interface Touch { seat: Seat; tick: number }

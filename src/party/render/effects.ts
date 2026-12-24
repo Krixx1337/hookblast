@@ -1,10 +1,10 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
 import { effectOf, MODS } from '../sim/mods';
-import { BODY_RADIUS, PAINT, POWERS } from '../sim/tuning';
+import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
-import type { BallView } from './ball';
+import { BALL_COLORS, type BallView } from './ball';
 import { BODY, ZOOM, type Frame } from './frame';
 import { Blasts } from './blasts';
 import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
@@ -15,6 +15,7 @@ import { LIGHT } from './floaty';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
 import { COLD } from './ice';
+import type { Goals } from './goals';
 import { Halves } from './halves';
 import { Particles } from './particles';
 import { SLASH } from './slash';
@@ -36,6 +37,7 @@ export interface Cast {
   gummies: readonly Gummy[];
   blocks: Blocks;
   ball: BallView;
+  goals: Goals;
   water: Water;
   arena: ArenaLook;
   frame: Frame;
@@ -180,11 +182,13 @@ export class Effects {
         break;
       case 'point':
         this.ballTrail = undefined;
+        // A football makes its mess when it blows up, a moment later.
+        if (round.setup.event === 'football') return this.goal(event, round);
         camera.shake(0.45);
         this.blasts.add('blast', event.position, 90, TEAMS[event.team], 0.4, this.glare);
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
-        if (round.setup.event === 'football') this.goal(event, round);
         break;
+      case 'bang': return this.bang(event);
       case 'fizzle':
         this.pop(event.position, YANKY, 6, 170);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
@@ -848,8 +852,32 @@ export class Effects {
     const named = (who: Seat) => this.cast.looks[who].tag ?? this.cast.looks[who].name;
     const line = seat !== undefined ? `${named(seat)} scored!` : own !== undefined ? `Own goal by ${named(own)}` : undefined;
     this.say(round, 2, 'GOAL!', { x: WIDTH / 2, y: HEIGHT * 0.36 }, TEAMS[team], 110, 1.5, line);
-    this.confetti({ x: WIDTH / 2, y: HEIGHT * 0.36 }, 30, [TEAMS[team], WHITE, 0xffe23d]);
-    this.camera.shake(0.8);
+    this.camera.shake(0.35);
+  }
+
+  /** The football bursts into its own colours. A soft one only coughs. */
+  private bang({ team, position, force, thrown }: Of<'bang'>): void {
+    const { x, y } = position;
+    const color = TEAMS[team];
+    const { reach } = FOOTBALL.bang;
+    this.blasts.add('blast', position, reach[0] + (reach[1] - reach[0]) * force, color, 0.35 + 0.2 * force, this.glare);
+    this.cast.goals.bulge(position, force);
+    this.camera.shake(0.3 + 0.7 * force);
+    if (force > 0.5) this.warp.hit(1200 * force, 0.8);
+    this.dust(position, 6 + 8 * force, 160 + 260 * force);
+    this.confetti(position, 14 + Math.round(40 * force), [color, WHITE, color, 0xffe23d]);
+    // Out of the net, back over the pitch.
+    const out = x < WIDTH / 2 ? 1 : -1;
+    for (let i = 0; i < 8 + 16 * force; i++) {
+      this.sparks.add({
+        look: 'shard', x: x + spread(20), y: y + spread(20), vx: out * (Math.random() * (260 + 900 * force) - 80), vy: -160 - Math.random() * (300 + 560 * force),
+        gravity: 900, drag: 0.6, life: 1 + Math.random() * 0.6, size: 30 + Math.random() * 22, color: i % 4 ? BALL_COLORS[(i * 5 >> 2) % BALL_COLORS.length] : color, angle: Math.random() * 6, spin: spread(11),
+      });
+    }
+    for (const { seat, power } of thrown) {
+      this.sender[seat] = color;
+      this.cast.gummies[seat].hit(power);
+    }
   }
 
   private tag({ seat, by, position: { x, y } }: Of<'tag'>, round: Round): void {

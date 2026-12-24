@@ -14,7 +14,7 @@ import { Effects } from './effects';
 import { Feelings } from './feelings';
 import { Floaty } from './floaty';
 import { ZOOM, type Frame } from './frame';
-import { drawGoals } from './goals';
+import { Goals } from './goals';
 import { Gummy } from './gummy';
 import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
@@ -54,6 +54,7 @@ export class Stage {
   private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
   private readonly ball = new BallView();
+  private readonly goals = new Goals();
   private readonly shots;
   private readonly actors: Actor[];
   private readonly history = new History();
@@ -90,7 +91,7 @@ export class Stage {
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, water: this.water, arena: this.look, frame,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, frame,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -102,7 +103,7 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, this.floaty.view, this.water.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [drawGoals()] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, this.floaty.view, this.water.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [this.goals.view] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
@@ -163,6 +164,7 @@ export class Stage {
     });
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
     this.ball.update(round.ball, round, this.spot, this.time, world);
+    this.goals.advance(world);
     this.ambience(round, world);
     const humans = round.players.filter(({ driver }) => driver.kind === 'human');
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;

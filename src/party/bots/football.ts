@@ -108,6 +108,15 @@ export function playFootball(round: Round, mind: Mind): Input {
   return { ...input, ...run, jump: run.jump && !self.previousJump, ...hands(round, mind, self, path, way, danger) };
 }
 
+/** The ball has blown up. Back to the own half for the next kick-off, hopping if it was theirs. */
+export function walkBack(round: Round, { seat, last }: Mind): Input {
+  const self = round.players[seat] as Body;
+  const { spawns, pitch } = round as State;
+  const happy = pitch?.cheering === (seat < 2 ? 0 : 1);
+  const jump = happy && self.grounded && !self.previousJump && (round.tick + seat * 9) % 24 < 3;
+  return { move: steer(self, spawns[seat].x), jump, hook: false, fire: false, aim: last.aim };
+}
+
 type Feet = Pick<Input, 'move' | 'jump'>;
 
 /** Between the ball and the own net, further out the further away the ball is. */
