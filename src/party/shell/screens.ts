@@ -135,7 +135,7 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
   return `<div class="break">${WAVES}<div class="pool">${floaters}</div>
     ${heading(wobbly(lost ? 'Controller’s gone!' : 'Paused'), lost)}
     ${button('resume', lost ? 'Carry on' : 'Back in!', 'big')}
-    ${scored ? '' : `<div class="row yards">${(Object.keys(YARD_NAMES) as Yard[]).map((id) => button('yard', YARD_NAMES[id], `pill ${id === yard ? 'purple' : 'blue'}`, id)).join('')}</div>`}
+    ${scored ? '' : `<div class="row yards">${(Object.keys(YARD_NAMES) as Yard[]).filter((id) => id !== yard).map((id) => button('yard', YARD_NAMES[id], 'pill purple', id)).join('')}</div>`}
     <div class="row">${mode === 'playground' ? button('again', 'Start over', 'pill green') : ''}${button('open', 'Settings', 'pill blue', 'settings')}${button('quit', 'Leave', 'pill pink')}</div>
     ${legend('<k jump> Jump', '<k fire> Fire', '<k hook> Hook')}</div>`;
 }
