@@ -14,6 +14,7 @@ export const words = {
   cut: ['SLICED!', 'HALVED!', 'JELLY SPLIT!', 'TWO FOR ONE!'],
   burst: ['POPPED!', 'DIRECT HIT!', 'BULLSEYE!', 'SPLAT!'],
   crush: ['TIMBER!', 'SQUASHED!', 'FLAT AS A PANCAKE!'],
+  swap: ['SWITCHEROO!', 'TRADED AWAY!', 'YOUR TURN!', 'WRONG SPOT!'],
   slash: ['CHOP CHOP!', 'SNICKER-SNACK!', 'UP CLOSE!', 'EN GARDE!'],
   parry: ['RETURN TO SENDER!', 'NO THANKS!', 'REFUNDED!'],
   bank: ['BANK SHOT!', 'OFF THE WALL!', 'ALL ANGLES!'],

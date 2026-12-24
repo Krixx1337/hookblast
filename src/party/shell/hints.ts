@@ -93,6 +93,18 @@ const HINTS: readonly Hint[] = [
     }),
   },
   {
+    id: 'swap-orb', text: 'Press <k fire> again to swap with your orb',
+    when: ({ round, people }) => people.some((seat) => active(round, seat) && round.shots.some(({ kind, owner, age }) => kind === 'swap' && owner === seat && age > 15)),
+    available: (moment) => using(moment, 'swap'),
+    done: (event, people) => event.type === 'swap' && event.with === 'orb' && by(event, people),
+  },
+  {
+    id: 'swap', text: 'Hit someone with <k fire> to trade places',
+    when: ({ round }) => round.rules.hurt,
+    available: (moment) => using(moment, 'swap'),
+    done: (event, people) => event.type === 'swap' && typeof event.with === 'number' && by(event, people),
+  },
+  {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
     when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => round.players[seat].out),

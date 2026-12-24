@@ -49,6 +49,8 @@ export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
 
+/** Slow enough to dodge, and to follow with your eyes. */
+export const SWAP = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3 };
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
@@ -104,6 +106,8 @@ export const HITS = {
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
 };
+/** The weapons that throw whoever they hit. */
+export type Hitter = keyof typeof HITS;
 /** From this share of a full hit on it catches or takes out, where hits do that. Below, a splash only throws. */
 export const SOLID = 0.5;
 /**

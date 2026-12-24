@@ -10,6 +10,7 @@ import { physicsAt } from './physics';
 import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
+import { landOrbs } from './swap';
 import { blockAt, terrainOf } from './terrain';
 import { BOOMERANG, DT, HURT_RADIUS, MUZZLE } from './tuning';
 import type { ModId, Round, Seat, Shot } from './types';
@@ -25,9 +26,13 @@ const ESCAPE_TICKS = 6;
 /** Balloons rise through the floor, so a duck under the deck still has a shot. */
 const OPEN = new RectCollisionWorld([]);
 
-/** A grenade as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
-export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId): Shot =>
-  ({ id: -1, kind: 'grenade', owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod).grenade.speed), age: 0, fresh: true, ...(mod && { mod }) });
+/** What leaves the hand this way. A boomerang is thrown, and ducks have no hands. */
+export type Fired = 'grenade' | 'swap';
+export const isFired = (kind: Shot['kind']): kind is Fired => kind === 'grenade' || kind === 'swap';
+
+/** A grenade or an orb as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
+export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId, kind: Fired = 'grenade'): Shot =>
+  ({ id: -1, kind, owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod)[kind].speed), age: 0, fresh: true, ...(mod && { mod }) });
 
 /** The point of a line that is nearest to a spot. */
 export function nearestOn(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
@@ -115,10 +120,13 @@ export function stepShots(round: State): void {
     switch (shot.kind) {
       case 'balloon': popBalloon(round, shot); break;
       case 'grenade': explode(round, shot.position, shot.owner, 'grenade', undefined, normalizeOrZero(shot.velocity), shot.mod); break;
+      case 'swap': break;
       // They never land like this: see `stepBoomerangs`.
       case 'boomerang': break;
       default: shot.kind satisfies never;
     }
   }
+  // Last, so that a blast finds everyone where it went off.
+  landOrbs(round, landed.filter(({ kind }) => kind === 'swap'));
   stepBoomerangs(round);
 }

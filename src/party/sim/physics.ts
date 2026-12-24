@@ -1,6 +1,6 @@
 import type { PhysicsTuning, Vec2 } from '@hookblast/physics';
 import { MODS } from './mods';
-import { BALLOON, BLAST, GRENADE, HAMMER, HITS, LASER, TUNING } from './tuning';
+import { BALLOON, BLAST, GRENADE, HAMMER, HITS, LASER, SWAP, TUNING } from './tuning';
 import type { ModId, Round } from './types';
 
 /** The numbers a mode, twist or recipe may change, under `physics` in its rules. Everything else is the same everywhere. */
@@ -11,6 +11,7 @@ export interface Physics {
   hammer: Readonly<typeof HAMMER>;
   laser: Readonly<typeof LASER>;
   balloon: Readonly<typeof BALLOON>;
+  swap: Readonly<typeof SWAP>;
   /** A grenade's blast. */
   blast: Readonly<typeof BLAST>;
   /** How hard each weapon throws. `Rules.knock` turns all of them up or down. */
@@ -25,7 +26,7 @@ type Some<T> = { readonly [K in Exclude<keyof T, Fixed>]?: T[K] extends number ?
 export type PhysicsChange = Some<Physics>;
 
 /** What Party plays with: Teeworlds, and what `tuning.ts` does differently. */
-export const PARTY: Physics = { move: TUNING, grenade: GRENADE, hammer: HAMMER, laser: LASER, balloon: BALLOON, blast: BLAST, hits: HITS };
+export const PARTY: Physics = { move: TUNING, grenade: GRENADE, hammer: HAMMER, laser: LASER, balloon: BALLOON, swap: SWAP, blast: BLAST, hits: HITS };
 
 /** The same numbers with some replaced. */
 export function changed<T extends object>(numbers: T, change: object): T {

@@ -7,13 +7,14 @@ import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
 import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
-/** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
-export function letGo(round: State, player: Body): void {
+/** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. Not `thrown` if something else tore the two apart. */
+export function letGo(round: State, player: Body, thrown = true): void {
   if (player.holding === undefined) return;
   const victim = round.players[player.holding];
   player.holding = undefined;
   // Somebody else may still have them.
   victim.heldBy = round.players.find(({ holding }) => holding === victim.seat)?.seat;
+  if (!thrown) return;
   const speed = length(victim.velocity);
   // Half the daze of a blast: a throw leaves a fresh rival time to hook back.
   if (rested(round, victim)) stagger(victim, speed * FLING.daze);
@@ -32,18 +33,18 @@ export function dropBall(round: State, player: Body): void {
 }
 
 /** End a hook from outside. The button must be pressed again to use it. */
-export function dropHook(round: State, player: Body): void {
-  letGo(round, player);
+export function dropHook(round: State, player: Body, thrown = true): void {
+  letGo(round, player, thrown);
   player.hookedTo = undefined;
   player.reeling = undefined;
   dropBall(round, player);
   if (player.hook.phase !== 'idle') player.hook.phase = 'retracting';
 }
 
-/** Undo every grab a player is part of, before they leave the arena. */
-export function detach(round: State, player: Body): void {
-  dropHook(round, player);
-  for (const holder of round.players) if (holder.holding === player.seat) dropHook(round, holder);
+/** Undo every grab a player is part of, before they leave the arena or are suddenly somewhere else. */
+export function detach(round: State, player: Body, thrown = true): void {
+  dropHook(round, player, thrown);
+  for (const holder of round.players) if (holder.holding === player.seat) dropHook(round, holder, thrown);
 }
 
 function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {

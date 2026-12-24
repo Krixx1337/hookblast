@@ -4,7 +4,7 @@ import type { Crate, Geyser, Meteor, ModId, Round } from '../sim/types';
 import type { History } from './history';
 import type { Particles } from './particles';
 import { INK, mix, WHITE } from './style';
-import { boomerangArt, MOD_COLORS, weaponArt } from './weapons';
+import { boomerangArt, MOD_COLORS, SWAPPY, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 function jetTexture(): Texture {
@@ -119,6 +119,7 @@ function crateArt(weapon: Crate['weapon']): GraphicsContext {
   const [main, light, dark] = weapon === 'hammer' ? [0xffd84d, 0xfff3b0, 0xd48b18]
     : weapon === 'boomerang' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
     : weapon === 'laser' ? [0x8fe3ff, 0xffffff, 0x3f9fd8]
+    : weapon === 'swap' ? [SWAPPY, 0xf3c4ff, 0x8a17ad]
     : [0xff8c42, 0xffd6a5, 0xc94214];
   return boxArt(main, light, dark);
 }
@@ -127,7 +128,7 @@ const modBoxes = new Map<ModId, GraphicsContext>((Object.keys(MOD_COLORS) as Mod
   return [mod, boxArt(color, mix(color, WHITE, 0.6), mix(color, INK, 0.4))];
 }));
 const crates: Record<Crate['weapon'], GraphicsContext> = {
-  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'),
+  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'), swap: crateArt('swap'),
 };
 
 class Parcel {

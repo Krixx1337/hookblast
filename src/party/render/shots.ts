@@ -3,7 +3,7 @@ import { effectOf } from '../sim/mods';
 import { BOOMERANG, POWERS } from '../sim/tuning';
 import type { ModId, Seat, Shot } from '../sim/types';
 import { INK, mix, WHITE } from './style';
-import { boomerangArt, MOD_COLORS, modGlow } from './weapons';
+import { boomerangArt, MOD_COLORS, modGlow, SWAPPY } from './weapons';
 
 const edge = { color: INK, width: 3, join: 'round' } as const;
 /** White parts take the owner's colour as a tint. */
@@ -18,7 +18,19 @@ const art: Record<Exclude<Shot['kind'], 'boomerang'>, { tinted: GraphicsContext;
     plain: new GraphicsContext().ellipse(0, 1, 10.5, 11).stroke(edge).poly([-4, -14, 4, -14, 0, -8]).stroke({ ...edge, width: 2.2 })
       .ellipse(-4, -3, 2.5, 3.8).fill({ color: WHITE, alpha: 0.9 }),
   },
+  // Two arrows that chase each other, and a ring in the owner's colour.
+  swap: { tinted: new GraphicsContext().circle(0, 0, 16).stroke({ color: WHITE, width: 4 }), plain: chase() },
 };
+
+function chase(): GraphicsContext {
+  const orb = new GraphicsContext().circle(0, 0, 19).stroke({ color: INK, width: 2 }).circle(0, 0, 11.5).fill(SWAPPY).stroke(edge);
+  for (const turn of [0, Math.PI]) {
+    const spot = (angle: number, far: number): [number, number] => [Math.cos(angle + turn) * far, Math.sin(angle + turn) * far];
+    orb.moveTo(...spot(0, 6)).arc(0, 0, 6, turn, turn + 1.9).stroke({ color: WHITE, width: 3 })
+      .poly([...spot(1.8, 2), ...spot(1.8, 10), ...spot(2.7, 6)]).fill(WHITE);
+  }
+  return orb;
+}
 
 const SIZE = 1.3;
 
@@ -30,6 +42,11 @@ class ShotView {
       const glow = this.view.addChild(new Graphics(modGlow));
       glow.tint = MOD_COLORS[mod];
       glow.scale.set(0.9);
+    }
+    if (kind === 'swap') {
+      const glow = this.view.addChild(new Graphics(modGlow));
+      glow.tint = SWAPPY;
+      glow.scale.set(1.35);
     }
     const tinted = new Graphics(art[kind].tinted);
     tinted.tint = color;
@@ -45,6 +62,9 @@ class ShotView {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
       this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
+    } else if (kind === 'swap') {
+      this.view.scale.set(SIZE * grow * (1 + Math.sin(time * 14 + shot.id) * 0.08));
+      this.view.rotation = time * 7;
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
     }

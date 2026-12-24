@@ -2,7 +2,7 @@ import {
   add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
 import { physicsAt } from './physics';
-import { flyShot, grenadeFrom, shotTargets, shotNumbers } from './shots';
+import { flyShot, grenadeFrom, isFired, shotTargets, shotNumbers } from './shots';
 import { mates } from './rules';
 import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
@@ -55,7 +55,7 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
   const { speed, life } = shotNumbers(round, position, kind);
   const limit = maxTicks ?? Math.ceil(shotLife(round, position, kind, life));
   const longest = Math.max(0, Math.min(Math.floor(limit), FORECAST_TICKS)) || 0;
-  const shot: Shot = kind === 'grenade' ? grenadeFrom(round, seat, position, aim)
+  const shot: Shot = isFired(kind) ? grenadeFrom(round, seat, position, aim, undefined, kind)
     : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), speed) };
   const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
   const path = [{ ...position }];
@@ -105,7 +105,7 @@ export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = '
   const arc = (start: Vec2, gravity: number) => kind !== 'boomerang' && Math.abs(gravity) < 1e-6
     ? normalizeOrZero({ x: to.x - start.x, y: to.y - start.y }) : arcTo(start, to, speed, gravity);
   let aim = arc(from, gravity);
-  const muzzle = kind === 'grenade' ? MUZZLE : 0;
+  const muzzle = isFired(kind) ? MUZZLE : 0;
   // It starts dropping at the muzzle, and where that is depends on the aim. Two rounds are plenty.
   if (muzzle && distance(from, to) >= MUZZLE * 2) {
     for (let i = 0; i < 2 && aim; i++) aim = arc(add(from, scale(aim, muzzle)), gravity);

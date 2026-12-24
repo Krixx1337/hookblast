@@ -13,7 +13,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser';
+export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'swap';
 export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
@@ -117,7 +117,7 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'balloon' | 'boomerang';
+  kind: 'grenade' | 'balloon' | 'boomerang' | 'swap';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
@@ -250,7 +250,7 @@ export type RoundEvent =
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
   | ({ type: 'pickup'; seat: Seat } & Kit)
   /** Out of the round. Where one hit is enough, `cut` is a boomerang and `burst` any other weapon, and `crush` is something heavy: those can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
-  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush'; trick?: Trick; position: Vec2 }
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush' | 'swap'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }
@@ -271,6 +271,10 @@ export type RoundEvent =
   /** A laser shot: start, bounce, end. */
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
+  /** `seat` was at `from` and is at `to` now, and a rival or the ball the other way round. Their own orb is gone. */
+  | { type: 'swap'; seat: Seat; with: Seat | 'orb' | 'ball'; from: Vec2; to: Vec2 }
+  /** An orb of theirs popped without a swap. */
+  | { type: 'fizzle'; seat: Seat; position: Vec2 }
   | { type: 'freed'; seat: Seat; position: Vec2 }
   /** Turned to ice, by a rival or by frost. */
   | { type: 'freeze'; seat: Seat; by?: Seat; position: Vec2 }

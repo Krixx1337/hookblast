@@ -8,7 +8,7 @@ import { bare } from './paint';
 import { PARTY } from './physics';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
-import { POWERS, SLASH, TILE } from './tuning';
+import { POWERS, SLASH, TILE, type Hitter } from './tuning';
 import { WIDTH, type EventId, type ModId, type RoundEvent, type WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
@@ -22,6 +22,7 @@ const DOES: Record<WeaponId, Does> = {
   hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
   boomerang: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
   laser: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
+  swap: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: false, takesOut: false },
 };
 
 interface Trial {
@@ -49,7 +50,7 @@ const holdBall = (round: State) => Object.assign(round.ball!, { position: { ...U
 const ballTouched = (_: State, events: readonly RoundEvent[]) => events.some(event => event.type === 'touch' && event.seat === 0);
 
 const TRIALS = {
-  rival: { event: 'playground', worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.by === 0) },
+  rival: { event: 'playground', worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.by === 0 || event.type === 'swap' && event.seat === 0 && event.with === 1) },
   beachBall: { event: 'volley', at: UP, keep: holdBall, worked: ballTouched },
   football: { event: 'football', at: UP, keep: holdBall, worked: ballTouched },
   tile: { event: 'playground', at: vec(592, 592), places: [block('brittle', 576, 576, TILE)], worked: (_, events) => events.some(({ type }) => type === 'break') },
@@ -108,7 +109,7 @@ const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
   freeze: () => TRIALS.freezes,
   strong: weapon => ({
     ...TRIALS.rival,
-    worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.power > PARTY.hits[weapon].base),
+    worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.power > PARTY.hits[weapon as Hitter].base),
   }),
   big: weapon => weapon === 'hammer'
     ? { ...TRIALS.rival, rival: vec(670, 626) }

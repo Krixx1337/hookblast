@@ -99,6 +99,7 @@ export function spread(round: State): void {
   // Painting adds events of its own.
   for (const event of [...round.events]) {
     if (event.type === 'blast') cover(round, event.owner, splashed(round, event.position, splashRadius(round)), event.position, 'blast');
+    if (event.type === 'swap') for (const spot of [event.from, event.to]) cover(round, event.seat, splashed(round, spot, splashRadius(round)), spot, 'blast');
     if (event.type === 'hook' && event.action === 'attach') {
       const { x, y } = event.position;
       const hooked = FACING.map((way, side) => edgeAt(paint, x - way.x * 2, y - way.y * 2, side)).filter(edge => edge !== undefined);

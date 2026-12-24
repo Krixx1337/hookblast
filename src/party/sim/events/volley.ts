@@ -6,6 +6,7 @@ import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { stagger, type Sweep } from '../motion';
 import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, TICK_RATE, VOLLEY } from '../tuning';
+import { swapWithBall } from '../swap';
 import { WIDTH, type Team, type WeaponId } from '../types';
 import { courtOf, fly, isFloor, rebound, swatted } from '../volleyball';
 import type { GameEvent, Push } from '.';
@@ -153,6 +154,11 @@ export function tugBall(round: State, sweeps: readonly Sweep[]): void {
 function push(round: State, { by, weapon, ...how }: Push): void {
   const ball = round.ball!;
   if (round.over || round.tick < ball.servedAt) return;
+  if ('swap' in how) {
+    const speed = swapWithBall(round, by);
+    if (speed) touch(round, by, speed, false, weapon);
+    return;
+  }
   if ('way' in how) {
     const { way, strength } = how;
     // Nobody reaches over the net.

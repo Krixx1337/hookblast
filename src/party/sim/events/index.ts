@@ -9,8 +9,8 @@ import { paint } from './paint';
 import { playground } from './playground';
 import { volley } from './volley';
 
-/** What a weapon does to the ball: a blast somewhere near it, or a hit that sends it one `way`. At `strength` 1 nothing of its own flight is left. */
-export type Push = { by: Seat; weapon: WeaponId } & ({ blast: Vec2 } | { way: Vec2; strength: number });
+/** What a weapon does to the ball: a blast somewhere near it, or a hit that sends it one `way`. At `strength` 1 nothing of its own flight is left. With `swap` it trades places with whoever did it. */
+export type Push = { by: Seat; weapon: WeaponId } & ({ blast: Vec2 } | { way: Vec2; strength: number } | { swap: true });
 
 export interface GameEvent {
   countdown: number;

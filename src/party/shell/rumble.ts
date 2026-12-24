@@ -37,6 +37,10 @@ export function rumblesFor(events: readonly RoundEvent[]): Rumble[] {
         event.phase === 'land' ? { seat, strong: 0.7, weak: 0.4, milliseconds: 240 } : { seat, strong: 0, weak: 0.25, milliseconds: 180 }));
       case 'tag': return [{ seat: event.seat, strong: event.by === undefined ? 0 : 0.6, weak: 0.4, milliseconds: event.by === undefined ? 50 : 140 }];
       case 'touch': return [{ seat: event.seat, strong: event.smash ? 0.6 : 0, weak: 0.4, milliseconds: event.smash ? 140 : 50 }];
+      case 'swap': return [
+        { seat: event.seat, strong: 0.1, weak: 0.6, milliseconds: 90 },
+        ...(typeof event.with === 'number' ? [{ seat: event.with, strong: 0.35, weak: 0.6, milliseconds: 130 }] : []),
+      ];
       case 'freeze': return [{ seat: event.seat, strong: 0.5, weak: 0.8, milliseconds: 260 }];
       case 'thaw': return [{ seat: event.seat, strong: 0, weak: 0.5, milliseconds: 90 }];
       default: return [];
