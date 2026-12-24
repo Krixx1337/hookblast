@@ -8,7 +8,7 @@ import { kitOf, sameKit, type CrateRules } from './rules';
 import { alive, emit, random, type Body, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
 import { BODY_HALF, CRATE, DT, SIDE_MARGIN } from './tuning';
-import { WIDTH, type Crate } from './types';
+import type { Crate } from './types';
 import { equip } from './weapons';
 import { oneThrowMod } from './weapons/boomerang';
 
@@ -36,7 +36,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       return false;
     }
     const { x, y } = crate.position;
-    if (y <= (round.water ?? Infinity) && x > -SIDE_MARGIN && x < WIDTH + SIDE_MARGIN) return true;
+    if (y <= (round.water ?? Infinity) && x > -SIDE_MARGIN && x < round.size.width + SIDE_MARGIN) return true;
     emit(round, { type: 'crate', id: crate.id, action: 'lost', position: { ...crate.position } });
     return false;
   });

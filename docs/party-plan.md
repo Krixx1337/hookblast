@@ -11,7 +11,7 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 - Movement stays familiar to Teeworlds players. Hooks also grab rivals.
 - Several weapons, each of which also changes how you move.
 - Keyboard and mouse or controller, for every screen. No mobile.
-- Fixed camera showing the whole arena, on big arenas: 1920×1080 world pixels with characters at their usual size. The owner found 1280×720 far too small and zoomed in.
+- Fixed camera showing the whole arena, on big arenas: 1920×1080 world pixels with characters at their usual size. The owner found 1280×720 far too small and zoomed in. Only a map with its own `size` gets a camera that goes along with the people (`render/framing.ts`).
 - Teeworlds proportions: one 32 px tile is about one player (the body is 28 px). Arenas are laid out on that grid.
 - The picture fills any window shape. Other shapes than 16:9 show more of the world, never bars or margins.
 - Gummy characters in the inflatable water park.

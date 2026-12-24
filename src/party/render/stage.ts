@@ -13,7 +13,7 @@ import { Blocks } from './blocks';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
 import { Floaty } from './floaty';
-import { ZOOM, type Frame } from './frame';
+import { isBig, ZOOM, type Frame } from './frame';
 import { Goals } from './goals';
 import { Gummy } from './gummy';
 import { FrostView } from './ice';
@@ -39,6 +39,9 @@ function layer(views: Container[]): Container {
   group.addChild(...views);
   return group;
 }
+
+/** How much a backdrop moves along with a big map. */
+const DRIFT = 0.15;
 
 /** Everything on screen for one round. A new round gets a new stage. */
 export class Stage {
@@ -71,6 +74,9 @@ export class Stage {
   private sinceConfetti = 0;
   private sinceMote = 0;
   private rising = false;
+  private readonly big: boolean;
+  /** What the camera shows. The window itself on a map of one screen. */
+  private readonly shown: Frame;
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
@@ -82,7 +88,9 @@ export class Stage {
     this.scenery = this.look.scenery();
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
-    this.water = new Water(this.look.water);
+    this.water = new Water(this.look.water, round.size);
+    this.big = isBig(round.size);
+    this.shown = this.big ? { ...frame } : frame;
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);
@@ -91,7 +99,7 @@ export class Stage {
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, frame,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, frame, sight: this.shown,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -170,13 +178,15 @@ export class Stage {
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
     // Last One Dry has open sides, and whoever is out there should see their way back.
     const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
-    effects.advance(dt, world, round, solo, loose);
+    effects.advance(dt, world, round, solo, loose, this.big ? this.crowd(round) : undefined);
+    if (this.big) Object.assign(this.shown, this.sight());
 
     this.view.pivot.set(camera.focus.x, camera.focus.y);
     this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
     this.view.scale.set(camera.zoom);
     // Keep the distant sky and vignette seamless when follow camera zooms out and centers on the player.
     this.scenery.view.position.set((camera.focus.x - WIDTH / 2) * 0.8, (camera.focus.y - HEIGHT / 2) * 0.8);
+    if (this.big) this.settle(round);
     const pad = 60 / camera.zoom;
     const spanX = (this.frame.right - this.frame.left) / camera.zoom + pad * 2;
     const spanY = (this.frame.bottom - this.frame.top) / camera.zoom + pad * 2;
@@ -184,6 +194,23 @@ export class Stage {
     this.shade.setSize(spanX, spanY);
     const { left, top, right, bottom, scale: sharp } = this.sight();
     this.floaty.update(round, this.fading, { left: left - pad, top: top - pad, right: right + pad, bottom: bottom + pad, scale: sharp }, this.time, world, sparks);
+  }
+
+  /** The people, bots only when there is nobody else. A dummy never counts: it gets knocked far away. */
+  private crowd({ players }: Round): (Vec2 | undefined)[] {
+    const kind = players.some(({ driver }) => driver.kind === 'human') ? 'human' : 'bot';
+    const those = players.map(player => player.driver.kind === kind);
+    const playing = players.some(({ out, seat }) => those[seat] && !out);
+    return players.map(({ seat, out }) => (those[seat] && !(playing && out) ? this.actors[seat].at : undefined));
+  }
+
+  /** A backdrop is as big as one screen, so on a big map it drifts by slowly, and stays that big when the camera moves out. */
+  private settle({ size }: Round): void {
+    const { focus, zoom } = this.effects.camera;
+    const grown = Math.max(1, 1 / zoom);
+    const middle = { x: focus.x - (focus.x - size.width / 2) * DRIFT * grown, y: focus.y - (focus.y - size.height / 2) * DRIFT * grown };
+    this.scenery.view.scale.set(ZOOM * grown);
+    this.scenery.view.position.set(middle.x - WIDTH / 2 * grown, middle.y - HEIGHT / 2 * grown);
   }
 
   destroy(): void {
@@ -269,8 +296,10 @@ export class Stage {
     this.sinceMote += world;
     if (look.motes && this.sinceMote > 0.3) {
       this.sinceMote = 0;
+      const { left, top, right, bottom } = this.shown;
+      const { x, y, width, height } = this.big ? { x: left, y: top, width: right - left, height: bottom - top } : { x: 0, y: 0, width: WIDTH, height: HEIGHT };
       effects.sparks.add({
-        look: 'dot', x: Math.random() * WIDTH, y: HEIGHT * (0.28 + Math.random() * 0.6), vx: Math.random() * 30 - 15, vy: -look.motes.rise * ZOOM,
+        look: 'dot', x: x + Math.random() * width, y: y + height * (0.28 + Math.random() * 0.6), vx: Math.random() * 30 - 15, vy: -look.motes.rise * ZOOM,
         life: 3.5, size: 3 * ZOOM, end: 7 * ZOOM, color: look.motes.color, alpha: 0.7,
       });
     }

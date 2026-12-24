@@ -1,6 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
-import { HEIGHT, WIDTH } from '../sim/types';
+import { HEIGHT, WIDTH, type Size } from '../sim/types';
 import { ZOOM, type Frame } from './frame';
+import { Framing, type Crowd } from './framing';
 
 const MAX_SHIFT = 11 * ZOOM;
 
@@ -9,7 +10,7 @@ const REACH = 420;
 /** And how much room it keeps beyond them. */
 const ROOM = 70;
 
-/** The view is fixed, but opens up for players off the sides. This adds a short kick, and a slight push-in on the last knockout. */
+/** The view is fixed, but opens up for players off the sides. On a big map it goes along with people. This adds a short kick, and a slight push-in on the last knockout. */
 export class Camera {
   /** While following one player, who is always dead in the middle. 1 shows as much as the whole arena. */
   close = 1;
@@ -17,6 +18,7 @@ export class Camera {
   readonly offset = { x: 0, y: 0 };
   zoom = 1;
   private readonly subject = { x: WIDTH / 2, y: HEIGHT / 2 };
+  private readonly framing = new Framing();
   private push = 1;
   private wideLeft = 0;
   private wideRight = 0;
@@ -32,7 +34,7 @@ export class Camera {
     this.subject.y = at.y;
   }
 
-  advance(dt: number, drama: number, strength: number, { left, top, right, bottom }: Frame, follow?: Vec2, players: readonly Vec2[] = []): void {
+  advance(dt: number, drama: number, strength: number, { left, top, right, bottom }: Frame, follow?: Vec2, players: readonly Vec2[] = [], big?: { crowd: Crowd; size: Size }): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 2.6 * dt);
     const targetZoom = (follow ? this.close : 1) + 0.16 * drama;
@@ -48,6 +50,14 @@ export class Camera {
       this.zoom = this.push;
       this.subject.x = this.focus.x = follow.x;
       this.subject.y = this.focus.y = follow.y;
+      this.framing.reset();
+      return;
+    }
+    if (big) {
+      this.framing.advance(dt, big.crowd, { left, top, right, bottom, scale: 1 }, big.size);
+      this.zoom = this.framing.zoom * this.push;
+      this.focus.x = this.framing.focus.x;
+      this.focus.y = this.framing.focus.y;
       return;
     }
     // Zoomed in, never show more than the window did before.

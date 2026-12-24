@@ -2,7 +2,7 @@ import { createCharacterState } from '@hookblast/physics';
 import { describe, expect, it, vi } from 'vitest';
 import { physicsOf, rulesOf } from '../sim/rules';
 import { BOOMERANG } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { HEIGHT, ONE_SCREEN, WIDTH, type Player, type Round, type Shot } from '../sim/types';
 import { calloutPose, createPicker, findSpot, words } from './callouts';
 import { createBody } from './characters';
 import { fakeCanvas } from './fakeCanvas';
@@ -25,7 +25,7 @@ const player = (extra: Partial<Player> = {}): Player => ({
   wobble: 0, own: { weapon: 'grenade' }, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: 0, ...extra,
 });
 const round = (extra: Partial<Round> = {}): Round => ({
-  setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), physics: physicsOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],
+  setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), size: ONE_SCREEN, physics: physicsOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],
   blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [], water: 680, score: [0, 0], events: [], over: false, winners: [], ...extra,
 });
 

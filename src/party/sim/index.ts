@@ -22,7 +22,7 @@ import { keepSides } from './sides';
 import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
-import { WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
+import { ONE_SCREEN, WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { deal, rearm, useWeapons } from './weapons';
 
 export type * from './types';
@@ -40,7 +40,7 @@ export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const rules = rulesOf(setup);
   const round: State = {
-    setup, rules, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
+    setup, rules, size: arena.size ?? ONE_SCREEN, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     water: arena.water, score: [0, 0], events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],

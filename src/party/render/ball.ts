@@ -2,7 +2,7 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { rallyPace } from '../sim/queries';
 import { DT, FOOTBALL, VOLLEY } from '../sim/tuning';
-import { HEIGHT, type Ball, type Round } from '../sim/types';
+import type { Ball, Round } from '../sim/types';
 import { forecast } from '../sim/volleyball';
 import { Spring } from './spring';
 import { clamp01, INK, WHITE } from './style';
@@ -99,7 +99,7 @@ export class BallView {
 }
 
 function floorUnder(round: Round, at: Vec2): number {
-  let floor = HEIGHT;
+  let floor = round.size.height;
   for (const b of round.blocks) {
     if (!b.broken && b.kind !== 'net' && b.y > at.y && b.y < floor && at.x >= b.x && at.x <= b.x + b.width) floor = b.y;
   }

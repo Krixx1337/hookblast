@@ -11,7 +11,7 @@ import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
 import { blockAt, blockDistance, damageBlocks, free, isWeak, supportOf, terrainOf } from './terrain';
 import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, SWAT } from './tuning';
-import { WIDTH, type Block, type Player, type Round, type Seat, type Shot, type Trick } from './types';
+import { type Block, type Player, type Round, type Seat, type Shot, type Trick } from './types';
 import { arm, equip } from './weapons';
 
 /** A boomerang out there, with what only the simulation needs to know. Its owner never changes: whoever steals one gets it in hand. */
@@ -596,7 +596,7 @@ function finish(round: State, disc: Disc): void {
     return taker === owner ? caught(round, disc, taker) : stolen(round, disc, taker);
   }
   const { x, y } = disc.position;
-  const astray = !disc.orbiting && (y >= (round.water ?? Infinity) || x < -OFFSTAGE || x > WIDTH + OFFSTAGE) || outOfHalf(round, x, disc.owner);
+  const astray = !disc.orbiting && (y >= (round.water ?? Infinity) || x < -OFFSTAGE || x > round.size.width + OFFSTAGE) || outOfHalf(round, x, disc.owner);
   // Without an owner it still ends its flight, and then there is nowhere to go. Neither has an extra one that stopped.
   const ended = disc.resting || disc.returning || disc.age >= disc.turnAt;
   if (!astray && !(disc.extra && disc.resting) && (owner || !ended)) return;

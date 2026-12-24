@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { WIDTH, type Round, type RoundEvent } from '../../sim/types';
+import { ONE_SCREEN, WIDTH, type Round, type RoundEvent } from '../../sim/types';
 import { cuesFor, makeRoom, passing, Whirrs } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
-  events, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
+  events, size: ONE_SCREEN, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
 }) as unknown as Round;
 const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1] };
 const cues = (event: RoundEvent) => cuesFor(event, round(), listeners);
@@ -38,6 +38,15 @@ describe('cues', () => {
     expect(rattle[0].gap).toBeGreaterThan(0.2);
     const [fallen] = cues({ type: 'break', blocks: [7], position: at });
     expect(fallen.volume).toBeLessThan(broken.volume);
+  });
+
+  it('pans from the middle of the people on a big map', () => {
+    const big = { ...round(), size: { width: WIDTH * 3, height: 1620 } } as Round;
+    Object.assign(big.players[0].position, { x: 5000 });
+    const pan = (x: number) => cuesFor({ type: 'splash', seat: 1, how: 'slip', position: { x, y: 650 } }, big, listeners)[0].pan;
+    expect(pan(5000)).toBeCloseTo(0);
+    expect(pan(4600)).toBeLessThan(-0.2);
+    expect(pan(5400)).toBeGreaterThan(0.2);
   });
 
   it('pans by place', () => {

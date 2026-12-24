@@ -1,5 +1,5 @@
 import { Container, Graphics, Mesh, MeshGeometry, Texture } from 'pixi.js';
-import { HEIGHT, WIDTH } from '../sim/types';
+import { HEIGHT, type Size } from '../sim/types';
 import { BEYOND } from './frame';
 import type { WaterLook } from './arenas/look';
 import { COLUMN, Surface } from './surface';
@@ -7,19 +7,18 @@ import { INK, WHITE } from './style';
 import { teardown } from './teardown';
 
 const LEFT = -BEYOND;
-const COLUMNS = (WIDTH + BEYOND * 2) / COLUMN + 1;
-const BOTTOM = HEIGHT + BEYOND;
 /** The colour is fully deep at the bottom of the arena, and stays that way below it. */
-const DEEP = (BOTTOM - HEIGHT * 0.93) / (HEIGHT * 0.07 + 30);
+const SHALLOWS = HEIGHT * 0.07;
+const DEEP = (BEYOND + SHALLOWS) / (SHALLOWS + 30);
 
-function strip() {
-  const uvs = new Float32Array(COLUMNS * 4);
-  const indices = new Uint32Array((COLUMNS - 1) * 6);
-  for (let i = 0; i < COLUMNS; i++) {
+function strip(columns: number) {
+  const uvs = new Float32Array(columns * 4);
+  const indices = new Uint32Array((columns - 1) * 6);
+  for (let i = 0; i < columns; i++) {
     uvs[i * 4 + 3] = DEEP;
-    if (i < COLUMNS - 1) indices.set([0, 1, 2, 2, 1, 3].map(n => n + i * 2), i * 6);
+    if (i < columns - 1) indices.set([0, 1, 2, 2, 1, 3].map(n => n + i * 2), i * 6);
   }
-  return new MeshGeometry({ positions: new Float32Array(COLUMNS * 4), uvs, indices });
+  return new MeshGeometry({ positions: new Float32Array(columns * 4), uvs, indices });
 }
 
 function shades(look: WaterLook): Texture {
@@ -48,29 +47,35 @@ function buoy(): Graphics {
 export class Water {
   readonly behind = new Container();
   readonly front = new Container();
-  readonly surface = new Surface(COLUMNS);
+  readonly surface: Surface;
+  private readonly columns: number;
+  private readonly bottom: number;
   private readonly texture: Texture;
   private readonly far;
   private readonly near;
   private readonly foam;
   private readonly shine;
-  private readonly buoys = [0, WIDTH].map(x => {
-    const mark = this.behind.addChild(buoy());
-    mark.x = x;
-    return mark;
-  });
+  private readonly buoys: Graphics[];
   private time = 0;
 
-  constructor(look: WaterLook) {
+  constructor(look: WaterLook, private readonly size: Size) {
+    const columns = this.columns = Math.ceil((size.width + BEYOND * 2) / COLUMN) + 1;
+    this.bottom = size.height + BEYOND;
+    this.surface = new Surface(columns);
+    this.buoys = [0, size.width].map(x => {
+      const mark = this.behind.addChild(buoy());
+      mark.x = x;
+      return mark;
+    });
     this.texture = shades(look);
-    this.far = this.behind.addChild(new Mesh({ geometry: strip(), texture: this.texture }));
+    this.far = this.behind.addChild(new Mesh({ geometry: strip(columns), texture: this.texture }));
     this.far.tint = look.far;
     this.behind.setChildIndex(this.far, 0);
-    this.near = this.front.addChild(new Mesh({ geometry: strip(), texture: this.texture }));
+    this.near = this.front.addChild(new Mesh({ geometry: strip(columns), texture: this.texture }));
     this.near.alpha = 0.86;
-    this.shine = this.front.addChild(new Mesh({ geometry: strip(), texture: Texture.WHITE }));
+    this.shine = this.front.addChild(new Mesh({ geometry: strip(columns), texture: Texture.WHITE }));
     this.shine.alpha = 0.32;
-    this.foam = this.front.addChild(new Mesh({ geometry: strip(), texture: Texture.WHITE }));
+    this.foam = this.front.addChild(new Mesh({ geometry: strip(columns), texture: Texture.WHITE }));
     this.foam.tint = look.foam;
   }
 
@@ -89,7 +94,7 @@ export class Water {
     this.behind.visible = this.front.visible = level !== undefined;
     if (level === undefined) return;
     this.time += dt;
-    if (agitated && Math.random() < dt * 14) this.disturb(Math.random() * WIDTH, 110, 22);
+    if (agitated && Math.random() < dt * 14) this.disturb(Math.random() * this.size.width, 110, 22);
     this.surface.advance(dt);
     for (const mark of this.buoys) {
       mark.y = level - this.heightAt(mark.x);
@@ -100,13 +105,13 @@ export class Water {
     ] as const;
     for (const [mesh, drop, thick, phase] of layers) {
       const { positions } = mesh.geometry;
-      for (let i = 0; i < COLUMNS; i++) {
+      for (let i = 0; i < this.columns; i++) {
         const x = LEFT + i * COLUMN;
         const y = level + drop - this.surface.heights[i] * (phase ? 0.6 : 1) - this.swell(x, phase);
         const width = thick && thick + Math.sin(x * 0.031 + this.time * 1.7 + phase * 9) * thick * 0.6;
         positions[i * 4] = positions[i * 4 + 2] = x;
         positions[i * 4 + 1] = y;
-        positions[i * 4 + 3] = thick ? y + width : BOTTOM;
+        positions[i * 4 + 3] = thick ? y + width : this.bottom;
       }
       mesh.geometry.getBuffer('aPosition').update();
     }

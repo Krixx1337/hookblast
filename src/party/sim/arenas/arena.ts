@@ -1,7 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { State } from '../state';
 import { TILE } from '../tuning';
-import { WIDTH, type ArenaId, type Block, type EventId, type Frost, type PhysicsArea } from '../types';
+import { WIDTH, type ArenaId, type Block, type EventId, type Frost, type PhysicsArea, type Size } from '../types';
 
 /** A block before it gets its id. */
 export type Place = Omit<Block, 'id' | 'broken'>;
@@ -25,6 +25,8 @@ export interface Arena {
   event: EventId;
   /** Has its own entry in the menu, and stays out of every other mode. */
   alone?: boolean;
+  /** When it is bigger than one screen. The camera then goes along with the people. Only for the playground: teams, paint, crates and bots count on one screen. */
+  size?: Size;
   /** Water height at the start. None in volley. */
   water?: number;
   /** Seconds of play before the water starts to rise. */

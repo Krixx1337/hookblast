@@ -92,6 +92,8 @@ A new map: `ArenaId` in `types.ts`, `sim/arenas/<id>.ts` and its index,
 `render/arenas/index.ts` (a look, or borrow one), `ARENAS` in `words.ts`.
 Read [map-design-lessons.md](../../../docs/map-design-lessons.md) first. Give
 it `alone: true` if it is only for its own recipe, or its event deals it too.
+`size` makes it bigger than one screen, for the playground only: teams, paint
+and bots count on 1920 × 1080.
 
 A new block, weapon or switch must work in **every** mode and on every map.
 Shared code asks `round.rules`, never which event it is; only `events/`, bot

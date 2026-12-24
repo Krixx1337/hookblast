@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { HEIGHT, WIDTH, type Block, type Round } from '../sim/types';
+import { HEIGHT, WIDTH, type Block, type Round, type Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog, stone } from './bamboo';
 import { edgeFade, Floors } from './floors';
@@ -114,7 +114,7 @@ function net(g: Graphics, w: number, h: number) {
   g.roundRect(-4, -3, w + 8, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3 });
 }
 
-function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, blocks: readonly Block[]): void {
+function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, blocks: readonly Block[], size: Size): void {
   const { width: w, height: h } = block;
   if (isLog(block)) {
     timber(g, w, h, hungBy(block, blocks));
@@ -124,7 +124,7 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, block
   switch (block.kind) {
     case 'solid': {
       // Ground at the bottom of the arena goes on down, for tall windows.
-      const tall = block.y + h >= HEIGHT ? h + BEYOND : h;
+      const tall = block.y + h >= size.height ? h + BEYOND : h;
       if (look.garden) return stone(g, w, tall, look.solid, block.id);
       solid(g, w, tall, look.solid);
       const middle = WIDTH / 2 - block.x;
@@ -229,7 +229,7 @@ export class Blocks {
     const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    paint(art, block, this.look, round.setup.event === 'volley', round.blocks);
+    paint(art, block, this.look, round.setup.event === 'volley', round.blocks, round.size);
     if (block.load !== undefined) lash(art, block.height, hungBy(block, round.blocks));
     return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0 };
   }

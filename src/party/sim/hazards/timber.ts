@@ -2,7 +2,7 @@ import { influence } from '../combat';
 import { alive, emit, type State, type Timber } from '../state';
 import { SOLID, smashBlocks, supportOf, terrainOf } from '../terrain';
 import { BODY_HALF, BODY_RADIUS, DT, TIMBER } from '../tuning';
-import { HEIGHT, type Block, type Round, type RoundEvent, type Seat } from '../types';
+import type { Block, Round, RoundEvent, Seat } from '../types';
 
 /**
  * Whatever hangs on a stem comes down once the stem is gone. Stems hold a number, loads hang on one, and a block
@@ -119,7 +119,7 @@ function fall(round: State, timber: Timber): void {
       continue;
     } else travel = Math.min(travel, gap);
 
-    const surface = round.water ?? HEIGHT;
+    const surface = round.water ?? round.size.height;
     if (!timber.wet && bottomOf(blocks) + travel >= surface) {
       timber.wet = true;
       tell(round, timber, 'land', blocks, surface);
@@ -197,7 +197,7 @@ export function dropOf(round: Round, load: number): Drop | undefined {
     return gaps.length ? [{ block, gap: Math.min(...gaps) }] : [];
   }).sort((a, b) => a.gap - b.gap);
   const bottom = bottomOf(piece);
-  const deepest = (round.water ?? HEIGHT) - bottom;
+  const deepest = (round.water ?? round.size.height) - bottom;
   const through: Block[] = [];
   let speed = timber?.speed ?? 0;
   let fallen = 0;

@@ -11,6 +11,7 @@ import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
 import { Camera } from './camera';
+import type { Crowd } from './framing';
 import { LIGHT } from './floaty';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
@@ -41,6 +42,8 @@ export interface Cast {
   water: Water;
   arena: ArenaLook;
   frame: Frame;
+  /** What the camera shows of the world. The same as `frame` on a map of one screen. */
+  sight: Frame;
 }
 
 /** Turns what happened in a step into everything loud: sparks, blasts, shakes, freezes and words. */
@@ -63,7 +66,7 @@ export class Effects {
   constructor(
     textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean; zoom?: number },
   ) {
-    this.callouts = new Callouts(cast.frame);
+    this.callouts = new Callouts(cast.sight);
     this.sparks = new Particles(textures);
     this.trails = new Particles(textures);
     this.sender = cast.looks.map(l => l.color);
@@ -301,7 +304,7 @@ export class Effects {
   }
 
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
-  advance(dt: number, world: number, round: Round, follow?: Vec2, players?: readonly Vec2[]): void {
+  advance(dt: number, world: number, round: Round, follow?: Vec2, players?: readonly Vec2[], crowd?: Crowd): void {
     this.sparks.advance(world);
     this.trails.advance(world);
     this.blasts.advance(world);
@@ -310,7 +313,7 @@ export class Effects {
     this.callouts.advance(dt);
     this.warp.advance(dt);
     this.camera.close = this.options.zoom ?? 1;
-    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players);
+    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players, crowd && { crowd, size: round.size });
   }
 
   private get glare(): number {
@@ -738,7 +741,7 @@ export class Effects {
   }
 
   private plunge(x: number, round: Round, power: number): void {
-    const y = round.water ?? HEIGHT;
+    const y = round.water ?? round.size.height;
     this.cast.water.splash(x, power);
     this.spray({ x, y }, 30 * power, 760 * power + 180, 60);
     // A tall column up the middle, inside the wider fan.
@@ -774,7 +777,7 @@ export class Effects {
       return;
     }
     const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : how === 'cut' ? `${name(loser)} fell apart` : how === 'crush' ? `${name(loser)} looked up too late` : `${name(loser)} fell in`;
-    const sea = round.water ?? HEIGHT;
+    const sea = round.water ?? round.size.height;
     const back = how === 'cut' && this.thrown(by, position, round)?.returning;
     const list: keyof typeof words = how === 'cut' ? trick ?? (back ? 'back' : 'cut') : how;
     this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 118 * ZOOM : sea - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);

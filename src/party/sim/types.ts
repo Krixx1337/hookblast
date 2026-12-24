@@ -9,6 +9,10 @@ import type { Changes, Rules } from './rules';
 
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
+
+/** How big a map is. */
+export interface Size { width: number; height: number }
+export const ONE_SCREEN: Readonly<Size> = { width: WIDTH, height: HEIGHT };
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
@@ -295,6 +299,8 @@ export type Team = 0 | 1;
 export interface Round {
   readonly setup: RoundSetup;
   readonly rules: Rules;
+  /** One screen, unless the arena says otherwise. */
+  readonly size: Readonly<Size>;
   /** The usual numbers of this round. Ask `physicsAt` for those that count somewhere. */
   readonly physics: Physics;
   /** What changes them everywhere, from one tick until another. Announced before it starts. */
