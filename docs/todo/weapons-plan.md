@@ -1,6 +1,6 @@
 # New weapons plan
 
-Status on 2026-12-24: The Yank Orb is built and waits for the owner to play it. The rest are ideas.
+Status on 2026-12-24: The Yank Orb is built, and the owner played it and keeps it. The rest are ideas.
 
 **Temporary file:** delete it once the plan is done, meaning every weapon here is built or dropped.
 
@@ -39,7 +39,7 @@ A slow orb that sticks to walls and floors, then pulls in every rival around it.
 
 **Tried and dropped:** trading places with whoever it hits, going along with the orb like an ender pearl, and arriving with a shockwave. The owner didn't like teleporting: it was good for escaping, not for fighting.
 
-**For the owner to decide after playing:** is it fun enough for the usual crates and Grab Bag? Bouncy orbs could be a power later.
+**Still open:** should it also be in the usual crates and Grab Bag? Bouncy orbs could be a power later.
 
 ### 2. Tow Rocket
 
