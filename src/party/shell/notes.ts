@@ -15,9 +15,10 @@ interface Note {
   arena: ArenaId;
   seed: number;
   seconds: number;
-  /** All of the rules, so it still plays the same after its mode has changed. `null` is `undefined`, which JSON can't say. */
+  /** The fixture's rule changes. `null` is `undefined`, which JSON can't say. */
   rules?: Record<string, unknown>;
   twist?: TwistId;
+  variant?: string;
 }
 
 const isNote = (raw: unknown): raw is Note => {
@@ -42,10 +43,13 @@ export class Notes {
 
   /** False when it could not be saved. */
   rate(fixture: Fixture, seconds: number, good: boolean): boolean {
-    const { event, mix, arena, seed, rules, twist } = fixture;
+    const { event, mix, arena, seed, rules, twist, variant } = fixture;
     const notes = this.read();
     if (this.rated === fixture) notes.pop();
-    notes.push({ good, mode: mix ?? event, arena, seed, seconds: Math.round(seconds), ...(rules && { rules: jsonOf(rules) }), ...(twist && { twist }) });
+    notes.push({
+      good, mode: mix ?? event, arena, seed, seconds: Math.round(seconds),
+      ...(rules && { rules: jsonOf(rules) }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
+    });
     const saved = this.store.write(KEY, notes.slice(-MOST));
     if (saved) this.rated = fixture;
     return saved;
@@ -54,7 +58,10 @@ export class Notes {
   /** The good ones first, newest on top. */
   list(): string {
     const notes = this.read().reverse();
-    const lines = [true, false].flatMap(good => notes.filter(note => note.good === good).map(note => `${good ? 'good' : 'bad '} ${note.seconds}s  ${replay(note)}`));
+    const lines = [true, false].flatMap(good => notes.filter(note => note.good === good).map(note => {
+      const variant = typeof note.variant === 'string' ? `${note.variant}  ` : '';
+      return `${good ? 'good' : 'bad '} ${note.seconds}s  ${variant}${replay(note)}`;
+    }));
     return lines.join('\n') || 'Nothing rated yet. Press G or B after a round.';
   }
 

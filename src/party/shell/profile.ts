@@ -1,5 +1,5 @@
 import type { Difficulty } from '../sim/types';
-import type { MatchMode, Turns } from './match';
+import type { Turns } from './match';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
@@ -13,7 +13,7 @@ export interface Profile {
   gummies: string[];
   /** Hints that did their job. */
   hints: string[];
-  /** Modes and maps still to come, so a new match brings what the last one didn't. */
+  /** Modes, maps and variants still to come, so a new match brings what the last one didn't. */
   turns: Turns;
   stats: Stats;
 }
@@ -32,7 +32,7 @@ export function parseProfile(raw: unknown): Profile {
   return {
     difficulty: DIFFICULTIES.find((difficulty) => difficulty === saved.difficulty) ?? 'normal',
     gummies: strings(saved.gummies), hints: [...new Set(strings(saved.hints))], stats,
-    turns: Object.fromEntries(Object.entries(turns).map(([mode, queue]) => [mode as MatchMode, strings(queue)])),
+    turns: Object.fromEntries(Object.entries(turns).map(([key, queue]) => [key, strings(queue)])),
   };
 }
 

@@ -298,7 +298,9 @@ export class App {
 
   private startMatch(mode: MatchMode): void {
     this.mode = mode;
-    const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), this.profile.stats.matches === 0 && mode !== 'playground' ? 'raft' : undefined, this.profile.turns);
+    const opening = this.profile.stats.matches === 0 && mode !== 'playground' ? 'raft' : undefined;
+    const vary = this.forced === undefined && this.twist === undefined;
+    const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), opening, vary ? this.profile.turns : {}, vary);
     this.game = { match, cast: castOf(this.humans), tally: new MatchTally(), fixture: undefined as unknown as Fixture };
     this.inputs.assign(this.humans.map(({ device }) => device));
     this.nextRound();
@@ -334,7 +336,8 @@ export class App {
     this.wait.reset();
     this.phase = 'intro';
     const first = !seen.includes(fixture.mix ?? event);
-    this.timer = event === 'playground' ? 0.6 : first || fixture.decider ? INTRO_FIRST : INTRO;
+    const longer = first || fixture.decider || fixture.variant || fixture.twist;
+    this.timer = event === 'playground' ? 0.6 : longer ? INTRO_FIRST : INTRO;
     this.deaf = 0.25;
     this.show('card', event === 'playground' ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;

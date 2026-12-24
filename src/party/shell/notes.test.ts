@@ -38,6 +38,15 @@ it('notes a mixed mode by its own name, with all of its rules', () => {
   expect(started(notes.list())).toEqual(['bonk', fixture.arena, fixture.seed, fixture.rules]);
 });
 
+it('names a rated variant and replays its dealt rules after a reload', () => {
+  const { notes, again } = fresh();
+  const rules: Changes = { weapon: 'hammer', endless: true, crates: undefined };
+  notes.rate({ ...plain, rules, variant: { name: 'Hammer Time', line: 'All hammers, infinite swings!' } }, 20, true);
+  const line = again().list();
+  expect(line).toContain('Hammer Time');
+  expect(started(line)).toEqual(['dry', 'raft', 7, rules]);
+});
+
 it('takes a second thought about the same round, and only that one', () => {
   const { notes } = fresh();
   notes.rate(plain, 30, true);

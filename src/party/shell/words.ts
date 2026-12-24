@@ -8,8 +8,8 @@ import type { MatchMode, MixId } from './match';
 export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> = {
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
-  fuse: { name: 'Bomb Tag', goal: 'Got the bomb? Bonk someone! No bomb? Run!' },
-  football: { name: 'Hook Football', goal: 'Hook it, blast it, score. First to three.' },
+  fuse: { name: 'Bomb Tag', goal: 'Got the bomb? Hit someone! No bomb? Run!' },
+  football: { name: 'Hook Football', goal: 'Hook it, hit it, score. First to three.' },
   catch: { name: 'zCatch', goal: 'One clean hit catches. Hold everyone at once.' },
   paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
@@ -17,7 +17,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
 
 /** Mixed modes by their own name, and what to do in them. */
 export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
-  cake: { name: 'Layer Cake', goal: 'Shoot the floor out from under them. Stay out of the water.' },
+  cake: { name: 'Layer Cake', goal: 'Break the floor out from under them. Stay out of the water.' },
   bonk: { name: 'Bonk & Freeze', goal: 'Bonk to freeze. Bonk again to launch.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
 };

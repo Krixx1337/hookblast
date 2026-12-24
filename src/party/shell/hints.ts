@@ -1,5 +1,5 @@
-import { isTeamEvent } from '../sim/rules';
-import type { Round, RoundEvent, Seat, Shot } from '../sim/types';
+import { hasWeapon } from '../sim/rules';
+import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
 
 interface Moment {
   round: Round;
@@ -17,20 +17,22 @@ interface Hint {
 }
 
 const by = (event: RoundEvent, people: readonly Seat[]): boolean => 'seat' in event && event.seat !== undefined && people.includes(event.seat);
+const active = (round: Round, seat: Seat): boolean => !round.players[seat].out && !round.players[seat].caught;
+const armed = (round: Round, seat: Seat): boolean => active(round, seat) && hasWeapon(round, seat);
+const using = ({ round, people }: Moment, weapon: WeaponId): boolean => people.some((seat) => armed(round, seat) && round.players[seat].weapon === weapon);
+
 /** Someone who is still in and past the first seconds. */
 const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
-  round.tick > round.startsAt + seconds * 60 && people.some((seat) => !round.players[seat].out);
-
-const tagging = ({ round }: Moment): boolean => round.setup.event === 'fuse';
+  round.tick > round.startsAt + seconds * 60 && people.some((seat) => active(round, seat));
 
 const layered = ({ round }: Moment): boolean => round.setup.arena === 'cake';
 
 /** What happened to the boomerang of someone playing: true if any of theirs is out there like this. */
 const thrown = ({ round, people }: Moment, like: (shot: Shot) => boolean): boolean =>
-  people.some((seat) => round.players[seat].weapon === 'boomerang' && round.shots.some((shot) => shot.kind === 'boomerang' && shot.owner === seat && like(shot)));
+  people.some((seat) => active(round, seat) && round.players[seat].weapon === 'boomerang' && round.shots.some((shot) => shot.kind === 'boomerang' && shot.owner === seat && like(shot)));
 const did = (event: RoundEvent, people: readonly Seat[], ...actions: string[]): boolean =>
   event.type === 'boomerang' && actions.includes(event.action) && by(event, people);
-const throwing = ({ round, people }: Moment): boolean => people.some((seat) => round.players[seat].weapon === 'boomerang');
+const throwing = (moment: Moment): boolean => using(moment, 'boomerang');
 
 /** A rival's boomerang is in the air. */
 const attacked = ({ round, people }: Moment): boolean =>
@@ -43,7 +45,10 @@ const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
 };
 
 /** Hits with what somebody playing holds freeze. */
-const icy = ({ round, people }: Moment): boolean => people.some((seat) => !round.players[seat].out && round.rules.freeze.by.includes(round.players[seat].weapon)) && round.rules.strike === 'throw';
+const icy = (moment: Moment): boolean => {
+  const { hurt, freeze, strike } = moment.round.rules;
+  return hurt && strike === 'throw' && freeze.by.some((weapon) => using(moment, weapon));
+};
 
 const HINTS: readonly Hint[] = [
   {
@@ -58,22 +63,29 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'bomb', text: 'Hit someone with <k fire> to pass the bomb',
-    when: (moment) => tagging(moment) && moment.people.some((seat) => moment.round.bomb?.holder === seat),
-    done: (event, people) => event.type === 'hit' && event.weapon !== 'body' && event.weapon !== 'balloon' && event.seat !== event.by && people.includes(event.by),
+    when: ({ round, people }) => round.rules.hurt && round.rules.strike === 'throw' && people.some((seat) => round.bomb?.holder === seat && armed(round, seat)),
+    done: (event, people) => event.type === 'tag' && event.by !== undefined && people.includes(event.by),
   },
-  { id: 'run', text: 'Only the bomb carrier can hit', when: (moment) => tagging(moment) && settled(0.5)(moment) },
+  {
+    id: 'run', text: 'Keep away from the bomb carrier',
+    when: (moment) => {
+      const { round, people } = moment;
+      const { bomb } = round;
+      return bomb !== undefined && settled(0.5)(moment) && people.some((seat) => seat !== bomb.holder && active(round, seat));
+    },
+  },
   {
     id: 'caught', text: 'You’re free when your captor gets caught',
     when: ({ round, people }) => people.some((seat) => round.players[seat].caught),
   },
   {
     id: 'laser', text: 'Lasers bounce once',
-    when: (moment) => moment.round.rules.strike === 'catch' && settled(0.5)(moment) && moment.people.some((seat) => moment.round.players[seat].weapon === 'laser'),
+    when: (moment) => using(moment, 'laser') && settled(0.5)(moment),
   },
   {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
-    when: ({ round, people }) => people.length > 1 && people.some((seat) => round.players[seat].out),
+    when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => round.players[seat].out),
     done: (event, people) => event.type === 'blast' && event.weapon === 'balloon' && people.includes(event.owner),
   },
   {
@@ -120,9 +132,9 @@ const HINTS: readonly Hint[] = [
     when: (moment) => moment.round.setup.event === 'football' && settled(0.2)(moment),
   },
   {
-    id: 'smash', text: 'Shoot the ball with <k fire> to smash',
-    when: (moment) => isTeamEvent(moment.round.setup.event) && settled(0.2)(moment),
-    done: (event, people) => event.type === 'touch' && (event.smash || event.weapon !== undefined) && by(event, people),
+    id: 'smash', text: 'Hit the ball with <k fire>',
+    when: (moment) => moment.round.ball !== undefined && settled(0.2)(moment) && moment.people.some((seat) => armed(moment.round, seat)),
+    done: (event, people) => event.type === 'touch' && event.weapon !== undefined && by(event, people),
   },
   {
     id: 'paint', text: 'Paint walls and ceilings too',

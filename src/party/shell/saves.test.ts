@@ -40,6 +40,12 @@ describe('profile', () => {
     expect(parseProfile({ turns: 7 }).turns).toEqual({});
   });
 
+  it('keeps variant queues alongside the existing mode and map queues after a reload', () => {
+    const turns = { quick: ['fuse'], dry: ['bumper'], 'variant:dry': ['hammers', 'moon'] };
+    const saved = parseProfile({ turns });
+    expect(parseProfile(JSON.parse(JSON.stringify(saved))).turns).toEqual(turns);
+  });
+
   it('keeps the best streak after it ends', () => {
     const { stats } = parseProfile(undefined);
     for (const won of [true, true, false, true]) countMatch(stats, won);

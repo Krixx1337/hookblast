@@ -1,14 +1,18 @@
 import { expect, it, vi } from 'vitest';
-import type { Round, RoundEvent, Shot, WeaponId } from '../sim/types';
+import { rulesOf, type Changes } from '../sim/rules';
+import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
 
-function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1]) {
+function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1], changes?: Changes) {
   const learned: string[] = [];
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
+  const rules = rulesOf({ event, rules: changes });
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules: { strike: 'throw', freeze: { by: [] as WeaponId[] } },
-    players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0 })),
+    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules,
+    ball: event === 'volley' ? { position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 } : undefined,
+    water: event === 'dry' ? 1000 : undefined,
+    players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0, weapon: rules.weapon })),
   } as unknown as Round;
   const run = (ticks: number, ...events: RoundEvent[]) => {
     for (let tick = 0; tick < ticks; tick += 1) {
@@ -45,7 +49,7 @@ it('shows a contextual hint for two seconds and remembers it across sessions', (
 
 it('never teaches what was already done', () => {
   const { run } = game('volley');
-  run(1, { type: 'touch', seat: 1, position: { x: 0, y: 0 }, power: 500, smash: true });
+  run(1, { type: 'touch', seat: 1, position: { x: 0, y: 0 }, power: 500, smash: true, weapon: 'hammer' });
   expect(run(60)).toBeUndefined();
 });
 
@@ -54,6 +58,22 @@ it('talks about the ball in volley, and about ducks when out', () => {
   const { round, run } = game('dry', [1, 2]);
   round.players[1].out = { tick: 1, place: 4 };
   expect(run(40)).toBe('duck');
+});
+
+it('gives the hammer player a ball tip and skips it when there is no ball', () => {
+  const volley = game('volley', [1], { weapon: 'hammer', crates: undefined });
+  expect(volley.run(13)).toBe('smash');
+  expect(volley.hints.current?.text).toBe('Hit the ball with <k fire>');
+  const emptyCourt = game('volley');
+  emptyCourt.round.ball = undefined;
+  expect(emptyCourt.run(40)).toBeUndefined();
+});
+
+it('leaves out the balloon tip when there is no water', () => {
+  const { round, run } = game('dry', [1, 2]);
+  round.water = undefined;
+  round.players[1].out = { tick: 1, place: 4 };
+  expect(run(40)).toBeUndefined();
 });
 
 it('swaps a tip about playing for the one about ducks as soon as everyone is out', () => {
@@ -81,7 +101,7 @@ it('tells the bomb carrier to bonk and everyone else to run', () => {
   const carrier = game('fuse');
   carrier.round.bomb = { holder: 1, fuse: 500, fuseMax: 500, cooldown: 0 };
   expect(carrier.run(40)).toBe('bomb');
-  expect(carrier.run(1, { type: 'hit', seat: 2, by: 1, power: 500, wobble: 0.2, weapon: 'hammer' })).toBeUndefined();
+  expect(carrier.run(1, { type: 'tag', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
 });
 
 it('says how to fall and how to climb on Layer Cake, and nowhere else', () => {
@@ -152,4 +172,19 @@ it('teaches freezing first, and the smash once somebody is in the ice', () => {
   round.players[2].ice = { from: 40, until: 400, by: 1 };
   expect(run(110)).toBe('smash-ice');
   expect(run(1, { type: 'smash', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
+});
+
+it('teaches the laser for the weapon in hand and skips freezing when hits are off', () => {
+  const laser = game('dry', [1], { weapon: 'laser', freeze: { by: [] } });
+  expect(laser.run(40)).toBe('laser');
+
+  const harmless = game('dry', [1], { weapon: 'laser', hurt: false });
+  expect(harmless.run(40)).toBe('laser');
+  expect(harmless.learned).not.toContain('freeze');
+
+  const tag = game('fuse', [1], { weapon: 'laser' });
+  tag.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
+  expect(tag.run(40)).toBe('run');
+  tag.run(300);
+  expect(tag.learned).not.toContain('laser');
 });
