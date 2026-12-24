@@ -450,6 +450,17 @@ describe('stealing', () => {
     expect(round.players[0].hand).toBe(2);
   });
 
+  it('does not pass the old crate timer to a stolen boomerang', () => {
+    const round = room([vec(300, 606), vec(900, 606), far]);
+    equip(round.players[0], 'boomerang');
+    const thief = round.players[1];
+    equip(thief, 'grenade', 'freeze');
+    thief.kitUntil = round.tick + 2;
+    put(round, thief.position, vec(), 0, stray);
+    expect(actions(run(round, 3), 1)).toEqual(['steal']);
+    expect(thief).toMatchObject({ weapon: 'boomerang', ammo: 1, mod: undefined });
+  });
+
   it('arms somebody with another weapon for one throw, except where theirs never runs out', () => {
     const lineUp = (rules: Partial<Rules>) => {
       const round = room([vec(300, 606), vec(900, 606), far]);

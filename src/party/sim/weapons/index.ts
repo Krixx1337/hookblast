@@ -59,13 +59,13 @@ export function equip(player: Body, weapon: WeaponId, mod?: ModId): void {
   if (mod !== player.mod && (mod === 'freeze' || player.mod === 'freeze')) player.swing = undefined;
   player.weapon = weapon;
   player.mod = mod;
+  player.kitUntil = undefined;
   player.ammo = WEAPONS[weapon].shots;
 }
 
 /** Hand over the mode's starting kit. */
 export function arm({ rules }: State, player: Body): void {
   equip(player, rules.weapon, rules.mod);
-  player.kitUntil = undefined;
   if (rules.endless) player.ammo = Infinity;
 }
 
