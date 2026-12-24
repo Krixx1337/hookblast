@@ -4,7 +4,7 @@ import { BODY_RADIUS, DT, TILE, VOLLEY } from '../sim/tuning';
 import { aimAt, rallyPace, orbOf } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
-import { courtOf, forecast, swatted } from '../sim/volleyball';
+import { courtOf, forecast, swatted, thrown } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
@@ -95,11 +95,14 @@ export function playVolley(round: Round, mind: Mind): Input {
     mind.smashing = roll(mind) < skill.tricks * (0.35 + style.blasts * 0.6);
     mind.runUp = roll(mind) < 0.45 + skill.tricks * 0.5;
   }
+  if (self.hauling !== undefined) return { ...input, ...carry(round, mind, self) };
   turnTo(mind, sub(ball.position, self.position), skill.turn);
   if (round.tick < mind.startledUntil) return { ...input, move: mind.last.move, aim: pointing(mind) };
 
   const drop = dropOf(round);
   const mate = round.players[seat ^ 1];
+  // Theirs while they hold it. Close by, for when the rope burns through.
+  if (mate.hauling !== undefined) return { ...input, move: steer(self, mate.position.x - way * 150), aim: pointing(mind) };
   // Cover the opposite zone from a human partner; between bots, the careful one stays back.
   const humanFront = Math.abs(mate.position.x - MIDDLE) < MIDDLE * 0.52;
   const care = mate.driver.kind === 'human' ? 0 : style.caution - mindOf(round, mate.seat).style.caution;
@@ -132,6 +135,26 @@ export function playVolley(round: Round, mind: Mind): Input {
   return { ...input, move: steer(self, to), jump: jump && !self.previousJump, ...shoot(round, mind, self, drop) };
 }
 
+/** With the ball on the rope: run at the net, jump, and let go when that carries it over. */
+function carry(round: Round, mind: Mind, self: Player): Partial<Input> {
+  const ball = round.ball!;
+  const way = forward(mind.seat);
+  const held = round.tick - self.hauling!;
+  const left = VOLLEY.rope.ticks - (ball.roped ?? 0);
+  const flight = forecast(round, { position: ball.position, velocity: thrown(round, ball) }, wallsOf(round));
+  const over = !homeSide(mind.seat, flight[flight.length - 1].x);
+  const settled = distance(ball.position, self.position) < VOLLEY.rope.above + 45;
+  // Slower bots cut it finer, and the slowest get their fingers burnt now and then.
+  const last = left < 14 - Math.min(12, Math.abs(mind.misread) / 12);
+  // At the net there is nowhere left to run, so back off first.
+  const near = Math.abs(self.position.x - MIDDLE) < 170;
+  return {
+    aim: pointing(mind), move: held < 22 && near ? -way : way,
+    jump: settled && held > 24 && !self.previousJump && (self.grounded || self.velocity.y > -100 && self.airJumpsUsed === 0),
+    hook: !(settled && over && held > 12 || last),
+  };
+}
+
 /** Where the ball can be met in the air on this side, high enough to spike it over. */
 function spikeAt(round: Round, seat: Seat): Drop | undefined {
   const path = pathOf(round);
@@ -151,7 +174,7 @@ function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: nu
   return !homeSide(seat, flight[flight.length - 1].x);
 }
 
-/** Hammer-spike the ball when in reach, or hook-yank a ball nobody can catch. */
+/** Hammer-spike the ball when in reach, or hook a ball nobody can catch. */
 function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { seat, skill } = mind;
   const path = pathOf(round);
@@ -159,10 +182,10 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const way = forward(seat);
   const wait = { fire: false, hook: false };
   if (round.tick < ball.servedAt || !homeSide(seat, ball.position.x)) return { ...wait, aim: pointing(mind) };
-  // Out of everyone's reach: any touch beats none, if this side still has its hook-yank left.
-  const canTug = (round as State).rally.tugged !== (seat >> 1);
+  // Out of everyone's reach: any touch beats none, if this side still has rope left.
+  const canHook = (ball.roped ?? 0) < VOLLEY.rope.ticks - 15;
   const lost = homeSide(seat, drop.x) && ![self, round.players[seat ^ 1]].some(player => reaches(round, player, drop)) && drop.ticks < 42;
-  if (lost && canTug && skill.tricks > 0.05 && self.hook.phase === 'idle' && distance(ball.position, self.position) < 460) {
+  if (lost && canHook && skill.tricks > 0.05 && self.hook.phase === 'idle' && distance(ball.position, self.position) < 460) {
     const off = turnTo(mind, sub(path[Math.min(path.length - 1, 5)], self.position), skill.turn);
     return { fire: false, hook: off < 0.08 && !self.previousHook, aim: pointing(mind) };
   }

@@ -38,20 +38,29 @@ it('shows a contextual hint for two seconds and remembers it across sessions', (
   const { run, learned, saved } = game('volley');
   expect(run(13)).toBe('smash');
   expect(run(119)).toBe('smash');
-  expect(run(1)).toBeUndefined();
+  // The next thing about the ball comes right after.
+  expect(run(1)).not.toBe('smash');
   expect(learned).toEqual(['smash']);
   expect(saved).toHaveBeenCalledOnce();
   const next = new Hints(learned, saved);
   const { round } = game('volley');
   round.tick = 50;
   next.watch(round, [1]);
-  expect(next.current).toBeUndefined();
+  expect(next.current?.id).toBe('rope');
 });
 
 it('never teaches what was already done', () => {
   const { run } = game('volley');
   run(1, { type: 'touch', seat: 1, position: { x: 0, y: 0 }, power: 500, smash: true, weapon: 'hammer' });
-  expect(run(60)).toBeUndefined();
+  expect(run(60)).toBe('rope');
+});
+
+it('talks about holding the ball only while it is on your side', () => {
+  const { round, run } = game('volley', [1]);
+  round.ball!.position.x = 1500;
+  expect(run(200)).toBeUndefined();
+  round.ball!.position.x = 300;
+  expect(run(60)).toBe('rope');
 });
 
 it('talks about the ball in volley, and about ducks when out', () => {

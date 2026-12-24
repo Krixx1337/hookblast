@@ -19,8 +19,7 @@ export interface Body extends Player {
   hookedTo?: number;
   /** The crate this player's hook is pulling in. */
   reeling?: number;
-  /** Since when this player's hook has the football, and when it may take it again. */
-  hauling?: number;
+  /** When this player's hook may take the football again. */
   haulAgainAt?: number;
   grabbedAt: number;
   /** Cannot be hooked before this tick, just after coming back in. */
@@ -94,7 +93,7 @@ export interface State extends Round {
   /** Tick a broken block grows back, in the playground. */
   regrow: { block: number; at: number }[];
   /** Volley: this rally, and where players stood before this tick. */
-  rally: { touches: number; last?: Seat; /** Who has used their one yank, until the ball changes sides. */ tugged?: Team; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
+  rally: { touches: number; last?: Seat; /** Whose side the ball is on, as far as its rope goes. */ side?: Team; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
   pitch?: Pitch;
 }
 

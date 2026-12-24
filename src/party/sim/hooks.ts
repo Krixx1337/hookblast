@@ -5,7 +5,7 @@ import { physicsAt } from './physics';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
+import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, PASS_TICKS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
@@ -24,7 +24,10 @@ export function letGo(round: State, player: Body): void {
 
 const rested = (round: State, { flungAt = -Infinity }: Body): boolean => round.tick - flungAt >= FLING.rest;
 
-/** Take the football off a hook. The same player has to wait a moment before hooking it again. */
+/** Whether they just threw the ball: it passes them for a moment, or it would bounce straight off them. */
+export const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HAUL_REST_TICKS + PASS_TICKS > round.tick;
+
+/** Take the ball off a hook. In football the same player has to wait a moment before hooking it again. */
 export function dropBall(round: State, player: Body): void {
   if (player.hauling === undefined) return;
   player.hauling = undefined;

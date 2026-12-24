@@ -10,7 +10,7 @@ From the owner's playtest on 2026-12-24, on the live version (`9697657`). Ticked
 | 2 | Layer Cake | Needs two maps, both fully destructible | Floor done, second map open |
 | 3 | Bonk & Freeze | Pretty good | – |
 | 4 | Boomerang | Pretty good | – |
-| 5 | Sky Volley | Pretty good, but the hook on the ball feels weird | Pull and hold, no cooldown |
+| 5 | Sky Volley | Pretty good, but the hook on the ball feels weird | Built: pull and hold |
 | 6 | Bomb Tag | Not bad, but unclear passes and little to do without the bomb | Clear passes first, then something to do |
 | 7 | Hook Football | Mostly good | – |
 | 8 | zCatch | Mostly good | – |
@@ -24,7 +24,7 @@ Small and sure things first, one at a time, each played before the next:
 2. Last One Dry: stronger hits, built, waits for the owner to play it
 3. Paint Fight: hits that matter, built, waits for the owner to play it
 4. Layer Cake: no solid floor, built, waits for the owner to play it
-5. Sky Volley: pull and hold
+5. Sky Volley: pull and hold, built, waits for the owner to play it
 6. Layer Cake: second map
 7. Bomb Tag: something to do without the bomb
 
@@ -57,17 +57,16 @@ Small and sure things first, one at a time, each played before the next:
 - [ ] A second map that looks and plays differently at first glance. Ideas: a tall tower cake with narrow floors and gaps around it, or cupcakes, several small stacks to hook between.
 - [ ] Never the same one twice in a row.
 
-## 5. Sky Volley: pull the ball and hold it
+## 5. Sky Volley: pull the ball and hold it (built, waits for the owner to play it)
 
-**Why it feels weird:** it isn't a cooldown but a hidden limit. The hook gives one yank up and towards you and lets go. After that your whole team can't hook the ball until it has crossed the net. Nothing on screen says so.
+**Why it felt weird:** it wasn't a cooldown but a hidden limit. The hook gave one yank and let go, and after that the whole team couldn't hook the ball until it had crossed the net. Nothing on screen said so.
 
-**The owner's idea:** on your own side, pull the ball and hold it, with no cooldown. Hook Football does this already and feels good, so use that.
+- [x] Hook the ball on your own half and it floats above you on a springy rope. Let go to throw it the way it moves. Slower than any smash.
+- [x] A team has 1.5 s of rope (`VOLLEY.rope`) until the ball crosses the net, and a hook costs at least a third of a second of it. A ring around the ball and the colour of the rope show what is left.
+- [x] After that the rope burns through and the ball drops. That is what stops stalling.
+- [x] Bots hold and throw, and leave the ball alone while a teammate has it.
 
-- [ ] Hook the ball on your own half, and it hangs on the rope and swings with you. Let go to throw it.
-- [ ] No limit per side any more.
-- [ ] Bots must use it, or at least not get worse.
-
-**Open question: stalling.** The limit is there so that a team in the lead can't hold the ball until time runs out. Holding needs another answer that players can see. Proposal: the ball heats up while it is on a rope, glows and burns through after about 1.5 s, and flies faster afterwards. Heat per touch exists already.
+**Good when** rounds don't get longer, there are no more ties than before, and smashes still score most of the points.
 
 ## 6. Bomb Tag
 

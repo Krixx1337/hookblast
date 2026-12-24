@@ -1,7 +1,7 @@
 import { effectOf } from '../sim/mods';
 import { physicsAt } from '../sim/physics';
 import { hasWeapon } from '../sim/rules';
-import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
+import { WIDTH, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 
 interface Moment {
   round: Round;
@@ -164,6 +164,14 @@ const HINTS: readonly Hint[] = [
     id: 'smash', text: 'Hit the ball with <k fire>',
     when: (moment) => moment.round.ball !== undefined && settled(0.2)(moment) && moment.people.some((seat) => armed(moment.round, seat)),
     done: (event, people) => event.type === 'touch' && event.weapon !== undefined && by(event, people),
+  },
+  {
+    id: 'rope', text: 'Hold the ball with <k hook>, let go to throw',
+    when: (moment) => {
+      const { round: { setup, ball }, people } = moment;
+      return setup.event === 'volley' && ball !== undefined && settled(0.2)(moment) && people.some((seat) => (ball.position.x < WIDTH / 2) === (seat < 2));
+    },
+    done: (event, people) => event.type === 'burnt' && by(event, people),
   },
   {
     id: 'paint', text: 'Paint walls and ceilings too',

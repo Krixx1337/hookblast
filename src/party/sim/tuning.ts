@@ -132,6 +132,8 @@ export const FLING = { gain: 0.6, daze: 0.5, rest: 45 };
 export const HOLD_TICKS = 72;
 /** Before the same player can hook the football again. */
 export const HAUL_REST_TICKS = 45;
+/** For this long after a throw the ball doesn't touch whoever threw it. */
+export const PASS_TICKS = 14;
 /** A player thrown this fast into somebody else knocks them flying too. */
 export const BOWL = { speed: 560, transfer: 0.95, wobble: 0.12 };
 /** Speed a blast or a hammer gives to a rival's shot, which then belongs to whoever sent it back. */
@@ -154,6 +156,13 @@ export const VOLLEY = {
   bump: { lift: 1000, usual: 1000, live: 0.2, least: 800, most: 1250 },
   /** Landing on the ball. Your own fall makes it up to `more` harder, all of it from `full` px/s on, at the same angle. */
   spike: { x: 1200, y: 520, more: 0.3, full: 900 },
+  /**
+   * Holding the ball on a hook. A team has `ticks` of it until the ball changes sides, and a new hook costs at least
+   * `least`, or quick ones could keep the ball forever. After that the rope burns through. The ball floats `above` the
+   * holder, pulled there by `pull` for every px it is away, never faster than `speed`, and `calm` of its speed next to the
+   * holder's stays each tick. Letting go throws it at `fling` times its speed, up to `fastest`: slower than any smash.
+   */
+  rope: { ticks: 90, least: 20, above: 150, pull: 0.6, speed: 850, calm: 0.88, fling: 1.25, fastest: 1150 },
   /** Players who hit the curtain above the net faster than `least` keep `back` of it, the other way. */
   curtain: { least: 350, back: 0.7 },
 };

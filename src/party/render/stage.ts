@@ -1,6 +1,7 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { isTeamEvent } from '../sim/rules';
+import { VOLLEY } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Frost, type PhysicsArea, type Player, type Round, type Shot } from '../sim/types';
 import type { Crosshair } from '.';
 import { Veil } from './veil';
@@ -242,7 +243,8 @@ export class Stage {
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     if (player.caught) gummy.view.scale.set(0.68);
     gummy.view.visible = marker.view.visible = !this.effects.halves.has(player.seat);
-    rope.update(player, at, hook, this.time);
+    const roped = player.hauling === undefined ? undefined : round.ball?.roped;
+    rope.update(player, at, hook, this.time, roped === undefined ? undefined : roped / VOLLEY.rope.ticks);
     marker.update(player, round, at, dt, this.sight());
     aim.update(player, round, at, this.sight(), crosshair);
   }

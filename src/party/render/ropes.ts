@@ -1,11 +1,13 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import { VOLLEY } from '../sim/tuning';
 import type { Player } from '../sim/types';
 import { BODY } from './frame';
 import { INK, mix, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
 const REACH = 24;
+const HOT = 0xff3b1f;
 const edge = { color: INK, width: 2.6, join: 'round' } as const;
 
 function openHand(color: number): GraphicsContext {
@@ -40,7 +42,8 @@ export class Rope {
     this.hand.addChild(this.wrap, this.palm, this.grip);
   }
 
-  update(player: Player, body: Vec2, to: Vec2, time: number): void {
+  /** `burnt` is how much of a rope that burns through is gone. */
+  update(player: Player, body: Vec2, to: Vec2, time: number, burnt?: number): void {
     const { phase } = player.hook;
     const shown = phase !== 'idle' && !player.out;
     this.line.visible = this.hand.visible = shown;
@@ -55,7 +58,10 @@ export class Rope {
     const length = Math.hypot(dx, dy) || 1;
     const [nx, ny] = [-dy / length, dx / length];
     const g = this.line.clear();
-    const strands = [[INK, 10], [this.look.color, 6], [mix(this.look.color, WHITE, 0.6), 1.8]] as const;
+    // Faster and faster flashes, as with a bomb.
+    const glow = burnt === undefined ? 0 : burnt * (0.75 + 0.25 * Math.sin(time * (12 + burnt * 40)));
+    const color = mix(this.look.color, HOT, glow);
+    const strands = [[INK, 10 - glow * 3], [color, 6 - glow * 2.5], [mix(color, WHITE, 0.6), 1.8]] as const;
     const parts = taut ? 1 : Math.max(2, Math.ceil(length / 26));
     for (const [color, width] of strands) {
       g.moveTo(from.x, from.y);
@@ -65,6 +71,15 @@ export class Rope {
         g.lineTo(from.x + dx * t + nx * wave, from.y + dy * t + ny * wave);
       }
       g.stroke({ color, width, cap: 'round', join: 'round' });
+    }
+    if (burnt !== undefined) {
+      // What is left of the rope, around the ball.
+      const top = -Math.PI / 2;
+      const end = top + Math.PI * 2 * (1 - burnt);
+      const radius = VOLLEY.radius + 14;
+      const start = [to.x, to.y - radius] as const;
+      g.moveTo(...start).arc(to.x, to.y, radius, top, end).stroke({ color: INK, width: 11, cap: 'round' })
+        .moveTo(...start).arc(to.x, to.y, radius, top, end).stroke({ color: mix(WHITE, HOT, burnt), width: 6, cap: 'round' });
     }
     this.hand.position.set(to.x, to.y);
     this.palm.visible = !taut;
