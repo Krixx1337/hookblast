@@ -11,7 +11,7 @@ import { BOOMERANG, CRATE, SLASH, TILE } from './tuning';
 import type { EventId, Input } from './types';
 import { arm, equip } from './weapons';
 
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, oneHit: true, crates: undefined };
+const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
 const far = vec(1800, 606);
 
 /** A room where everyone has the mode's own boomerang. */

@@ -9,7 +9,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
   fuse: { name: 'Bomb Tag', goal: 'Got the bomb? Bonk someone! No bomb? Run!' },
   football: { name: 'Hook Football', goal: 'Hook it, blast it, score. First to three.' },
-  catch: { name: 'zCatch', goal: 'One laser hit catches. Hold everyone at once.' },
+  catch: { name: 'zCatch', goal: 'One clean hit catches. Hold everyone at once.' },
   paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
 };
@@ -30,7 +30,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Prototype. Two on two, two goals.' },
-  { mode: 'catch', name: 'zCatch', line: 'Prototype. One laser hit and you’re caught.' },
+  { mode: 'catch', name: 'zCatch', line: 'Prototype. One clean hit and you’re caught.' },
   { mode: 'paint', name: 'Paint Fight', line: 'Prototype. Cover the place in your colour.' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
@@ -57,7 +57,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   court: { name: 'Beach Court', twist: 'New partner every time' },
   dome: { name: 'Bounce Box', twist: 'No water. Nowhere to hide.' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },
-  range: { name: 'The Range', twist: 'Beams bounce off walls' },
+  range: { name: 'The Range', twist: 'Long halls. Few places to hide' },
   canvas: { name: 'The Canvas', twist: 'Nothing breaks. Everything stains' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };

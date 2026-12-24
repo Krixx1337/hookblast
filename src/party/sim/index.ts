@@ -39,7 +39,7 @@ export function createRound(setup: RoundSetup): Round {
   const rules = rulesOf(setup);
   const round: State = {
     setup, rules, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
-    water: arena.water, score: [0, 0], events: [], over: false, winners: [],
+    water: arena.water, score: [0, 0], events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
     rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
@@ -81,6 +81,7 @@ const waiting = (player: Player): Input => ({ move: 0, aim: player.aim, jump: fa
 export function step(publicRound: Round, inputs: readonly (Input | undefined)[]): void {
   const round = publicRound as State;
   round.events = [];
+  round.strikes = [];
   const decided = round.over;
   round.tick += 1;
   stepSpells(round);

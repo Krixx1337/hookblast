@@ -98,9 +98,10 @@ export const HITS = {
   grenade: { base: 520, gain: 1350, wobble: 0.15 },
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
-  // Catches instead of pushing in zCatch.
   laser: { base: 520, gain: 1350, wobble: 0.15 },
 };
+/** From this share of a full hit on it catches or takes out, where hits do that. Below, a splash only throws. */
+export const SOLID = 0.5;
 /**
  * Weak steering after a push: a tick for every `per` px/s over `from`, up to `most`, or `grenade` after one of
  * those. That has to be over before the same rival's next grenade, or they could keep somebody helpless.

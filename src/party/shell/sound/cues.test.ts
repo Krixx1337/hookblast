@@ -86,6 +86,12 @@ describe('boomerangs', () => {
     expect(cut.some(({ sound }) => sound === 'splash')).toBe(false);
   });
 
+  it('pop where one hit is enough, and never splash up there', () => {
+    const burst = cues({ type: 'splash', seat: 0, by: 1, how: 'burst', position: at }).map(({ sound }) => sound);
+    expect(burst[0]).toBe('pop');
+    expect(burst).not.toContain('splash');
+  });
+
   it('whirr higher and higher around whoever holds on, and start low again', () => {
     const whirrs = new Whirrs();
     const spin = (orbiting: boolean, ticks: number) => Array.from({ length: ticks }, () => whirrs.listen({ ...round(), shots: [{ id: 3, kind: 'boomerang', owner: 0, position: at, orbiting }] } as unknown as Round, listeners)).flat();

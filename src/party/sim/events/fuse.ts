@@ -9,7 +9,7 @@ import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
 
-/** The bomb comes with its hammer, whatever they had in hand. */
+/** The bomb comes with the usual weapon, whatever they had in hand. */
 function handOver(round: State, player: Body): void {
   player.powerUntil = undefined;
   if (player.weapon !== round.rules.weapon) arm(round, player);
@@ -50,7 +50,7 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
   }
 }
 
-/** Bomb Tag: whoever carries the ticking bomb has a hammer to pass it on, everyone else has a hook and their legs. */
+/** Bomb Tag: whoever carries the ticking bomb has a weapon to pass it on, a hammer unless the rules say otherwise, everyone else has a hook and their legs. */
 export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   epilogue(round) {
@@ -71,7 +71,7 @@ export const fuse: GameEvent = {
       }
     }
 
-    // 2. Active bomb ticking, carrier speed boost, and hammer/body pass.
+    // 2. Active bomb ticking, carrier speed boost, and passing it on.
     const { bomb } = round;
     if (bomb) {
       const holder = round.players[bomb.holder];
@@ -84,17 +84,17 @@ export const fuse: GameEvent = {
         if (Math.abs(holder.velocity.x) > 40) {
           holder.velocity.x += Math.sign(holder.velocity.x) * FUSE.holderBoost;
         }
-        // Pass via Hammer bonk by the holder, or close body tag.
+        // Pass by a hit with what the holder has in hand, or close body tag.
         if (bomb.cooldown <= 0) {
           const bonked = round.events.find((event): event is Extract<typeof event, { type: 'hit' }> =>
-            event.type === 'hit' && event.weapon === 'hammer' && event.by === bomb.holder && event.seat !== bomb.holder && !round.players[event.seat].out);
+            event.type === 'hit' && event.weapon === holder.weapon && event.by === bomb.holder && event.seat !== bomb.holder && !round.players[event.seat].out);
           const tagged = bonked ? round.players[bonked.seat]
             : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
           if (tagged) {
             bomb.holder = tagged.seat;
             handOver(round, tagged);
             bomb.cooldown = FUSE.passCooldown;
-            // Brief swing lock on the newly tagged player so the passer can get away instead of instant hammer spam.
+            // Brief swing lock on the newly tagged player so the passer can get away instead of getting it right back.
             tagged.cooldown = Math.max(tagged.cooldown, 45);
             tagged.reload = Math.max(tagged.reload, 45);
             // Give a mercy bump if fuse is nearly 0 so the newly tagged player has time past the pass cooldown.

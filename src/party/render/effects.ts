@@ -717,7 +717,7 @@ export class Effects {
   private splash(event: Of<'splash'>, round: Round): void {
     const { seat, by, how, trick, position } = event;
     /** Out where they stood, and not in the water. */
-    const high = how === 'cut' || how === 'crush';
+    const high = how === 'cut' || how === 'burst' || how === 'crush';
     const { looks } = this.cast;
     const { left, right } = this.cast.frame;
     const x = Math.max(left + 24, Math.min(right - 24, position.x));
@@ -726,6 +726,7 @@ export class Effects {
     const winner = credited ? looks[by] : loser;
     const bounty = round.crown === seat && credited;
     if (how === 'cut') this.cut(event, round);
+    else if (how === 'burst') this.burst(event);
     else if (how === 'crush') this.crush(event);
     else if (round.water !== undefined) this.plunge(x, round, 1.15);
     else this.confetti(position, 22, [loser.color, 0xffdf3d, 0xff5a26]);
@@ -778,7 +779,18 @@ export class Effects {
     const { x: vx, y: vy } = slashed ?? this.thrown(by, { x, y }, round)?.velocity ?? { x: 1, y: -0.3 };
     this.halves.slash({ x, y: y - 6 }, Math.atan2(vy, vx), looks[by ?? seat].color, this.glare);
     this.halves.add(seat, looks[seat], gummies[seat].art, { x, y }, vx < 0 ? -1 : 1);
-    for (let i = 0; i < 16; i++) {
+    this.jelly({ x, y }, color, 16);
+  }
+
+  /** Popped like a balloon, by anything that isn't a blade. */
+  private burst({ seat, by, position }: Of<'splash'>): void {
+    const { looks } = this.cast;
+    this.blasts.add('impact', position, 110, looks[by ?? seat].color, 0.24, this.glare);
+    this.jelly(position, looks[seat].color, 30);
+  }
+
+  private jelly({ x, y }: Vec2, color: number, count: number): void {
+    for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 160 + Math.random() * 420;
       this.sparks.add({

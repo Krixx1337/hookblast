@@ -170,6 +170,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
         // Sliced in the air, the halves only reach the water a moment later.
         ...(event.how === 'cut'
           ? [cue('slice', loud, event.position, { priority: 4, gap: 0 }), cue('plop', 0.45, event.position, { priority: 3, delay: 0.85, gap: 0 })]
+          : event.how === 'burst'
+          ? [cue('pop', loud, event.position, { priority: 4, gap: 0, rate: 0.7 }), cue('splat', loud * 0.8, event.position, { priority: 4, gap: 0 })]
           // Flat first, and in the water once it has peeled off.
           : event.how === 'crush'
           ? [cue('splat', loud, event.position, { priority: 4, gap: 0, rate: 0.75 }), cue('plop', 0.45, event.position, { priority: 3, delay: 1.25, gap: 0 })]

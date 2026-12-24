@@ -80,7 +80,7 @@ export interface Player extends CharacterState {
   out?: { tick: number; place: number };
   /** zCatch: a bubble trailing behind whoever caught them, until that one is caught. Not `out`. */
   caught?: { by: Seat; tick: number };
-  /** zCatch: lasers pass through until this tick, just after being freed. */
+  /** zCatch: nothing hits them until this tick, just after being freed, or until they attack. */
   safeUntil?: number;
   /** Frozen solid, by a rival or by frost. `smashed` once a hit broke it: the last bit melts on the way. */
   ice?: { from: number; until: number; by?: Seat; smashed?: boolean };
@@ -251,8 +251,8 @@ export type RoundEvent =
   | { type: 'geyser'; id: number; phase: 'warning' | 'erupting' }
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
   | { type: 'pickup'; seat: Seat; weapon: WeaponId; power?: Power }
-  /** Out of the round. `cut` is a boomerang where one hit is enough and `crush` something heavy, so they can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
-  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'crush'; trick?: Trick; position: Vec2 }
+  /** Out of the round. Where one hit is enough, `cut` is a boomerang and `burst` any other weapon, and `crush` is something heavy: those can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }

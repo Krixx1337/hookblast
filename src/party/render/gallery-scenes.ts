@@ -237,7 +237,7 @@ function boomerangs(): Scene {
     ...[100, 1180].map((x, i) => player(top.length + 5 + i, x, 961, { weapon: 'boomerang', hand: 0, aim: { x: 1, y: -0.05 } })),
   ];
   const round = blank('dry', 'grove', players);
-  round.rules.oneHit = true;
+  round.rules.strike = 'out';
   round.water = 1040;
   round.blocks = [block('solid', 40, 306, 1840, 48), block('solid', 40, 640, 1840, 48), block('solid', 40, 976, 1840, 48)];
   round.crates = (['triple', 'giant', 'bomb'] as const).map((power, i) => ({ id: 90 + i, weapon: 'boomerang', power, position: { x: 1000 + i * 110, y: 150 }, falling: i === 1 }));
@@ -307,7 +307,7 @@ function bamboo(arena: ArenaId): Scene {
   const players = [player(0, 300, 961), player(1, 700, 961), player(2, 1220, 961), player(3, 1700, 721)];
   for (const p of players) Object.assign(p, { weapon: 'boomerang', hand: 1 });
   const round = blank('dry', arena, players);
-  round.rules.oneHit = true;
+  round.rules.strike = 'out';
   round.water = 1050;
   const T = 32;
   const cells = (x: number, y: number, cols: number, rows: number, extra: Partial<Block> = {}) =>
