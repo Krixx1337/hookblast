@@ -47,6 +47,19 @@ it('names a rated variant and replays its dealt rules after a reload', () => {
   expect(started(line)).toEqual(['dry', 'raft', 7, rules]);
 });
 
+it('replays the starting standings for Bounty notes and keeps older notes playable', () => {
+  const { notes, again } = fresh();
+  const standings = [0, 1, 4, 2];
+  notes.rate({ ...plain, twist: 'bounty' }, 30, true);
+  notes.rate({ ...plain, seed: 8, twist: 'bounty' }, 30, true, standings);
+  notes.rate({ ...plain, seed: 9, twist: 'moon' }, 30, true, standings);
+  expect(again().list().split('\n').map(started)).toEqual([
+    ['dry', 'raft', 9, undefined, 'moon'],
+    ['dry', 'raft', 8, undefined, 'bounty', standings],
+    ['dry', 'raft', 7, undefined, 'bounty'],
+  ]);
+});
+
 it('takes a second thought about the same round, and only that one', () => {
   const { notes } = fresh();
   notes.rate(plain, 30, true);

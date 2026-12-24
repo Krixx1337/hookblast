@@ -19,6 +19,8 @@ interface Note {
   rules?: Record<string, unknown>;
   twist?: TwistId;
   variant?: string;
+  /** Points by seat when a Bounty round began. */
+  standings?: readonly number[];
 }
 
 const isNote = (raw: unknown): raw is Note => {
@@ -30,8 +32,9 @@ const jsonOf = (rules: Changes): Record<string, unknown> => Object.fromEntries(O
 const codeOf = (rules: Record<string, unknown>): string => `{ ${Object.entries(rules).map(([key, value]) => `${key}: ${value === null ? 'undefined' : JSON.stringify(value)}`).join(', ')} }`;
 
 /** `party.start(…)` with just as much as it takes. */
-function replay({ mode, arena, seed, rules, twist }: Note): string {
+function replay({ mode, arena, seed, rules, twist, standings }: Note): string {
   const parts = [`'${mode}'`, `'${arena}'`, `${seed}`, ...(rules || twist ? [rules ? codeOf(rules) : 'undefined'] : []), ...(twist ? [`'${twist}'`] : [])];
+  if (twist === 'bounty' && Array.isArray(standings) && standings.every(Number.isFinite)) parts.push(JSON.stringify(standings));
   return `party.start(${parts.join(', ')})`;
 }
 
@@ -42,13 +45,14 @@ export class Notes {
   constructor(private readonly store: SafeStore) {}
 
   /** False when it could not be saved. */
-  rate(fixture: Fixture, seconds: number, good: boolean): boolean {
+  rate(fixture: Fixture, seconds: number, good: boolean, standings?: readonly number[]): boolean {
     const { event, mix, arena, seed, rules, twist, variant } = fixture;
     const notes = this.read();
     if (this.rated === fixture) notes.pop();
     notes.push({
       good, mode: mix ?? event, arena, seed, seconds: Math.round(seconds),
       ...(rules && { rules: jsonOf(rules) }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
+      ...(twist === 'bounty' && standings && { standings }),
     });
     const saved = this.store.write(KEY, notes.slice(-MOST));
     if (saved) this.rated = fixture;

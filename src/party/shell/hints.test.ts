@@ -9,7 +9,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1], changes?: 
   const hints = new Hints(learned, saved);
   const rules = rulesOf({ event, rules: changes });
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], rules,
+    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules,
     ball: event === 'volley' ? { position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 } : undefined,
     water: event === 'dry' ? 1000 : undefined,
     players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0, weapon: rules.weapon })),
@@ -187,4 +187,28 @@ it('teaches the laser for the weapon in hand and skips freezing when hits are of
   expect(tag.run(40)).toBe('run');
   tag.run(300);
   expect(tag.learned).not.toContain('laser');
+});
+
+it('clears weapon tips after a swap, including after the last shot from a crate', () => {
+  const tag = game('fuse');
+  tag.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
+  tag.learned.push('freeze', 'run');
+  tag.round.players[1].weapon = 'laser';
+  expect(tag.run(40)).toBe('laser');
+  tag.round.players[1].weapon = 'hammer';
+  expect(tag.run(1, { type: 'fire', seat: 1, weapon: 'laser', position: { x: 0, y: 0 }, aim: { x: 1, y: 0 } })).toBeUndefined();
+
+  const disc = game('dry', [1], { weapon: 'boomerang' });
+  expect(disc.run(40)).toBe('charge');
+  disc.round.players[1].weapon = 'grenade';
+  expect(disc.run(1)).toBeUndefined();
+});
+
+it('keeps a momentary wobble tip visible for its full duration after a weapon swap', () => {
+  const { round, run } = game();
+  round.players[1].wobble = 0.6;
+  expect(run(1)).toBe('wobble');
+  Object.assign(round.players[1], { wobble: 0, weapon: 'hammer' });
+  expect(run(119)).toBe('wobble');
+  expect(run(1)).toBeUndefined();
 });

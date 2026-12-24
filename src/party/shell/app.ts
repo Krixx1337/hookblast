@@ -2,7 +2,7 @@ import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../rend
 import { createRound, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
-import type { ArenaId, Input, Round, Seat, TwistId } from '../sim/types';
+import type { ArenaId, Input, Round, RoundSetup, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
@@ -101,7 +101,7 @@ export class App {
   private justClosed = false;
   private previous = performance.now();
   /** Dev only: what the next round should be. */
-  private forced?: Partial<Fixture>;
+  private forced?: Partial<Fixture> & Pick<RoundSetup, 'standings'>;
   /** From `/party.html?twist=moon`: every round has it, whatever the mode. */
   private readonly twist = TWIST_IDS.find((id) => id === new URLSearchParams(location.search).get('twist'));
 
@@ -310,7 +310,8 @@ export class App {
     const game = this.game!;
     const seen = game.match.fixtures.map(({ mix, event }) => mix ?? event);
     const next = game.match.next();
-    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, this.forced, this.forced?.rules && { rules: over(next.rules, this.forced.rules) });
+    const { standings, ...forced } = this.forced ?? {};
+    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, forced, forced.rules && { rules: over(next.rules, forced.rules) });
     this.saveProfile();
     this.forced = undefined;
     const { cast, match, fixture } = game;
@@ -325,7 +326,7 @@ export class App {
     this.bountyBy = undefined;
     this.begin(createRound({
       event, arena, seed, difficulty: this.profile.difficulty,
-      drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
+      drivers: crew.map(({ driver }) => driver), standings: standings ?? seats.map((id) => match.points[id]),
       twist: fixture.twist, rules: fixture.rules,
     }), crew);
     this.rating.hidden = true;
@@ -399,14 +400,16 @@ export class App {
   /** Until the next round starts, the last one can be rated. */
   private rate(good: boolean): void {
     if (!import.meta.env.DEV || this.rating.hidden || this.screen && this.screen !== 'podium') return;
-    const saved = this.notes.rate(this.game!.fixture, (this.round.tick - this.round.startsAt) / TICK_RATE, good);
+    const saved = this.notes.rate(this.game!.fixture, (this.round.tick - this.round.startsAt) / TICK_RATE, good, this.round.setup.standings);
     this.askRating(!saved ? 'Could not save that' : good ? '👍 Noted as good' : '👎 Noted as bad');
   }
 
   private showResult(): void {
     const { match, cast, fixture } = this.game!;
     this.layer('hud').hidden = true;
-    const { headline, line } = roundHeadline(cast, this.finished.gained, fixture);
+    const hunter = this.bountyBy === undefined || fixture.decider ? undefined : fixture.seats[this.bountyBy];
+    const bounty = hunter === undefined ? undefined : { hunter, points: match.points[hunter] - this.finished.before[hunter] };
+    const { headline, line } = roundHeadline(cast, this.finished.gained, fixture, bounty);
     this.phase = 'result';
     this.timer = RESULT;
     this.deaf = MASHING;
@@ -838,8 +841,11 @@ export class App {
       state: () => ({ phase: this.phase, screen: this.screen, mode: this.mode, points: this.game?.match.points, fixture: this.game?.fixture, round: this.round, profile: this.profile }),
       open: (screen: Screen) => this.open(screen),
       /** Straight into one round of a mode, with any map and rules: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })`. */
-      start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes, twist?: TwistId) => {
-        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }), ...(twist && { twist }) };
+      start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes, twist?: TwistId, standings?: RoundSetup['standings']) => {
+        this.forced = {
+          ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }), ...(twist && { twist }),
+          ...(twist === 'bounty' && standings && { standings: [...standings] }),
+        };
         this.startMatch(mode);
       },
       /** Ends the running round for these contestants. 0 is the first person. */

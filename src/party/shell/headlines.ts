@@ -14,9 +14,20 @@ const taunt = (contenders: readonly Contender[]): string => {
 };
 
 const names = (contenders: readonly Contender[]): string => contenders.map(({ look }) => look.name).join(' & ');
+const lowerYou = ({ look: { name } }: Contender): string => name === 'You' ? 'you' : name;
 
 /** `gained` is who got a point. */
-export function roundHeadline(cast: readonly Contender[], gained: readonly Contestant[], { event }: Fixture): Headline {
+export function roundHeadline(
+  cast: readonly Contender[], gained: readonly Contestant[], { event }: Fixture, bounty?: { hunter: Contestant; points: number },
+): Headline {
+  if (bounty) {
+    const { hunter, points } = bounty;
+    const who = lowerYou(cast[hunter]);
+    if (points > 1) return { headline: 'Bounty claimed!', line: `Two points for ${who}, including the bounty.` };
+    const others = gained.filter((id) => id !== hunter).map((id) => lowerYou(cast[id]));
+    const roundPoint = others.length ? `Round point for ${others.join(' & ')}. ` : '';
+    return { headline: 'Bounty claimed!', line: `${roundPoint}Bonus point for ${who}.` };
+  }
   const winners = gained.map((id) => cast[id]);
   const alone = cast.filter(({ human }) => human !== undefined).length === 1;
   if (winners.length === 0) return { headline: pick(NOBODY_WINS), line: 'No points for anyone.' };

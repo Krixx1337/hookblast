@@ -12,6 +12,8 @@ interface Hint {
   /** `<k jump>` becomes the player's own key. */
   text: string;
   when(moment: Moment): boolean;
+  /** A requirement that must still hold while the hint is visible. */
+  available?(moment: Moment): boolean;
   /** The player just did it, so there is nothing left to teach. */
   done?(event: RoundEvent, people: readonly Seat[]): boolean;
 }
@@ -27,9 +29,10 @@ const settled = (seconds: number) => ({ round, people }: Moment): boolean =>
 
 const layered = ({ round }: Moment): boolean => round.setup.arena === 'cake';
 
+const holdingBoomerang = (round: Round, seat: Seat): boolean => active(round, seat) && round.players[seat].weapon === 'boomerang';
 /** What happened to the boomerang of someone playing: true if any of theirs is out there like this. */
 const thrown = ({ round, people }: Moment, like: (shot: Shot) => boolean): boolean =>
-  people.some((seat) => active(round, seat) && round.players[seat].weapon === 'boomerang' && round.shots.some((shot) => shot.kind === 'boomerang' && shot.owner === seat && like(shot)));
+  people.some((seat) => holdingBoomerang(round, seat) && round.shots.some((shot) => shot.kind === 'boomerang' && shot.owner === seat && like(shot)));
 const did = (event: RoundEvent, people: readonly Seat[], ...actions: string[]): boolean =>
   event.type === 'boomerang' && actions.includes(event.action) && by(event, people);
 const throwing = (moment: Moment): boolean => using(moment, 'boomerang');
@@ -58,7 +61,8 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'freeze', text: 'Hit someone with <k fire> to freeze them',
-    when: (moment) => icy(moment) && settled(0.5)(moment),
+    when: settled(0.5),
+    available: icy,
     done: (event, people) => event.type === 'freeze' && event.by !== undefined && people.includes(event.by),
   },
   {
@@ -80,7 +84,8 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'laser', text: 'Lasers bounce once',
-    when: (moment) => using(moment, 'laser') && settled(0.5)(moment),
+    when: settled(0.5),
+    available: (moment) => using(moment, 'laser'),
   },
   {
     id: 'duck', text: 'Throw balloons with <k fire>',
@@ -91,36 +96,43 @@ const HINTS: readonly Hint[] = [
   {
     id: 'pickup', text: 'Hook your boomerang back',
     when: (moment) => settled(0)(moment) && thrown(moment, ({ resting }) => !!resting),
+    available: ({ round, people }) => people.some((seat) => holdingBoomerang(round, seat)),
     done: (event, people) => did(event, people, 'pickup'),
   },
   {
     id: 'steal', text: 'Anyone can take grey boomerangs',
-    when: (moment) => throwing(moment) && settled(0)(moment) && moment.round.shots.some(({ stray }) => stray),
+    when: (moment) => settled(0)(moment) && moment.round.shots.some(({ stray }) => stray),
+    available: throwing,
     done: (event, people) => did(event, people, 'steal'),
   },
   {
     id: 'orbit', text: 'Hold <k fire> on return to orbit',
     when: (moment) => settled(12)(moment) && thrown(moment, ({ returning, orbiting }) => !!returning && !orbiting),
+    available: throwing,
     done: (event, people) => did(event, people, 'orbit'),
   },
   {
     id: 'recall', text: 'Press <k fire> again to recall',
     when: (moment) => settled(0)(moment) && thrown(moment, ({ age, returning, orbiting }) => age > 20 && !returning && !orbiting),
+    available: throwing,
     done: (event, people) => did(event, people, 'recall'),
   },
   {
     id: 'charge', text: 'Hold <k fire> to charge, release to throw',
-    when: (moment) => throwing(moment) && settled(0.5)(moment),
+    when: settled(0.5),
+    available: throwing,
     done: (event, people) => event.type === 'fire' && (event.charge ?? 0) > 0.5 && by(event, people),
   },
   {
     id: 'slash', text: 'Tap <k fire> to slash',
-    when: (moment) => throwing(moment) && settled(5)(moment),
+    when: settled(5),
+    available: throwing,
     done: (event, people) => event.type === 'slash' && by(event, people),
   },
   {
     id: 'parry', text: 'Slash to deflect boomerangs',
-    when: (moment) => throwing(moment) && settled(9)(moment) && attacked(moment),
+    when: (moment) => settled(9)(moment) && attacked(moment),
+    available: throwing,
     done: (event, people) => did(event, people, 'parry'),
   },
   {
@@ -169,6 +181,7 @@ export class Hints {
   }
 
   watch(round: Round, people: readonly Seat[]): void {
+    const moment = { round, people };
     for (const hint of HINTS) {
       if (!hint.done || (hint !== this.current && this.learned.includes(hint.id))) continue;
       if (!round.events.some((event) => hint.done!(event, people))) continue;
@@ -178,11 +191,11 @@ export class Hints {
     if (this.current) {
       // Someone who just became a duck has no use for tips about staying dry.
       if (this.current.id !== 'duck' && people.length > 0 && people.every((seat) => round.players[seat].out)) this.current = undefined;
-      else if (round.over || round.tick - this.since >= SHOWN_TICKS) this.hide(round);
+      else if (round.over || round.tick - this.since >= SHOWN_TICKS || this.current.available?.(moment) === false) this.hide(round);
       return;
     }
     if (round.tick < this.quietUntil || round.over) return;
-    const next = HINTS.find(({ id, when }) => !this.learned.includes(id) && when({ round, people }));
+    const next = HINTS.find(({ id, when, available }) => !this.learned.includes(id) && available?.(moment) !== false && when(moment));
     if (!next) return;
     this.current = next;
     this.learn(next.id);
