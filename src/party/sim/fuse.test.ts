@@ -18,9 +18,25 @@ describe('Bomb Tag (fuse)', () => {
     expect(round.bomb?.holder).toBe(1);
     expect(only(round.events, 'tag')).toMatchObject([{ seat: 1, by: 0 }]);
     expect(only(round.events, 'touch')).toEqual([]);
-    expect(round.bomb?.cooldown).toBe(FUSE.passCooldown);
+    expect(round.bomb?.cooldown).toBe(FUSE.lock);
     expect(round.players[0].weapon).toBe('hammer');
     expect(round.players[0].ammo).toBe(Infinity);
+  });
+
+  it('locks the bomb for exactly as long as its new carrier cannot attack, so every hit of theirs passes it', () => {
+    const round = room([vec(300, 606), vec(385, 606), vec(900, 606)], undefined, 'fuse');
+    round.bomb = { holder: 0, fuse: 600, fuseMax: 600, cooldown: 0 };
+    run(round, 1, [shoot, idle, idle]);
+    expect(round.bomb.holder).toBe(1);
+    let ticks = 0;
+    for (; round.bomb.holder === 1 && ticks < 200; ticks++) {
+      // Still in reach of each other, and leaning on the button.
+      Object.assign(round.players[0], { position: vec(300, 606), velocity: vec(0, 0) });
+      Object.assign(round.players[1], { position: vec(385, 606), velocity: vec(0, 0) });
+      const events = run(round, 1, [idle, { ...shoot, aim: vec(-1, 0) }, idle]);
+      if (only(events, 'hit').length) expect(only(events, 'tag')).toMatchObject([{ seat: 0, by: 1 }]);
+    }
+    expect(ticks).toBe(FUSE.lock);
   });
 
   it('gives nobody but the bomb carrier a swing, until the bomb is theirs', () => {

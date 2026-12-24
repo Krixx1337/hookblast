@@ -69,14 +69,13 @@ Small and sure things first, one at a time, each played before the next:
 
 ## 6. Bomb Tag
 
-### Passing isn't clear
+### Passing is clear (built, waits for the owner to play it)
 
-**Why:** for 75 ticks (1.25 s) after you get the bomb, you can't pass it on. Your hits land, look and sound normal, and do nothing. That is most likely the "did I pass it?" moment. When a pass does work, only the one who gets the bomb sees something big ("YOU'RE IT!"). Whoever got rid of it only sees a small "TAGGED!" over somebody else.
+**Why it wasn't:** a new carrier could attack again after 45 ticks but only pass the bomb on after 75, so for half a second hits landed and did nothing. And only whoever got the bomb saw something big.
 
-- [ ] A big "PASSED!" and a sound of its own for whoever got rid of the bomb.
-- [ ] The bomb visibly flies from one to the other.
-- [ ] While it can't be passed yet, show it: bomb greyed out or locked, and a dull "clonk" for hits.
-- [ ] Try a shorter lock, about 40 ticks. It only has to stop an instant pass back.
+- [x] Both locks are 45 ticks now (`FUSE.lock`), so every hit with the bomb's own weapon passes it. No need for a dull "clonk".
+- [x] A big "PASSED!", a sound and a rumble for whoever got rid of it.
+- [x] The bomb flies from one to the other, is out while it is locked, and sits above the head instead of on the face.
 
 ### Little to do without the bomb
 

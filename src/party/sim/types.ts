@@ -205,7 +205,7 @@ export interface Bomb {
   fuse: number;
   /** Starting fuse length for visual urgency ratio. */
   fuseMax: number;
-  /** Brief ticks before the bomb can be passed again. */
+  /** Ticks before the bomb can be passed on. Its carrier can't attack for as long. */
   cooldown: number;
 }
 

@@ -10,9 +10,11 @@ import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
 
-/** The bomb comes with their own weapon, whatever they had in hand. */
+/** The bomb comes with their own weapon, whatever they had in hand, and both are locked for a moment. */
 function handOver(round: State, player: Body): void {
   if (borrowed(player)) arm(round, player);
+  player.cooldown = Math.max(player.cooldown, FUSE.lock);
+  player.reload = Math.max(player.reload, FUSE.lock);
 }
 
 function assignBomb(round: State, shrink = 0): void {
@@ -24,7 +26,7 @@ function assignBomb(round: State, shrink = 0): void {
   const holder = candidates[Math.floor(random(round) * candidates.length)];
   const span = Math.max(FUSE.minNextFuse, FUSE.minFuse - shrink);
   const fuseMax = span + Math.floor(random(round) * Math.max(60, FUSE.maxFuse - FUSE.minFuse));
-  round.bomb = { holder: holder.seat, fuse: fuseMax, fuseMax, cooldown: FUSE.passCooldown };
+  round.bomb = { holder: holder.seat, fuse: fuseMax, fuseMax, cooldown: FUSE.lock };
   handOver(round, holder);
   emit(round, { type: 'tag', seat: holder.seat, position: { ...holder.position } });
 }
@@ -96,12 +98,8 @@ export const fuse: GameEvent = {
           if (tagged) {
             bomb.holder = tagged.seat;
             handOver(round, tagged);
-            bomb.cooldown = FUSE.passCooldown;
-            // Brief swing lock on the newly tagged player so the passer can get away instead of getting it right back.
-            tagged.cooldown = Math.max(tagged.cooldown, 45);
-            tagged.reload = Math.max(tagged.reload, 45);
-            // Give a mercy bump if fuse is nearly 0 so the newly tagged player has time past the pass cooldown.
-            if (bomb.fuse < FUSE.passCooldown + 30) bomb.fuse = FUSE.passCooldown + 30;
+            bomb.cooldown = FUSE.lock;
+            bomb.fuse = Math.max(bomb.fuse, FUSE.mercy);
             emit(round, { type: 'tag', seat: tagged.seat, by: holder.seat, position: { ...tagged.position } });
           }
         }

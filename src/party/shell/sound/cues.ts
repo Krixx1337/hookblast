@@ -188,7 +188,13 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     ];
     case 'tide': return [event.phase === 'warning' ? cue('horn', 0.5, undefined, { priority: 4 }) : cue('gurgle', 0.6, undefined, { priority: 3, rate: 0.7 })];
     case 'spell': return [event.phase === 'warning' ? cue('horn', 0.4, undefined, { priority: 4, rate: 1.35 }) : cue(event.phase === 'start' ? 'floaty' : 'sinking', 0.5, undefined, { priority: 4 })];
-    case 'tag': return human[event.seat]
+    case 'tag': return event.by !== undefined && human[event.by] && !human[event.seat]
+      ? [
+          cue('swish', 0.6, event.position, { priority: 3, rate: 0.8 }),
+          cue('treasure', 0.55, event.position, { priority: 4, rate: 1.25, gap: 0.08 }),
+          say('giggle', event.by, 0.5, { delay: 0.2, priority: 3 }),
+        ]
+      : human[event.seat]
       ? [
           cue('horn', 0.45, event.position, { priority: 4, rate: 1.45, gap: 0.08 }),
           cue('smash', 0.7, event.position, { priority: 3, rate: 1.15 }),

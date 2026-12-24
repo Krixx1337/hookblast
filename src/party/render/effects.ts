@@ -5,7 +5,7 @@ import { BODY_RADIUS, POWERS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
-import { ZOOM, type Frame } from './frame';
+import { BODY, ZOOM, type Frame } from './frame';
 import { Blasts } from './blasts';
 import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
@@ -846,8 +846,26 @@ export class Effects {
     this.camera.shake(0.8);
   }
 
-  private tag({ seat, position: { x, y } }: Of<'tag'>, round: Round): void {
+  private tag({ seat, by, position: { x, y } }: Of<'tag'>, round: Round): void {
     const mine = this.human(seat);
+    if (by !== undefined) {
+      const { gummies, looks } = this.cast;
+      const from = gummies[by].view.position;
+      const to = gummies[seat].view.position;
+      gummies[seat].catchBomb({ x: (from.x - to.x) / BODY, y: (from.y - to.y) / BODY });
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        this.trails.add({
+          look: 'dot', x: from.x + (to.x - from.x) * t, y: from.y - 60 * BODY + (to.y - from.y) * t - Math.sin(t * Math.PI) * 55 * BODY,
+          life: 0.25 + 0.3 * t, size: 22, end: 5, color: i % 2 ? 0xff5a26 : 0xffdf3d, alpha: 0.9,
+        });
+      }
+      if (this.human(by)) {
+        this.pop(from, looks[by].color, 12, 380);
+        this.say(round, 2, 'PASSED!', { x: from.x, y: from.y - 70 * ZOOM }, 0x5dff8f, 54, 1, 'Now run!');
+        if (!mine) this.camera.shake(0.4);
+      }
+    }
     this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
     if (mine) {
       this.sparks.add({ look: 'ring', x, y, life: 0.32, size: 20, end: 170, color: 0xffdf3d });

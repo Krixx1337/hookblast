@@ -164,8 +164,12 @@ export const FOOTBALL = {
   goal: { depth: 160, top: 608, bottom: 864 },
 };
 
+/**
+ * For `lock` ticks a new carrier can neither pass the bomb on nor attack, so the last one gets away and no hit is for
+ * nothing. After a pass there are at least `mercy` ticks left on it.
+ */
 export const FUSE = {
-  minFuse: 450, maxFuse: 630, minNextFuse: 300, passCooldown: 75, holderBoost: 14,
+  minFuse: 450, maxFuse: 630, minNextFuse: 300, lock: 45, mercy: 105, holderBoost: 14,
 };
 
 /**

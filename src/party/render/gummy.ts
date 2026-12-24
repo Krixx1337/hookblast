@@ -68,6 +68,9 @@ const bombBody = new GraphicsContext()
 const bombSpark = new GraphicsContext().star(0, 0, 6, 9, 4).fill(0xffdf3d).stroke({ color: 0xff4526, width: 2 });
 const bombRing = new GraphicsContext().circle(0, 0, 34).stroke({ color: 0xff3b30, width: 4.5 });
 
+/** Seconds the bomb takes from one to the other. */
+const FLIGHT = 0.3;
+
 export class Gummy {
   readonly view = new Container();
   /** Everything, blown up from the feet, so they stay on the floor. */
@@ -111,6 +114,11 @@ export class Gummy {
   flying = false;
   /** Has a weapon in hand, not a water balloon. */
   armed = true;
+  /** The bomb on its way over: from where, seen from here, and how far along it is, 0 to 1. */
+  private bombFrom?: Vec2;
+  private bombFlight = 1;
+  /** Seconds since the bomb could be passed on. */
+  private bombLive = 1;
   private armLength = 1;
   private stretch = 0;
   private stretchAngle = 0;
@@ -148,7 +156,7 @@ export class Gummy {
     const bombIcon = new Graphics(bombBody);
     this.bombSpark.position.set(14, -27);
     this.bombWrap.addChild(bombIcon, this.bombSpark);
-    this.bombWrap.position.set(0, -48);
+    this.bombWrap.position.set(0, -60);
     this.bombWrap.visible = false;
     this.bombGlow.visible = false;
     torso.addChild(this.face.view, this.crown);
@@ -169,6 +177,10 @@ export class Gummy {
   jump(): void { this.squash.kick(5); }
   land(speed: number): void { this.squash.kick(-Math.min(9, speed / 95)); }
   recoil(kick: number): void { this.bump.kick(-kick); }
+  catchBomb(from: Vec2): void {
+    this.bombFrom = from;
+    this.bombFlight = 0;
+  }
   hit(power: number): void { this.squash.kick(Math.min(9, power / 110) * (Math.random() < 0.5 ? -1 : 1)); }
 
   /** `dt` runs with the world, so freezes and slow motion hold the jelly still too. `at` is the drawn position. */
@@ -255,16 +267,24 @@ export class Gummy {
     this.crown.visible = round.crown === player.seat && !afloat;
     const hasBomb = round.bomb?.holder === player.seat && !afloat;
     this.bombWrap.visible = hasBomb;
-    this.bombGlow.visible = hasBomb;
+    const locked = !!round.bomb?.cooldown;
+    this.bombGlow.visible = this.bombSpark.visible = hasBomb && !locked;
     if (hasBomb && round.bomb) {
       const left = clamp01(round.bomb.fuse / Math.max(1, round.bomb.fuseMax));
       const urgency = 1 - left;
       const pulse = 0.5 + 0.5 * Math.sin(time * (10 + urgency * 32));
-      this.bombWrap.position.set(0, -48 - Math.sin(time * 9) * 2.5);
-      this.bombWrap.scale.set(1 + urgency * 0.25 + pulse * 0.14 * urgency);
+      this.bombFlight = Math.min(1, this.bombFlight + dt / FLIGHT);
+      this.bombLive = locked ? 0 : this.bombLive + dt;
+      const far = 1 - this.bombFlight;
+      const { x, y } = this.bombFrom ?? { x: 0, y: 0 };
+      this.bombWrap.position.set(x * far, -60 - Math.sin(time * 9) * 2.5 + y * far - Math.sin(far * Math.PI) * 55);
+      this.bombWrap.rotation = far * (x < 0 ? -1 : 1) * Math.PI * 2;
+      // Big while it flies, small and out while it is locked, and it pops when it can be passed on.
+      const locks = locked ? 0.95 + 0.7 * Math.sin(far * Math.PI) : 1.2 + 0.7 * Math.exp(-9 * this.bombLive);
+      this.bombWrap.scale.set((1 + urgency * 0.25 + pulse * 0.14 * urgency) * locks);
       this.bombSpark.rotation = time * 14;
       this.bombSpark.scale.set(0.85 + pulse * 0.45);
-      this.bombGlow.alpha = (round.bomb.cooldown > 0 ? 0.16 : 0.28) + pulse * (0.35 + urgency * 0.37);
+      this.bombGlow.alpha = 0.28 + pulse * (0.35 + urgency * 0.37);
       this.bombGlow.scale.set(0.95 + pulse * (0.12 + urgency * 0.22));
     }
 
