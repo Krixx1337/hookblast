@@ -103,6 +103,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
       const input = human ? inputs[player.seat] ?? idle : { ...idle, hook: player.hook.phase === 'attached' };
       return { ...input, fire: false };
     }
+    if (player.driver.kind === 'dummy') return idle;
     return (human ? inputs[player.seat] : think(round, player.seat)) ?? idle;
   }).map((input, seat) => restrain(round, round.players[seat], input));
   eventOf(round).prepare?.(round);

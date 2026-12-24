@@ -20,6 +20,9 @@ export const lookOf = (gummy: CharacterId): SeatLook => {
   return { character: gummy, name, color, shade };
 };
 
+/** Sits in for a bot, for somebody to bully. */
+export const dummyOf = ({ look }: Contender): Contender => ({ look: { ...look, name: 'Dummy' }, driver: { kind: 'dummy' } });
+
 /** People first, then the gummies nobody picked play for themselves, each in the temper it rolls here and keeps for the match. */
 export function castOf(humans: readonly Human[], next: Random = Math.random): Contender[] {
   const alone = humans.length === 1;

@@ -4,7 +4,7 @@ import { over, type Changes } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
 import type { ArenaId, Input, Round, RoundSetup, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
-import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
+import { castOf, dummyOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
 import { rebind, type PadStyle } from './controls/bindings';
 import { MenuNav } from './controls/nav';
@@ -319,8 +319,7 @@ export class App {
     // The playground needs no bots, just someone to bully.
     const seats = event === 'playground' ? fixture.seats.slice(0, Math.min(4, this.humans.length + 1)) : fixture.seats;
     const seated = seats.map((id) => cast[id]);
-    const dummy = (contender: Contender): Contender => ({ look: { ...contender.look, name: 'Dummy' }, driver: { kind: 'human' } });
-    const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummy(contender) : contender)) : seated;
+    const crew = event === 'playground' ? seated.map((contender) => (contender.human === undefined ? dummyOf(contender) : contender)) : seated;
     // Someone may have paused while the wave rolled in.
     if (this.screen !== 'pause') this.closeScreen();
     this.bountyBy = undefined;
