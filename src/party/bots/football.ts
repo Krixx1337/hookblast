@@ -9,6 +9,7 @@ import { BODY_RADIUS, DT, FOOTBALL } from '../sim/tuning';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
+import { wantedCrate } from './fight';
 import { steer } from './moves';
 import { swat } from './swat';
 import { toss } from './toss';
@@ -165,7 +166,13 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     const done = gap < REACH + 45 || flying > 700 && round.tick - self.hauling > 10;
     return { ...rest, hook: !done, aim: pointing(mind) };
   }
-  if (self.hook.phase === 'flying') return { ...rest, hook: true, aim: pointing(mind) };
+  if (self.hook.phase === 'flying' || self.reeling !== undefined) return { ...rest, hook: true, aim: pointing(mind) };
+  const gift = mind.chasing || danger ? undefined : wantedCrate(round, mind);
+  if (gift) {
+    const hook = turnTo(mind, sub(gift, self.position), skill.turn) < 0.05 && !self.previousHook;
+    if (hook) mind.crateAt = round.tick + 60;
+    return { ...rest, hook, aim: pointing(mind) };
+  }
 
   // From beyond the ball, the rope pulls it away from the own net.
   const wrongSide = (self.position.x - now.position.x) * way > 40;

@@ -11,7 +11,7 @@ import { roll, wander, type Mind, type Sight } from './mind';
 import { chooseRival, hunting, splash } from './paint';
 import { incoming as noticed } from './reads';
 import { tilesOf } from './scene';
-import { choosePrey, snipe } from './snipe';
+import { choosePrey, snipe, snipeOf } from './snipe';
 import { floorAt } from './survey';
 import { flick, toss } from './toss';
 
@@ -70,8 +70,8 @@ const nothing = { fire: false, hook: false };
 /** Aim, trigger and rival hook. `free` is false while the hook is busy with something else. */
 export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const self = round.players[mind.seat];
-  // A boomerang paints nothing.
-  if (round.paint && self.weapon !== 'boomerang' && !hunting(round, mind)) return splash(round, mind);
+  // Only grenades paint.
+  if (round.paint && self.weapon === 'grenade' && !hunting(round, mind)) return splash(round, mind);
   const { grenade, hammer } = physicsAt(round, self.position, self.mod);
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };
@@ -92,9 +92,9 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
 
   const { weapon } = self;
-  if (weapon === 'laser') return snipe(round, mind);
-  const busy = self.charge !== undefined || !!mind.toss?.spinning || !!mind.toss?.tapping || noticed(round, mind) !== undefined;
-  const gift = free && (weapon === 'grenade' || round.bomb && round.bomb.holder !== mind.seat || weapon === 'boomerang' && !busy) ? wantedCrate(round, mind) : undefined;
+  const tossing = weapon !== 'laser' && (self.charge !== undefined || !!mind.toss?.spinning || !!mind.toss?.tapping || noticed(round, mind) !== undefined);
+  const busy = weapon === 'laser' ? snipeOf(mind).firesAt !== undefined : weapon === 'boomerang' && tossing;
+  const gift = free && !busy ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
     const hook = off < 0.05 && !self.previousHook;
@@ -104,6 +104,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     }
     return { aim: pointing(mind), fire: false, hook };
   }
+  if (weapon === 'laser') return snipe(round, mind);
   if (weapon === 'boomerang') return toss(round, mind);
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
@@ -187,7 +188,7 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
 const grabRange = (round: Round, { position }: Player): number => physicsAt(round, position).move.hookLength - 40;
 
 /** A crate close enough to reel in instead of walking over. */
-function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
+export function wantedCrate(round: Round, mind: Mind): Vec2 | undefined {
   const self = round.players[mind.seat];
   if (round.tick < mind.crateAt || self.hook.phase !== 'idle') return undefined;
   const crate = lootFor(round, self).find(({ position }) => {
