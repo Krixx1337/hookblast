@@ -8,7 +8,7 @@ import { floorUnder } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
 import type { Body, State } from '../sim/state';
 import { shareTerrain } from '../sim/terrain';
-import { BODY_RADIUS, DT, HAMMER } from '../sim/tuning';
+import { BODY_RADIUS, DT } from '../sim/tuning';
 import { type Block, type Input, type Player, type Round, type Seat, type Shot } from '../sim/types';
 import { futureOf } from './future';
 import { pointing, turnTo, type Hand } from './hand';
@@ -123,16 +123,16 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
     if (input.fire) {
       if (body.weapon === 'hammer') {
         if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
-        push(body, scale(body.aim, HAMMER.lunge));
+        push(body, scale(body.aim, physicsAt(stage, body.position, body.mod).hammer.lunge));
       } else if (body.weapon === 'grenade') {
-        shot = grenadeFrom(stage, seat, body.position, body.aim);
+        shot = grenadeFrom(stage, seat, body.position, body.aim, body.mod);
       }
     }
     const before = { ...body.velocity };
     movePlayers(stage, inputs);
     bouncePlayers(stage, { [seat]: before } as unknown as Vec2[]);
     if (shot && flyShot(stage, shot, [])) {
-      const { blast } = physicsAt(stage, shot.position);
+      const { blast } = physicsAt(stage, shot.position, shot.mod);
       const offset = sub(body.position, shot.position);
       push(body, scale(length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, blast.self * blastFalloff(length(offset), blast)));
       shot = undefined;

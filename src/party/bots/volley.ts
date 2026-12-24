@@ -1,6 +1,6 @@
 import { distance, scale, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
-import { BODY_RADIUS, DT, HAMMER, TILE, VOLLEY } from '../sim/tuning';
+import { BODY_RADIUS, DT, TILE, VOLLEY } from '../sim/tuning';
 import { aimAt, rallyPace } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
@@ -172,7 +172,7 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const dist = distance(ball.position, self.position);
   if (self.weapon === 'grenade') {
     if (dist > 650) return { ...wait, aim: pointing(mind) };
-    const lead = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position).grenade.speed / DT))];
+    const lead = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position, self.mod).grenade.speed / DT))];
     const wanted = aimAt(round, self.position, { x: lead.x - way * 22, y: lead.y + 18 });
     if (!wanted) return { ...wait, aim: pointing(mind) };
     const off = turnTo(mind, wanted, skill.turn);
@@ -186,7 +186,7 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     turnTo(mind, sub(ball.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: callsBack(round, mind), hook: false };
   }
-  if (dist > HAMMER.range + ball.radius) return { ...wait, aim: pointing(mind) };
+  if (dist > physicsAt(round, self.position, self.mod).hammer.range + ball.radius) return { ...wait, aim: pointing(mind) };
   // Aim over the net: steep downward spike when high, clean upward arc when low.
   const high = ball.position.y < 640 && Math.abs(ball.position.x - MIDDLE) < 380;
   const targetAim = high ? vec(way * 0.88, 0.45) : vec(way * 0.78, -0.62);

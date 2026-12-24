@@ -115,7 +115,7 @@ export function play(fixture: Fixture): Played {
           if (round.shots.some(({ owner, curve, age }) => owner === event.seat && curve && age <= 1)) note(event.seat, 'curved');
           break;
         case 'boomerang': note(event.seat, event.action); break;
-        case 'pickup': note(event.seat, `got ${event.power ?? event.weapon}`); break;
+        case 'pickup': note(event.seat, `got ${event.mod ? event.mod + ' ' : ''}${event.weapon}`); break;
         case 'timber': if (event.phase === 'fall') add(seen, 'felled'); break;
         case 'hook': if (event.action === 'launch') note(event.seat, 'hook'); break;
         case 'break': add(seen, 'break', event.blocks.length); break;

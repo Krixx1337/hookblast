@@ -59,7 +59,7 @@ describe('Quick Play', () => {
       if (!mix) expect(rules).toBeUndefined();
       if (mix === 'boomerang') expect([arena, rules?.strike]).toEqual(['grove', 'out']);
       if (mix === 'cake') expect(arena).toBe('cake');
-      if (mix === 'bonk') expect(rules).toMatchObject({ weapon: 'hammer', freeze: { by: ['hammer'] } });
+      if (mix === 'bonk') expect(rules).toMatchObject({ weapon: 'hammer', mod: 'freeze' });
     }
   });
 

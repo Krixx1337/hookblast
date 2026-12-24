@@ -224,7 +224,7 @@ it('bots set off a bomb next to somebody, not next to nobody', () => {
   const lit = (x: number, y: number) => share(seed => {
     const round = alone(seed, [vec(300, 606), vec(x, y)]);
     round.tick += 400;
-    leave(round, { ...dropped(round, vec(500, 500)), resting: false, power: 'bomb', turnAt: 54, age: 10, velocity: vec(1300, 0) });
+    leave(round, { ...dropped(round, vec(500, 500)), resting: false, mod: 'bomb', turnAt: 54, age: 10, velocity: vec(1300, 0) });
     const blast = only(run(round, 40), 'blast')[0];
     return !!blast && distance(blast.position, vec(x, y)) < 230;
   });
@@ -242,11 +242,11 @@ describe('things lying about', () => {
     })).toBeGreaterThan(0.5);
   });
 
-  it('so does a crate with a power in it', () => {
+  it('so does a crate with a modifier in it', () => {
     expect(share(seed => {
       const round = alone(seed, [vec(500, 606), vec(1800, 606)]);
-      round.crates.push({ id: round.nextId++, weapon: 'boomerang', power: 'giant', position: vec(850, 600), falling: false });
-      return only(run(round, 500), 'pickup').some(({ seat, power }) => seat === 0 && power === 'giant');
+      round.crates.push({ id: round.nextId++, weapon: 'boomerang', mod: 'big', position: vec(850, 600), falling: false });
+      return only(run(round, 500), 'pickup').some(({ seat, mod }) => seat === 0 && mod === 'big');
     })).toBeGreaterThan(0.5);
   });
 });

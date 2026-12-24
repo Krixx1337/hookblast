@@ -41,9 +41,12 @@ const floorBusters: Ingredient = {
   rules: { physics: { blast: { bite: 72 } } },
 };
 
-export const BONK_RULES = over(hammers.rules, { freeze: { by: ['hammer'] } });
+export const BONK_RULES = over(hammers.rules, { mod: 'freeze' });
 export const BOOMERANG_RULES = over(oneHit.rules, {
-  crates: { weapons: ['boomerang'], powers: ['triple', 'giant', 'bomb'], most: 1, first: [480, 120], gap: [600, 240], from: 70 },
+  crates: {
+    weapons: [{ weapon: 'boomerang', mod: 'triple' }, { weapon: 'boomerang', mod: 'big' }, { weapon: 'boomerang', mod: 'bomb' }],
+    most: 1, first: [480, 120], gap: [600, 240], from: 70,
+  },
 });
 
 /** When the usual crates are part of the mode, speed up the drops and keep their contents. */

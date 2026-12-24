@@ -106,7 +106,7 @@ export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | '
   mind.mark = undefined;
   mind.lookAt = 0;
   mind.miss = wander(mind) * skill.error;
-  mind.fireAt = round.tick + physicsAt(round, self.position).grenade.reload + skill.rest * style.rest * roll(mind);
+  mind.fireAt = round.tick + physicsAt(round, self.position, self.mod).grenade.reload + skill.rest * style.rest * roll(mind);
   // Now and then somebody is worth more trouble than a wall.
   if (roll(mind) < 0.1 * style.drive) mind.huntUntil = round.tick + 100;
   return { aim, fire: true, hook: false };

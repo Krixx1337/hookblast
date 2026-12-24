@@ -1,7 +1,8 @@
 import { clamp, distance, sub, type Vec2 } from '@hookblast/physics';
 import { inSight, isSafe, traceBeam } from '../sim/beam';
 import { catchesOf } from '../sim/queries';
-import { LASER, TICK_RATE } from '../sim/tuning';
+import { physicsAt } from '../sim/physics';
+import { TICK_RATE } from '../sim/tuning';
 import type { Input, Round } from '../sim/types';
 import { expect } from './fight';
 import { pointing, turnTo } from './hand';
@@ -54,7 +55,7 @@ export function snipe(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'h
     state.firesAt = undefined;
     state.steady = 0;
     state.bank = undefined;
-    mind.fireAt = round.tick + LASER.reload + skill.rest * style.rest * roll(mind) * 0.5;
+    mind.fireAt = round.tick + physicsAt(round, self.position, self.mod).laser.reload + skill.rest * style.rest * roll(mind) * 0.5;
     mind.miss = wander(mind) * Math.min(skill.error, 0.11);
     mind.lead = 1 + wander(mind) * skill.misjudge * 0.6;
     return { hook: false, fire: true, aim: pointing(mind) };

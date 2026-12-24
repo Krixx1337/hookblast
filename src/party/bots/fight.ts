@@ -3,7 +3,7 @@ import { physicsAt } from '../sim/physics';
 import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
-import { BODY_RADIUS, CRATE, DT, HAMMER } from '../sim/tuning';
+import { BODY_RADIUS, CRATE, DT } from '../sim/tuning';
 import type { Block, Input, Player, Round } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { lootFor } from './loot';
@@ -72,7 +72,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const self = round.players[mind.seat];
   // A boomerang paints nothing.
   if (round.paint && self.weapon !== 'boomerang' && !hunting(round, mind)) return splash(round, mind);
-  const { grenade } = physicsAt(round, self.position);
+  const { grenade, hammer } = physicsAt(round, self.position, self.mod);
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };
   const sight = sights[0][target];
@@ -107,7 +107,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   if (weapon === 'boomerang') return toss(round, mind);
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
-    ? round.shots.find(({ owner, position, age, resting }) => owner !== mind.seat && !resting && age > skill.reaction && distance(position, self.position) < HAMMER.range) : undefined;
+    ? round.shots.find(({ owner, position, age, resting }) => owner !== mind.seat && !resting && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
   if (incoming) {
     // Return to sender.
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);
@@ -134,7 +134,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   // A duel gets hotter than a brawl.
   const duel = round.players.filter(({ out }) => !out).length === 2 ? 0.6 : 1;
-  mind.fireAt = round.tick + grenade.reload + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
+  mind.fireAt = round.tick + (melee ? Math.min(hammer.reload, grenade.reload) : grenade.reload) + skill.rest * style.rest * duel * (0.4 + roll(mind) * 1.2);
   mind.miss = wander(mind) * skill.error;
   mind.lead = 1 + wander(mind) * skill.misjudge;
   // Floor with cracks in it is worth finishing.
@@ -175,7 +175,7 @@ const middle = ({ x, width }: Block): number => x + width / 2;
 function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): boolean {
   const self = round.players[mind.seat];
   const reach = distance(self.position, spot);
-  if (self.weapon === 'hammer') return reach < HAMMER.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
+  if (self.weapon === 'hammer') return reach < physicsAt(round, self.position, self.mod).hammer.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
   if (self.weapon === 'boomerang' || self.weapon === 'laser') return false;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
   // Do not blow up in your own face, or saw off your own branch.

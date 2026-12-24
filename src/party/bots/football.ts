@@ -155,7 +155,7 @@ function pursue(round: Round, self: Player, mind: Mind, path: readonly Flying[],
 function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], way: number, danger: boolean): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { skill } = mind;
   const rest = { fire: false, hook: false };
-  const { move, grenade } = physicsAt(round, self.position);
+  const { move, grenade } = physicsAt(round, self.position, self.mod);
   const now = path[0];
   const gap = distance(now.position, self.position);
   if (self.hauling !== undefined) {
@@ -247,7 +247,7 @@ function shotAt(round: Round, self: Player, path: readonly Flying[], way: number
   if (distance(path[0].position, self.position) > 800) return undefined;
   const before = worth(path.slice(0, AFTER), way);
   const places = [vec(0, 0), vec(-way * 34, 38), ...(tricks > 0.3 ? [vec(-way * 70, 45), vec(-way * 38, 0)] : [])];
-  const { speed } = physicsAt(round, self.position).grenade;
+  const { speed } = physicsAt(round, self.position, self.mod).grenade;
   let best: Vec2 | undefined;
   let gain = danger ? 60 : 190;
   for (const place of places) {
@@ -266,7 +266,7 @@ function shotAt(round: Round, self: Player, path: readonly Flying[], way: number
 
 /** Fire this shot in the mind and follow the ball. */
 function outcome(round: Round, self: Player, aim: Vec2, path: readonly Flying[], way: number): number {
-  const shot = grenadeFrom(round, self.seat, self.position, aim);
+  const shot = grenadeFrom(round, self.seat, self.position, aim, self.mod);
   for (let tick = 1; tick < path.length; tick++) {
     const ball = path[tick];
     if (!flyShot(round as State, shot, [{ id: -1, position: ball.position, radius: FOOTBALL.radius }])) continue;

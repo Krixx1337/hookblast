@@ -162,7 +162,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       if (event.phase === 'fall') return [cue('whoosh', 0.42, event.position, { priority: 2, rate: 0.7, gap: 0.2 })];
       return [cue('crash', 0.85, event.position, { priority: 4, gap: 0.12 })];
     }
-    case 'pickup': return [cue(event.power ? 'special' : 'treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
+    case 'pickup': return [cue(event.mod ? 'special' : 'treasure', 0.5 * closeness(event.seat), place(event.seat), { priority: 2 })];
     case 'splash': {
       const { seat, by } = event;
       const loud = 0.55 + 0.35 * closeness(seat, by);
