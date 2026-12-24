@@ -211,3 +211,6 @@ export const SKY = -480;
 export const SIDE_MARGIN = 30;
 /** Players have no such limit, only water. This is how far off the sides a splash shows and ducks surface. */
 export const OFFSTAGE = 420;
+
+/** What the volcano throws: `warn` ticks of notice, then `speed` pixels a tick. Its blast is like `BLAST`. */
+export const METEOR = { warn: 78, speed: 24, radius: 135, core: 36, bite: 60 };

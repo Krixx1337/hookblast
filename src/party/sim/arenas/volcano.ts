@@ -3,13 +3,11 @@ import { blastFalloff } from '../combat';
 import { stagger } from '../motion';
 import { alive, emit, random, type State } from '../state';
 import { blockDistance, damageBlocks, terrainOf } from '../terrain';
+import { METEOR } from '../tuning';
 import type { Arena, Layout } from './arena';
 import { both, hold, mass, on, over, pick, slab } from './grid';
 
 const LAVA = 1008;
-const METEOR_WARN = 78;
-const METEOR_SPEED = 24;
-const METEOR = { radius: 135, core: 36, bite: 60 };
 
 const CALDERAS: (() => Layout)[] = [
   // The arch: two basalt decks with a bridge of cooled slag between them.
@@ -71,7 +69,7 @@ export const volcano: Arena = {
       const x = target
         ? Math.max(240, Math.min(1680, target.position.x + (random(round) - 0.5) * 260))
         : 320 + random(round) * 1280;
-      round.meteors.push({ id: round.nextId++, x: Math.round(x), y: -40, warn: METEOR_WARN });
+      round.meteors.push({ id: round.nextId++, x: Math.round(x), y: -40, warn: METEOR.warn });
     }
 
     const world = terrainOf(round).bodies;
@@ -82,7 +80,7 @@ export const volcano: Arena = {
         return true;
       }
       const from = { x: meteor.x, y: meteor.y };
-      const to = { x: meteor.x, y: meteor.y + METEOR_SPEED };
+      const to = { x: meteor.x, y: meteor.y + METEOR.speed };
       const hit = world.castSegment(from, to);
       if (hit) {
         meteorImpact(round, meteor.x, from.y + (to.y - from.y) * hit.fraction);
