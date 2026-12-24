@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, deck } from '../sim/arenas/arena';
 import { only, room, run } from '../sim/fixtures';
+import { CAKE_RULES } from '../shell/variants';
 import { crumbleBlocks } from '../sim/terrain';
 import { CRUMBLE_TICKS } from '../sim/tuning';
 import type { BotId } from '../sim/types';
@@ -60,7 +61,7 @@ it('bots play every floor of Layer Cake, and somebody climbs back up', () => {
   let climbs = 0;
   for (let seed = 0; seed < 6; seed++) {
     const round = createRound({
-      event: 'dry', arena: 'cake', seed, difficulty: 'normal', drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
+      event: 'dry', arena: 'cake', rules: CAKE_RULES, seed, difficulty: 'normal', drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
     });
     const last = round.players.map(({ position }) => position.y);
     while (!round.over && round.tick < 5000) {
@@ -80,7 +81,7 @@ it('bots play every floor of Layer Cake, and somebody climbs back up', () => {
 
 it('bots play the same round of Layer Cake again from the same setup', () => {
   const [a, b] = [1, 2].map(() => createRound({
-    event: 'dry', arena: 'cake', seed: 5, difficulty: 'hard', drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
+    event: 'dry', arena: 'cake', rules: CAKE_RULES, seed: 5, difficulty: 'hard', drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
   }));
   for (let i = 0; i < 2000; i++) {
     step(a, []);

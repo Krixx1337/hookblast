@@ -1,6 +1,6 @@
 import { MODS } from '../sim/mods';
 import { over, problemWith, LEGACY_TWISTS, type Changes, type Pool } from '../sim/rules';
-import { CRATE } from '../sim/tuning';
+import { CRATE, HITS } from '../sim/tuning';
 import type { EventId, ModId, WeaponId } from '../sim/types';
 import type { Fixture, MatchMode, Turns } from './match';
 import { lineUp, type Random } from './random';
@@ -67,7 +67,10 @@ export type CardId = { [A in Axis]: keyof (typeof CARDS)[A] }[Axis];
 export const AXIS = Object.fromEntries((Object.keys(CARDS) as Axis[]).flatMap((axis) => Object.keys(CARDS[axis]).map((id) => [id, axis]))) as Record<CardId, Axis>;
 export const cardOf = (id: CardId): Card => (CARDS[AXIS[id]] as Record<string, Card>)[id];
 
-export const BONK_RULES: Changes = { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, crates: false };
+/** Holes and ice already get people out here. With the grenades of Last One Dry on top, rounds can be over in seconds. */
+const USUAL_GRENADES = { hits: { grenade: HITS.grenade } };
+export const CAKE_RULES: Changes = { physics: USUAL_GRENADES };
+export const BONK_RULES: Changes = { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, crates: false, physics: USUAL_GRENADES };
 export const BOOMERANG_RULES: Changes = {
   loadout: ['boomerang'], endless: true, strike: 'out',
   crates: {
@@ -87,7 +90,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
   fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
-  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'heavy'],
+  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */

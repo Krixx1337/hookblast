@@ -1,6 +1,6 @@
 import { MODS } from './mods';
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
-import { CRATE, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
+import { CRATE, DRY_GRENADE, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
 import type { EventId, Kit, Player, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
@@ -87,18 +87,29 @@ const BASE: Rules = {
 /** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. `crates: false` turns them off. */
 export type Changes = Partial<Omit<Rules, 'freeze' | 'crates'>> & { freeze?: Partial<FreezeRules>; crates?: Partial<CrateRules> | false; physics?: PhysicsChange };
 
-/** Both, with `more` on top. Freezing and crates change field by field. */
+/** Changes to physics go together number by number, so a card that changes one weapon leaves the mode's others alone. */
+function joined(change: object, more: object): PhysicsChange {
+  const result = { ...change } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(more)) {
+    const old = result[key];
+    result[key] = typeof old === 'object' && typeof value === 'object' ? joined(old as object, value) : value;
+  }
+  return result;
+}
+
+/** Both, with `more` on top. Freezing, crates and physics change field by field. */
 export const over = (rules: Changes = {}, more: Changes = {}): Changes => {
   const crates = more.crates ? { ...rules.crates || undefined, ...more.crates } : more.crates ?? rules.crates;
   return {
     ...rules, ...more,
     ...((rules.freeze || more.freeze) && { freeze: { ...rules.freeze, ...more.freeze } }),
     ...(crates !== undefined && { crates }),
+    ...(rules.physics && more.physics && { physics: joined(rules.physics, more.physics) }),
   };
 };
 
 const MODES: Readonly<Record<EventId, Changes>> = {
-  dry: { spareJump: true, deadly: true, crates: { pool: [...CRATES.pool, { weapon: 'laser', mod: 'freeze', weight: 0.4 }], most: 1, first: [CRATE.calm, 0] } },
+  dry: { spareJump: true, deadly: true, physics: { hits: { grenade: DRY_GRENADE } }, crates: { pool: [...CRATES.pool, { weapon: 'laser', mod: 'freeze', weight: 0.4 }], most: 1, first: [CRATE.calm, 0] } },
   volley: {
     teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, loadout: ['hammer'], endless: true,
     crates: { pool: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },

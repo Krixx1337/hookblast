@@ -110,6 +110,8 @@ export const HITS = {
   laser: { base: 520, gain: 1350, wobble: 0.15 },
   yank: { base: 720, gain: 1350, wobble: 0.18 },
 };
+/** Where rivals have to go in the water. With the usual ones, seven in ten steer back and the tide decides. */
+export const DRY_GRENADE = { base: 830, gain: 2160 };
 /** From this share of a full hit on it catches or takes out, where hits do that. Below, a splash only throws. */
 export const SOLID = 0.5;
 /**
@@ -174,9 +176,10 @@ export const FUSE = {
 
 /**
  * Paint Fight. `splash` is how far a blast paints, and `lateSplash` in the last `hurry` ticks. `knock` scales
- * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
+ * hits, and nobody gets wobblier than `wobble`, as falling in can't reset it here. A hit of at least `soak` makes the
+ * victim burst in the attacker's colour where they land, as far as `drop`: more than a shot at a wall paints.
  */
-export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
+export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160 };
 export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 

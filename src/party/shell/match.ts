@@ -2,7 +2,7 @@ import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
-import { BONK_RULES, BOOMERANG_RULES, dealVariant, type VariantMode } from './variants';
+import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -16,7 +16,7 @@ interface Recipe {
 
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
-  cake: { event: 'dry', arenas: ['cake'] },
+  cake: { event: 'dry', arenas: ['cake'], rules: CAKE_RULES },
   bonk: { event: 'dry', rules: BONK_RULES },
   boomerang: { event: 'dry', arenas: ['grove'], rules: BOOMERANG_RULES },
 } satisfies Record<string, Recipe>;

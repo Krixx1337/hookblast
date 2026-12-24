@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, deck, anchor } from '../sim/arenas/arena';
 import { room, run } from '../sim/fixtures';
-import { LOW_GRAVITY } from '../sim/tuning';
+import { HITS, LOW_GRAVITY } from '../sim/tuning';
 import { WIDTH, type BotId, type Difficulty, type RoundSetup } from '../sim/types';
 import { mindOf } from './mind';
 import { PREYS, RANGES, rollOf, seedOf, strength, type PreyId } from './temper';
@@ -87,7 +87,8 @@ it('bots play the way they rolled', () => {
   const blank = () => ({ grabs: 0, floored: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0, alive: 0 });
   const bots: { much: Record<string, boolean>; after: PreyId; stat: ReturnType<typeof blank> }[] = [];
   for (let seed = 0; seed < 24; seed++) {
-    const round = createRound(match(seed));
+    // With the usual grenades. Harder ones throw everybody so far that it hides how close each likes to be.
+    const round = createRound({ ...match(seed), rules: { physics: { hits: { grenade: HITS.grenade } } } });
     const own = round.players.map(({ seat }) => {
       const { after, traits } = rollOf(seedOf(round, seat));
       const much = Object.fromEntries(keys.map(key => [key, traits[key] > (RANGES[key].low + RANGES[key].high) / 2]));

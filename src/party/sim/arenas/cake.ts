@@ -2,7 +2,7 @@ import { random, type State } from '../state';
 import { crumbleBlocks } from '../terrain';
 import { TICK_RATE, TILE } from '../tuning';
 import type { Arena, Layout, Place } from './arena';
-import { both, mass, on, over, pick, slab, tough } from './grid';
+import { both, mass, on, over, pick, tough } from './grid';
 
 /** The row of each floor. Six free tiles between two of them: room to jump, and a double jump back up. */
 const [TOP, SECOND, THIRD, BOTTOM] = [8, 15, 22, 29];
@@ -16,7 +16,7 @@ const CAKES: (() => Layout)[] = [
   () => ({
     blocks: [
       ...mass(6, TOP, 48), ...both(mixed(5, SECOND, 25)), ...tough(mass(4, THIRD, 52)),
-      ...both([...tough(mass(3, BOTTOM, 9)), slab(12, BOTTOM, 7), ...tough(mass(19, BOTTOM, 11))]),
+      ...tough(mass(3, BOTTOM, 54)),
     ],
     spawns: [on(12, TOP), on(23, TOP), on(36, TOP), on(47, TOP)],
     crates: over(12, 23, 36, 47),
@@ -27,7 +27,7 @@ const CAKES: (() => Layout)[] = [
       ...mass(5, TOP, 33), ...mass(43, TOP, 12),
       ...mixed(4, SECOND, 12), ...mixed(21, SECOND, 35),
       ...tough([...mass(4, THIRD, 35), ...mass(44, THIRD, 12)]),
-      ...tough([...mass(3, BOTTOM, 6), ...mass(14, BOTTOM, 12), ...mass(33, BOTTOM, 14)]), slab(9, BOTTOM, 5), slab(26, BOTTOM, 7), slab(47, BOTTOM, 8),
+      ...tough(mass(3, BOTTOM, 52)),
     ],
     spawns: [on(10, TOP), on(21, TOP), on(32, TOP), on(49, TOP)],
     crates: over(10, 22, 33, 49),

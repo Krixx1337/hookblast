@@ -66,7 +66,7 @@ describe('Paint Fight', () => {
     expect(round.paint!.edges.some(({ side, owner }) => side === 2 && owner === 0)).toBe(true);
   });
 
-  it('leaves the attacker’s colour where a victim lands, and no wobble', () => {
+  it('bursts in the attacker’s colour where a victim lands, further than a shot paints', () => {
     const round = studio();
     round.players[1].position = vec(1000, 626);
     run(round, 5);
@@ -76,7 +76,13 @@ describe('Paint Fight', () => {
     const drops = only(run(round, 90), 'paint').filter(({ how }) => how === 'drop');
     expect(drops).toHaveLength(1);
     expect(drops[0].seat).toBe(0);
-    expect(round.players[1].wobble).toBe(0);
+    const wall = studio();
+    blast(wall, 976, 640, 0);
+    expect(drops[0].edges.length).toBeGreaterThan(tally(wall)[0]);
+    expect(round.players[1].wobble).toBeGreaterThan(0);
+    round.players[1].wobble = 5;
+    run(round, 1);
+    expect(round.players[1].wobble).toBe(PAINT.wobble);
   });
 
   it('splashes further in the last seconds', () => {

@@ -11,7 +11,7 @@ import { PARTY } from './physics';
 import { LEGACY_TWISTS, over, physicsOf, problemWith, rulesOf } from './rules';
 import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
-import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
+import { CRATE, CRUMBLE_TICKS, DRY_GRENADE, LOW_GRAVITY, TILE, TIMBER } from './tuning';
 import type { BotId, EventId, WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
@@ -132,10 +132,11 @@ describe('switches', () => {
   });
 
   it('change physics too, but only what they name and never the size of a body', () => {
-    expect(physicsOf({ event: 'dry' })).toBe(PARTY);
-    const { physics, rules } = createRound({ ...setup('dry', 'raft'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
+    expect(physicsOf({ event: 'fuse' })).toBe(PARTY);
+    expect(physicsOf({ event: 'dry' })).toEqual({ ...PARTY, hits: { ...PARTY.hits, grenade: { ...PARTY.hits.grenade, ...DRY_GRENADE } } });
+    const { physics, rules } = createRound({ ...setup('fuse', 'dome'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
     expect(physics).toEqual({ ...PARTY, move: { ...PARTY.move, gravity: 500 }, grenade: { ...PARTY.grenade, reload: 90 } });
-    expect(rules).toEqual(rulesOf({ event: 'dry' }));
+    expect(rules).toEqual(rulesOf({ event: 'fuse' }));
     // @ts-expect-error Maps are built around it.
     expect(() => physicsOf({ event: 'dry', rules: { physics: { move: { bodyHalfSize: { x: 20, y: 20 } } } } })).toThrow();
     // @ts-expect-error A typing mistake.
@@ -267,6 +268,9 @@ describe('switches', () => {
     const usual = rulesOf({ event: 'dry' }).crates!;
     expect(rulesOf({ event: 'dry', rules: { crates: false } }).crates).toBeUndefined();
     expect(rulesOf({ event: 'dry', rules: over({ crates: false }, { knock: 2 }) }).crates).toBeUndefined();
+    // A card that changes one number leaves what its mode changed alone.
+    expect(over({ physics: { hits: { grenade: { base: 1, gain: 2 } }, move: { gravity: 3 } } }, { physics: { hits: { grenade: { gain: 4 } }, blast: { bite: 5 } } }).physics)
+      .toEqual({ hits: { grenade: { base: 1, gain: 4 } }, move: { gravity: 3 }, blast: { bite: 5 } });
     expect(rulesOf({ event: 'dry', rules: over({ crates: false }, { crates: { most: 3 } }) }).crates).toEqual({ ...usual, most: 3 });
     expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { crates: { most: 3 } } }).crates).toEqual({ ...usual, most: 3 });
   });

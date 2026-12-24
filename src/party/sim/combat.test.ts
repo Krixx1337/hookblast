@@ -4,7 +4,7 @@ import { anchor, block, deck } from './arenas/arena';
 import { creditFor, hitPower } from './combat';
 import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { aimAt, createRound, step } from '.';
-import { GRENADE, HITS } from './tuning';
+import { GRENADE } from './tuning';
 import type { State } from './state';
 import { WIDTH } from './types';
 import { equip } from './weapons';
@@ -26,7 +26,7 @@ describe('wobble', () => {
       powers.push(hits[0].power);
     }
     expect(powers[0]).toBeCloseTo(hitPower(round, { ...victim, wobble: 0 }, 'grenade'));
-    for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(HITS.grenade.gain * victim.wobble / 4);
+    for (let i = 1; i < 4; i++) expect(powers[i] - powers[i - 1]).toBeCloseTo(round.physics.hits.grenade.gain * victim.wobble / 4);
   });
 
   it('moves a rival who steers against the hit, more so when wobbly', () => {
@@ -134,7 +134,7 @@ describe('knockouts', () => {
     const round = room([vec(300, 496), vec(900, 496)], deck(136, 510, 1008));
     // From below and to the side: too far to push, close enough to break.
     round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(900, 640), velocity: vec(0, -1000), age: 0 });
-    const events = run(round, 90);
+    const events = run(round, 150);
     expect(only(events, 'break')).toMatchObject([{ by: 0 }]);
     const [splash] = only(events, 'splash');
     expect(splash).toMatchObject({ seat: 1, by: 0 });

@@ -2,12 +2,12 @@
 
 **Temporary file:** delete it once every point is done or dropped.
 
-From the owner's playtest on 2026-12-24, on the live version (`9697657`). Nothing here is built yet. "Why" comes from reading the code. The ideas are proposals until the owner has played them.
+From the owner's playtest on 2026-12-24, on the live version (`9697657`). Ticked points are built. "Why" comes from reading the code. The ideas are proposals until the owner has played them.
 
 | | Mode | Verdict | To do |
 |---|---|---|---|
 | 1 | Last One Dry | Kinda bad: hard to push or kill anyone | Stronger hits |
-| 2 | Layer Cake | Needs two maps, both fully destructible | New map, no solid floor |
+| 2 | Layer Cake | Needs two maps, both fully destructible | Floor done, second map open |
 | 3 | Bonk & Freeze | Pretty good | – |
 | 4 | Boomerang | Pretty good | – |
 | 5 | Sky Volley | Pretty good, but the hook on the ball feels weird | Pull and hold, no cooldown |
@@ -21,11 +21,12 @@ From the owner's playtest on 2026-12-24, on the live version (`9697657`). Nothin
 Small and sure things first, one at a time, each played before the next:
 
 1. ~~Bomb Tag: make a pass clear~~ done
-2. Last One Dry: stronger hits
-3. Paint Fight: stronger hits
-4. Sky Volley: pull and hold
-5. Layer Cake: second map, no solid floor
-6. Bomb Tag: something to do without the bomb
+2. Last One Dry: stronger hits, built, waits for the owner to play it
+3. Paint Fight: hits that matter, built, waits for the owner to play it
+4. Layer Cake: no solid floor, built, waits for the owner to play it
+5. Sky Volley: pull and hold
+6. Layer Cake: second map
+7. Bomb Tag: something to do without the bomb
 
 ## 1. Last One Dry: hits don't get anyone out
 
@@ -35,11 +36,14 @@ Small and sure things first, one at a time, each played before the next:
 - Whoever gets thrown off gets their air jump back (`spareJump`).
 - Hooks have no limit, so nearly everyone makes it back.
 
-**Try, in this order:**
+- [x] Grenades throw 60% harder, in this mode only (`DRY_GRENADE`). Layer Cake and Bonk & Freeze keep the usual ones.
 
-- [ ] `knock` 1.25, 1.4 and 1.6. One number, and the Heavy Hits card (1.3) shows it works.
-- [ ] If fresh players then fly too far: leave the first hit alone and let wobble build up faster instead.
-- [ ] Only if that isn't enough: no air jump back for wobbly players.
+**What bots showed** (135 rounds each): the first one goes out after 18 s instead of 25, and before 15 s in 42% of rounds instead of 21%. Rounds last as long as before, about 36 s.
+
+**It is not a full fix.** Seven in ten who get thrown over the water still get back, mostly by steering in the air, however hard the hit is. If it still feels weak, try next:
+
+- [ ] No air jump back (`spareJump: false`). With the usual grenades that alone does about as much: 15 s and 49%.
+- [ ] Weak steering for longer after a hard hit. It worked for bots, but a rival who reloads faster than you recover can keep you helpless.
 
 **Not freezing as the standard rule.** Bonk & Freeze is that mode already, and it would make the two alike. Ice Crates and Freeze crates can come up more often here instead.
 
@@ -49,11 +53,9 @@ Small and sure things first, one at a time, each played before the next:
 
 **Why:** there are two layouts already, the whole cake and the cut cake, but they look so alike that they feel like one map. Both have stretches of bottom floor that never break (`slab` in `arenas/cake.ts`).
 
-- [ ] Swap those stretches for breakable floor. Tough floor takes two hits, so the bottom still lasts longest.
+- [x] Swap those stretches for breakable floor. All of the bottom takes two hits now. Bots: no ties in 32 rounds, half of them over 41 s, one in ten under 32 s.
 - [ ] A second map that looks and plays differently at first glance. Ideas: a tall tower cake with narrow floors and gaps around it, or cupcakes, several small stacks to hook between.
 - [ ] Never the same one twice in a row.
-
-**Watch out for:** without solid floor, everybody can end up in the water at once. Check ties, and that no round ends before 20 s.
 
 ## 5. Sky Volley: pull the ball and hold it
 
@@ -89,8 +91,9 @@ They can only run and hook. Pick one to try:
 
 **Why:** hits are switched down to 75% here, and wobble is reset all the time, so the tenth hit throws no further than the first. Nobody goes out either. Shooting the wall is simply better than shooting a rival.
 
-- [ ] `knock` 1.3 or more, and let wobble build up, reset when somebody falls in the water.
-- [ ] A hard hit makes the victim burst in your colour. There is a small drop already (`PAINT.drop`), make it a big splash.
+- [x] `knock` 1.3, and wobble builds up, to 1 at most (`PAINT.wobble`), as the room has no water to reset it.
+- [x] A hard hit makes the victim burst in your colour where they land ("SPLAT!"). That paints more than a shot at a wall.
+- [x] Heavy Hits is no surprise round here any more, as it is the standard now.
 - [ ] If that isn't enough: freezing. Freeze Grenades and Ice Crates are surprise rounds here already, so try those cards first to see if it's fun.
 
 **Good when** you go after the leader on purpose, because it wins you the round.

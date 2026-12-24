@@ -13,8 +13,7 @@ export const paint: GameEvent = {
   judge(round) {
     if (round.tick <= round.startsAt) return;
     spread(round);
-    // Everyone stays as light as at the start: a hit costs ground and time, never the round.
-    for (const player of round.players) player.wobble = 0;
+    for (const player of round.players) player.wobble = Math.min(player.wobble, PAINT.wobble);
     const left = round.clock! -= 1;
     if (left === PAINT.hurry || left > 0 && left <= 3 * TICK_RATE && left % TICK_RATE === 0) emit(round, { type: 'hurry', seconds: left / TICK_RATE });
     if (left > 0) return;

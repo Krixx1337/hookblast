@@ -1,7 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
 import { effectOf, MODS } from '../sim/mods';
-import { BODY_RADIUS, POWERS } from '../sim/tuning';
+import { BODY_RADIUS, PAINT, POWERS } from '../sim/tuning';
 import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
@@ -137,7 +137,13 @@ export class Effects {
         break;
       }
       case 'paint':
-        if (event.how !== 'touch') this.pop(event.position, looks[event.seat].color, Math.min(12, 3 + event.edges.length), 420);
+        if (event.how === 'blast') this.pop(event.position, looks[event.seat].color, Math.min(12, 3 + event.edges.length), 420);
+        if (event.how === 'drop') {
+          const { color, tag } = looks[event.seat];
+          this.pop(event.position, color, 24, 640);
+          this.sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 40, end: PAINT.drop * 2, color });
+          this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ZOOM }, color, tag ? 40 : 28, 0.8);
+        }
         break;
       case 'hurry':
         if (event.seconds > 3) this.say(round, 1, 'Last ten!', { x: WIDTH / 2, y: HEIGHT * 0.3 }, 0xff5aa5, 50, 1.4, 'Bigger splashes!');
