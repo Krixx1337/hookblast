@@ -29,6 +29,10 @@ const grenades: Ingredient = {
   id: 'grenades', name: 'Grenade Round', line: 'Start with grenades!', weight: 1,
   rules: { weapon: 'grenade' },
 };
+/** The usual crates there hold grenades, which everyone has already. Six swings about fill the time a crate lasts. */
+const volleyGrenades: Ingredient = {
+  ...grenades, rules: { ...grenades.rules, crates: { ...rulesOf({ event: 'volley' }).crates!, weapons: ['hammer'], shots: 6 } },
+};
 const iceCrates: Ingredient = {
   id: 'ice-crates', name: 'Ice Crates', line: 'Each crate gives one freeze grenade!', weight: 1,
   rules: { crates: { weapons: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
@@ -66,11 +70,11 @@ export const BOOMERANG_RULES = over(oneHit.rules, {
   },
 });
 
-/** When the usual crates are part of the mode, speed up the drops and keep their contents. */
+/** The usual crates of the mode, but more of them and faster. */
 function rainOn(event: EventId, rules?: Changes): Ingredient {
   const crates = rulesOf({ event, rules }).crates!;
-  const { first, gap } = LEGACY_TWISTS.crates.crates!;
-  return { ...rain, rules: { crates: { ...crates, first, gap } } };
+  const { most, first, gap } = LEGACY_TWISTS.crates.crates!;
+  return { ...rain, rules: { crates: { ...crates, most, first, gap } } };
 }
 
 export const VARIANTS: Readonly<Record<VariantMode, readonly Ingredient[]>> = {
@@ -78,7 +82,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly Ingredient[]>> = {
   cake: [rainOn('dry'), moon, floorBusters],
   bonk: [heavy, moon, longHooks],
   boomerang: [rainOn('dry', BOOMERANG_RULES), moon, longHooks],
-  volley: [grenades, rainOn('volley'), moon, bigHammer],
+  volley: [volleyGrenades, rainOn('volley'), moon, bigHammer],
   football: [hammers, moon, longHooks],
   fuse: [rainOn('fuse'), moon, longHooks, strongHammer],
   catch: [grenades, moon, longHooks, quickLaser],

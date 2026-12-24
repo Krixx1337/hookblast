@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { problemWith, rulesOf } from '../sim/rules';
+import { kitOf, problemWith, rulesOf, sameKit } from '../sim/rules';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
 import { dealVariant, VARIANTS } from './variants';
@@ -22,6 +22,15 @@ describe('round variants', () => {
         return name;
       });
       expect(seen.sort()).toEqual(names);
+    }
+  });
+
+  it.each(MODES)('never fills the crates of a %s round with only what everyone has', (mode) => {
+    const match = createMatch(mode, 7);
+    for (let round = 0; round <= VARIANTS[mode].length; round += 1) {
+      const fixture = match.next();
+      const rules = rulesOf(fixture);
+      if (rules.crates) expect(rules.crates.weapons.some((entry) => !sameKit(kitOf(entry), rules)), fixture.variant?.name).toBe(true);
     }
   });
 
@@ -52,7 +61,7 @@ describe('round variants', () => {
     const varied = rulesOf(fixture);
     expect(fixture.variant?.name).toBe('Crate Rain');
     expect(plain.crates).toBeDefined();
-    expect(varied.crates).toEqual({ ...plain.crates, first: [11, 0], gap: [130, 0] });
+    expect(varied.crates).toEqual({ ...plain.crates, most: 2, first: [11, 0], gap: [130, 0] });
     expect(varied.weapon).toBe(plain.weapon);
   });
 
