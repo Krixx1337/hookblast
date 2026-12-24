@@ -2,7 +2,33 @@
 
 **Temporary file:** delete it once every step is done or dropped.
 
-From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done. Step 3 was rewritten around variants the same day.
+From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Step 3 was rewritten around variants the same day.
+
+## Status (2026-12-24, at `ae2f392`)
+
+All on `feat/party-mvp`, nothing of it pushed. 1293 Party tests pass.
+
+**Done:** steps 1, 2 and 3a, [random bot temperaments](bot-temperament-plan.md), and the good or bad key from 3e.
+
+**Left:** 3b, Switcheroo, 3c, 3d, the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md) and fit in anywhere.
+
+**Open question for the owner: what comes next?** Not decided, so ask first.
+
+- **A small shuffle first (Claude's pick).** 3d with only what exists: a list per mode of changes to `rules` (weapon, low gravity, crate rain, one-hit), one per round, named on the intro. It replaces `TWISTS`. Play feels different right away, there is something to rate, and the ratings say which mods are worth building. Cost: a few lines of the list get rewritten after 3b and 3c.
+- **3b first,** as in [Order](#order). Better ingredients, but Play stays nearly the same until 3d.
+
+**Waiting for the owner to play**
+
+- zCatch with grenades and hammers: bot rounds take about 17 s in the middle, 20 to 45 s is the aim. Too short?
+- Two matches in a row: do the bots feel different?
+- Rate rounds with G and B, then `copy(party.notes())`.
+
+**Known and left as it is**
+
+- Football bots ignore their temper, so they all play alike.
+- Volleyball bots mostly stand about with boomerangs.
+- Layer Cake bots stand about in 14% of rounds, up from 4% before the temperaments. Bonk & Freeze ties in 6%, up from 1%.
+- G and B are keyboard only.
 
 ## Verdict: 6.5/10, before steps 1 and 2
 
@@ -49,9 +75,9 @@ The best value for AI-assisted work. Do it before new content.
 
 Every mode should have many variants, made by configuration, so that even the same mode plays differently next time. The owner finds out what is fun by playing.
 
-What works today, tried with 32 bot rounds each on `9692634`:
+What worked before 3a, tried with 32 bot rounds each on `9692634`:
 
-| Idea | Today |
+| Idea | Before 3a |
 |---|---|
 | Last One Dry with lasers, boomerangs or strong hammers | Works by configuration. Boomerangs lean on the tide (33%) |
 | Freeze grenades for everyone | Works |
@@ -64,7 +90,7 @@ What works today, tried with 32 bot rounds each on `9692634`:
 | Different weapons per player | **Impossible.** There is one `weapon` for all |
 | Random mixes | Four handwritten twists, in 20% of Quick Play's plain Last One Dry rounds. A mode picked from Events never varies |
 
-So the layers in `rules.ts` are right. What's missing: hits that follow rules, weapons that carry modifiers, and something that deals mixes.
+So the layers in `rules.ts` are right. What was missing: hits that follow rules (done in 3a), weapons that carry modifiers, and something that deals mixes.
 
 ### Rules for all of step 3
 
