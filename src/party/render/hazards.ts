@@ -1,9 +1,10 @@
 import { Container, Graphics, GraphicsContext, Texture, TilingSprite } from 'pixi.js';
-import type { Crate, Geyser, Meteor, Power, Round } from '../sim/types';
+import { effectOf } from '../sim/mods';
+import type { Crate, Geyser, Meteor, ModId, Round } from '../sim/types';
 import type { History } from './history';
 import type { Particles } from './particles';
-import { INK, WHITE } from './style';
-import { boomerangArt, weaponArt } from './weapons';
+import { INK, mix, WHITE } from './style';
+import { boomerangArt, MOD_COLORS, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 function jetTexture(): Texture {
@@ -121,9 +122,10 @@ function crateArt(weapon: Crate['weapon']): GraphicsContext {
     : [0xff8c42, 0xffd6a5, 0xc94214];
   return boxArt(main, light, dark);
 }
-const specials: Record<Power, GraphicsContext> = {
-  triple: boxArt(0x3be0d6, 0xb8fff9, 0x169aa0), giant: boxArt(0xa77bff, 0xe0ceff, 0x6a3fd0), bomb: boxArt(0xff6a4d, 0xffc2ad, 0xc22f22),
-};
+const modBoxes = new Map<ModId, GraphicsContext>((Object.keys(MOD_COLORS) as ModId[]).map((mod) => {
+  const color = MOD_COLORS[mod];
+  return [mod, boxArt(color, mix(color, WHITE, 0.6), mix(color, INK, 0.4))];
+}));
 const crates: Record<Crate['weapon'], GraphicsContext> = {
   grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'),
 };
@@ -136,12 +138,13 @@ class Parcel {
   private open = 1;
 
   constructor(crate: Crate) {
-    const { weapon, power } = crate;
-    const icon = new Graphics(power ? boomerangArt(0xffcf33, 0, power) : weaponArt[weapon]);
-    // What is special about it sticks out of the box.
-    icon.scale.set(power ? 0.95 : 0.72);
-    icon.position.set(power === 'bomb' ? -6 : power ? 0 : -14, power ? -3 : 1);
-    this.box.addChild(new Graphics(power ? specials[power] : crates[weapon]), icon);
+    const { weapon, mod } = crate;
+    const specialBoomerang = weapon === 'boomerang' && !!mod;
+    const icon = new Graphics(specialBoomerang ? boomerangArt(0xffcf33, 0, mod) : weaponArt[weapon]);
+    // The modified boomerang sticks out of the box.
+    icon.scale.set(specialBoomerang ? 0.95 : 0.72);
+    icon.position.set(specialBoomerang ? effectOf(mod) === 'bomb' ? -6 : 0 : -14, specialBoomerang ? -3 : 1);
+    this.box.addChild(new Graphics(mod ? modBoxes.get(mod)! : crates[weapon]), icon);
   }
 
   update(crate: Crate, time: number, dt: number): void {

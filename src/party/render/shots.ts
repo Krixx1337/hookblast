@@ -1,8 +1,9 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import { BOOMERANG } from '../sim/tuning';
-import type { Seat, Shot } from '../sim/types';
+import { effectOf } from '../sim/mods';
+import { BOOMERANG, POWERS } from '../sim/tuning';
+import type { ModId, Seat, Shot } from '../sim/types';
 import { INK, mix, WHITE } from './style';
-import { boomerangArt } from './weapons';
+import { boomerangArt, MOD_COLORS, modGlow } from './weapons';
 
 const edge = { color: INK, width: 3, join: 'round' } as const;
 /** White parts take the owner's colour as a tint. */
@@ -24,7 +25,12 @@ const SIZE = 1.3;
 class ShotView {
   readonly view = new Container();
 
-  constructor(kind: keyof typeof art, color: number) {
+  constructor(kind: keyof typeof art, color: number, mod?: ModId) {
+    if (kind === 'grenade' && mod) {
+      const glow = this.view.addChild(new Graphics(modGlow));
+      glow.tint = MOD_COLORS[mod];
+      glow.scale.set(0.9);
+    }
     const tinted = new Graphics(art[kind].tinted);
     tinted.tint = color;
     this.view.addChild(tinted, new Graphics(art[kind].plain));
@@ -83,6 +89,7 @@ const GREY = 0xa3a9b8;
 /** Only what flies spins, shines and wears a ring. One on the floor is still and dull, with a pointer over it. */
 class BoomerangView {
   readonly view = new Container();
+  private readonly glow = this.view.addChild(new Graphics(modGlow));
   private readonly disc = this.view.addChild(new Graphics(disc));
   private readonly ring = this.view.addChild(new Graphics(blades));
   private readonly toy = this.view.addChild(new Graphics());
@@ -93,21 +100,26 @@ class BoomerangView {
   }
 
   update(shot: Shot, time: number): void {
-    const { velocity, age, charge = 0, returning, resting, stray, orbiting, sentBy, owner, power } = shot;
-    const { colors, disc, ring, toy, pointer } = this;
+    const { velocity, age, charge = 0, returning, resting, stray, orbiting, sentBy, owner, mod } = shot;
+    const { colors, glow, disc, ring, toy, pointer } = this;
     const color = colors[owner];
     disc.visible = ring.visible = !resting;
     pointer.visible = !!resting;
     // The three of a triple are boomerangs like any other.
-    const shape = power === 'triple' ? undefined : power;
+    const effect = effectOf(mod);
+    const shape = effect === 'triple' ? undefined : mod;
     const art = boomerangArt(resting ? stray ? GREY : mix(color, 0x6d7396, 0.5) : color, 0, shape);
     if (toy.context !== art) toy.context = art;
-    const big = power === 'giant' ? 2 : 1;
+    const big = effect === 'giant' ? POWERS.size : 1;
+    glow.visible = mod !== undefined;
+    if (mod) glow.tint = MOD_COLORS[mod];
     if (resting) {
       // Propped up on its two ends.
       toy.rotation = -Math.PI / 2;
       toy.scale.set(big > 1 ? 1.4 : 1.05);
       toy.y = big > 1 ? -18 : -4;
+      glow.y = toy.y;
+      glow.scale.set(big > 1 ? 2 : 1.3, big > 1 ? 1.4 : 1);
       const sign = stray ? loot : arrow;
       if (pointer.context !== sign) pointer.context = sign;
       pointer.tint = stray ? WHITE : color;
@@ -119,10 +131,12 @@ class BoomerangView {
     const turn = (velocity.x < 0 ? -1 : 1) * time;
     const size = Math.min(1, 0.6 + age / 5) * big;
     const sent = sentBy !== undefined && sentBy !== owner;
+    glow.y = 0;
+    glow.scale.set(1.45 * size);
     toy.y = 0;
     toy.rotation = turn * (orbiting ? 34 : 18 + 10 * charge) / Math.sqrt(big);
     // Some are drawn bigger than others, and all have to end at the ring.
-    toy.scale.set((orbiting ? 0.95 : 1.25) * size / (power === 'giant' ? 1.5 : power === 'bomb' ? 1.3 : 1));
+    toy.scale.set((orbiting ? 0.95 : 1.25) * size / (effect === 'giant' ? 1.5 : effect === 'bomb' ? 1.3 : 1));
     const edge = orbiting ? saw : sent ? spikes : returning ? dashes : blades;
     if (ring.context !== edge) ring.context = edge;
     ring.tint = sent ? colors[sentBy] : orbiting ? WHITE : returning ? 0xffe45c : WHITE;
@@ -135,4 +149,4 @@ class BoomerangView {
 }
 
 export const shotView = (shot: Shot, colors: readonly number[]): ShotView | BoomerangView =>
-  (shot.kind === 'boomerang' ? new BoomerangView(colors, shot.owner) : new ShotView(shot.kind, colors[shot.owner]));
+  (shot.kind === 'boomerang' ? new BoomerangView(colors, shot.owner) : new ShotView(shot.kind, colors[shot.owner], shot.mod));

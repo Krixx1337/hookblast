@@ -1,3 +1,5 @@
+import { effectOf } from '../sim/mods';
+import { physicsAt } from '../sim/physics';
 import { hasWeapon } from '../sim/rules';
 import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
 
@@ -48,9 +50,9 @@ const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
 };
 
 /** Hits with what somebody playing holds freeze. */
-const icy = (moment: Moment): boolean => {
-  const { hurt, freeze, strike } = moment.round.rules;
-  return hurt && strike === 'throw' && freeze.by.some((weapon) => using(moment, weapon));
+const icy = ({ round, people }: Moment): boolean => {
+  const { hurt, strike } = round.rules;
+  return hurt && strike === 'throw' && people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'freeze');
 };
 
 const HINTS: readonly Hint[] = [
@@ -83,9 +85,12 @@ const HINTS: readonly Hint[] = [
     when: ({ round, people }) => people.some((seat) => round.players[seat].caught),
   },
   {
-    id: 'laser', text: 'Lasers bounce once',
+    id: 'laser', text: 'Lasers bounce off walls',
     when: settled(0.5),
-    available: (moment) => using(moment, 'laser'),
+    available: ({ round, people }) => people.some((seat) => {
+      const { weapon, position, mod } = round.players[seat];
+      return weapon === 'laser' && armed(round, seat) && physicsAt(round, position, mod).laser.bounces > 0;
+    }),
   },
   {
     id: 'duck', text: 'Throw balloons with <k fire>',

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { rulesOf, type Changes } from '../sim/rules';
+import { physicsOf, rulesOf, type Changes } from '../sim/rules';
 import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
 
@@ -7,12 +7,13 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1], changes?: 
   const learned: string[] = [];
   const saved = vi.fn();
   const hints = new Hints(learned, saved);
-  const rules = rulesOf({ event, rules: changes });
+  const mix = { event, rules: changes };
+  const rules = rulesOf(mix);
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules,
+    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules, areas: [], physics: physicsOf(mix),
     ball: event === 'volley' ? { position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 } : undefined,
     water: event === 'dry' ? 1000 : undefined,
-    players: [0, 1, 2, 3].map((seat) => ({ seat, wobble: 0, weapon: rules.weapon })),
+    players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 0, y: 0 }, wobble: 0, weapon: rules.weapon, mod: rules.mod })),
   } as unknown as Round;
   const run = (ticks: number, ...events: RoundEvent[]) => {
     for (let tick = 0; tick < ticks; tick += 1) {
@@ -166,7 +167,7 @@ it('teaches the slash, then the parry only while something flies at them, and gr
 it('teaches freezing first, and the smash once somebody is in the ice', () => {
   const { round, run } = game();
   round.players[1].weapon = 'hammer';
-  Object.assign(round.rules.freeze, { by: ['hammer'] });
+  round.players[1].mod = 'freeze';
   expect(run(40)).toBe('freeze');
   expect(run(1, { type: 'freeze', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
   round.players[2].ice = { from: 40, until: 400, by: 1 };
@@ -174,11 +175,24 @@ it('teaches freezing first, and the smash once somebody is in the ice', () => {
   expect(run(1, { type: 'smash', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
 });
 
+it('shows the freeze tip only while a human has the modified kit', () => {
+  const { round, run } = game();
+  round.players[0].mod = 'freeze';
+  expect(run(40)).toBeUndefined();
+  round.players[1].mod = 'freeze';
+  expect(run(1)).toBe('freeze');
+  round.players[1].mod = undefined;
+  expect(run(1)).toBeUndefined();
+});
+
 it('teaches the laser for the weapon in hand and skips freezing when hits are off', () => {
-  const laser = game('dry', [1], { weapon: 'laser', freeze: { by: [] } });
+  const laser = game('dry', [1], { weapon: 'laser' });
   expect(laser.run(40)).toBe('laser');
 
-  const harmless = game('dry', [1], { weapon: 'laser', hurt: false });
+  const noBounce = game('dry', [1], { weapon: 'laser', physics: { laser: { bounces: 0 } } });
+  expect(noBounce.run(40)).toBeUndefined();
+
+  const harmless = game('dry', [1], { weapon: 'laser', mod: 'freeze', hurt: false });
   expect(harmless.run(40)).toBe('laser');
   expect(harmless.learned).not.toContain('freeze');
 

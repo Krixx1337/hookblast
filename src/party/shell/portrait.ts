@@ -4,7 +4,8 @@ import { createFace } from '../render/face';
 import type { Mood } from '../render/feelings';
 import type { SeatLook } from '../render/style';
 import { boomerangArt, HELD, weaponArt } from '../render/weapons';
-import type { Power, WeaponId } from '../sim/types';
+import { effectOf } from '../sim/mods';
+import type { ModId, WeaponId } from '../sim/types';
 
 const cache = new Map<string, string>();
 let copies = 0;
@@ -46,8 +47,8 @@ export function portrait(look: SeatLook, mood: Mood = 'ready'): string {
 }
 
 /** Boomerangs wear their owner's colour here too, and special ones their own shape. */
-export function weaponIcon(weapon: WeaponId, { color }: Pick<SeatLook, 'color'>, power?: Power): string {
+export function weaponIcon(weapon: WeaponId, { color }: Pick<SeatLook, 'color'>, mod?: ModId): string {
   // It is taller than the others.
-  if (weapon === 'boomerang') return remember(`${weapon} ${color} ${power}`, () => `<svg viewBox="${power === 'giant' ? '-19 -41 86 82' : '-9 -27 66 54'}" aria-hidden="true">${piece(boomerangArt(color, HELD, power))}</svg>`);
-  return remember(weapon, () => `<svg viewBox="0 -16 44 32" aria-hidden="true">${piece(weaponArt[weapon])}</svg>`);
+  if (weapon === 'boomerang') return remember(`${weapon} ${color} ${mod}`, () => `<svg viewBox="${effectOf(mod) === 'giant' ? '-19 -41 86 82' : '-9 -27 66 54'}" aria-hidden="true">${piece(boomerangArt(color, HELD, mod))}</svg>`);
+  return remember(weapon, () => `<svg viewBox="0 -19 44 38" aria-hidden="true">${piece(weaponArt[weapon])}</svg>`);
 }

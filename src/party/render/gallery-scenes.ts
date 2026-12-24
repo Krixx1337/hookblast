@@ -38,7 +38,7 @@ function moods(): Scene {
     (p, t) => { p.velocity.x = 420; p.aim = { x: Math.cos(t / 40), y: Math.sin(t / 40) }; },
     (p, t) => {
       p.cooldown = Math.max(0, 40 - t % 60);
-      if (t % 60 === 0) return [{ type: 'fire', seat: p.seat, weapon: p.weapon, position: p.position, aim: p.aim }];
+      if (t % 60 === 0) return [{ type: 'fire', seat: p.seat, weapon: p.weapon, mod: p.mod, position: p.position, aim: p.aim }];
     },
     (p, t) => { if (t % 34 === 0) return [{ type: 'hit', seat: p.seat, by: (p.seat + 1) % 4, power: 420, wobble: 0.3, weapon: 'grenade' }]; },
     (p, t) => {
@@ -240,17 +240,17 @@ function boomerangs(): Scene {
   round.rules.strike = 'out';
   round.water = 1040;
   round.blocks = [block('solid', 40, 306, 1840, 48), block('solid', 40, 640, 1840, 48), block('solid', 40, 976, 1840, 48)];
-  round.crates = (['triple', 'giant', 'bomb'] as const).map((power, i) => ({ id: 90 + i, weapon: 'boomerang', power, position: { x: 1000 + i * 110, y: 150 }, falling: i === 1 }));
-  const [, half, full, triple, giant, bomb, two, three, tripleWinding] = players;
+  round.crates = (['triple', 'big', 'bomb'] as const).map((mod, i) => ({ id: 90 + i, weapon: 'boomerang', mod, position: { x: 1000 + i * 110, y: 150 }, falling: i === 1 }));
+  const [, half, full, triple, big, bomb, two, three, tripleWinding] = players;
   const [slasher, parrier, spinner, slicer, victim] = players.slice(top.length);
   const thrower = top.length + 5;
   half.charge = 0.5;
-  Object.assign(triple, { power: 'triple', charge: 0.7, aim: { x: 0.9, y: -0.4 } });
-  Object.assign(giant, { power: 'giant' });
-  Object.assign(bomb, { power: 'bomb', charge: 0.6 });
+  Object.assign(triple, { mod: 'triple', charge: 0.7, aim: { x: 0.9, y: -0.4 } });
+  big.mod = 'big';
+  Object.assign(bomb, { mod: 'bomb', charge: 0.6 });
   two.hand = 2;
   three.hand = 3;
-  Object.assign(tripleWinding, { power: 'triple', aim: { x: -1, y: 0 } });
+  Object.assign(tripleWinding, { mod: 'triple', aim: { x: -1, y: 0 } });
   const looks = players.map((_, seat) => (seat ? SEAT_LOOKS[seat % 4] : you[0]));
   return {
     round, looks,
@@ -277,7 +277,7 @@ function boomerangs(): Scene {
       victim.position = at >= 150 ? { x: 1640, y: round.water! } : { x: 1640, y: 625 };
       if (at === 150) events.push({ type: 'splash', seat: victim.seat, by: slicer.seat, how: 'cut', trick: (['bank', 'curve', 'orbit', 'parry'] as const)[Math.floor(t / 240) % 4], position: { x: 1640, y: 625 } });
       if (at === 60) tell(1, 'steal', players[1].position);
-      if (at === 90) events.push({ type: 'pickup', seat: 4, weapon: 'boomerang', power: 'giant' });
+      if (at === 90) events.push({ type: 'pickup', seat: 4, weapon: 'boomerang', mod: 'big' });
       const flying = (id: number, x: number, y: number, vx: number, vy: number, extra: Partial<Shot> = {}): Shot =>
         ({ id, kind: 'boomerang', owner: thrower, charge: 1, age: 20, position: { x, y }, velocity: { x: vx, y: vy }, ...extra });
       const out = beat / 60;
@@ -286,11 +286,11 @@ function boomerangs(): Scene {
         flying(1, 160 + out * 420, 790, 420, 0, { age: beat }),
         flying(2, 640 + Math.sin(bend) * 230, 920 - Math.cos(bend) * 170, Math.cos(bend) * 420, Math.sin(bend) * 320, { curve: 0.9, age: beat }),
         flying(3, 1270 - out * 300, 750, -300, 0, { returning: true }),
-        flying(4, 1000 + out * 200, 880, 200, 0, { power: 'giant', owner: thrower + 1 }),
-        flying(5, 1360 + out * 220, 750, 220, 0, { power: 'bomb', owner: 2 }),
+        flying(4, 1000 + out * 200, 880, 200, 0, { mod: 'big', owner: thrower + 1 }),
+        flying(5, 1360 + out * 220, 750, 220, 0, { mod: 'bomb', owner: 2 }),
         flying(6, 1400, 962, 0, 0, { resting: true, owner: 1 }),
         flying(7, 1560, 962, 0, 0, { resting: true, stray: true, owner: 1 }),
-        flying(8, 1740, 962, 0, 0, { resting: true, stray: true, power: 'giant', owner: 1 }),
+        flying(8, 1740, 962, 0, 0, { resting: true, stray: true, mod: 'big', owner: 1 }),
         beat < 21 ? flying(9, met.x + (21 - beat) * 12, met.y, -720, 0, { owner: 1 })
           : flying(9, met.x + (beat - 21) * 5, met.y - (beat - 21) * 2, 300, -120, { owner: 1, sentBy: parrier.seat }),
         spinning ? flying(10, saw.x, saw.y, -Math.sin(turn) * 700, Math.cos(turn) * 700, { owner: spinner.seat, orbiting: true })

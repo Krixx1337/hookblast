@@ -264,13 +264,13 @@ describe('boomerangs', () => {
   });
 
   it('look exactly as big as they cut, whatever they are up to', () => {
-    const states: Partial<Shot>[] = [{}, { charge: 1 }, { returning: true }, { orbiting: true }, { sentBy: 1 }, { power: 'bomb' }, { power: 'giant' }, { power: 'giant', sentBy: 1 }];
+    const states: Partial<Shot>[] = [{}, { charge: 1 }, { returning: true }, { orbiting: true }, { sentBy: 1 }, { mod: 'bomb' }, { mod: 'big' }, { mod: 'big', sentBy: 1 }];
     for (const state of states) {
       const shot = mine({ age: 30, velocity: { x: 900, y: 0 }, ...state });
       const view = shotView(shot, [0xff0000, 0x00ff00]);
       view.update(shot, 0);
       const { minX, maxX, minY, maxY } = view.view.getBounds();
-      const reach = BOOMERANG.reach * (state.power === 'giant' ? 2 : 1);
+      const reach = BOOMERANG.reach * (state.mod === 'big' ? 2 : 1);
       const seen = Math.max(-minX, maxX, -minY, maxY);
       expect(seen, JSON.stringify(state)).toBeGreaterThan(reach * 0.93);
       expect(seen, JSON.stringify(state)).toBeLessThan(reach * 1.1);

@@ -1,7 +1,9 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Graphics } from 'pixi.js';
+import { effectOf } from '../sim/mods';
 import type { Round, Seat } from '../sim/types';
 import { INK, mix, WHITE, type SeatLook } from './style';
+import { MOD_COLORS } from './weapons';
 
 const RADIUS = 38;
 /** The drawn figure sits this much above the middle of the body. */
@@ -20,9 +22,11 @@ export class Windup {
 
   draw(round: Round, at: (seat: Seat) => Vec2, time: number): void {
     const g = this.view.clear();
-    for (const { seat, charge = 0, aim, out, power } of round.players) {
+    for (const { seat, charge = 0, aim, out, mod } of round.players) {
       if (charge < TAP || out) continue;
       const { color } = this.looks[seat];
+      const effect = effectOf(mod);
+      const accent = mod ? MOD_COLORS[mod] : color;
       const full = charge >= 1;
       const flash = full && Math.sin(time * 34) > 0;
       const { x, y } = at(seat);
@@ -30,18 +34,18 @@ export class Windup {
       const r = RADIUS + (full ? 2 + Math.sin(time * 34) * 2 : 0);
       g.circle(x, middle, r).fill({ color, alpha: 0.1 + 0.22 * charge }).circle(x, middle, r).stroke({ color: INK, width: 11, alpha: 0.55 });
       const from = -Math.PI / 2;
-      g.beginPath().arc(x, middle, r, from, from + Math.PI * 2 * Math.min(1, charge)).stroke({ color: flash ? WHITE : color, width: 7 });
-      const long = (12 + 16 * charge) * (power === 'giant' ? 1.7 : 1);
-      const wide = power === 'giant' ? 20 : 11;
+      g.beginPath().arc(x, middle, r, from, from + Math.PI * 2 * Math.min(1, charge)).stroke({ color: flash ? WHITE : accent, width: 7 });
+      const long = (12 + 16 * charge) * (effect === 'giant' ? 1.7 : 1);
+      const wide = effect === 'giant' ? 20 : 11;
       // One arrow for every boomerang that will leave.
-      for (const turn of power === 'triple' ? FAN : ONE) {
+      for (const turn of effect === 'triple' ? FAN : ONE) {
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
         const way = { x: aim.x * cos - aim.y * sin, y: aim.x * sin + aim.y * cos };
         const tip = (along: number, aside: number) => [x + way.x * along - way.y * aside, middle + way.y * along + way.x * aside];
         g.poly([...tip(r + 6, -wide), ...tip(r + 6 + long, 0), ...tip(r + 6, wide)])
-          .fill(flash ? WHITE : mix(color, WHITE, 0.25)).stroke({ color: INK, width: 3.5, join: 'round' });
+          .fill(flash ? WHITE : mix(accent, WHITE, 0.25)).stroke({ color: INK, width: 3.5, join: 'round' });
       }
-      if (power === 'bomb') g.circle(x + aim.x * (r + 12), middle + aim.y * (r + 12), 8).fill(0x23263a).stroke({ color: flash ? WHITE : color, width: 3.5 });
+      if (effect === 'bomb') g.circle(x + aim.x * (r + 12), middle + aim.y * (r + 12), 8).fill(0x23263a).stroke({ color: flash ? WHITE : accent, width: 3.5 });
     }
   }
 }

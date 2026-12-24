@@ -1,6 +1,7 @@
 import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
-import { emptyHanded } from '../render/weapons';
+import { emptyHanded, MOD_COLORS } from '../render/weapons';
+import { MODS } from '../sim/mods';
 import { hasWeapon, isTeamEvent } from '../sim/rules';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
@@ -55,13 +56,15 @@ export class Hud {
     // In volley the badges stand on their owner's side of the net.
     const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
-    this.root.querySelector('.badges')!.innerHTML = event === 'playground' ? '' : order.map((id) => {
+    this.root.querySelector('.badges')!.innerHTML = order.map((id) => {
+      if (event === 'playground') return `<div class="badge practice" data-id="${id}"><span class="kit"></span></div>`;
       const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
       const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
       const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
-        <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b><span class="toy"></span></div>`;
+        <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b>
+        <span class="equipment"><span class="toy"></span><span class="kit"></span></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
     this.middle.innerHTML = teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
@@ -122,22 +125,24 @@ export class Hud {
     }
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
-      if (round.setup.event === 'catch') {
-        showCatches(badge, round, seat, other => this.looks[this.seats[other]]);
-        continue;
-      }
       const player = round.players[seat];
+      if (!player) continue;
+      const { weapon, mod, ammo, hand = 1 } = player;
+      const { event } = round.setup;
+      if (event === 'catch') showCatches(badge, round, seat, other => this.looks[this.seats[other]]);
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
-      const held = player.weapon === 'grenade' || player.out || !hasWeapon(round, seat) ? ''
-        : [player.weapon, ...(Number.isFinite(player.ammo) ? [player.ammo] : []), ...(player.weapon === 'boomerang' ? [`x${Math.max(1, player.hand ?? 1)}`, player.power ?? ''] : [])].join(' ');
-      const toy = badge.querySelector('.toy')!;
-      toy.classList.toggle('gone', held !== '' && emptyHanded(round, player));
-      if ((badge.dataset.toy ?? '') === held) continue;
-      badge.dataset.toy = held;
+      const finite = Number.isFinite(ammo);
+      const spares = weapon === 'boomerang' ? Math.max(0, hand - 1) : 0;
+      const modifierOnly = event === 'catch' || event === 'playground';
+      const show = !player.out && hasWeapon(round, seat) && (mod || !modifierOnly && (weapon !== 'grenade' || finite));
+      const held = show ? `${weapon}/${mod ?? ''}/${finite ? ammo : ''}/${spares}` : '';
+      const kit = badge.querySelector<HTMLElement>('.kit')!;
+      kit.classList.toggle('gone', held !== '' && (emptyHanded(round, player) || !!player.caught));
+      if ((badge.dataset.kit ?? '') === held) continue;
+      badge.dataset.kit = held;
       const look = this.looks[this.seats[seat]];
-      const spares = player.weapon === 'boomerang' ? Math.max(0, (player.hand ?? 1) - 1) : 0;
-      toy.classList.toggle('special', held !== '' && player.weapon === 'boomerang' && !!player.power);
-      toy.innerHTML = held && `${weaponIcon(player.weapon, look, player.power)}${weaponIcon(player.weapon, look).repeat(spares)}${Number.isFinite(player.ammo) ? '<i></i>'.repeat(player.ammo) : ''}`;
+      const name = mod ? `<span class="mod-badge" style="--mod:${hex(MOD_COLORS[mod])}">${MODS[mod].name}</span>` : '';
+      kit.innerHTML = held && `${weaponIcon(weapon, look, mod)}${weaponIcon(weapon, look).repeat(spares)}${finite ? '<i></i>'.repeat(ammo) : ''}${name}`;
     }
     if (this.shownHint !== hint?.id) {
       this.shownHint = hint?.id;

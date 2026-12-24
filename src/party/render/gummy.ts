@@ -1,5 +1,6 @@
 import { normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import { effectOf } from '../sim/mods';
 import { hasWeapon } from '../sim/rules';
 import { physicsAt } from '../sim/physics';
 import type { Player, Round } from '../sim/types';
@@ -12,7 +13,7 @@ import { isFrozen } from '../sim/ice';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
 import { SLASH } from './slash';
-import { boomerangArt, emptyHanded, HELD, iceHammer, weaponArt } from './weapons';
+import { boomerangArt, emptyHanded, HELD, MOD_COLORS, modGlow, weaponArt } from './weapons';
 import { teardown } from './teardown';
 
 const FEET = 14;
@@ -90,7 +91,9 @@ export class Gummy {
   private readonly bombWrap = new Container();
   private readonly bombGlow = new Graphics(bombRing);
   private readonly bombSpark = new Graphics(bombSpark);
-  private readonly gun = new Graphics(weaponArt.grenade);
+  private readonly gun = new Container();
+  private readonly gunGlow = this.gun.addChild(new Graphics(modGlow));
+  private readonly gunArt = this.gun.addChild(new Graphics(weaponArt.grenade));
   /** Stolen boomerangs, on the back. */
   private readonly spares = [0, 1].map(() => new Graphics());
   private readonly stars = [0, 1, 2, 3].map(() => new Graphics(star));
@@ -335,13 +338,19 @@ export class Gummy {
   }
 
   private hands(player: Player, round: Round, at: Vec2, facing: number, dt: number, afloat: boolean, holding: boolean): void {
-    const { gun, arms, aim } = { gun: this.gun, arms: this.arms, aim: player.aim };
-    const art = player.weapon === 'boomerang' ? boomerangArt(this.look.color, HELD, player.power)
-      : player.weapon === 'hammer' && round.rules.freeze.by.includes('hammer') ? iceHammer : weaponArt[player.weapon];
+    const { gun, gunArt, gunGlow, arms } = this;
+    const { aim, mod, weapon } = player;
+    const art = weapon === 'boomerang' ? boomerangArt(this.look.color, HELD, mod) : weaponArt[weapon];
     const empty = emptyHanded(round, player);
-    if (gun.context !== art) {
-      gun.context = art;
+    if (gunArt.context !== art) {
+      gunArt.context = art;
       this.pop.kick(9);
+    }
+    gunGlow.visible = mod !== undefined;
+    if (mod) {
+      gunGlow.tint = MOD_COLORS[mod];
+      gunGlow.x = weapon === 'hammer' ? 32 : HELD;
+      gunGlow.scale.set(1, weapon === 'boomerang' ? effectOf(mod) === 'giant' ? 1.8 : 1.4 : 1);
     }
     if (this.wasReloading && player.cooldown <= 0) this.pop.kick(3.5);
     this.wasReloading = player.cooldown > 0;

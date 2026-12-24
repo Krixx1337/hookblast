@@ -1,9 +1,20 @@
 import { GraphicsContext } from 'pixi.js';
-import type { Player, Power, Round, WeaponId } from '../sim/types';
+import { effectOf } from '../sim/mods';
+import type { ModId, Player, Round, WeaponId } from '../sim/types';
 import { BODY } from './frame';
+import { COLD } from './ice';
 import { INK, mix, WHITE } from './style';
 
 const edge = { color: INK, width: 2.4, join: 'round' } as const;
+
+export const MOD_COLORS: Readonly<Record<ModId, number>> = {
+  freeze: COLD, strong: 0xff5d9d, big: 0xb18aff, quick: 0xffe45c, triple: 0x67ffc2, bomb: 0xff8750,
+};
+
+/** A bead of colour behind the weapon, so its original shape and the owner's colour both read. */
+export const modGlow = new GraphicsContext()
+  .circle(0, 0, 20).fill({ color: WHITE, alpha: 0.14 })
+  .circle(0, 0, 17).fill({ color: WHITE, alpha: 0.32 }).stroke({ color: WHITE, width: 2, alpha: 0.8 });
 
 const boomerangs = new Map<string, GraphicsContext>();
 
@@ -11,15 +22,17 @@ const boomerangs = new Map<string, GraphicsContext>();
  * A fat foam boomerang around its own middle, elbow to the right. `x` moves it, for in the hand. Special ones have a shape
  * of their own: three in a row, a huge one with studs, or one with a bomb in its elbow.
  */
-export function boomerangArt(color: number, x = 0, power?: Power): GraphicsContext {
-  const key = `${color} ${x} ${power}`;
+export function boomerangArt(color: number, x = 0, mod?: ModId): GraphicsContext {
+  const effect = effectOf(mod);
+  const shape = effect === 'freeze' ? undefined : effect;
+  const key = `${color} ${x} ${shape}`;
   let g = boomerangs.get(key);
   if (g) return g;
   boomerangs.set(key, g = new GraphicsContext());
-  if (power === 'triple') for (const step of [-12, 0, 12]) bent(g, color, x + step, 0.85);
-  else bent(g, color, x, power === 'giant' ? 1.5 : 1);
-  if (power === 'giant') for (const [along, aside] of [[7, 0], [-4, -13], [-4, 13]]) g.circle(x + along, aside, 4.2).fill(0xffe23d).stroke({ color: INK, width: 2.2 });
-  if (power === 'bomb') {
+  if (shape === 'triple') for (const step of [-12, 0, 12]) bent(g, color, x + step, 0.85);
+  else bent(g, color, x, shape === 'giant' ? 1.5 : 1);
+  if (shape === 'giant') for (const [along, aside] of [[7, 0], [-4, -13], [-4, 13]]) g.circle(x + along, aside, 4.2).fill(0xffe23d).stroke({ color: INK, width: 2.2 });
+  if (shape === 'bomb') {
     g.moveTo(x + 13, -9).quadraticCurveTo(x + 17, -20, x + 24, -17).stroke({ color: INK, width: 5.5, cap: 'round' });
     g.moveTo(x + 13, -9).quadraticCurveTo(x + 17, -20, x + 24, -17).stroke({ color: 0xe6b87d, width: 2.4, cap: 'round' });
     g.circle(x + 9, 0, 11.5).fill(0x23263a).stroke({ color: INK, width: 3 }).circle(x + 5, -4, 3.2).fill({ color: WHITE, alpha: 0.65 });
@@ -47,15 +60,6 @@ export const HELD = 27;
 export const emptyHanded = ({ shots }: Pick<Round, 'shots'>, { seat, weapon, cooldown, hand }: Pick<Player, 'seat' | 'weapon' | 'cooldown' | 'hand'>): boolean =>
   weapon === 'boomerang' && (hand !== undefined ? hand <= 0 : cooldown > 0 || shots.some(({ kind, owner }) => kind === 'boomerang' && owner === seat));
 
-const hammerArt = (head: number, bands: number): GraphicsContext => new GraphicsContext()
-  .roundRect(10, -4, 22, 8, 3.5).fill(0xc47b3b).stroke(edge)
-  .roundRect(24, -17, 16, 34, 6).fill(head).stroke(edge)
-  .roundRect(27, -14, 10, 6, 2.5).fill(bands)
-  .roundRect(27, 8, 10, 6, 2.5).fill(bands)
-  .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 });
-/** The hammer where it freezes. */
-export const iceHammer = hammerArt(0x8fe3ff, 0x2f86e0);
-
 /** Drawn pointing right from the middle of the body, so the muzzle sits on the line of fire. */
 export const weaponArt: Record<WeaponId, GraphicsContext> = {
   grenade: new GraphicsContext()
@@ -63,7 +67,12 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(14, -4.5, 11, 3, 1.5).fill({ color: WHITE, alpha: 0.6 })
     .roundRect(27, -9, 8, 18, 3.5).fill(0xffc93a).stroke(edge)
     .ellipse(33, 0, 1.8, 5).fill(INK),
-  hammer: hammerArt(0xffcf33, 0xff4a55),
+  hammer: new GraphicsContext()
+    .roundRect(10, -4, 22, 8, 3.5).fill(0xc47b3b).stroke(edge)
+    .roundRect(24, -17, 16, 34, 6).fill(0xffcf33).stroke(edge)
+    .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
+    .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
+    .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
   boomerang: boomerangArt(0xffcf33, HELD),
   laser: new GraphicsContext()
     .roundRect(8, -6, 15, 12, 5).fill(0xf4f7ff).stroke(edge)

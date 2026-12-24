@@ -1,7 +1,8 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
-import { BODY_RADIUS } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Block, type Power, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
+import { effectOf, MODS } from '../sim/mods';
+import { BODY_RADIUS, POWERS } from '../sim/tuning';
+import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import type { BallView } from './ball';
 import { ZOOM, type Frame } from './frame';
@@ -22,13 +23,12 @@ import type { Speck } from './textures';
 import { TimeWarp } from './time';
 import { WOOD } from './timber';
 import type { Water } from './water';
-import { MUZZLE } from './weapons';
+import { MOD_COLORS, MUZZLE } from './weapons';
 
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET!', hammer: 'HAMMER!', boomerang: 'BOOMERANG!', laser: 'ICE LASER!' };
-const powerNames: Record<Power, string> = { triple: 'TRIPLE!', giant: 'GIANT!', bomb: 'BOOMBERANG!' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -129,10 +129,13 @@ export class Effects {
         else sparks.add({ look: 'ring', x, y: Math.max(20, y), life: 0.6, size: 30, end: 170, color: 0xffe98a });
         break;
       }
-      case 'pickup':
-        this.pop(where(event.seat), 0xffe23d, 10, 300);
-        this.say(round, 0, event.power ? powerNames[event.power] : weaponNames[event.weapon], this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 28 : 22, 0.9);
+      case 'pickup': {
+        const { mod, seat, weapon } = event;
+        const name = mod ? `${MODS[mod].name.toUpperCase()} ${weaponNames[weapon]}` : weaponNames[weapon];
+        this.pop(where(seat), mod ? MOD_COLORS[mod] : 0xffe23d, 10, 300);
+        this.say(round, 0, `${name}!`, this.above(seat, round), looks[seat].color, looks[seat].tag ? 28 : 22, 0.9);
         break;
+      }
       case 'paint':
         if (event.how !== 'touch') this.pop(event.position, looks[event.seat].color, Math.min(12, 3 + event.edges.length), 420);
         break;
@@ -237,11 +240,12 @@ export class Effects {
    * A solid ribbon on the way out, beads on the way back, nothing on the floor. It wears the colour of whoever sent it last,
    * and a bent throw leaves a long one with a white core, so the bend shows.
    */
-  private ribbon({ owner, sentBy = owner, position: { x, y }, velocity: v, charge = 0, returning, resting, orbiting, curve = 0, power }: Shot, tick: number): void {
+  private ribbon({ owner, sentBy = owner, position: { x, y }, velocity: v, charge = 0, returning, resting, orbiting, curve = 0, mod }: Shot, tick: number): void {
     if (resting) return;
     const { color } = this.cast.looks[sentBy];
-    const big = power === 'giant' ? 2 : 1;
-    if (power === 'bomb' && tick % 2 === 0) {
+    const effect = effectOf(mod);
+    const big = effect === 'giant' ? POWERS.size : 1;
+    if (effect === 'bomb' && tick % 2 === 0) {
       this.trails.add({ look: 'star', x: x + spread(8), y: y - 12, vx: spread(60), vy: -90, life: 0.3, size: 20, end: 5, color: tick % 4 ? 0xffe23d : 0xff6a2a, spin: 8 });
     }
     if (orbiting) {
@@ -336,14 +340,15 @@ export class Effects {
     }
   }
 
-  private fire({ seat, weapon, aim, charge = 0 }: Of<'fire'>, from: Vec2): void {
+  private fire({ seat, weapon, mod, aim, charge = 0 }: Of<'fire'>, from: Vec2): void {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
-    if (weapon === 'boomerang') return this.fling(seat, aim, charge, from);
+    const accent = mod ? MOD_COLORS[mod] : undefined;
+    if (weapon === 'boomerang') return this.fling(seat, aim, charge, from, accent);
     gummy.recoil(weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
-    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.12, size: weapon === 'hammer' ? 115 : 66, end: 20, color: weapon === 'hammer' ? 0xffd84d : 0xfff3b0, angle });
+    this.sparks.add({ look: 'star', x: at.x, y: at.y, life: 0.12, size: weapon === 'hammer' ? 115 : 66, end: 20, color: accent ?? (weapon === 'hammer' ? 0xffd84d : 0xfff3b0), angle });
     for (let i = 0; i < 3; i++) {
       this.sparks.add({
         look: 'puff', x: at.x, y: at.y, vx: aim.x * 130 + spread(60), vy: aim.y * 130 + spread(60),
@@ -358,14 +363,13 @@ export class Effects {
       this.sparks.add({
         look: i % 2 ? 'star' : 'streak', x: from.x + Math.cos(a) * 52, y: from.y + Math.sin(a) * 52,
         vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        drag: 7, life: 0.22, size: i % 2 ? 22 : 16, end: 4, long: 2.8, color: i % 3 ? 0xffd84d : 0xff5a4a, follow: true,
+        drag: 7, life: 0.22, size: i % 2 ? 22 : 16, end: 4, long: 2.8, color: i % 3 ? accent ?? 0xffd84d : 0xff5a4a, follow: true,
       });
     }
   }
 
   /** The arm swings through. A full throw also cracks the air. */
-  private fling(seat: Seat, aim: Vec2, charge: number, from: Vec2): void {
-    const { color } = this.cast.looks[seat];
+  private fling(seat: Seat, aim: Vec2, charge: number, from: Vec2, color = this.cast.looks[seat].color): void {
     this.cast.gummies[seat].recoil(-10 - 16 * charge);
     const angle = Math.atan2(aim.y, aim.x);
     const count = 4 + Math.round(6 * charge);
