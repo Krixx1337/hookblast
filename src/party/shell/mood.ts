@@ -30,6 +30,7 @@ export class Excitement {
     const duel = round.setup.event === 'dry' && alive === 2 ? 0.3 : 0;
     const lastRally = isTeamEvent(round.setup.event) && (Math.max(...round.score) === 2 || (round.clock ?? Infinity) < 600);
     const tense = this.tide || lastRally;
+    // Cap tension at 0.44 for a subtle ~2.2% tempo bump during tense finales (full tension is +5%).
     return { heat: Math.min(1, 0.2 + 0.6 * this.energy + duel + (tense ? 0.4 : 0)), tension: tense ? 0.44 : 0, muffled };
   }
 }
