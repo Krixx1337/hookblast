@@ -1,112 +1,113 @@
-import { LEGACY_TWISTS, over, problemWith, type Changes } from '../sim/rules';
+import { MODS } from '../sim/mods';
+import { over, problemWith, LEGACY_TWISTS, type Changes, type Pool } from '../sim/rules';
 import { CRATE } from '../sim/tuning';
-import type { EventId } from '../sim/types';
+import type { EventId, ModId, WeaponId } from '../sim/types';
 import type { Fixture, MatchMode, Turns } from './match';
-import type { Random } from './random';
+import { lineUp, type Random } from './random';
 import { TWISTS } from './words';
 
 export type VariantMode = Exclude<MatchMode, 'quick' | 'playground'>;
 
-interface Ingredient {
-  id: string;
+/** What a card changes: what everybody holds, what falls from the sky, or how the world works. */
+type Axis = 'loadout' | 'crates' | 'world';
+
+interface Card {
   name: string;
+  /** For the intro. It has to be true in every mode that deals the card. */
   line: string;
-  /** Weight affects where it comes up in a fresh deck. */
-  weight: number;
   rules?: Changes;
   twist?: 'bounty';
 }
 
-const bounty: Ingredient = { id: 'bounty', ...TWISTS.bounty, weight: 1, twist: 'bounty' };
-const hammers: Ingredient = { id: 'hammers', ...TWISTS.hammers, weight: 1, rules: LEGACY_TWISTS.hammers };
-const moon: Ingredient = { id: 'moon', ...TWISTS.moon, weight: 2, rules: LEGACY_TWISTS.moon };
-/** The usual crates of the mode, but more of them and faster. */
-const rain: Ingredient = { id: 'crates', ...TWISTS.crates, weight: 1, rules: LEGACY_TWISTS.crates };
-const oneHit: Ingredient = {
-  id: 'one-hit', name: 'One-Hit Boomerangs', line: 'One clean boomerang hit knocks you out!', weight: 1,
-  rules: { loadout: ['boomerang'], endless: true, strike: 'out', crates: false },
-};
-const grenades: Ingredient = {
-  id: 'grenades', name: 'Grenade Round', line: 'Start with grenades!', weight: 1,
-  rules: { loadout: ['grenade'] },
-};
-/** The usual crates there hold grenades, which everyone has already. Six swings about fill the time a crate lasts. */
-const volleyGrenades: Ingredient = {
-  ...grenades, rules: { ...grenades.rules, crates: { pool: ['hammer'], shots: 6 } },
-};
-const iceCrates: Ingredient = {
-  id: 'ice-crates', name: 'Ice Crates', line: 'Each crate gives one freeze grenade!', weight: 1,
-  rules: { crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
-};
-const bigHammer: Ingredient = {
-  id: 'big-hammer', name: 'Big Hammers', line: 'Reach farther on every swing!', weight: 1,
-  rules: { loadout: [{ weapon: 'hammer', mod: 'big' }] },
-};
-const strongHammer: Ingredient = {
-  id: 'strong-hammer', name: 'Strong Hammers', line: 'Lunge farther and hit harder!', weight: 1,
-  rules: { loadout: [{ weapon: 'hammer', mod: 'strong' }] },
-};
-const quickLaser: Ingredient = {
-  id: 'quick-laser', name: 'Quick Lasers', line: 'Your laser reloads faster!', weight: 1,
-  rules: { loadout: [{ weapon: 'laser', mod: 'quick' }] },
-};
-const heavy: Ingredient = {
-  id: 'heavy', name: 'Heavy Hits', line: 'Every bonk sends rivals farther!', weight: 1,
-  rules: { knock: 1.3 },
-};
-const longHooks: Ingredient = {
-  id: 'long-hooks', name: 'Long Hooks', line: 'Your hook reaches farther!', weight: 1,
-  rules: { physics: { move: { hookLength: 480 } } },
-};
-const floorBusters: Ingredient = {
-  id: 'floor-busters', name: 'Floor Busters', line: 'Grenades break more floor!', weight: 1,
-  rules: { physics: { blast: { bite: 72 } } },
-};
+const PLAIN: readonly WeaponId[] = ['grenade', 'hammer', 'boomerang', 'laser'];
+/** Every weapon with every modifier that fits it. Not freezing: that needs hits that throw. A new modifier joins by itself. */
+const POWERED: Pool = (Object.keys(MODS) as ModId[]).filter((mod) => mod !== 'freeze').flatMap((mod) => MODS[mod].weapons.map((weapon) => ({ weapon, mod })));
 
-export const BONK_RULES = over(hammers.rules, { loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
-export const BOOMERANG_RULES = over(oneHit.rules, {
+/** One card is one change. To add one, write it here and put its name in the decks below. */
+const CARDS = {
+  loadout: {
+    hammers: { ...TWISTS.hammers, rules: LEGACY_TWISTS.hammers },
+    'grab-bag': { name: 'Grab Bag', line: 'Random weapons all round!', rules: { loadout: [...PLAIN, ...POWERED], deal: 'each', endless: true } },
+    'lucky-dip': { name: 'Lucky Dip', line: 'One powered-up weapon, the same for all!', rules: { loadout: POWERED, endless: true } },
+    grenades: { name: 'Grenade Round', line: 'Start with grenades!', rules: { loadout: ['grenade'] } },
+    /** The usual crates there hold grenades, which everyone has already. Six swings about fill the time a crate lasts. */
+    'volley-grenades': { name: 'Grenade Round', line: 'Start with grenades!', rules: { loadout: ['grenade'], crates: { pool: ['hammer'], shots: 6 } } },
+    'quick-grenades': { name: 'Quick Grenades', line: 'Your launcher reloads faster!', rules: { loadout: [{ weapon: 'grenade', mod: 'quick' }] } },
+    'freeze-grenades': { name: 'Freeze Grenades', line: 'Every grenade freezes who it hits!', rules: { loadout: [{ weapon: 'grenade', mod: 'freeze' }] } },
+    'big-hammer': { name: 'Big Hammers', line: 'Reach farther on every swing!', rules: { loadout: [{ weapon: 'hammer', mod: 'big' }], endless: true } },
+    'strong-hammer': { name: 'Strong Hammers', line: 'Lunge farther and hit harder!', rules: { loadout: [{ weapon: 'hammer', mod: 'strong' }], endless: true } },
+    'quick-bonks': { name: 'Quick Bonks', line: 'Your hammer swings faster!', rules: { physics: { hammer: { reload: 20 } } } },
+    'quick-laser': { name: 'Quick Lasers', line: 'Your laser reloads faster!', rules: { loadout: [{ weapon: 'laser', mod: 'quick' }] } },
+    'triple-boomerang': { name: 'Triple Boomerangs', line: 'Every throw sends three!', rules: { loadout: [{ weapon: 'boomerang', mod: 'triple' }], endless: true } },
+    'big-boomerang': { name: 'Giant Boomerangs', line: 'Twice the size on every throw!', rules: { loadout: [{ weapon: 'boomerang', mod: 'big' }], endless: true } },
+    'bomb-boomerang': { name: 'Bomb Boomerangs', line: 'Every throw goes boom!', rules: { loadout: [{ weapon: 'boomerang', mod: 'bomb' }], endless: true } },
+  },
+  crates: {
+    /** The usual crates of the mode, but more of them and faster. */
+    crates: { ...TWISTS.crates, rules: LEGACY_TWISTS.crates },
+    'power-crates': { name: 'Power Crates', line: 'Every crate holds a powered-up weapon!', rules: { crates: { pool: POWERED, most: 2, first: [120, 60], gap: [210, 90] } } },
+    'ice-crates': {
+      name: 'Ice Crates', line: 'Each crate gives one freeze grenade!',
+      rules: { crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
+    },
+  },
+  world: {
+    bounty: { ...TWISTS.bounty, twist: 'bounty' },
+    moon: { ...TWISTS.moon, rules: LEGACY_TWISTS.moon },
+    heavy: { name: 'Heavy Hits', line: 'Every hit sends rivals farther!', rules: { knock: 1.3 } },
+    'long-hooks': { name: 'Long Hooks', line: 'Your hook reaches farther!', rules: { physics: { move: { hookLength: 480 } } } },
+    'floor-busters': { name: 'Floor Busters', line: 'Grenades break more floor!', rules: { physics: { blast: { bite: 72 } } } },
+    'bouncy-lasers': { name: 'Bouncy Lasers', line: 'Lasers bounce three times!', rules: { physics: { laser: { bounces: 3, reach: 2600 } } } },
+  },
+} satisfies Record<Axis, Record<string, Card>>;
+
+export type CardId = { [A in Axis]: keyof (typeof CARDS)[A] }[Axis];
+
+export const AXIS = Object.fromEntries((Object.keys(CARDS) as Axis[]).flatMap((axis) => Object.keys(CARDS[axis]).map((id) => [id, axis]))) as Record<CardId, Axis>;
+export const cardOf = (id: CardId): Card => (CARDS[AXIS[id]] as Record<string, Card>)[id];
+
+export const BONK_RULES: Changes = { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, crates: false };
+export const BOOMERANG_RULES: Changes = {
+  loadout: ['boomerang'], endless: true, strike: 'out',
   crates: {
     pool: [{ weapon: 'boomerang', mod: 'triple' }, { weapon: 'boomerang', mod: 'big' }, { weapon: 'boomerang', mod: 'bomb' }],
     most: 1, first: [480, 120], gap: [600, 240], from: 70,
   },
-});
-
-export const VARIANTS: Readonly<Record<VariantMode, readonly Ingredient[]>> = {
-  dry: [bounty, hammers, rain, moon, oneHit, iceCrates],
-  cake: [rain, moon, floorBusters],
-  bonk: [heavy, moon, longHooks],
-  boomerang: [rain, moon, longHooks],
-  volley: [volleyGrenades, rain, moon, bigHammer],
-  football: [hammers, moon, longHooks],
-  fuse: [rain, moon, longHooks, strongHammer],
-  catch: [grenades, moon, longHooks, quickLaser],
-  paint: [hammers, moon, longHooks],
 };
 
-/** Keep the boundary between two decks from dealing the same card twice in a row. */
-function shuffledDeck(cards: readonly Ingredient[], next: Random, previous?: string): string[] {
-  const left = [...cards];
-  const order: string[] = [];
-  while (left.length > 0) {
-    const choices = left.length > 1 ? left.filter(({ id }) => id !== previous) : left;
-    let ticket = next() * choices.reduce((sum, { weight }) => sum + weight, 0);
-    const card = choices.find(({ weight }) => (ticket -= weight) < 0)!;
-    left.splice(left.indexOf(card), 1);
-    order.push(card.id);
-    previous = card.id;
-  }
-  return order;
+/** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
+export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
+  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'ice-crates', 'bounty', 'moon'],
+  cake: ['quick-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'floor-busters', 'bounty', 'moon'],
+  bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'bounty', 'moon', 'heavy'],
+  boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'crates', 'bounty', 'moon', 'long-hooks'],
+  volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
+  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
+  fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
+  catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
+  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'moon', 'long-hooks', 'heavy'],
+};
+
+/** The cards of a mode with everything they change, without those that don't go with its rules. */
+export function cardsFor(mode: VariantMode, event: EventId, base?: Changes): (Card & { id: CardId })[] {
+  return VARIANTS[mode].flatMap((id) => {
+    const card = cardOf(id);
+    const rules = card.rules ? over(base, card.rules) : base;
+    return problemWith(event, rules ?? {}) ? [] : [{ ...card, id, ...(rules && { rules }) }];
+  });
 }
 
+/** The same kind of change twice in a row is a pity, the same card is worse. */
+const alike = (a: CardId, b: CardId): number => (a === b ? 100 : AXIS[a] === AXIS[b] ? 1 : 0);
+
 export function dealVariant(mode: VariantMode, event: EventId, base: Changes | undefined, turns: Turns, next: Random): Pick<Fixture, 'variant' | 'twist' | 'rules'> {
-  const cards = VARIANTS[mode].flatMap((card) => {
-    const rules = card.rules ? over(base, card.rules) : base;
-    return problemWith(event, rules ?? {}) ? [] : [{ ...card, rules }];
-  });
+  const cards = cardsFor(mode, event, base);
+  const ids = cards.map(({ id }) => id);
   const key = `variant:${mode}` as const;
-  const queue = (turns[key] ?? []).filter((id) => cards.some((card) => card.id === id));
+  // A saved queue may know cards that are gone by now.
+  const queue = (turns[key] ?? []).filter((id): id is CardId => ids.includes(id as CardId));
   // Deal one deck ahead to keep the boundary intact across matches and reloads.
-  if (queue.length < 2) queue.push(...shuffledDeck(cards, next, queue[0]));
+  if (queue.length < 2) queue.push(...lineUp(queue, ids, next, alike));
   turns[key] = queue;
   const drawn = queue.shift();
   const card = cards.find(({ id }) => id === drawn);

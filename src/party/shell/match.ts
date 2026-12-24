@@ -1,7 +1,7 @@
 import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, type Changes } from '../sim/rules';
-import { random, shuffled, type Random } from './random';
+import { lineUp, random, shuffled, type Random } from './random';
 import { BONK_RULES, BOOMERANG_RULES, dealVariant, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -176,21 +176,6 @@ function alike(a: VariantMode, b: VariantMode): boolean {
     return isTeamEvent(event) ? 'teams' : event;
   };
   return kind(a) === kind(b);
-}
-
-/** Shuffles to try. Plenty for any mix with a good order, and over in a moment where there is none. */
-const TRIES = 1000;
-
-/** Everything once, in any order, to follow `before`. As few neighbours as possible are `alike`: none, unless too many are. */
-export function lineUp<T>(before: readonly T[], all: readonly T[], next: Random, alike: (a: T, b: T) => boolean): T[] {
-  let best: T[] = [];
-  let fewest = Infinity;
-  for (let i = 0; i < TRIES && fewest; i++) {
-    const order = shuffled(all, next);
-    const clashes = [...before, ...order].filter((entry, at, row) => at > 0 && alike(row[at - 1], entry)).length;
-    if (clashes < fewest) [best, fewest] = [order, clashes];
-  }
-  return best;
 }
 
 /** Everything once before any of it comes back. */

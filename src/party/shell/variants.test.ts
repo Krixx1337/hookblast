@@ -1,36 +1,50 @@
 import { describe, expect, it } from 'vitest';
+import { createRound } from '../sim';
+import { setup } from '../sim/fixtures';
 import { kitOf, problemWith, rulesOf, sameKit } from '../sim/rules';
+import type { State } from '../sim/state';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
-import { dealVariant, VARIANTS } from './variants';
+import { AXIS, cardOf, cardsFor, dealVariant, VARIANTS, type CardId } from './variants';
 
 describe('round variants', () => {
-  it.each(MODES)('deals every %s variant before any repeat', (mode) => {
-    const match = createMatch(mode, 7);
-    const first = match.next();
-    expect(first.variant).toBeUndefined();
-    const names = VARIANTS[mode].map(({ name }) => name).sort();
-    expect(new Set(names).size).toBeGreaterThanOrEqual(3);
-    let previous: string | undefined;
-    for (let deck = 0; deck < 3; deck += 1) {
-      const seen = names.map(() => {
-        const fixture = match.next();
-        const name = fixture.variant?.name;
-        expect(name).not.toBe(previous);
-        expect(problemWith(fixture.event, fixture.rules ?? {}), name).toBeUndefined();
-        previous = name;
-        return name;
-      });
-      expect(seen.sort()).toEqual(names);
+  it.each(MODES)('deals every %s card before any repeat, and never the same kind twice in a row', (mode) => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const turns: Turns = {};
+      const match = createMatch(mode, seed, undefined, turns);
+      expect(match.next().variant).toBeUndefined();
+      const dealt: CardId[] = [];
+      for (let deck = 0; deck < 3; deck += 1) {
+        const seen = VARIANTS[mode].map(() => {
+          const { name } = match.next().variant!;
+          return VARIANTS[mode].find((id) => cardOf(id).name === name)!;
+        });
+        expect([...seen].sort()).toEqual([...VARIANTS[mode]].sort());
+        dealt.push(...seen);
+      }
+      dealt.slice(1).forEach((id, at) => expect(id).not.toBe(dealt[at]));
+      const kinds = dealt.map((id) => AXIS[id]);
+      expect(kinds.slice(1).filter((kind, at) => kind === kinds[at]), `seed ${seed}`).toEqual([]);
     }
   });
 
-  it.each(MODES)('never fills the crates of a %s round with only what everyone has', (mode) => {
-    const match = createMatch(mode, 7);
-    for (let round = 0; round <= VARIANTS[mode].length; round += 1) {
-      const fixture = match.next();
-      const rules = rulesOf(fixture);
-      if (rules.crates) expect(rules.crates.pool.some((entry) => !sameKit(kitOf(entry), kitOf(rules.loadout[0]))), fixture.variant?.name).toBe(true);
+  it.each(MODES)('has no nonsense in the %s deck', (mode) => {
+    const names = VARIANTS[mode].map((id) => cardOf(id).name);
+    expect(new Set(names).size).toBe(names.length);
+    const match = createMatch(mode, 7, undefined, {}, false);
+    const fixtures = Array.from({ length: 16 }, () => match.next());
+    const { event, rules: base } = fixtures[0];
+    const cards = cardsFor(mode, event, base);
+    // Whatever goes against the rules of the mode is left out without a word.
+    expect(cards.map(({ id }) => id)).toEqual(VARIANTS[mode]);
+    for (const { id, rules: changes, twist } of cards) {
+      expect(problemWith(event, changes ?? {}), id).toBeUndefined();
+      expect(twist !== undefined || JSON.stringify(rulesOf({ event, rules: changes })) !== JSON.stringify(rulesOf({ event, rules: base })) || changes?.physics !== undefined, id).toBe(true);
+      const { crates, deal, loadout } = rulesOf({ event, rules: changes });
+      if (AXIS[id] === 'crates') expect(crates, id).toBeDefined();
+      if (!crates) continue;
+      if (deal === 'same') for (const own of loadout) expect(crates.pool.some((entry) => !sameKit(kitOf(entry), kitOf(own))), id).toBe(true);
+      for (const arena of new Set(fixtures.map(({ arena }) => arena))) expect((createRound({ ...setup(event, arena), rules: changes }) as State).crateSpots.length, `${id} on ${arena}`).toBeGreaterThan(0);
     }
   });
 
@@ -71,13 +85,5 @@ describe('round variants', () => {
     const rules = rulesOf(match.next());
     expect(rules.loadout).toEqual(['grenade']);
     expect(rules.crates).toMatchObject({ pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1 });
-  });
-
-  it('resolves one-hit boomerangs into normal round rules', () => {
-    const match = createMatch('dry', 1, undefined, { 'variant:dry': ['one-hit'] });
-    match.next();
-    const fixture = match.next();
-    expect(fixture.twist).toBeUndefined();
-    expect(rulesOf(fixture)).toMatchObject({ loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined });
   });
 });
