@@ -8,10 +8,10 @@ import { EVENTS, MIXES } from './words';
 
 fakeCanvas();
 
-it('links directly to Classic from the title', () => {
+it('links to Classic and the source from the title', () => {
   const [me, ...others] = castOf([]);
   const html = title(me, others, parseProfile({}).stats);
-  expect(html.match(/href="[^"]+"/g)).toEqual(['href="/classic.html"']);
+  expect(html.match(/href="[^"]+"/g)).toEqual(['href="/classic.html"', 'href="https://github.com/Krixx1337/hookblast"']);
 });
 
 const card = (mode: MatchMode, extra = {}) => intro({ ...createMatch(mode, 7).next(), ...extra }, castOf([]), [0, 0, 0, 0], true);
