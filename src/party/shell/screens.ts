@@ -157,12 +157,27 @@ export function intro({ event, arena, seats, decider, twist, mix }: Fixture, cas
 /** Swimming lanes. `before` and `after` are the points around this round. */
 export function result(headline: string, line: string, cast: readonly Contender[], before: readonly number[], after: readonly number[]): string {
   const share = (value: number) => Math.min(1, value / POINTS_TO_WIN);
+  const best = Math.max(...after);
+  const winners = cast.filter((_, id) => after[id] > before[id]);
+  const faces = winners.map(({ look }) => portrait(look, 'joy')).join('');
+  const marks = Array.from({ length: POINTS_TO_WIN - 1 }, (_, i) =>
+    `<i aria-hidden="true" style="left:${share(i + 1) * 100}%">${i + 1}</i>`).join('');
   const lanes = cast.map(({ look }, id) => {
-    const gained = after[id] > before[id];
-    return `<div class="lane ${gained ? 'gained' : ''}" style="${tint(look)};--from:${share(before[id])};--to:${share(after[id])}">
-      <span class="who">${look.name}</span><div class="water"><span class="track"><span class="racer">${portrait(look, gained ? 'joy' : 'ready')}${RING}</span></span></div><b>${after[id]}</b></div>`;
+    const gain = after[id] - before[id];
+    const leader = best > 0 && after[id] === best;
+    const crown = leader ? `<svg class="lead-crown" viewBox="0 0 32 26" role="img" aria-label="Match leader">
+      <path d="M5 22 2 6l8 6 6-10 6 10 8-6-3 16Z" fill="#ffdf3d" stroke="#382253" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M7 18h18" stroke="#ff982d" stroke-width="3"/></svg>` : '';
+    return `<div class="lane${gain ? ' gained' : ''}" style="${tint(look)};--from:${share(before[id])};--to:${share(after[id])}">
+      <span class="who">${look.name}${crown}</span>
+      <div class="water"><div class="course">${marks}
+        <div class="swim"><span class="racer">${portrait(look, gain ? 'joy' : 'ready')}${RING}</span></div>
+      </div></div>
+      <b>${gain ? `<small>+${gain}</small>` : ''}${after[id]}</b></div>`;
   }).join('');
-  return `<div class="result"><h2>${headline}</h2><p>${line}</p><div class="lanes">${lanes}</div>
+  return `<div class="result">
+    <div class="round-cheer">${faces}<div><h2>${headline}</h2><p>${line}</p></div></div>
+    <div class="race"><div class="goal">First to ${POINTS_TO_WIN}</div><div class="lanes">${lanes}</div></div>
     ${legend('<k confirm> Next')}</div>`;
 }
 

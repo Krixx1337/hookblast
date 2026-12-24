@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { fakeCanvas } from '../render/fakeCanvas';
 import { castOf } from './cast';
 import { createMatch, type MatchMode } from './match';
-import { intro } from './screens';
+import { intro, result } from './screens';
 import { EVENTS, MIXES } from './words';
 
 fakeCanvas();
@@ -22,4 +22,23 @@ it('calls a decider a showdown in every mode', () => {
   const html = card('boomerang', { decider: [0, 1] });
   expect(html).toContain('Showdown!');
   expect(html).not.toContain(MIXES.boomerang.goal);
+});
+
+it('marks scorers separately from tied match leaders and shows the bounty bonus', () => {
+  const html = result('Photo finish!', '', castOf([]), [1, 4, 3, 0], [3, 4, 4, 0]);
+  expect(html.match(/class="lane gained"/g)).toHaveLength(2);
+  expect(html.match(/class="lead-crown"/g)).toHaveLength(2);
+  expect(html).toContain('<small>+2</small>3');
+  expect(html).toContain('--from:0.2;--to:0.6');
+  expect(html).toContain('First to 5');
+});
+
+it('leaves a scoreless draw unmarked and stops swimmers at the finish line', () => {
+  const zero = [0, 0, 0, 0];
+  const draw = result('Draw', '', castOf([]), zero, zero);
+  expect(draw).not.toContain('lead-crown');
+  expect(draw).not.toContain('lane gained');
+  const win = result('Winner', '', castOf([]), [4, 0, 0, 0], [6, 0, 0, 0]);
+  expect(win).toContain('--from:0.8;--to:1"');
+  expect(win).toContain('<small>+2</small>6');
 });

@@ -39,7 +39,7 @@ ul { list-style: none }
 
 /* ---- Lettering, buttons and key caps ---- */
 
-h2, .big, .logo, .count, .middle b, .lane > b {
+h2, .big, .logo, .count, .middle b {
   -webkit-text-stroke: .16em var(--ink);
   paint-order: stroke fill;
 }
@@ -360,20 +360,66 @@ kbd svg { height: 1.2em }
 .place b { display: block; font-size: 33px; line-height: 1.1 } .place span { font-size: 21px }
 @keyframes pop-in { from { transform: scale(0) } }
 
-.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; background: linear-gradient(#0e3f9599, #0e3f95e6); animation: arrive .2s }
-.result h2 { margin-top: 74px; font-size: 80px; animation: pop-in .4s var(--bounce) } .result p { margin-top: 14px; font-size: 25px; font-weight: 700; text-shadow: 0 2px 0 var(--ink) }
-.lanes { position: relative; margin: 30px 0 26px; border: 6px solid var(--ink); border-radius: 34px; overflow: hidden; background: #23a7ee }
-.lane { position: relative; display: flex; align-items: center; width: 1060px; height: 88px; padding: 0 20px 0 24px }
-.lane + .lane { border-top: 7px dotted white }
-.lane.gained { background: #ffffff38 }
-.who { width: 86px; font-size: 24px; font-weight: 700; text-shadow: 0 2px 0 #0a4b8f }
-.water { flex: 1; height: 100%; padding-right: 96px; background: repeating-conic-gradient(var(--ink) 0 25%, white 0 50%) right 50px top 0 / 22px 22px repeat-y }
-/* As wide as the swim is long, so a share of it is a share of the match. */
-.track { display: block; height: 100%; transform: translateX(calc(var(--to) * 100%)); animation: swim .75s .45s cubic-bezier(.4, 0, .2, 1.25) backwards }
-.racer { position: absolute; top: 6px; width: 84px; animation: bob 1.3s infinite }
-.racer .ring { border-width: 3px }
+/* Between rounds, each point moves a swimmer one marker down the pool. */
+.result {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 20%, #1766baba, #09245bed 85%); animation: arrive .2s;
+}
+.round-cheer { display: flex; align-items: center; justify-content: center; margin-bottom: 42px; animation: pop-in .35s var(--bounce) }
+.round-cheer .gummy { width: 108px; rotate: -9deg; filter: drop-shadow(0 5px 0 #09245b70) }
+.round-cheer .gummy + .gummy { margin-left: -28px; rotate: 8deg }
+.round-cheer > div { max-width: 760px; text-align: center }
+.round-cheer h2 { font-size: 52px; -webkit-text-stroke-width: 7px }
+.round-cheer p { margin-top: 10px; font-size: 20px; text-shadow: 0 2px 0 var(--navy) }
+.race { position: relative; margin-bottom: 28px }
+.goal {
+  position: absolute; top: 0; left: 50%; translate: -50% -50%; z-index: 1;
+  background: var(--ink); padding: 5px 22px 7px; border-radius: 22px; color: white; font-weight: 700; font-size: 18px;
+}
+.lanes { border: 5px solid var(--ink); border-radius: 28px; overflow: hidden; box-shadow: 0 7px 0 #09194980; background: #193872 }
+.lane { display: grid; grid-template-columns: 152px 1fr 102px; width: 960px; height: 84px; align-items: stretch }
+.lane + .lane { box-shadow: inset 0 2px #ffffff20 }
+.who, .lane > b { display: flex; align-items: center; font-weight: 700 }
+.who { gap: 7px; padding-left: 19px; font-size: 22px }
+.who::before { content: ''; width: 6px; height: 28px; border-radius: 4px; background: var(--gummy) }
+.lead-crown { width: 27px; rotate: 9deg }
+.lane > b { justify-content: flex-end; gap: 10px; padding-right: 20px; font-size: 36px }
+.lane.gained { background: linear-gradient(90deg, #ffe882, #ffbd38); color: var(--ink) }
+.lane.gained > b { animation: cheer .4s .65s var(--bounce) }
+.lane small { font-size: 16px; background: var(--ink); color: var(--yellow); padding: 2px 7px; border-radius: 16px }
+.water {
+  position: relative; padding: 0 46px; background:
+    radial-gradient(ellipse 20px 3px at 15% 30%, #ffffff44 48%, transparent 55%) 0 0 / 117px 65px,
+    radial-gradient(ellipse 12px 3px at 75% 82%, #ffffff50 48%, transparent 55%) 0 0 / 89px 61px,
+    linear-gradient(#1b9ddf, #41c5ee 55%, #28b4e6);
+}
+.lane:nth-child(even) .water { background-position: 45px 2px, 30px 5px, 0 0 }
+.gained .water { box-shadow: inset 0 0 0 3px #ffda4a, inset 0 0 32px #fff49599 }
+.lane + .lane .water::before {
+  content: ''; position: absolute; inset: -2px 0 auto; height: 4px; z-index: 1;
+  background: repeating-linear-gradient(90deg, #fff 0 11px, #1975c1 11px 22px);
+}
+.course { position: relative; height: 100% }
+.course::after {
+  content: ''; position: absolute; inset: 0 -8px 0 auto; width: 16px;
+  background: repeating-conic-gradient(var(--navy) 0 25%, white 0 50%) 0 0 / 16px 16px; opacity: .85;
+}
+.course > i {
+  position: absolute; top: 50%; translate: -50% -50%; color: #07508a; font-size: 16px; font-weight: 700;
+  width: 28px; line-height: 24px; text-align: center; border: 2px solid #ffffff99; border-radius: 50%; background: #ffffff52;
+}
+.swim { position: absolute; inset: 0; z-index: 1; transform: translateX(calc(var(--to) * 100%)); pointer-events: none }
+.gained .swim { animation: swim .52s .13s ease-in-out backwards }
+.racer { position: absolute; width: 72px; left: 0; top: 50%; translate: -50% -60%; animation: paddle 1.65s ease-in-out infinite }
+.racer .ring { margin-top: -16%; border-width: 3px; box-shadow: inset 0 -4px #0002, 0 3px #0872ab66 }
+.gained .racer::before, .gained .racer::after {
+  content: ''; position: absolute; top: 80%; left: 8%; width: 9px; height: 9px; border-radius: 50%; background: white;
+  box-shadow: -10px 6px 0 -2px #bcfaff, 6px -9px 0 -2px white; opacity: 0; animation: spray .44s .53s ease-out;
+}
+.gained .racer::after { left: 84%; scale: -1 1 }
+@keyframes spray { 20% { opacity: 1 } to { transform: translate(-20px, -28px) scale(.5); opacity: 0 } }
 @keyframes swim { from { transform: translateX(calc(var(--from) * 100%)) } }
-.lane > b { width: 44px; text-align: right; font-size: 46px } .lane.gained > b { color: var(--yellow); animation: cheer .5s 1s var(--bounce) }
+@keyframes paddle { 50% { transform: translateY(3px) rotate(3deg) } }
 
 .podium > h2 { margin-top: 26px; font-size: 68px; animation: pop-in .45s var(--bounce) } .podium > p { font-size: 24px; font-weight: 700; margin-top: 10px }
 .stands { display: flex; align-items: flex-end; gap: 10px; height: 270px; margin-top: 0 }
@@ -407,6 +453,7 @@ kbd svg { height: 1.2em }
 .droplet { position: absolute; left: -12px; top: -12px; z-index: 8; width: 24px; height: 24px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 35% 30%, white 18%, #6fd3ff 24%) }
 
 @media (prefers-reduced-motion: reduce) {
+  .result, .result *, .result *::before, .result *::after { animation: none !important }
   #ui > .wipe, .droplet { display: none }
   .logo i, .wobbly i, .loafer, .break .big, .play, .swimmer, .swinger, .victim, .victim .gummy, .impact, .float, .confetti i, .waves i, #screen > div::before { animation: none }
 }
