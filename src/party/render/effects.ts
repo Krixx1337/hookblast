@@ -185,11 +185,6 @@ export class Effects {
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         if (round.setup.event === 'football') this.goal(event, round);
         break;
-      case 'burnt':
-        this.pop(event.position, 0xff3b1f, 16, 420);
-        sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.3, size: 40, end: 150, color: 0xff8a1f });
-        this.say(round, looks[event.seat].tag ? 1 : 0, 'BURNT!', { x: event.position.x, y: event.position.y - 60 * ZOOM }, 0xff3b1f, looks[event.seat].tag ? 40 : 30, 0.9);
-        break;
       case 'fizzle':
         this.pop(event.position, YANKY, 6, 170);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });

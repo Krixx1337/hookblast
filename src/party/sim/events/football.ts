@@ -2,18 +2,20 @@ import {
   add, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec, type Vec2,
 } from '@hookblast/physics';
 import { blasted, goalFor, rollBall, swatted, wallsOf } from '../beachball';
-import { detach, dropBall, dropHook, passes } from '../hooks';
+import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
 import { physicsAt } from '../physics';
 import { emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
-import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, TICK_RATE } from '../tuning';
+import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
 import { arm } from '../weapons';
 import { finish } from './volley';
 import type { GameEvent, Push } from '.';
 
 const TOUCHING = FOOTBALL.radius + BODY_RADIUS;
+/** A thrown ball passes its thrower for this long, or it would bounce straight off them. */
+const PASS_TICKS = 14;
 /** A ball this fast is worth a shout. */
 const SMASH = 1050;
 /** How long a shot still counts for whoever took it when a defender gets a toe on it. */
@@ -135,6 +137,8 @@ function play(round: State): void {
   }
   for (const [player, closing] of bumped) touch(round, player.seat, closing, false);
 }
+
+const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HAUL_REST_TICKS + PASS_TICKS > round.tick;
 
 function touch(round: State, seat: number, power: number, smash: boolean, weapon?: WeaponId): void {
   if (round.over || round.pitch!.kickoffAt !== undefined) return;

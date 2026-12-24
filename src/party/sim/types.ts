@@ -56,8 +56,6 @@ export interface Player extends CharacterState, Kit {
   driver: Driver;
   /** The kit they were dealt. Crate kits come and go, this one stays theirs for the round. */
   own: Kit;
-  /** Since when this player's hook has the ball. */
-  hauling?: number;
   /** Tick when a crate kit expires. */
   kitUntil?: number;
   aim: Vec2;
@@ -198,8 +196,6 @@ export interface Ball {
   servedAt: number;
   /** Volley: the last touch was a smash, so it falls harder. */
   smashed?: boolean;
-  /** Volley: ticks of rope used since it came to this side. */
-  roped?: number;
 }
 
 export interface Bomb {
@@ -266,8 +262,6 @@ export type RoundEvent =
   | { type: 'touch'; seat: Seat; position: Vec2; power: number; smash: boolean; weapon?: WeaponId }
   /** Bomb Tag: `seat` has the bomb now. `by` is who passed it on; nobody for a new one. */
   | { type: 'tag'; seat: Seat; by?: Seat; position: Vec2 }
-  /** Volley: held for too long, the rope burnt through. */
-  | { type: 'burnt'; seat: Seat; position: Vec2 }
   | { type: 'ball-bounce'; position: Vec2; power: number }
   | { type: 'serve'; team: Team }
   /** `own` is who put it in their own net, in football. */

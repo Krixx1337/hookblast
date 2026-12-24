@@ -19,16 +19,15 @@ const pairs = events.flatMap(event => (Object.keys(WEAPONS) as WeaponId[]).map(w
 function playOut(event: EventId, weapon: WeaponId): { won: boolean; used: boolean } {
   const { id } = ARENAS.find(arena => arena.event === event)!;
   let worked = 0;
-  let won = false;
-  for (let seed = 1; seed <= 6 && !(won && worked); seed++) {
+  const wins = [1, 2, 3].filter(seed => {
     const round = createRound({ ...setup(event, id, seed), rules: { loadout: [weapon], endless: true, crates: false }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) });
     while (!round.over && round.tick < LONGEST) {
       step(round, []);
       worked += round.events.filter(event => workedIn(event, round) === weapon).length;
     }
-    won ||= round.over && round.winners.length > 0 && round.winners.length < round.players.length;
-  }
-  return { won, used: worked > 0 };
+    return round.over && round.winners.length > 0 && round.winners.length < round.players.length;
+  });
+  return { won: wins.length > 0, used: worked > 0 };
 }
 
 it.each(pairs)('somebody wins $event with a $weapon', ({ event, weapon }) => {

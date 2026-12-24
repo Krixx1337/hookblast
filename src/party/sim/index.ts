@@ -7,7 +7,7 @@ import { reelCrates, stepCrates } from './crates';
 import { stepDucks } from './ducks';
 import { EVENTS } from './events';
 import { hookBall } from './events/football';
-import { ropeBall } from './events/volley';
+import { hookVolleyball } from './events/volley';
 import { bouncePlayers } from './hazards/bumpers';
 import { createGeyser, stepGeysers } from './hazards/geysers';
 import { stepTimber } from './hazards/timber';
@@ -117,7 +117,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   bouncePlayers(round, before);
   bumpWeights(round);
   reelCrates(round, sweeps);
-  ropeBall(round, sweeps);
+  hookVolleyball(round, sweeps);
   hookBall(round, sweeps);
   hookRivals(round, sweeps);
   stepGeysers(round);

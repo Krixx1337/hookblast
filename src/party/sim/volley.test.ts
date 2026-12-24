@@ -1,9 +1,9 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
-import { idle, only, run, setup, shoot } from './fixtures';
+import { idle, only, room, run, setup, shoot } from './fixtures';
 import type { State } from './state';
-import { DT, VOLLEY } from './tuning';
+import { DT, HOLD_TICKS, VOLLEY } from './tuning';
 import { WIDTH } from './types';
 import { forecast } from './volleyball';
 
@@ -163,8 +163,9 @@ describe('Sky Volley', () => {
       round.players[0].position = vec(620, 700);
       round.ball!.position = vec(x, 700);
       round.ball!.velocity = vec(0, 300);
-      run(round, 9, [{ ...idle, hook: true, aim: vec(1, 0.1) }]);
+      run(round, 5, [{ ...idle, hook: true, aim: vec(1, 0.1) }]);
       expect(round.players[0].hauling !== undefined).toBe(x < MIDDLE);
+      expect(round.ball!.velocity.x < 0).toBe(x < MIDDLE);
     }
   });
 
@@ -299,117 +300,107 @@ describe('how the ball flies', () => {
   });
 });
 
-describe('holding the ball', () => {
-  const { ticks, least, fastest } = VOLLEY.rope;
+describe('hooking the ball', () => {
   const hold = { ...idle, aim: vec(0, -1), hook: true };
 
-  /** Somebody on the left with the ball on their hook. */
-  function holding(seat = 0): State {
+  /** Somebody on the left who just hooked a ball right above them. */
+  function hooked(height = 300): State {
     const round = rally();
     round.players[0].position = vec(400, STANDING);
-    round.players[1].position = vec(700, STANDING);
-    grab(round, seat);
+    round.players[1].position = vec(800, STANDING);
+    round.ball!.position = vec(400, STANDING - height);
+    round.ball!.velocity = vec();
+    for (let i = 0; i < 12 && round.players[0].hauling === undefined; i++) run(round, 1, [hold]);
+    expect(round.players[0].hauling).toBeDefined();
     return round;
   }
-  function grab(round: State, seat = 0) {
-    const { x, y } = round.players[seat].position;
-    round.ball!.position = vec(x, y - 120);
+
+  it('pulls it exactly like a rival', () => {
+    // Side by side and level, so that only the ball's own gravity is different.
+    const round = rally();
+    const rival = room([vec(300, 500), vec(600, 500)]);
+    round.players[0].position = vec(300, 500);
+    round.ball!.position = vec(600, 500);
     round.ball!.velocity = vec();
-    for (let i = 0; i < 12 && round.players[seat].hauling === undefined; i++) run(round, 1, by(seat, hold));
-  }
-  const by = (seat: number, input: typeof hold) => (seat ? [idle, input] : [input]);
-
-  it('keeps it above the holder, also on the run and late in a rally', () => {
-    for (const touches of [0, 30]) {
-      const round = holding();
-      round.rally.touches = touches;
-      run(round, 50, [{ ...hold, move: 1 }]);
-      const [{ position }] = round.players;
-      expect(round.ball!.position.x).toBeGreaterThan(550);
-      expect(Math.abs(round.ball!.position.x - position.x)).toBeLessThan(70);
-      expect(position.y - round.ball!.position.y).toBeGreaterThan(50);
-      expect(round.score).toEqual([0, 0]);
+    const pull = { ...idle, aim: vec(1, 0), hook: true };
+    let held = false;
+    for (let i = 0; i < 15; i++) {
+      run(round, 1, [pull]);
+      run(rival, 1, [pull]);
+      if (!held && round.players[0].hauling !== undefined && rival.players[0].holding !== undefined) {
+        held = true;
+        round.players[0].velocity = vec();
+        rival.players[0].velocity = vec();
+        round.ball!.velocity = vec();
+        rival.players[1].velocity = vec();
+        round.ball!.position = vec(600, 500);
+        rival.players[1].position = vec(600, 500);
+        round.players[0].position = vec(300, 500);
+        rival.players[0].position = vec(300, 500);
+        run(round, 1, [pull]);
+        run(rival, 1, [pull]);
+        // Air friction takes some off a rival first, and nothing off standing still.
+        expect(round.ball!.velocity.x).toBeCloseTo(rival.players[1].velocity.x, 0);
+        expect(round.players[0].velocity.x).toBeCloseTo(rival.players[0].velocity.x, 0);
+      }
     }
+    expect(held).toBe(true);
   });
 
-  it.each([0, 30])('never swings into the floor by itself, from as far as a hook reaches, after %i touches', touches => {
-    for (const [x, y, fall] of [[0, -340, 0], [0, -340, 900], [240, -240, 0], [-330, -60, 0], [200, -200, 600]]) {
-      const round = rally();
-      round.rally.touches = touches;
-      round.players[0].position = vec(500, STANDING);
-      round.players[0].hook = { ...round.players[0].hook, phase: 'attached' };
-      round.players[0].previousHook = true;
-      round.players[0].hauling = round.tick;
-      round.rally.side = 0;
-      round.ball!.roped = 0;
-      round.ball!.position = vec(500 + x, STANDING + y);
-      round.ball!.velocity = vec(0, fall);
-      run(round, ticks - 2, [hold]);
-      expect(round.score, `${x} ${y} ${fall}`).toEqual([0, 0]);
-      expect(round.players[0].hauling).toBeDefined();
-    }
+  it('keeps its speed when let go', () => {
+    const round = hooked(340);
+    run(round, 4, [hold]);
+    const { y } = round.ball!.velocity;
+    expect(y).toBeGreaterThan(200);
+    run(round, 1);
+    expect(round.players[0].hauling).toBeUndefined();
+    expect(round.ball!.velocity.y).toBeGreaterThanOrEqual(y);
+    expect(round.ball!.velocity.y).toBeLessThan(y + 60);
   });
 
-  it('throws it the way it moves on letting go, slower than a smash and past the thrower', () => {
-    const round = holding();
-    run(round, 30, [{ ...hold, move: 1 }]);
-    const events = run(round, 1, [{ ...idle, move: 1 }]);
+  it('bounces off whoever pulls it in, which takes it off the hook', () => {
+    const round = hooked();
+    const events = run(round, 40, [hold]);
     expect(only(events, 'touch')).toMatchObject([{ seat: 0, smash: false }]);
-    expect(round.ball!.velocity.x).toBeGreaterThan(400);
-    expect(fastest).toBeLessThan(VOLLEY.sting);
-    expect(only(run(round, 10, [{ ...idle, move: 1 }]), 'touch')).toEqual([]);
-  });
-
-  it('burns through in the end, drops the ball, and costs the point if nobody gets it', () => {
-    const round = holding();
-    const events = run(round, ticks + 5, [hold]);
-    expect(only(events, 'burnt')).toMatchObject([{ seat: 0 }]);
     expect(round.players[0].hauling).toBeUndefined();
-    round.players[0].position = vec(100, STANDING);
-    expect(only(run(round, 90), 'point')).toMatchObject([{ team: 1 }]);
+    expect(round.score).toEqual([0, 0]);
   });
 
-  it('shares the rope in a team, and quick hooks cost some too', () => {
-    const round = holding();
-    let holds = 1;
-    for (; holds < 20; holds++) {
-      run(round, 2);
-      grab(round, holds % 2);
-      if (round.players.every(({ hauling }) => hauling === undefined)) break;
+  it('lets go by itself after as long as with a rival, and may hook again right away', () => {
+    const round = hooked();
+    const from = round.players[0].hauling!;
+    while (round.players[0].hauling !== undefined && round.tick < from + 200) {
+      // Out of reach all the time, so nothing else ends it.
+      round.ball!.position = vec(400, STANDING - 250);
+      round.ball!.velocity = vec();
+      run(round, 1, [hold]);
     }
-    expect(holds).toBeLessThanOrEqual(Math.ceil(ticks / least));
-    expect(holds).toBeGreaterThan(2);
-  });
-
-  it('has a new rope once the ball was on the other side', () => {
-    const round = holding();
-    run(round, ticks + 1, [hold]);
-    run(round, 1);
-    round.ball!.position = vec(MIDDLE + 300, 300);
-    run(round, 1);
-    grab(round);
+    expect(round.tick - from).toBe(HOLD_TICKS);
+    run(round, 5);
+    round.ball!.position = vec(400, STANDING - 250);
+    round.ball!.velocity = vec();
+    run(round, 6, [hold]);
     expect(round.players[0].hauling).toBeDefined();
-    expect(round.ball!.roped).toBeLessThan(10);
   });
 
-  it('goes to a teammate who hooks it, and lets go when somebody hits it', () => {
-    const round = holding();
-    round.players[1].position = vec(480, STANDING);
-    for (let i = 0; i < 15; i++) run(round, 1, [hold, { ...hold, aim: vec(round.ball!.position.x - 480, round.ball!.position.y - STANDING) }]);
-    expect(round.players.map(({ hauling }) => hauling !== undefined)).toEqual([false, true, false, false]);
-    round.players[0].position = vec(460, STANDING);
-    round.ball!.position = vec(480, STANDING - 80);
-    const events = run(round, 4, [{ ...shoot, aim: vec(0.3, -1) }, hold]);
-    expect(only(events, 'touch')).toMatchObject([{ seat: 0, weapon: 'hammer', smash: true }]);
-    expect(round.players[1].hauling).toBeUndefined();
-  });
+  it('lets go over the net, when somebody hits the ball, and with the point', () => {
+    const over = hooked();
+    over.ball!.position = vec(MIDDLE + 60, 400);
+    run(over, 1, [hold]);
+    expect(over.players[0].hauling).toBeUndefined();
 
-  it('is over with the point', () => {
-    const round = holding();
-    round.ball!.position.y = LANDED - 1;
-    round.ball!.velocity = vec(0, 3000);
-    run(round, 1, [hold]);
-    expect(round.score).toEqual([0, 1]);
-    expect(round.players[0].hauling).toBeUndefined();
+    const hit = hooked();
+    hit.players[1].position = vec(460, STANDING);
+    hit.ball!.position = vec(480, STANDING - 80);
+    hit.ball!.velocity = vec();
+    expect(only(run(hit, 4, [hold, { ...shoot, aim: vec(0.3, -1) }]), 'touch')).toMatchObject([{ seat: 1, weapon: 'hammer', smash: true }]);
+    expect(hit.players[0].hauling).toBeUndefined();
+
+    const lost = hooked();
+    lost.ball!.position = vec(600, LANDED - 1);
+    lost.ball!.velocity = vec(0, 1500);
+    run(lost, 1, [hold]);
+    expect(lost.score).toEqual([0, 1]);
+    expect(lost.players[0].hauling).toBeUndefined();
   });
 });

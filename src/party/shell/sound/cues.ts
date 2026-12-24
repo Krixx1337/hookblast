@@ -224,7 +224,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       cue('zip', 0.55 * closeness(event.seat), event.points[0], { priority: 2, rate: 1.7 }),
       cue('cannon', 0.22 * closeness(event.seat), event.points[0], { priority: 1, rate: 2.2 }),
     ];
-    case 'burnt': return [cue('pop', 0.55, event.position, { priority: 3, rate: 0.7 }), cue('plop', 0.4, event.position, { priority: 2, rate: 0.7 })];
     case 'fizzle': return [cue('plop', 0.2 * closeness(event.seat), event.position, { priority: 0, rate: 1.5 })];
     case 'caught': return [
       cue('strike', 0.7 * closeness(event.seat, event.by), event.position, { priority: 4, rate: 1.2 }),

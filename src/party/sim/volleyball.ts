@@ -1,4 +1,4 @@
-import { add, clampLength, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
+import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
 import { rallyPace } from './queries';
 import { DT, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
@@ -39,10 +39,6 @@ export function swatted({ position, velocity }: Pick<Ball, 'position' | 'velocit
   const lift = position.y < 640 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
   return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), VOLLEY.smash * strength));
 }
-
-/** The speed a ball on a rope leaves with when it is let go now. */
-export const thrown = (round: Round, { velocity }: Pick<Ball, 'velocity'>): Vec2 =>
-  clampLength(scale(velocity, rallyPace(round) * VOLLEY.rope.fling), VOLLEY.rope.fastest);
 
 /** Follow the ball until it lands, one spot per tick. Players and their blasts are not in the picture. */
 export function forecast(round: Round, ball: Pick<Ball, 'position' | 'velocity' | 'smashed'>, court = courtOf(round), longest = 240): Vec2[] {

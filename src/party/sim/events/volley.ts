@@ -1,16 +1,15 @@
 import {
-  add, clamp, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
+  add, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
   type Vec2,
 } from '@hookblast/physics';
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
-import { dropHook, passes } from '../hooks';
+import { dropBall, dropHook, heave, tug, type Pull } from '../hooks';
 import { stagger, type Sweep } from '../motion';
-import { physicsAt } from '../physics';
 import { rallyPace } from '../queries';
-import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE, VOLLEY } from '../tuning';
+import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HOLD_TICKS, TICK_RATE, VOLLEY } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
-import { courtOf, fly, isFloor, rebound, swatted, thrown } from '../volleyball';
+import { courtOf, fly, isFloor, rebound, swatted } from '../volleyball';
 import type { GameEvent, Push } from '.';
 
 /** Which way a team attacks. */
@@ -43,7 +42,7 @@ function serve(round: State, team: Team, at: number): void {
     position: { x, y }, radius: VOLLEY.radius, spin: 0, servedAt: at,
     velocity: vec(-forward(team) * (200 + random(round) * 130), -300 - random(round) * 80),
   };
-  round.rally = { ...round.rally, touches: 0, last: undefined, side: undefined, stillAt: { x, y }, stillTicks: 0 };
+  round.rally = { ...round.rally, touches: 0, last: undefined, stillAt: { x, y }, stillTicks: 0 };
   round.shots = [];
   emit(round, { type: 'serve', team });
 }
@@ -65,10 +64,7 @@ function playBall(round: State): void {
   const wall = courtOf(round).castSegment(path.start, path.end);
   let first = wall?.fraction ?? Infinity;
   let receiver: Body | undefined;
-  // A ball on a rope bounces off nobody.
-  const holder = holderOf(round);
-  for (const player of round.over || holder ? [] : round.players) {
-    if (passes(round, player.haulAgainAt)) continue;
+  for (const player of round.over ? [] : round.players) {
     const contact = movingCircleContact(path, { start: rally.starts[player.seat], end: player.position }, r + BODY_RADIUS);
     if (contact !== undefined && contact < first) [first, receiver] = [contact, player];
   }
@@ -76,7 +72,6 @@ function playBall(round: State): void {
   ball.position = add(path.start, scale(move, fraction));
   ball.velocity = speedAt(fraction);
   ball.spin += move.x / r;
-  if (holder) holder.hook.position = { ...ball.position };
 
   if (!round.over && ball.position.y > (round.water ?? Infinity)) return land(round);
   if (receiver) bump(round, receiver, fraction);
@@ -124,7 +119,7 @@ function bump(round: State, player: Body, fraction: number): void {
   ), false);
 }
 
-/** Everything that sends the ball somewhere goes through here. */
+/** Everything that sends the ball somewhere goes through here, and takes it off any hook. */
 function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean, weapon?: WeaponId): void {
   const ball = round.ball!;
   letGo(round);
@@ -136,70 +131,43 @@ function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean, weapo
   emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash, ...(weapon && { weapon }) });
 }
 
-/**
- * Hook the ball on your own side to hold it: it floats above you, and letting go throws it the way it moves. A team has
- * `VOLLEY.rope.ticks` of that until the ball changes sides. Then the rope burns through and the ball just drops, so
- * nobody can sit on a lead.
- */
-export function ropeBall(round: State, sweeps: readonly Sweep[]): void {
-  const { ball, rally } = round;
+/** Hook the ball on your own half like a rival: it is pulled in, pulls back a little, and keeps its speed when let go. */
+export function hookVolleyball(round: State, sweeps: readonly Sweep[]): void {
+  const { ball } = round;
   if (round.setup.event !== 'volley' || !ball) return;
+  const ours = ({ seat }: Body): boolean => (ball.position.x - WIDTH / 2) * forward(teamOf(seat)) <= 0;
   if (round.over || round.tick < ball.servedAt) return letGo(round);
-  const { ticks, above, pull, speed, calm } = VOLLEY.rope;
-  const side: Team = ball.position.x < WIDTH / 2 ? 0 : 1;
-  if (rally.side !== side) {
-    // Carried over the net, it flies on by itself.
-    const holder = holderOf(round);
-    if (holder) touch(round, holder.seat, ball.velocity, false);
-    rally.side = side;
-    ball.roped = 0;
-  }
   for (const { player, from, to } of sweeps) {
-    if (teamOf(player.seat) !== side || player.hauling !== undefined) continue;
+    if (!ours(player)) continue;
     const still = { start: ball.position, end: ball.position };
     if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
-    player.hookedTo = undefined;
-    // Between teammates it goes to whoever hooks last.
-    letGo(round);
-    if (ball.roped! >= ticks) {
-      player.hook.phase = 'retracting';
-      emit(round, { type: 'fizzle', seat: player.seat, position: { ...ball.position } });
-      continue;
-    }
-    player.hook.phase = 'attached';
+    touch(round, player.seat, ball.velocity, false);
     player.hauling = round.tick;
-    ball.smashed = false;
-    rally.last = player.seat;
+    player.hookedTo = undefined;
+    player.hook.phase = 'attached';
   }
-  const holder = holderOf(round);
-  if (!holder) return;
+  // The later in a rally, the faster the ball really is.
   const pace = rallyPace(round);
-  const { position } = ball;
-  if (holder.hook.phase !== 'attached') return touch(round, holder.seat, thrown(round, ball), false);
-  ball.roped! += 1;
-  if (ball.roped! >= ticks) {
-    touch(round, holder.seat, vec(ball.velocity.x * 0.2, 0), false);
-    return emit(round, { type: 'burnt', seat: holder.seat, position: { ...position } });
+  const caught = { position: ball.position, velocity: scale(ball.velocity, pace) };
+  const pulls: Pull[] = [];
+  for (const player of round.players) {
+    if (player.hauling === undefined) continue;
+    if (player.hook.phase === 'idle') dropBall(round, player);
+    else if (!ours(player) || round.tick - player.hauling >= HOLD_TICKS) {
+      dropHook(round, player);
+      emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...ball.position } });
+    } else {
+      player.hook.position = { ...ball.position };
+      pulls.push(...tug(round, player, caught));
+    }
   }
-  if (distance(position, holder.position) > physicsAt(round, holder.position).move.hookLength + 60) return touch(round, holder.seat, ball.velocity, false);
-  // A spring to a spot above them, so it swings along when they run and jump.
-  const own = sub(scale(ball.velocity, pace), holder.velocity);
-  const to = sub(add(holder.position, vec(0, -above)), position);
-  ball.velocity = scale(clampLength(add(add(holder.velocity, scale(own, calm)), scale(to, pull)), speed), 1 / pace);
-  // The rope carries its weight.
-  ball.velocity.y -= VOLLEY.gravity * DT * pace;
+  if (!pulls.length) return;
+  heave(pulls);
+  ball.velocity = scale(caught.velocity, 1 / pace);
 }
 
-const holderOf = (round: State): Body | undefined => round.players.find(({ hauling }) => hauling !== undefined);
-
-/** Take the ball off whoever holds it. Even the shortest hold costs some rope. */
 function letGo(round: State): void {
-  const holder = holderOf(round);
-  if (!holder) return;
-  const { least, ticks } = VOLLEY.rope;
-  const ball = round.ball!;
-  ball.roped = Math.min(ticks, (ball.roped ?? 0) + Math.max(0, least - (round.tick - holder.hauling!)));
-  dropHook(round, holder);
+  for (const player of round.players) if (player.hauling !== undefined) dropHook(round, player);
 }
 
 /** A blast takes over the ball's flight: it goes where the blast sends it. A hit goes where it is aimed (Mario Party style!). */

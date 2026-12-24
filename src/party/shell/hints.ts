@@ -166,12 +166,11 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'touch' && event.weapon !== undefined && by(event, people),
   },
   {
-    id: 'rope', text: 'Hold the ball with <k hook>, let go to throw',
+    id: 'rope', text: 'Pull the ball with <k hook>, let go to throw',
     when: (moment) => {
       const { round: { setup, ball }, people } = moment;
       return setup.event === 'volley' && ball !== undefined && settled(0.2)(moment) && people.some((seat) => (ball.position.x < WIDTH / 2) === (seat < 2));
     },
-    done: (event, people) => event.type === 'burnt' && by(event, people),
   },
   {
     id: 'paint', text: 'Paint walls and ceilings too',

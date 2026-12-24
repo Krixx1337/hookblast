@@ -5,7 +5,7 @@ import { physicsAt } from './physics';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
 import { terrainOf } from './terrain';
-import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, PASS_TICKS, TUNING } from './tuning';
+import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
 export function letGo(round: State, player: Body): void {
@@ -23,9 +23,6 @@ export function letGo(round: State, player: Body): void {
 }
 
 const rested = (round: State, { flungAt = -Infinity }: Body): boolean => round.tick - flungAt >= FLING.rest;
-
-/** Whether they just threw the ball: it passes them for a moment, or it would bounce straight off them. */
-export const passes = (round: State, haulAgainAt = 0): boolean => haulAgainAt - HAUL_REST_TICKS + PASS_TICKS > round.tick;
 
 /** Take the ball off a hook. In football the same player has to wait a moment before hooking it again. */
 export function dropBall(round: State, player: Body): void {
@@ -81,12 +78,10 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
     emit(round, { type: 'hook', seat: player.seat, action: phase === 'attached' ? 'attach' : 'miss', position: { ...position } });
   }
 
-  const pulls: { body: Body; limit: number; x: number; y: number }[] = [];
+  const pulls: Pull[] = [];
   for (const player of round.players) {
     if (player.holding === undefined) continue;
     const victim = round.players[player.holding];
-    const rope = sub(player.position, victim.position);
-    const reach = length(rope);
     if (player.hook.phase === 'idle') {
       // Letting go on purpose is a throw, and a wobbly rival flies further.
       if (rested(round, victim)) victim.velocity = scale(victim.velocity, 1 + FLING.gain * Math.min(1.5, victim.wobble));
@@ -97,13 +92,28 @@ export function hookRivals(round: State, sweeps: readonly Sweep[]): void {
       emit(round, { type: 'hook', seat: player.seat, action: 'release', position: { ...victim.position } });
     } else {
       player.hook.position = { ...victim.position };
-      if (reach <= TUNING.characterCollisionSize * 1.5) continue;
-      const direction = normalizeOrZero(rope);
-      const { hookDragAcceleration, hookDragSpeed: limit, hookLength } = physicsAt(round, player.position).move;
-      const force = hookDragAcceleration * Math.min(1, reach / hookLength) * DT;
-      pulls.push({ body: victim, limit, ...scale(direction, force * 1.5) }, { body: player, limit, ...scale(direction, force * -0.25) });
+      pulls.push(...tug(round, player, victim));
     }
   }
+  heave(pulls);
+}
+
+type Movable = Pick<Body, 'position' | 'velocity'>;
+export interface Pull { body: Movable; limit: number; x: number; y: number }
+
+/** A tick of a hook pulling at something: it comes to the player, and pulls back a little. */
+export function tug(round: State, player: Body, caught: Movable): Pull[] {
+  const rope = sub(player.position, caught.position);
+  const reach = length(rope);
+  if (reach <= TUNING.characterCollisionSize * 1.5) return [];
+  const direction = normalizeOrZero(rope);
+  const { hookDragAcceleration, hookDragSpeed: limit, hookLength } = physicsAt(round, player.position).move;
+  const force = hookDragAcceleration * Math.min(1, reach / hookLength) * DT;
+  return [{ body: caught, limit, ...scale(direction, force * 1.5) }, { body: player, limit, ...scale(direction, force * -0.25) }];
+}
+
+/** All the pulls of a tick at once, so that nobody's seat matters. */
+export function heave(pulls: readonly Pull[]): void {
   for (const { body, limit, x, y } of pulls) {
     body.velocity.x = pull(body.velocity.x, x, limit);
     body.velocity.y = pull(body.velocity.y, y, limit);
