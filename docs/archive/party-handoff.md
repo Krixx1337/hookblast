@@ -1,10 +1,12 @@
 # Hookblast Party: handoff
 
+**Archived, out of date.** Start at [AGENTS.md](../../AGENTS.md).
+
 Written 2026-12-23, at `edfaa1b` on `feat/party-mvp`. Nothing on this branch is pushed or deployed.
 
 **Party is playable from the menus to the podium, but it isn't finished.** Finish the list below before adding anything new. No person has given feedback on the current version's fun yet.
 
-- What we are building, and the bar for "done": [party-plan.md](party-plan.md)
+- What we are building, and the bar for "done": [party-plan.md](../party-plan.md)
 - The original long idea list: `git show 9a9f5d8:docs/party-plan.md`
 
 ## Try it

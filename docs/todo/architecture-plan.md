@@ -2,7 +2,7 @@
 
 **Temporary file:** delete it once every step is done or dropped.
 
-From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Nothing here is implemented yet.
+From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done, apart from one question for the owner.
 
 ## Verdict: 6.5/10
 
@@ -24,30 +24,30 @@ Cost of the latest mechanic: freezing, its recipe and the Icebox map touched 51 
 
 ## 1. Fix what is broken or about to break (small)
 
-- [ ] **Quick Play can hang the tab.** `shell/match.ts`, `take()` reshuffles without a limit until no neighbours are `alike`. With 4 of 9 modes on `dry` it still works; two more `dry` recipes make some orders impossible. Cap the tries, take the best order, test a lopsided list.
-- [ ] **`endless` with default crates takes the crate weapon away at once.** `rearm` only respects `crates.lasts`. Give it a default.
-- [ ] **`dry` on a map without water** ends in broken positions *(auditor)*. Guard `round.water!` in `events/dry.ts`.
-- [ ] **Bomb Tag reuses the ball's `touch` event**, so passes count as smashes in awards and hints. Give it its own event.
-- [ ] **A hammer takes over a partner's grenade.** Add a `mates` check in `weapons/hammer.ts`.
-- [ ] **`npm test` also runs old agent worktrees** *(auditor)*. Exclude `.claude/worktrees` in `vite.config.ts`.
+- [x] **Quick Play can hang the tab.** `shell/match.ts`, `take()` reshuffles without a limit until no neighbours are `alike`. With 4 of 9 modes on `dry` it still works; two more `dry` recipes make some orders impossible. Cap the tries, take the best order, test a lopsided list.
+- [x] **`endless` with default crates takes the crate weapon away at once.** `rearm` only respects `crates.lasts`. Give it a default.
+- [x] **`dry` on a map without water** ends in broken positions *(auditor)*. Guard `round.water!` in `events/dry.ts`.
+- [x] **Bomb Tag reuses the ball's `touch` event**, so passes count as smashes in awards and hints. Give it its own event.
+- [x] **A hammer takes over a partner's grenade.** Add a `mates` check in `weapons/hammer.ts`.
+- [x] **`npm test` also runs old agent worktrees** *(auditor)*. Exclude `.claude/worktrees` in `vite.config.ts`.
 - [ ] **Owner decides:** Bomb Tag kills 30 px off the side, on open maps too (`events/fuse.ts`). Everywhere else only water does.
 
 ## 2. Make mistakes loud (small to medium)
 
 The best value for AI-assisted work. Do it before new content.
 
-- [ ] Take the event and weapon lists in `mixing.test.ts` from the registries, not by hand.
-- [ ] Test every weapon against every target (rival, both balls, tile, weight, shot) and every win condition. Write down "intentionally nothing" where that is the design.
-- [ ] Test that somebody can win each event with each weapon it allows.
-- [ ] Test that every mode has a menu card, an icon and a colour.
-- [ ] Exhaustive checks for block kinds in `render/blocks.ts` and shot kinds in `sim/shots.ts`, where anything unknown now explodes as a grenade.
-- [ ] Bot check: judge round length and tide in every mode. Length is only judged for `boomerang` now.
-- [ ] Let `party.start` take rules, so an agent can look at a mix without building a recipe.
-- [ ] A short `AGENTS.md`: Party is `src/party`; Classic is `src/game`, `src/net` and most of `packages/`. Add the commands and "touch these files" lists for a block, weapon and event. Archive `docs/party-handoff.md`.
+- [x] Take the event and weapon lists in `mixing.test.ts` from the registries, not by hand.
+- [x] Test every weapon against every target (rival, both balls, tile, weight, shot) and every win condition. Write down "intentionally nothing" where that is the design.
+- [x] Test that somebody can win each event with each weapon it allows.
+- [x] Test that every mode has a menu card, an icon and a colour.
+- [x] Exhaustive checks for block kinds in `render/blocks.ts` and shot kinds in `sim/shots.ts`, where anything unknown now explodes as a grenade.
+- [x] Bot check: judge round length and tide in every mode. Length is only judged for `boomerang` now.
+- [x] Let `party.start` take rules, so an agent can look at a mix without building a recipe.
+- [x] A short `AGENTS.md`: Party is `src/party`; Classic is `src/game`, `src/net` and most of `packages/`. Add the commands and "touch these files" lists for a block, weapon and event. Archive `docs/party-handoff.md`.
 
 ## 3. Share the pieces that only look shared (medium)
 
-Keep today's numbers, so nothing feels different. Compare `npm run bots` before and after.
+The gaps are listed in `sim/interactions.test.ts`, which fails as soon as one closes. Keep today's numbers, so nothing feels different. Compare `npm run bots` before and after.
 
 - [ ] **What a hit does comes from rules, not weapon names.** Bomb Tag passes only on hammer hits, zCatch catches only with lasers, `oneHit` works only for boomerangs. Copy `freeze.by`, which already does this right.
 - [ ] **One way to push a ball.** Boomerang and laser ignore both balls, and a hammer uses volley's spike in football. Each ball event says how a push lands; every weapon calls the same function.

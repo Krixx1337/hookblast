@@ -78,7 +78,9 @@ Code is [MIT](LICENSE). Bundled assets keep their own licenses:
 
 ## For tinkerers
 
-Stack: TypeScript, Vite, PixiJS, Colyseus. Gameplay simulation lives in [`@hookblast/game-core`](packages/game-core/README.md); movement in [`@hookblast/physics`](packages/physics/README.md). Design notes: [`docs/DESIGN.md`](docs/DESIGN.md).
+Working on the code, with or without AI: start at [`AGENTS.md`](AGENTS.md).
+
+Stack: TypeScript, Vite, PixiJS, Colyseus. The simulation of Classic lives in [`@hookblast/game-core`](packages/game-core/README.md); movement in [`@hookblast/physics`](packages/physics/README.md). Design notes: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ```bash
 npm test

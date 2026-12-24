@@ -80,23 +80,23 @@ it `alone: true` if it is only for its own recipe, or its event deals it too.
 A new block, weapon or switch must work in **every** mode and on every map.
 Shared code asks `round.rules`, never which event it is; only `events/`, bot
 brains and mode-specific visuals may. `sim/everywhere.ts` runs every event on
-every map, and `sim/mixing.test.ts` tries every piece in every event: add the
-new one there.
+every map, and `sim/mixing.test.ts` tries every piece in every event: add a
+new block or switch there. A weapon gets a row in `sim/interactions.test.ts`;
+`'gap'` in it means "should work, doesn't yet".
 
 A new way to win is the expensive kind: a file in `events/` plus a bot brain in
-`bots/`. Look for a recipe that gets close first.
+`bots/`. Look for a recipe that gets close first. [AGENTS.md](../../../AGENTS.md)
+lists the files the compiler won't tell you about.
 
 ## Traps
 
-- **`dry` needs water.** On a map without it (`dome`, `pitch`, `court`, …) nobody
-  can lose, so the round never ends.
+- **`dry` is better with water.** On a map without it (`dome`, `pitch`, `court`, …)
+  nobody can fall in until the tide comes up from below, and that ends the round.
 - **`teams` is not a free switch.** Partners stop hurting each other, but who
   wins, the seating and the score display still go by the event. `dry` with
   `teams` ends with one player left, not one pair.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
-- **A tied match is settled by a round of `dry` on the recipe's own maps.** So a
-  recipe on maps without water can end up in a decider nobody loses.
 - **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
   in gaps, off every floor, and leave the outer sides clear.
 - **Ball events need their own kind of court.** On the raft, volley ends in
