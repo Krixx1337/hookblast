@@ -1,10 +1,9 @@
 import { parseArgs } from 'node:util';
 import { parseRules } from '../shell/link';
 import { createMatch, MODES, type MatchMode } from '../shell/match';
-import { TWISTS } from '../shell/words';
 import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
-import { over, type Changes } from '../sim/rules';
+import { LEGACY_TWISTS, over, problemWith, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
 import { TRAITS } from './temper';
 import { turn, type Settings } from './check/knobs';
@@ -54,22 +53,29 @@ const people = values.who.split(',') as Fixture['who'][];
 const all = values.rounds ? Number(values.rounds) : values.full ? FULL : QUICK;
 if (levels.some(level => !['easy', 'normal', 'hard'].includes(level))) stop('levels: easy normal hard');
 if (people.some(who => !['bots', 'idle', 'weak', 'decent', 'thrower', 'slasher'].includes(who))) stop('who: bots idle weak decent thrower slasher');
-if (values.twist && !(values.twist in TWISTS)) stop(`twists: ${Object.keys(TWISTS).join(' ')}`);
+if (values.twist && values.twist !== 'bounty' && !Object.hasOwn(LEGACY_TWISTS, values.twist)) stop(`twists: bounty ${Object.keys(LEGACY_TWISTS).join(' ')}`);
 if (!(all > 0)) stop('--rounds wants a number');
+const twist = values.twist as Fixture['twist'];
+const legacy = twist && twist !== 'bounty' ? LEGACY_TWISTS[twist] : undefined;
 
 /** The maps and rules a mode deals by itself, or the ones asked for. */
 function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] {
   let extra: Changes | undefined;
   try { extra = values.rules ? parseRules(values.rules) : undefined; } catch (error) { stop((error as Error).message); }
-  const mixed = (rules?: Changes) => (rules || extra ? { rules: over(rules, extra) } : {});
+  const fixture = (event: EventId, arena: ArenaId, rules?: Changes) => {
+    const mixed = rules || extra ? over(rules, extra) : undefined;
+    const problem = problemWith(event, over(legacy, mixed));
+    if (problem) stop(`${event}@${arena}: ${problem}`);
+    return { event, arena, ...(mixed && { rules: mixed }) };
+  };
   if (mode.includes('@')) {
     const [event, arena] = mode.split('@');
-    if (!(event in EVENTS) || !ARENAS.some(({ id }) => id === arena)) stop(`events: ${Object.keys(EVENTS).join(' ')}\nmaps: ${ARENAS.map(({ id }) => id).join(' ')}`);
-    return Array.from({ length: all }, () => ({ event: event as EventId, arena: arena as ArenaId, ...mixed() }));
+    if (!Object.hasOwn(EVENTS, event) || !ARENAS.some(({ id }) => id === arena)) stop(`events: ${Object.keys(EVENTS).join(' ')}\nmaps: ${ARENAS.map(({ id }) => id).join(' ')}`);
+    return Array.from({ length: all }, () => fixture(event as EventId, arena as ArenaId));
   }
   if (!MODES.includes(mode as never)) stop(`modes: ${MODES.join(' ')}, or event@map\n\n${HELP}`);
-  const match = createMatch(mode as MatchMode, 1);
-  return Array.from({ length: all }, () => { const { event, arena, rules } = match.next(); return { event, arena, ...mixed(rules) }; });
+  const match = createMatch(mode as MatchMode, 1, undefined, {}, false);
+  return Array.from({ length: all }, () => { const { event, arena, rules } = match.next(); return fixture(event, arena, rules); });
 }
 
 const settingsOf = (text: string): Settings => Object.fromEntries(text.split(',').map(one => { const [path, value] = one.split('='); return [path.trim(), Number(value)]; }));
@@ -89,7 +95,7 @@ const label = (settings: Settings) => Object.entries(settings).map(([path, value
 
 const modes = what === 'all' ? [...MODES] : what.split(',');
 const groups = modes.flatMap(mode => levels.flatMap(level => people.map(who => ({
-  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, twist: values.twist as Fixture['twist'], seed: i + 1, level, who })),
+  mode, level, who, name: [mode, level, who].join(' '), fixtures: fixturesOf(mode).map((one, i): Fixture => ({ ...one, twist, seed: i + 1, level, who })),
 }))));
 const ways = variants();
 // Nothing is played in this process, so it can find out here whether they exist.

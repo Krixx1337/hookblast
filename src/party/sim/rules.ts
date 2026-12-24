@@ -84,7 +84,7 @@ const BASE: Rules = {
   freeze: { ...FREEZE, by: ['laser'], keeps: [] },
 };
 
-/** What a mode, twist or recipe turns: switches and physics. Whatever comes later wins. */
+/** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. */
 export type Changes = Partial<Omit<Rules, 'freeze'>> & { freeze?: Partial<FreezeRules>; physics?: PhysicsChange };
 
 /** Both, with `more` on top. */
@@ -103,20 +103,40 @@ const MODES: Readonly<Record<EventId, Changes>> = {
   playground: { shuffled: false },
 };
 
-/** Twists that only turn switches. The rest of them live with their event. */
-const TWISTS: Readonly<Partial<Record<TwistId, Changes>>> = {
+/** Switches behind old twist IDs that can still be replayed. Bounty lives with its event. */
+export const LEGACY_TWISTS: Readonly<Record<Exclude<TwistId, 'bounty'>, Changes>> = {
   hammers: { weapon: 'hammer', endless: true, crates: undefined },
   crates: { crates: { ...CRATES, first: [11, 0], gap: [130, 0] } },
   moon: { spells: { change: LOW_GRAVITY, first: [300, 120], gap: [420, 180], lasts: 390 } },
 };
 
 type Mix = Pick<RoundSetup, 'event' | 'twist' | 'rules'>;
-const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (twist && TWISTS[twist]) ?? {}, rules ?? {}];
+const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (twist && twist !== 'bounty' ? LEGACY_TWISTS[twist] : undefined) ?? {}, rules ?? {}];
 
 export function rulesOf(mix: Mix): Rules {
   const layers = layersOf(mix);
   const { physics: _, ...rules }: Omit<Rules, 'freeze'> & { physics?: PhysicsChange } = Object.assign({}, BASE, ...layers);
   return { ...rules, freeze: Object.assign({}, BASE.freeze, ...layers.map(({ freeze }) => freeze)) };
+}
+
+/** Why these switches can't work together once the event's defaults are in place. */
+export function problemWith(event: EventId, rules: Changes): string | undefined {
+  const { carrierOnly, crates, hurt, strike, weapon } = rulesOf({ event, rules });
+  if (event === 'catch' && (strike !== 'catch' || !hurt)) return 'zCatch needs hits that catch';
+  if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
+  if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
+
+  const available = [weapon];
+  if (crates && crates.most > 0) {
+    if (!crates.weapons.length) return 'crates need at least one weapon';
+    if (!crates.rare || crates.rare.odds < 1) available.push(...crates.weapons);
+    if (crates.rare && crates.rare.odds > 0) available.push(crates.rare.weapon);
+  }
+  // The default laser can freeze if it turns up. A mix explicitly choosing freeze weapons must make them available.
+  if (!rules.freeze?.by?.length) return;
+  if (!hurt) return 'weapons cannot freeze players with hurt off';
+  const missing = rules.freeze.by.find(one => !available.includes(one));
+  if (missing) return `freeze needs a ${missing}, but nobody can get one`;
 }
 
 /** Teeworlds, then Party, then the mode, the twist and the recipe. */

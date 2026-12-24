@@ -8,7 +8,7 @@ import { stepCrates } from './crates';
 import { layoutsOf } from './explore';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { PARTY } from './physics';
-import { over, physicsOf, rulesOf } from './rules';
+import { LEGACY_TWISTS, over, physicsOf, problemWith, rulesOf } from './rules';
 import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
@@ -251,6 +251,36 @@ describe('switches', () => {
       hit(round, round.players[1], 0, 'grenade', vec(1, 0), 1);
       expect(round.players[1].airJumpsUsed).toBe(spareJump ? 0 : 1);
     }
+  });
+});
+
+describe('mix checks', () => {
+  it.each(EVENT_IDS)('accepts the default switches for %s', event => {
+    expect(problemWith(event, {})).toBeUndefined();
+  });
+
+  it('requires an event that knows what to do with its hits or carrier', () => {
+    expect(problemWith('paint', { strike: 'catch' })).toMatch(/only zCatch/);
+    expect(problemWith('catch', { strike: 'out' })).toMatch(/needs hits that catch/);
+    expect(problemWith('catch', { hurt: false })).toMatch(/needs hits that catch/);
+    expect(problemWith('dry', { carrierOnly: true })).toMatch(/only Bomb Tag/);
+  });
+
+  it('needs a working weapon that can freeze', () => {
+    const freeze = { by: ['hammer'] } as const;
+    expect(problemWith('dry', { crates: undefined, freeze })).toMatch(/nobody can get one/);
+    expect(problemWith('dry', { freeze })).toBeUndefined();
+    expect(problemWith('dry', over(LEGACY_TWISTS.hammers, { freeze }))).toBeUndefined();
+    expect(problemWith('volley', { freeze })).toMatch(/hurt off/);
+  });
+
+  it('only counts weapons from crates that can drop', () => {
+    const crates = rulesOf({ event: 'dry' }).crates!;
+    const freeze = { by: ['laser'] } as const;
+    expect(problemWith('dry', { freeze })).toBeUndefined();
+    expect(problemWith('dry', { crates: { ...crates, most: 0 }, freeze })).toMatch(/nobody can get one/);
+    expect(problemWith('dry', { crates: { ...crates, rare: { weapon: 'laser', odds: 0 } }, freeze })).toMatch(/nobody can get one/);
+    expect(problemWith('dry', { crates: { ...crates, weapons: [] } })).toMatch(/crates need at least one weapon/);
   });
 });
 
