@@ -38,11 +38,11 @@ describe('round variants', () => {
   });
 
   it('ignores saved variants that conflict with the rules of the mode', () => {
-    const turns: Turns = { 'variant:catch': ['grenades', 'moon'] };
-    const card = dealVariant('catch', 'catch', { freeze: { by: ['laser'] } }, turns, random(3));
+    const turns: Turns = { 'variant:dry': ['hammers', 'moon'] };
+    const card = dealVariant('dry', 'dry', { freeze: { by: ['grenade'] } }, turns, random(3));
     expect(card.variant?.name).toBe('Moon Bounce');
-    expect(card.rules).toMatchObject({ freeze: { by: ['laser'] } });
-    expect(turns['variant:catch']).not.toContain('grenades');
+    expect(card.rules).toMatchObject({ freeze: { by: ['grenade'] } });
+    expect(turns['variant:dry']).not.toContain('hammers');
   });
 
   it.each(['dry', 'cake', 'volley', 'fuse', 'boomerang'] as const)('keeps the usual %s crates in Crate Rain', (mode) => {
