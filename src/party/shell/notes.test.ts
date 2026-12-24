@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Changes } from '../sim/rules';
+import { rulesOf, type Changes } from '../sim/rules';
 import { SafeStore } from './controls/storage';
 import { createMatch, type Fixture } from './match';
 import { Notes } from './notes';
@@ -20,15 +20,14 @@ const plain: Fixture = { event: 'dry', arena: 'raft', seed: 7, seats: [0, 1, 2, 
 
 it('notes every round with what plays it again, over a reload', () => {
   const { notes, again } = fresh();
-  const rules: Changes = { weapon: 'hammer', endless: true, crates: undefined };
+  const rules: Changes = { loadout: ['hammer'], spells: undefined, crates: false };
   notes.rate(plain, 31.4, true);
   notes.rate({ ...plain, seed: 8, twist: 'moon' }, 20, false);
   notes.rate({ ...plain, seed: 9, rules }, 12, true);
   const lines = again().list().split('\n');
   expect(lines.map(line => line.slice(0, 8))).toEqual(['good 12s', 'good 31s', 'bad  20s']);
   expect(lines.map(started)).toEqual([['dry', 'raft', 9, rules], ['dry', 'raft', 7], ['dry', 'raft', 8, undefined, 'moon']]);
-  // Without its crates, and not with the usual ones.
-  expect('crates' in (started(lines[0])[3] as object)).toBe(true);
+  expect('spells' in (started(lines[0])[3] as object)).toBe(true);
 });
 
 it('notes a mixed mode by its own name, with all of its rules', () => {
@@ -40,7 +39,7 @@ it('notes a mixed mode by its own name, with all of its rules', () => {
 
 it('names a rated variant and replays its dealt rules after a reload', () => {
   const { notes, again } = fresh();
-  const rules: Changes = { weapon: 'hammer', endless: true, crates: undefined };
+  const rules: Changes = { loadout: ['hammer'], endless: true, crates: false };
   notes.rate({ ...plain, rules, variant: { name: 'Hammer Time', line: 'All hammers, infinite swings!' } }, 20, true);
   const line = again().list();
   expect(line).toContain('Hammer Time');
@@ -66,11 +65,11 @@ it('replays old ice and boomerang cards with kits, leaving new plain lasers alon
     { ...saved, rules: { weapon: 'hammer', freeze: { by: ['hammer'], ticks: 80 }, crates: null } },
     { ...saved, rules: { crates: { weapons: ['boomerang'], powers: ['giant', 'bomb'] } } },
   ]));
-  notes.rate({ ...plain, rules: { weapon: 'laser' } }, 20, true);
+  notes.rate({ ...plain, rules: { loadout: ['laser'] } }, 20, true);
   expect(again().list().split('\n').map(line => started(line)[3])).toEqual([
-    { weapon: 'laser' },
-    { crates: { weapons: [{ weapon: 'boomerang', mod: 'big' }, { weapon: 'boomerang', mod: 'bomb' }] } },
-    { weapon: 'hammer', mod: 'freeze', freeze: { ticks: 80 }, crates: undefined },
+    { loadout: ['laser'] },
+    { crates: { pool: [{ weapon: 'boomerang', mod: 'big' }, { weapon: 'boomerang', mod: 'bomb' }] } },
+    { loadout: [{ weapon: 'hammer', mod: 'freeze' }], freeze: { ticks: 80 }, crates: false },
   ]);
 });
 
@@ -81,9 +80,31 @@ it('applies old freeze settings to inherited weapons and crates', () => {
     { ...saved, mode: 'fuse', rules: { freeze: { by: [] } } },
   ]));
   const [fuse, dry] = notes.list().split('\n').map(line => started(line)[3] as Changes);
-  expect(fuse.crates?.weapons).toEqual(['laser']);
-  expect(dry.mod).toBe('freeze');
-  expect(dry.crates?.rare).toEqual({ weapon: 'laser', odds: 0.2 });
+  expect(fuse).toEqual({ loadout: ['hammer'], crates: { pool: [{ weapon: 'laser', weight: 1 }] } });
+  expect(dry.loadout).toEqual([{ weapon: 'grenade', mod: 'freeze' }]);
+  expect(dry.crates && dry.crates.pool).toContainEqual({ weapon: 'laser', weight: 0.4 });
+});
+
+it('replays notes from before there were pools', () => {
+  const saved = { arena: 'raft', seed: 2, seconds: 15, good: true, kits: true };
+  const drops = { most: 1, first: [60, 0], gap: [240, 0], from: 0 };
+  const { notes, again } = fresh(JSON.stringify([
+    { ...saved, mode: 'catch', rules: { mod: 'quick' } },
+    { ...saved, mode: 'bonk', rules: { weapon: 'hammer', mod: 'freeze', endless: true, crates: null } },
+    { ...saved, mode: 'fuse', rules: { crates: { ...drops, weapons: ['hammer', 'boomerang'], rare: { weapon: 'laser', mod: 'freeze', odds: 0.2 } } } },
+  ]));
+  const list = () => again().list().split('\n').map(line => started(line)[3] as Changes);
+  const old: Changes[] = [
+    { crates: { ...drops as object, pool: ['hammer', 'boomerang', { weapon: 'laser', mod: 'freeze', weight: 0.5 }], shots: undefined, lasts: undefined } },
+    { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, crates: false },
+    { loadout: [{ weapon: 'laser', mod: 'quick' }] },
+  ];
+  expect(list()).toEqual(old);
+  // Not the one shot that Bomb Tag's own crates have.
+  expect(rulesOf({ event: 'fuse', rules: list()[0] }).crates!.shots).toBeUndefined();
+  // Saving another one keeps them.
+  notes.rate(plain, 30, false);
+  expect(list().slice(0, 3)).toEqual(old);
 });
 
 it('takes a second thought about the same round, and only that one', () => {

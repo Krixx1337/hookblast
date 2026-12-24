@@ -54,6 +54,10 @@ export interface RoundSetup {
 export interface Player extends CharacterState, Kit {
   seat: Seat;
   driver: Driver;
+  /** The kit they were dealt. Crate kits come and go, this one stays theirs for the round. */
+  own: Kit;
+  /** Tick when a crate kit expires. */
+  kitUntil?: number;
   aim: Vec2;
   /** 0 when fresh, 1 when any hit sends you flying. May pass 1. */
   wobble: number;

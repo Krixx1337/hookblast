@@ -39,9 +39,8 @@ export interface Played {
   seen: Tally;
   by: Tally[];
   how: Tally;
-  /** What everyone holds, and how often it did something to a rival or the ball. */
-  weapon: WeaponId;
-  worked: number;
+  /** How often each weapon players were dealt did something to a rival or the ball. */
+  worked: Partial<Record<WeaponId, number>>;
   tricks: Tally;
   /** Share of what can break that did. */
   broken?: number;
@@ -63,10 +62,13 @@ const STILL = { ticks: 300, radius: 60 };
 
 export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (tally[key] ?? 0) + by; };
 
-/** How often this weapon did something to a rival or the ball. One that never does has no part in its mode. */
-export const worksIn = (events: readonly RoundEvent[], weapon: WeaponId): number => events.filter(event =>
-  event.type === 'hit' && event.weapon === weapon && event.by !== event.seat || event.type === 'touch' && event.weapon === weapon
-  || event.type === 'caught' || event.type === 'splash' && (event.how === 'cut' || event.how === 'burst') && event.by !== undefined && event.by !== event.seat).length;
+/** The weapon that did something to a rival or the ball, if one did. One that never does has no part in its mode. */
+export function workedIn(event: RoundEvent, { players }: Pick<Round, 'players'>): WeaponId | 'balloon' | 'body' | undefined {
+  if (event.type === 'hit') return event.by !== event.seat ? event.weapon : undefined;
+  if (event.type === 'touch') return event.weapon;
+  // These don't say with what: what the attacker was dealt is close enough.
+  if (event.type === 'caught' || event.type === 'splash' && (event.how === 'cut' || event.how === 'burst') && event.by !== event.seat) return event.by === undefined ? undefined : players[event.by].own.weapon;
+}
 
 /** The person always has the first seat. */
 function start({ event, arena, rules, twist, seed, level, who }: Fixture): Round {
@@ -91,13 +93,12 @@ export function play(fixture: Fixture): Played {
   const inputs: (Input | undefined)[] = [];
   let first: Played['first'];
   let stood = false;
-  let worked = 0;
+  const worked: Played['worked'] = Object.fromEntries(round.players.map(({ own }) => [own.weapon, 0]));
   const idled: Tally = {};
   const began = performance.now();
   while (!round.over && round.tick < LONGEST) {
     if (who !== 'bots') inputs[0] = imitate(who, round, 0);
     step(round, inputs);
-    worked += worksIn(round.events, round.rules.weapon);
     for (const { seat, position, out, caught } of round.players) {
       const camp = camps[seat];
       if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
@@ -109,6 +110,8 @@ export function play(fixture: Fixture): Played {
     }
     if (round.tick % 60 === 0) hash.update(JSON.stringify(round.players.map(({ position }) => position)));
     for (const event of round.events) {
+      const weapon = workedIn(event, round) as WeaponId;
+      if (worked[weapon] !== undefined) worked[weapon]++;
       switch (event.type) {
         case 'fire':
           note(event.seat, event.weapon);
@@ -135,7 +138,7 @@ export function play(fixture: Fixture): Played {
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, tempers: names.map((name, seat) => (name === 'bots' ? rolled(seedOf(round, seat)) : undefined)), score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
-    seen, by, how, weapon: round.rules.weapon, worked, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    seen, by, how, worked, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };
 }

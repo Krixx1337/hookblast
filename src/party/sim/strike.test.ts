@@ -9,7 +9,7 @@ import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
 import { BLAST, SOLID } from './tuning';
 import { WIDTH, type EventId, type RoundEvent, type WeaponId } from './types';
-import { arm, WEAPONS } from './weapons';
+import { deal, WEAPONS } from './weapons';
 
 /** What a hit on a rival does goes by `Rules.strike`, whatever the weapon. */
 
@@ -22,7 +22,7 @@ const awayFor = (share: number) => BLAST.radius - share * (BLAST.radius - BLAST.
 function duel(event: EventId, rules: Partial<Rules>, spots: readonly Vec2[] = SPOTS, places = [GROUND]): State {
   const round = room(spots, places, event);
   Object.assign(round, { rules: { ...rulesOf({ event }), endless: true, crates: undefined, ...rules } });
-  for (const player of round.players) arm(round, player);
+  deal(round);
   return round;
 }
 
@@ -40,14 +40,14 @@ function attack(round: State, ticks = 70): RoundEvent[] {
 
 describe.each(ALL)('a %s', weapon => {
   it('takes out for whoever used it', () => {
-    const round = duel('dry', { weapon, strike: 'out' });
+    const round = duel('dry', { loadout: [weapon], strike: 'out' });
     expect(only(attack(round), 'splash')).toEqual([expect.objectContaining({ seat: 1, by: 0, how: weapon === 'boomerang' ? 'cut' : 'burst' })]);
   });
 
   it('spares partners, whoever cannot be hurt, and whoever just came back', () => {
     for (const strike of ['catch', 'out'] as const) {
       const got = (rules: Partial<Rules>, start: Partial<State['players'][number]> = {}) => {
-        const round = duel('catch', { weapon, strike, ...rules });
+        const round = duel('catch', { loadout: [weapon], strike, ...rules });
         Object.assign(round.players[1], start);
         return attack(round).filter(event => (event.type === 'caught' || event.type === 'splash') && event.seat === 1).length;
       };
@@ -59,7 +59,7 @@ describe.each(ALL)('a %s', weapon => {
   });
 
   it('ends the safe time of whoever attacks with it', () => {
-    const round = duel('catch', { weapon });
+    const round = duel('catch', { loadout: [weapon] });
     round.players[0].safeUntil = Infinity;
     attack(round);
     expect(round.players[0].safeUntil).toBeUndefined();
@@ -80,7 +80,7 @@ describe('a mutual catch in the same tick is up to luck', () => {
 
   it('between hammers', () => {
     expect(luckOf(seed => {
-      const round = duel('catch', { weapon: 'hammer' });
+      const round = duel('catch', { loadout: ['hammer'] });
       round.random = seed * 7919;
       step(round, [shoot, { ...shoot, aim: vec(-1, 0) }]);
       return round;
@@ -89,7 +89,7 @@ describe('a mutual catch in the same tick is up to luck', () => {
 
   it('between grenades', () => {
     expect(luckOf(seed => {
-      const round = duel('catch', { weapon: 'grenade' }, [vec(500, 626), vec(900, 626), vec(1500, 626)]);
+      const round = duel('catch', { loadout: ['grenade'] }, [vec(500, 626), vec(900, 626), vec(1500, 626)]);
       round.random = seed * 7919;
       addShot(round, 'grenade', 0, vec(880, 626), vec(1000, 0));
       addShot(round, 'grenade', 1, vec(520, 626), vec(-1000, 0));
@@ -101,7 +101,7 @@ describe('a mutual catch in the same tick is up to luck', () => {
 
 describe('a blast', () => {
   const blastAt = (strike: Rules['strike'], share: number, places = [GROUND]) => {
-    const round = duel('catch', { weapon: 'grenade', strike }, SPOTS, places);
+    const round = duel('catch', { loadout: ['grenade'], strike }, SPOTS, places);
     const { x, y } = SPOTS[1];
     explode(round, vec(x + awayFor(share), y), 0, 'grenade');
     return { hits: only(round.events, 'hit').filter(({ seat }) => seat === 1).length, struck: round.strikes.length + (round.players[1].taken ? 1 : 0) };
@@ -116,7 +116,7 @@ describe('a blast', () => {
   it.each(['catch', 'out'] as const)('against the floor or a wall can %s whoever is next to it', strike => {
     const wall = block('solid', SPOTS[1].x + 40, 500, 32, 140);
     for (const [from, way] of [[vec(SPOTS[1].x - 30, 560), vec(0, 1000)], [vec(SPOTS[1].x + 10, 590), vec(1000, 0)]]) {
-      const round = duel('catch', { weapon: 'grenade', strike }, SPOTS, [GROUND, wall]);
+      const round = duel('catch', { loadout: ['grenade'], strike }, SPOTS, [GROUND, wall]);
       addShot(round, 'grenade', 0, from, way);
       const events = attack(round, 12).filter(({ type }) => type === 'caught' || type === 'splash');
       expect(events).toMatchObject([{ seat: 1, by: 0 }]);
@@ -142,7 +142,7 @@ it('balloons and thrown bodies only throw', () => {
 });
 
 it('a bomb goes to whoever the blast hits hardest, not to the lower seat', () => {
-  const round = duel('fuse', { weapon: 'grenade' }, [vec(200, 626), vec(560, 626), vec(700, 626)]);
+  const round = duel('fuse', { loadout: ['grenade'] }, [vec(200, 626), vec(560, 626), vec(700, 626)]);
   round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
   addShot(round, 'grenade', 0, vec(672, 600), vec(0, 1000));
   const events = attack(round, 6);
@@ -151,7 +151,7 @@ it('a bomb goes to whoever the blast hits hardest, not to the lower seat', () =>
 });
 
 it('a bomb is not passed on by what its holder threw before they had it', () => {
-  const round = duel('fuse', { weapon: 'hammer' });
+  const round = duel('fuse', { loadout: ['hammer'] });
   round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
   addShot(round, 'grenade', 0, vec(570, 626), vec(1000, 0));
   step(round, []);

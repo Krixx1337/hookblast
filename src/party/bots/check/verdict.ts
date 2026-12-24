@@ -9,6 +9,7 @@ export const merge = (tallies: readonly Tally[]): Tally => {
   for (const tally of tallies) for (const [key, value] of Object.entries(tally)) add(sum, key, value);
   return sum;
 };
+const workOf = (rounds: readonly Played[]) => merge(rounds.map(({ worked }) => worked as Tally));
 const list = (tally: Tally, whole = Object.values(tally).reduce((a, b) => a + b, 0)) =>
   Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${percent(value, whole)}`).join('  ') || 'none';
 
@@ -46,7 +47,7 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
   const out = merge(rounds.map(({ how }) => how));
   const all = Object.values(out).reduce((a, b) => a + b, 0);
   if (plain && (out.tide ?? 0) > all * TIDE) odd.push(`tide ${percent(out.tide, all)}`);
-  if (!rounds.some(({ worked }) => worked)) odd.push(`the ${rounds[0].weapon} never did anything to a rival or the ball`);
+  for (const [weapon, times] of Object.entries(workOf(rounds))) if (!times) odd.push(`the ${weapon} never did anything to a rival or the ball`);
   const stood = rounds.filter(one => one.stood).length;
   // Volleyball is mostly waiting for the ball.
   if (!mode.startsWith('volley') && stood > count * 0.05 + 1) odd.push(`somebody stood about in ${percent(stood, count)}`);
@@ -105,6 +106,8 @@ export function details(rounds: readonly Played[]): string {
       out.push(`${map.padEnd(12)} ${String(here.length).padStart(3)} rounds  ${spread(here.map(({ seconds }) => seconds)).padEnd(10)}${gone.length ? `  broken ${percent(gone.reduce((a, b) => a + b, 0), gone.length)}` : ''}`);
     }
   }
+  const work = Object.entries(workOf(rounds));
+  if (work.length > 1) out.push(`hit a rival or the ball, a round: ${work.map(([weapon, times]) => `${weapon} ${(times / count).toFixed(1)}`).join('  ')}`);
   out.push(`a round: ${Object.entries(seen).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${(value / count).toFixed(1)}`).join('  ')}`);
   out.push(`wins by temper, low/high half: ${byTemper(rounds)}`);
   // Between bots, the line above says it all.

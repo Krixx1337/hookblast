@@ -2,7 +2,8 @@ import { length, normalizeOrZero } from '@hookblast/physics';
 import { keepHand, noteTurn } from '../boomerangs';
 import { alive, emit, type Body, type State } from '../state';
 import { physicsAt, type Physics } from '../physics';
-import { hasWeapon, sameKit } from '../rules';
+import { draw } from '../pools';
+import { hasWeapon, kitOf, sameKit, type Pool } from '../rules';
 import type { Input, ModId, WeaponId } from '../types';
 import { boomerang, oneThrowMod } from './boomerang';
 import { grenade } from './grenade';
@@ -63,9 +64,25 @@ export function equip(player: Body, weapon: WeaponId, mod?: ModId): void {
   player.ammo = WEAPONS[weapon].shots;
 }
 
-/** Hand over the mode's starting kit. */
+/** Everyone gets a kit of their own. No kit comes up twice before all have, and seats 0 and 2 face each other with the same one in teams, like 1 and 3. */
+export function deal(round: State): void {
+  const { loadout, teams, deal } = round.rules;
+  const left: Pool[number][] = [];
+  const kits = Array.from({ length: deal === 'same' ? 1 : teams ? 2 : round.players.length }, () => {
+    if (!left.length) left.push(...loadout);
+    const choice = draw(round, left);
+    left.splice(left.indexOf(choice), 1);
+    return kitOf(choice);
+  });
+  for (const player of round.players) {
+    player.own = kits[player.seat % kits.length];
+    arm(round, player);
+  }
+}
+
+/** Hand over the kit they were dealt. */
 export function arm({ rules }: State, player: Body): void {
-  equip(player, rules.weapon, rules.mod);
+  equip(player, player.own.weapon, player.own.mod);
   if (rules.endless) player.ammo = Infinity;
 }
 
@@ -74,7 +91,7 @@ export function rearm(round: State): void {
   for (const player of alive(round)) {
     if (player.kitUntil === undefined) {
       if (!round.rules.endless) continue;
-      if (oneThrowMod(player) && player.weapon === round.rules.weapon && !sameKit(player, round.rules)) continue;
+      if (oneThrowMod(player) && player.weapon === player.own.weapon && !sameKit(player, player.own)) continue;
     } else if (round.tick < player.kitUntil) continue;
     arm(round, player);
   }

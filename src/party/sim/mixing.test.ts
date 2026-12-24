@@ -13,7 +13,7 @@ import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
 import type { BotId, EventId, WeaponId } from './types';
-import { WEAPONS } from './weapons';
+import { deal, WEAPONS } from './weapons';
 
 /** Everything should work with everything, so a new mode or block gets the rest for free. */
 
@@ -125,10 +125,10 @@ describe('switches', () => {
   };
 
   it('come from the event, then the twist, then the setup', () => {
-    expect(rulesOf({ event: 'fuse' })).toMatchObject({ weapon: 'hammer', carrierOnly: true, hook: true });
-    expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ weapon: 'hammer', endless: true, spareJump: true });
-    expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { weapon: 'boomerang' } }).weapon).toBe('boomerang');
-    expect(createRound({ ...setup('dry', 'raft'), rules: { weapon: 'laser' } }).players.every(({ weapon }) => weapon === 'laser')).toBe(true);
+    expect(rulesOf({ event: 'fuse' })).toMatchObject({ loadout: ['hammer'], carrierOnly: true, hook: true });
+    expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ loadout: ['hammer'], endless: true, spareJump: true });
+    expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { loadout: ['boomerang'] } }).loadout).toEqual(['boomerang']);
+    expect(createRound({ ...setup('dry', 'raft'), rules: { loadout: ['laser'] } }).players.every(({ weapon }) => weapon === 'laser')).toBe(true);
   });
 
   it('change physics too, but only what they name and never the size of a body', () => {
@@ -176,7 +176,7 @@ describe('switches', () => {
   });
 
   it.each(EVENT_IDS)('let %s shoot at the pace its physics say', event => {
-    const round = createRound({ ...setup(event, 'raft'), rules: { weapon: 'grenade', endless: true, carrierOnly: false, crates: undefined, physics: { grenade: { reload: 50, speed: 700 } } } }) as State;
+    const round = createRound({ ...setup(event, 'raft'), rules: { loadout: ['grenade'], endless: true, carrierOnly: false, crates: false, physics: { grenade: { reload: 50, speed: 700 } } } }) as State;
     round.tick = round.startsAt;
     const [first] = only(run(round, 1, [shoot]), 'fire');
     expect(Math.round(Math.hypot(round.shots[0].velocity.x, round.shots[0].velocity.y) / 10)).toBe(70);
@@ -204,7 +204,8 @@ describe('switches', () => {
   });
 
   it('leave a crate weapon in hand for a while where the usual one is endless', () => {
-    const round = turned({ weapon: 'hammer', endless: true });
+    const round = turned({ loadout: ['hammer'], endless: true });
+    deal(round);
     round.players[0].position = vec(200, 605);
     round.crates = [{ id: 99, weapon: 'boomerang', position: vec(200, 605), falling: false }];
     expect(only(run(round, 1), 'pickup')).toHaveLength(1);
@@ -216,7 +217,7 @@ describe('switches', () => {
 
   it.each([false, true])('deals one freeze grenade kit without changing other grenades, endless %s', endless => {
     const usualCrates = rulesOf({ event: 'dry' }).crates!;
-    const crates = { ...usualCrates, weapons: ['grenade'], rare: { weapon: 'grenade', mod: 'freeze', odds: 1 }, from: 590 } as const;
+    const crates = { ...usualCrates, pool: [{ weapon: 'grenade', mod: 'freeze' }], from: 590 } as const;
     const round = turned({ endless, crates });
     round.players[0].position = vec(300, 605);
     round.players[1].position = vec(900, 605);
@@ -254,10 +255,20 @@ describe('switches', () => {
     }
   });
 
-  it('merges freezing settings and keeps the modifier with its weapon', () => {
-    const cold = { weapon: 'hammer', mod: 'freeze', freeze: { keeps: ['hook'] } } as const;
-    expect(over(cold, { freeze: { ticks: 60 } })).toEqual({ weapon: 'hammer', mod: 'freeze', freeze: { keeps: ['hook'], ticks: 60 } });
-    expect(rulesOf({ event: 'dry', rules: over(cold, { weapon: 'grenade' }) })).toMatchObject({ weapon: 'grenade', mod: undefined });
+  it('merges freezing and crates field by field, and replaces a loadout as a whole', () => {
+    const cold = { loadout: [{ weapon: 'hammer', mod: 'freeze' }], freeze: { keeps: ['hook'] } } as const;
+    expect(over(cold, { freeze: { ticks: 60 } })).toEqual({ ...cold, freeze: { keeps: ['hook'], ticks: 60 } });
+    expect(rulesOf({ event: 'dry', rules: over(cold, { loadout: ['grenade'] }) }).loadout).toEqual(['grenade']);
+    const usual = rulesOf({ event: 'volley' }).crates!;
+    expect(rulesOf({ event: 'volley', rules: over({ crates: { shots: 6 } }, { crates: { most: 3 } }) }).crates).toEqual({ ...usual, shots: 6, most: 3 });
+  });
+
+  it('turn crates off with `false`, and back on from the usual ones', () => {
+    const usual = rulesOf({ event: 'dry' }).crates!;
+    expect(rulesOf({ event: 'dry', rules: { crates: false } }).crates).toBeUndefined();
+    expect(rulesOf({ event: 'dry', rules: over({ crates: false }, { knock: 2 }) }).crates).toBeUndefined();
+    expect(rulesOf({ event: 'dry', rules: over({ crates: false }, { crates: { most: 3 } }) }).crates).toEqual({ ...usual, most: 3 });
+    expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { crates: { most: 3 } } }).crates).toEqual({ ...usual, most: 3 });
   });
 
   it('keep everyone on their half without a net', () => {
@@ -289,13 +300,15 @@ describe('mix checks', () => {
     expect(problemWith('dry', { carrierOnly: true })).toMatch(/only Bomb Tag/);
   });
 
-  it('checks compatible modifiers on the starting kit and in crates', () => {
-    const crates = rulesOf({ event: 'dry' }).crates!;
-    expect(problemWith('dry', { weapon: 'grenade', mod: 'strong' })).toMatch(/strong does not fit grenade/);
-    expect(problemWith('dry', { crates: { ...crates, weapons: [{ weapon: 'hammer', mod: 'triple' }] } })).toMatch(/triple does not fit hammer/);
-    expect(problemWith('dry', { crates: { ...crates, rare: { weapon: 'laser', mod: 'bomb', odds: 0.1 } } })).toMatch(/bomb does not fit laser/);
-    expect(problemWith('dry', over(LEGACY_TWISTS.hammers, { mod: 'freeze' }))).toBeUndefined();
-    expect(problemWith('volley', { mod: 'freeze' })).toMatch(/hurt off/);
+  it('checks every kit in both pools, and their weights', () => {
+    expect(problemWith('dry', { loadout: ['hammer', { weapon: 'grenade', mod: 'strong' }] })).toMatch(/strong does not fit grenade/);
+    expect(problemWith('dry', { crates: { pool: [{ weapon: 'hammer', mod: 'triple' }] } })).toMatch(/triple does not fit hammer/);
+    expect(problemWith('dry', { crates: { pool: ['hammer', { weapon: 'laser', mod: 'bomb', weight: 0.1 }] } })).toMatch(/bomb does not fit laser/);
+    expect(problemWith('dry', over(LEGACY_TWISTS.hammers, { loadout: [{ weapon: 'hammer', mod: 'freeze' }] }))).toBeUndefined();
+    expect(problemWith('volley', { loadout: ['hammer', { weapon: 'hammer', mod: 'freeze' }], deal: 'each' })).toMatch(/hurt off/);
+    expect(problemWith('dry', { loadout: [] })).toMatch(/loadout needs at least one weapon/);
+    expect(problemWith('dry', { crates: { pool: [] } })).toMatch(/crates.pool needs at least one weapon/);
+    for (const weight of [0, -1, NaN, Infinity]) expect(problemWith('dry', { loadout: ['hammer', { weapon: 'laser', weight }] })).toMatch(/a weight is a number above 0/);
   });
 
   it.each([
@@ -303,9 +316,9 @@ describe('mix checks', () => {
     { event: 'dry', rules: { strike: 'out' } },
   ] as const)('allows only weak hits to freeze when solid hits decide the fight in $event', ({ event, rules }) => {
     for (const weapon of ['hammer', 'laser', 'boomerang'] as const) {
-      expect(problemWith(event, { ...rules, weapon, mod: 'freeze' })).toMatch(`${weapon} hits are always solid`);
+      expect(problemWith(event, { ...rules, loadout: [{ weapon, mod: 'freeze' }] })).toMatch(`${weapon} hits are always solid`);
     }
-    expect(problemWith(event, { ...rules, weapon: 'grenade', mod: 'freeze' })).toBeUndefined();
+    expect(problemWith(event, { ...rules, loadout: [{ weapon: 'grenade', mod: 'freeze' }] })).toBeUndefined();
   });
 
   it('checks freezing only for crates a mix makes available', () => {
@@ -314,8 +327,8 @@ describe('mix checks', () => {
     expect(problemWith('dry', { strike })).toBeUndefined();
     expect(problemWith('dry', { strike, crates })).toMatch(/laser hits are always solid/);
     expect(problemWith('dry', { strike, crates: { ...crates, most: 0 } })).toBeUndefined();
-    expect(problemWith('dry', { strike, crates: { ...crates, rare: { weapon: 'laser', mod: 'freeze', odds: 0 } } })).toBeUndefined();
-    expect(problemWith('dry', { crates: { ...crates, weapons: [] } })).toMatch(/crates need at least one weapon/);
+    expect(problemWith('dry', { strike, crates: { most: 3 } })).toMatch(/laser hits are always solid/);
+    expect(problemWith('dry', { strike, crates: { pool: ['hammer'] } })).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { physicsOf, rulesOf, type Changes } from '../sim/rules';
+import { kitOf, physicsOf, rulesOf, type Changes } from '../sim/rules';
 import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
 
@@ -13,7 +13,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1], changes?: 
     setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules, areas: [], physics: physicsOf(mix),
     ball: event === 'volley' ? { position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 } : undefined,
     water: event === 'dry' ? 1000 : undefined,
-    players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 0, y: 0 }, wobble: 0, weapon: rules.weapon, mod: rules.mod })),
+    players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 0, y: 0 }, wobble: 0, own: kitOf(rules.loadout[0]), ...kitOf(rules.loadout[0]) })),
   } as unknown as Round;
   const run = (ticks: number, ...events: RoundEvent[]) => {
     for (let tick = 0; tick < ticks; tick += 1) {
@@ -62,7 +62,7 @@ it('talks about the ball in volley, and about ducks when out', () => {
 });
 
 it('gives the hammer player a ball tip and skips it when there is no ball', () => {
-  const volley = game('volley', [1], { weapon: 'hammer', crates: undefined });
+  const volley = game('volley', [1], { loadout: ['hammer'], crates: false });
   expect(volley.run(13)).toBe('smash');
   expect(volley.hints.current?.text).toBe('Hit the ball with <k fire>');
   const emptyCourt = game('volley');
@@ -186,17 +186,17 @@ it('shows the freeze tip only while a human has the modified kit', () => {
 });
 
 it('teaches the laser for the weapon in hand and skips freezing when hits are off', () => {
-  const laser = game('dry', [1], { weapon: 'laser' });
+  const laser = game('dry', [1], { loadout: ['laser'] });
   expect(laser.run(40)).toBe('laser');
 
-  const noBounce = game('dry', [1], { weapon: 'laser', physics: { laser: { bounces: 0 } } });
+  const noBounce = game('dry', [1], { loadout: ['laser'], physics: { laser: { bounces: 0 } } });
   expect(noBounce.run(40)).toBeUndefined();
 
-  const harmless = game('dry', [1], { weapon: 'laser', mod: 'freeze', hurt: false });
+  const harmless = game('dry', [1], { loadout: [{ weapon: 'laser', mod: 'freeze' }], hurt: false });
   expect(harmless.run(40)).toBe('laser');
   expect(harmless.learned).not.toContain('freeze');
 
-  const tag = game('fuse', [1], { weapon: 'laser' });
+  const tag = game('fuse', [1], { loadout: ['laser'] });
   tag.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
   expect(tag.run(40)).toBe('run');
   tag.run(300);
@@ -212,7 +212,7 @@ it('clears weapon tips after a swap, including after the last shot from a crate'
   tag.round.players[1].weapon = 'hammer';
   expect(tag.run(1, { type: 'fire', seat: 1, weapon: 'laser', position: { x: 0, y: 0 }, aim: { x: 1, y: 0 } })).toBeUndefined();
 
-  const disc = game('dry', [1], { weapon: 'boomerang' });
+  const disc = game('dry', [1], { loadout: ['boomerang'] });
   expect(disc.run(40)).toBe('charge');
   disc.round.players[1].weapon = 'grenade';
   expect(disc.run(1)).toBeUndefined();

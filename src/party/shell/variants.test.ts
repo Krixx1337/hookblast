@@ -30,7 +30,7 @@ describe('round variants', () => {
     for (let round = 0; round <= VARIANTS[mode].length; round += 1) {
       const fixture = match.next();
       const rules = rulesOf(fixture);
-      if (rules.crates) expect(rules.crates.weapons.some((entry) => !sameKit(kitOf(entry), rules)), fixture.variant?.name).toBe(true);
+      if (rules.crates) expect(rules.crates.pool.some((entry) => !sameKit(kitOf(entry), kitOf(rules.loadout[0]))), fixture.variant?.name).toBe(true);
     }
   });
 
@@ -42,7 +42,7 @@ describe('round variants', () => {
     const saved: Turns = JSON.parse(JSON.stringify(turns));
     const second = createMatch('dry', 3, undefined, saved);
     expect(second.next().variant).toBeUndefined();
-    expect(second.next()).toMatchObject({ variant: { name: 'Hammer Time' }, rules: { weapon: 'hammer', endless: true, crates: undefined } });
+    expect(second.next()).toMatchObject({ variant: { name: 'Hammer Time' }, rules: { loadout: ['hammer'], endless: true, crates: false } });
     expect(saved['variant:dry']).not.toContain('retired-card');
   });
 
@@ -62,16 +62,15 @@ describe('round variants', () => {
     expect(fixture.variant?.name).toBe('Crate Rain');
     expect(plain.crates).toBeDefined();
     expect(varied.crates).toEqual({ ...plain.crates, most: 2, first: [11, 0], gap: [130, 0] });
-    expect(varied.weapon).toBe(plain.weapon);
+    expect(varied.loadout).toEqual(plain.loadout);
   });
 
   it('deals one freeze grenade per crate without changing the starting grenades', () => {
     const match = createMatch('dry', 1, undefined, { 'variant:dry': ['ice-crates'] });
     match.next();
     const rules = rulesOf(match.next());
-    expect(rules.weapon).toBe('grenade');
-    expect(rules.mod).toBeUndefined();
-    expect(rules.crates).toMatchObject({ weapons: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1 });
+    expect(rules.loadout).toEqual(['grenade']);
+    expect(rules.crates).toMatchObject({ pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1 });
   });
 
   it('resolves one-hit boomerangs into normal round rules', () => {
@@ -79,6 +78,6 @@ describe('round variants', () => {
     match.next();
     const fixture = match.next();
     expect(fixture.twist).toBeUndefined();
-    expect(rulesOf(fixture)).toMatchObject({ weapon: 'boomerang', endless: true, strike: 'out', crates: undefined });
+    expect(rulesOf(fixture)).toMatchObject({ loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined });
   });
 });

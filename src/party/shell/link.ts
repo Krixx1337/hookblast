@@ -1,6 +1,5 @@
 import { ARENAS } from '../sim';
-import { MODS } from '../sim/mods';
-import { kitOf, kitProblem, over, physicsOf, problemWith, rulesOf, type Changes } from '../sim/rules';
+import { over, physicsOf, poolProblem, problemWith, rulesOf, type Changes, type Pool } from '../sim/rules';
 import type { ArenaId } from '../sim/types';
 import { WEAPONS } from '../sim/weapons';
 import { createMatch, MODES, type MatchMode } from './match';
@@ -10,10 +9,14 @@ import { createMatch, MODES, type MatchMode } from './match';
 type Fields = Record<string, unknown>;
 /** One of everything, to compare with. */
 const { crates: usual, ...others } = rulesOf({ event: 'dry', twist: 'moon' });
-const EXAMPLE: Fields = { ...others, mod: 'freeze', crates: { ...usual, weapons: [], rare: { weapon: 'laser', mod: 'freeze', odds: 1 }, shots: 1, lasts: 1 } };
+const EXAMPLE: Fields = { ...others, loadout: [], crates: { ...usual, pool: [], shots: 1, lasts: 1 } };
 const STRIKES: Record<ReturnType<typeof rulesOf>['strike'], true> = { throw: true, catch: true, out: true };
-/** These replace the usual ones as a whole. */
-const WHOLE: Record<string, readonly string[]> = { crates: ['weapons', 'most', 'first', 'gap', 'from'], spells: ['change', 'first', 'gap', 'lasts'] };
+const DEALS: Record<ReturnType<typeof rulesOf>['deal'], true> = { same: true, each: true };
+/** What rules used to be called, and what to write now. */
+const RENAMED: Record<string, string> = { weapon: '"loadout":["hammer"]', mod: '"loadout":[{"weapon":"hammer","mod":"big"}]' };
+const RENAMED_CRATES: Record<string, string> = { weapons: '"crates":{"pool":["hammer"]}', rare: '"crates":{"pool":["hammer",{"weapon":"laser","mod":"freeze","weight":0.2}]}' };
+/** Changes to these need every one of these fields. */
+const WHOLE: Record<string, readonly string[]> = { spells: ['change', 'first', 'gap', 'lasts'] };
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -29,35 +32,41 @@ function misfit(value: unknown, like: unknown, path: string): string | undefined
   return Object.keys(value).flatMap(key => (!Object.hasOwn(like, key) ? `${path}.${key}` : key === 'change' && isFields(value[key]) ? [] : misfit(value[key], like[key], `${path}.${key}`) ?? []))[0];
 }
 
-/** Changes to the rules, from JSON. That can't say `undefined`, so `null` does: `{"crates":null}` turns crates off. Throws when something is wrong with them. */
+function checkPool(name: string, pool: Pool): void {
+  for (const choice of pool) {
+    const kit: unknown = typeof choice === 'string' ? { weapon: choice } : choice;
+    if (!isFields(kit) || typeof kit.weapon !== 'string' || !Object.hasOwn(WEAPONS, kit.weapon)) throw new Error(`${name}: weapons are ${Object.keys(WEAPONS).join(' ')}`);
+    if (misfit(kit, { weapon: '', mod: '', weight: 1 }, 'kit')) throw new Error(`${name}: a kit takes a weapon, and maybe a mod and a weight`);
+  }
+  const problem = poolProblem(name, pool);
+  if (problem) throw new Error(problem);
+}
+
+/** Changes to the rules, from JSON. Throws when something is wrong with them. */
 export function parseRules(text: string): Changes {
   const json: unknown = JSON.parse(text);
-  if (!isFields(json)) throw new Error('rules look like {"weapon":"grenade"}');
+  if (!isFields(json)) throw new Error('rules look like {"loadout":["grenade"]}');
+  // JSON can't say `undefined`, so `null` does.
   const rules: Fields = Object.fromEntries(Object.entries(json).map(([key, value]) => [key, value ?? undefined]));
+  const old = Object.keys(rules).find(key => Object.hasOwn(RENAMED, key));
+  if (old) throw new Error(`'${old}' is part of the loadout now: ${RENAMED[old]}`);
+  const oldCrates = isFields(rules.crates) && Object.keys(rules.crates).find(key => Object.hasOwn(RENAMED_CRATES, key));
+  if (oldCrates) throw new Error(`'crates.${oldCrates}' is part of the pool now: ${RENAMED_CRATES[oldCrates]}`);
+  if ('crates' in json && json.crates === null) throw new Error('"crates":false turns crates off');
   const known = [...Object.keys(EXAMPLE), 'physics'];
   const unknown = Object.keys(rules).filter(key => !known.includes(key));
   if (unknown.length) throw new Error(`no such rules: ${unknown.join(' ')}\nrules: ${known.join(' ')}`);
   for (const [key, value] of Object.entries(rules)) {
-    if (value === undefined && (key in WHOLE || key === 'physics' || key === 'mod')) continue;
+    if (value === undefined && (key in WHOLE || key === 'physics') || key === 'crates' && value === false) continue;
     const wrong = key === 'physics' ? !isFields(value) && key : misfit(value, EXAMPLE[key], key);
     if (wrong) throw new Error(`no such thing, or the wrong kind of value: ${wrong}`);
     const missing = WHOLE[key]?.filter(field => !(field in (value as Fields)));
     if (missing?.length) throw new Error(`${key} also needs: ${missing.join(' ')}`);
   }
-  const { weapon, mod, strike, crates, spells } = rules as Changes;
-  if (mod !== undefined && !Object.hasOwn(MODS, mod)) throw new Error(`mods: ${Object.keys(MODS).join(' ')}`);
-  if (crates?.weapons.length === 0) throw new Error('crates need at least one weapon');
-  if (crates?.rare && typeof crates.rare.odds !== 'number') throw new Error('rare needs odds');
-  const kits = [...crates?.weapons ?? []];
-  if (weapon !== undefined) kits.push({ weapon, ...(mod !== undefined && { mod }) });
-  if (crates?.rare) kits.push(crates.rare);
-  for (const entry of kits) {
-    const kit = kitOf(entry);
-    if (!kit || typeof kit.weapon !== 'string' || !Object.hasOwn(WEAPONS, kit.weapon)) throw new Error(`weapons: ${Object.keys(WEAPONS).join(' ')}`);
-    if (kit !== crates?.rare && misfit(kit, { weapon: '', mod: '' }, 'kit')) throw new Error('a kit takes a weapon and an optional mod');
-    const problem = kitProblem(kit);
-    if (problem) throw new Error(problem);
-  }
+  const { loadout, deal, strike, crates, spells } = rules as Changes;
+  if (loadout) checkPool('loadout', loadout);
+  if (crates && crates.pool) checkPool('crates.pool', crates.pool);
+  if (deal !== undefined && !Object.hasOwn(DEALS, deal)) throw new Error(`deal: ${Object.keys(DEALS).join(' ')}`);
   if (strike !== undefined && !Object.hasOwn(STRIKES, strike)) throw new Error(`strike: ${Object.keys(STRIKES).join(' ')}`);
   physicsOf({ event: 'dry', rules: rules as Changes });
   if (spells) physicsOf({ event: 'dry', rules: { physics: spells.change } });
@@ -66,7 +75,7 @@ export function parseRules(text: string): Changes {
 
 type Start = [mode: Exclude<MatchMode, 'quick'>, arena?: ArenaId, seed?: number, rules?: Changes];
 
-/** What `/party.html?play=catch&map=range&seed=7&rules={"weapon":"grenade"}` asks for. Nothing without `play`. Throws like `parseRules`. */
+/** What `/party.html?play=catch&map=range&seed=7&rules={"loadout":["grenade"]}` asks for. Nothing without `play`. Throws like `parseRules`. */
 export function readLink(search: string): Start | undefined {
   const asked = new URLSearchParams(search);
   const [mode, arena, seed, rules] = ['play', 'map', 'seed', 'rules'].map(key => asked.get(key) ?? undefined);

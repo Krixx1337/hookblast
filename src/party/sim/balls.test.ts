@@ -6,7 +6,7 @@ import { idle, only, room, run, shoot } from './fixtures';
 import type { State } from './state';
 import { BOOMERANG, TILE } from './tuning';
 import { WIDTH, type EventId, type WeaponId } from './types';
-import { arm } from './weapons';
+import { deal } from './weapons';
 
 /** What weapons do to the ball, whichever ball it is. `interactions.test.ts` has who moves what at all. */
 
@@ -15,8 +15,8 @@ const GROUND = block('solid', 0, 640, WIDTH, 64);
 /** A ball at rest in the open, and seat 0 to the left of it with this weapon. */
 function court(event: EventId, weapon: WeaponId, ball: Vec2, places = [GROUND]): State {
   const round = room([vec(ball.x - 150, ball.y), vec(40, 626), vec(1850, 626), vec(1880, 626)], places, event);
-  Object.assign(round, { rules: { ...round.rules, weapon, endless: true, crates: undefined } });
-  for (const player of round.players) arm(round, player);
+  Object.assign(round, { rules: { ...round.rules, loadout: [weapon], endless: true, crates: undefined } });
+  deal(round);
   Object.assign(round.ball!, { position: { ...ball }, velocity: vec(), servedAt: 0 });
   return round;
 }

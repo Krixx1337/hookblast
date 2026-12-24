@@ -44,8 +44,6 @@ export interface Body extends Player {
   footing: number;
   /** Falling towards the water because of someone else. */
   danger: boolean;
-  /** Tick when a crate kit expires. */
-  kitUntil?: number;
 }
 
 /** A weight on a rope. Hits add spin; it settles back to its natural swing. */
@@ -119,7 +117,7 @@ export interface Touch { seat: Seat; tick: number }
 export function createBody(seat: Seat, driver: Driver, position: Vec2): Body {
   return {
     ...createCharacterState(position), seat, driver, aim: vec(position.x < WIDTH / 2 ? 1 : -1, 0),
-    wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
+    wobble: 0, own: { weapon: 'grenade' }, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 0, hitAt: -Infinity,
     coyote: 0, jumpBuffer: 0, tumble: 0, grabbedAt: 0, immuneUntil: 0, trigger: 'up', influences: [], footing: 0, danger: false,
   };
 }

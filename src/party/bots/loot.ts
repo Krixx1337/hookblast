@@ -9,11 +9,11 @@ export interface Loot {
   falling?: boolean;
 }
 
-/** What this player would like to have: crates for whoever has the usual weapon, and boomerangs that others left lying. */
+/** What this player would like to have: crates for whoever has a grenade launcher, or their own weapon in Bomb Tag, and boomerangs that others left lying. */
 export function lootFor(round: Round, self: Player): readonly Loot[] {
   const { weapon, mod, seat } = self;
   // Hands are free for one while somebody else has the bomb.
-  if (round.bomb) return round.bomb.holder !== seat && weapon === round.rules.weapon ? round.crates : [];
+  if (round.bomb) return round.bomb.holder !== seat && weapon === self.own.weapon ? round.crates : [];
   if (weapon !== 'grenade' && weapon !== 'boomerang') return [];
   const crates = weapon === 'grenade' ? round.crates : mod ? [] : round.crates.filter(crate => crate.weapon === 'boomerang' && crate.mod);
   const strays = round.shots.filter(shot => shot.stray && shot.owner !== seat && mayTake(round as State, self as Body, shot as Disc));

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { worksIn } from '../bots/check/play';
+import { workedIn } from '../bots/check/play';
 import { ARENAS, createRound, step } from '.';
 import { EVENTS } from './events';
 import { setup } from './fixtures';
@@ -20,10 +20,10 @@ function playOut(event: EventId, weapon: WeaponId): { won: boolean; used: boolea
   const { id } = ARENAS.find(arena => arena.event === event)!;
   let worked = 0;
   const wins = [1, 2, 3].filter(seed => {
-    const round = createRound({ ...setup(event, id, seed), rules: { weapon, endless: true, crates: undefined }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) });
+    const round = createRound({ ...setup(event, id, seed), rules: { loadout: [weapon], endless: true, crates: false }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) });
     while (!round.over && round.tick < LONGEST) {
       step(round, []);
-      worked += worksIn(round.events, weapon);
+      worked += round.events.filter(event => workedIn(event, round) === weapon).length;
     }
     return round.over && round.winners.length > 0 && round.winners.length < round.players.length;
   });

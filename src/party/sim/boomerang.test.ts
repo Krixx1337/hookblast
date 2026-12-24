@@ -9,16 +9,16 @@ import { rulesOf, type Rules } from './rules';
 import type { State } from './state';
 import { BOOMERANG, CRATE, SLASH, TILE } from './tuning';
 import type { EventId, Input } from './types';
-import { arm, equip } from './weapons';
+import { deal, equip } from './weapons';
 
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
+const MODE = { loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined } satisfies Partial<Rules>;
 const far = vec(1800, 606);
 
 /** A room where everyone has the mode's own boomerang. */
-function duel(positions: readonly Vec2[], places?: readonly Place[], event: EventId = 'dry', rules = MODE): State {
+function duel(positions: readonly Vec2[], places?: readonly Place[], event: EventId = 'dry', rules: Partial<Rules> = MODE): State {
   const round = room(positions, places, event);
   Object.assign(round, { rules: { ...rulesOf({ event }), ...rules } });
-  for (const player of round.players) arm(round, player);
+  deal(round);
   return round;
 }
 
@@ -75,7 +75,7 @@ describe('winding up', () => {
   });
 
   it('needs a new press after the countdown, and stops when the round is over', () => {
-    const round = createRound({ ...setup('dry', 'grove'), rules: MODE }) as State;
+    const round = createRound({ ...setup('dry', 'grove'), rules: { ...MODE, crates: false } }) as State;
     const all = [shoot, shoot, shoot, shoot];
     expect(only([...run(round, round.startsAt + 40, all), ...run(round, 5)], 'fire')).toEqual([]);
     run(round, 20, [shoot]);
@@ -358,7 +358,7 @@ describe('one hit', () => {
 
 it('plays the same again from the same inputs', () => {
   const play = () => {
-    const round = createRound({ ...setup('dry', 'grove', 7), rules: MODE });
+    const round = createRound({ ...setup('dry', 'grove', 7), rules: { ...MODE, crates: false } });
     for (let i = 0; i < 900; i++) {
       step(round, [0, 1, 2, 3].map(seat => ({
         move: Math.sign(Math.sin(i / 40 + seat)), aim: vec(Math.cos(i / 25 + seat), -0.3), jump: i % (50 + seat) === 0, hook: i % 90 < 20, fire: i % (60 + seat * 9) < 35,

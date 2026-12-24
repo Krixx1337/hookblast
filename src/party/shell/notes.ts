@@ -1,4 +1,4 @@
-import { kitOf, rulesOf, type Changes } from '../sim/rules';
+import { kitOf, rulesOf, weightOf, type Changes, type Pool } from '../sim/rules';
 import type { ArenaId, TwistId } from '../sim/types';
 import type { SafeStore } from './controls/storage';
 import { createMatch, MODES, type Fixture, type MatchMode } from './match';
@@ -17,7 +17,8 @@ interface Note {
   seconds: number;
   /** The fixture's rule changes. `null` is `undefined`, which JSON can't say. */
   rules?: Record<string, unknown>;
-  /** Earlier notes used weapon-wide freezing and boomerang powers. */
+  /** The rules have pools. Earlier notes had one `weapon` with a `mod`, marked `kits`, and before that weapon-wide freezing and boomerang powers. */
+  pools?: true;
   kits?: true;
   twist?: TwistId;
   variant?: string;
@@ -31,43 +32,43 @@ const isNote = (raw: unknown): raw is Note => {
 };
 
 const jsonOf = (rules: Changes): Record<string, unknown> => Object.fromEntries(Object.entries(rules).map(([key, value]) => [key, value ?? null]));
-const codeOf = (rules: Record<string, unknown>): string => `{ ${Object.entries(rules).map(([key, value]) => `${key}: ${value === null ? 'undefined' : JSON.stringify(value)}`).join(', ')} }`;
+const codeOf = (rules: Record<string, unknown>): string => `{ ${Object.entries(rules).map(([key, value]) => `${key}: ${value === null ? 'undefined' : JSON.stringify(value).replaceAll(':null', ':undefined')}`).join(', ')} }`;
 
 /** Read older rated rounds without changing the saved copy. */
-function withKits(note: Note): Note {
-  if (note.kits || !note.rules) return note;
-  const { freeze, ...rules } = note.rules;
-  let { crates } = rules;
-  const { by, ...ice } = freeze as Record<string, unknown> ?? {};
-  const frosty = Array.isArray(by) ? by : ['laser'];
-  if (Array.isArray(by) && (note.mode === 'playground' || MODES.includes(note.mode))) {
-    // The old switch also applied to the mode's starting weapon and inherited crates.
-    const fixture = createMatch(note.mode, note.seed).next();
-    const base = rulesOf({ ...fixture, twist: note.twist });
-    rules.mod = frosty.includes(rules.weapon ?? base.weapon) ? 'freeze' : null;
-    if (!('crates' in rules) && base.crates) {
-      const { weapons, rare, ...drops } = base.crates;
-      crates = {
-        ...drops, weapons: weapons.map(entry => kitOf(entry).weapon),
-        ...(rare && { rare: { weapon: rare.weapon, odds: rare.odds } }),
-      };
-    }
-  } else if (frosty.includes(rules.weapon)) rules.mod = 'freeze';
+function withPools(note: Note): Note {
+  if (note.pools || !note.rules) return note;
+  const { weapon, mod, freeze, crates, ...rules } = note.rules as Record<string, any>;
+  const { by, ...ice } = freeze ?? {};
+  // Before there were kits, freezing went by weapon, also for what a mode starts with and drops.
+  const listed = !note.kits && Array.isArray(by);
+  const frosty: unknown[] = note.kits ? [] : listed ? by : ['laser'];
+  const iced = (choice: Pool[number]): Pool[number] => (frosty.includes(kitOf(choice).weapon) ? { ...kitOf(choice), mod: 'freeze' } : choice);
+  const known = note.mode === 'playground' || MODES.includes(note.mode);
+  const base = rulesOf(known ? { ...createMatch(note.mode, note.seed).next(), twist: note.twist } : { event: 'dry' });
   if (Object.keys(ice).length) rules.freeze = ice;
-  if (crates && typeof crates === 'object') {
-    const { weapons, powers, rare, ...drops } = crates as Record<string, unknown>;
-    if (Array.isArray(weapons)) {
-      drops.weapons = weapons.flatMap(weapon => {
-        if (weapon === 'boomerang' && Array.isArray(powers) && powers.length) {
-          return powers.map(mod => ({ weapon, mod: mod === 'giant' ? 'big' : mod }));
-        }
-        return [frosty.includes(weapon) ? { weapon, mod: 'freeze' } : weapon];
-      });
-    }
-    if (rare && typeof rare === 'object' && 'weapon' in rare) drops.rare = frosty.includes(rare.weapon) ? { ...rare, mod: 'freeze' } : rare;
-    rules.crates = drops;
+
+  if (weapon || mod !== undefined || listed) {
+    const own = kitOf(base.loadout[0]);
+    const kit = { weapon: weapon ?? own.weapon };
+    const kept = mod !== undefined ? mod : note.kits && kit.weapon === own.weapon && own.mod;
+    rules.loadout = [kept ? { ...kit, mod: kept } : iced(kit.weapon)];
   }
-  return { ...note, rules, kits: true };
+  if (crates === null) rules.crates = false;
+  else if (crates) {
+    const { weapons = [], powers = [], rare, ...drops } = crates;
+    const pool: Pool[number][] = weapons.flatMap((choice: Pool[number]) => (choice === 'boomerang' && powers.length
+      ? powers.map((power: string) => ({ weapon: 'boomerang', mod: power === 'giant' ? 'big' : power })) : [iced(choice)]));
+    if (rare?.odds >= 1) pool.length = 0;
+    if (rare?.odds > 0) pool.push({ ...kitOf(iced(rare)), ...(pool.length && { weight: rare.odds / (1 - rare.odds) * pool.length }) });
+    // Crates used to change as a whole.
+    rules.crates = { shots: null, lasts: null, ...drops, pool };
+  } else if (listed && base.crates) {
+    rules.crates = { pool: base.crates.pool.map(choice => {
+      const { weapon: dropped } = kitOf(choice);
+      return { weapon: dropped, ...(frosty.includes(dropped) && { mod: 'freeze' }), weight: weightOf(choice) };
+    }) };
+  }
+  return { ...note, rules, pools: true };
 }
 
 /** `party.start(…)` with just as much as it takes. */
@@ -90,7 +91,7 @@ export class Notes {
     if (this.rated === fixture) notes.pop();
     notes.push({
       good, mode: mix ?? event, arena, seed, seconds: Math.round(seconds),
-      ...(rules && { rules: jsonOf(rules), kits: true }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
+      ...(rules && { rules: jsonOf(rules), pools: true }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
       ...(twist === 'bounty' && standings && { standings }),
     });
     const saved = this.store.write(KEY, notes.slice(-MOST));
@@ -110,6 +111,6 @@ export class Notes {
 
   private read(): Note[] {
     const saved = this.store.read(KEY);
-    return Array.isArray(saved) ? saved.filter(isNote).map(withKits) : [];
+    return Array.isArray(saved) ? saved.filter(isNote).map(withPools) : [];
   }
 }

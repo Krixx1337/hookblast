@@ -9,13 +9,13 @@ import { rulesOf, type Rules } from '../sim/rules';
 import type { State } from '../sim/state';
 import { damageBlocks } from '../sim/terrain';
 import type { BotId, Difficulty } from '../sim/types';
-import { arm, equip } from '../sim/weapons';
+import { deal, equip } from '../sim/weapons';
 import { mindOf } from './mind';
 import { RANGES } from './temper';
 import { tossOf } from './toss';
 
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
+const MODE = { loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined } satisfies Partial<Rules>;
 const SEEDS = Array.from({ length: 24 }, (_, i) => i);
 const MANY = Array.from({ length: 48 }, (_, i) => i);
 const share = (yes: (seed: number) => boolean) => SEEDS.filter(yes).length / SEEDS.length;
@@ -26,7 +26,7 @@ function alone(seed: number, positions: readonly Vec2[], difficulty: Difficulty 
   Object.assign(round, { rules: { ...rulesOf({ event: 'dry' }), ...MODE } });
   Object.assign(round.setup, { seed, difficulty });
   round.players[0].driver = { kind: 'bot', bot: BOTS[seed % 4] };
-  for (const player of round.players) arm(round, player);
+  deal(round);
   return round;
 }
 
@@ -118,7 +118,7 @@ it.each(['paint', 'football'] as const)('bots know what to do with one from a cr
 it.each(['easy', 'normal', 'hard'] as const)('bots on %s finish a round in Bamboo Grove, the same way every time', difficulty => {
   for (let seed = 0; seed < 4; seed++) {
     const [a, b] = [1, 2].map(() => createRound({
-      event: 'dry', arena: 'grove', seed, difficulty, rules: MODE, drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
+      event: 'dry', arena: 'grove', seed, difficulty, rules: { ...MODE, crates: false }, drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
     }));
     while (!a.over && a.tick < 90 * 60) {
       step(a, []);

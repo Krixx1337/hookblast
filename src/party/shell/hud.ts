@@ -2,7 +2,7 @@ import { frameFor } from '../render/frame';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
-import { hasWeapon, isTeamEvent } from '../sim/rules';
+import { hasWeapon, isTeamEvent, sameKit } from '../sim/rules';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
@@ -134,7 +134,9 @@ export class Hud {
       const finite = Number.isFinite(ammo);
       const spares = weapon === 'boomerang' ? Math.max(0, hand - 1) : 0;
       const modifierOnly = event === 'catch' || event === 'playground';
-      const show = !player.out && hasWeapon(round, seat) && (mod || !modifierOnly && (weapon !== 'grenade' || finite));
+      // Who holds what matters once players start with different kits.
+      const varied = round.players.some(({ own }) => !sameKit(own, round.players[0].own));
+      const show = !player.out && hasWeapon(round, seat) && (mod || varied || !modifierOnly && (weapon !== 'grenade' || finite));
       const held = show ? `${weapon}/${mod ?? ''}/${finite ? ammo : ''}/${spares}` : '';
       const kit = badge.querySelector<HTMLElement>('.kit')!;
       kit.classList.toggle('gone', held !== '' && (emptyHanded(round, player) || !!player.caught));

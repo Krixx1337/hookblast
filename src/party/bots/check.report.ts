@@ -18,7 +18,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   npm run bots -- boomerang                         one mode, with details
   npm run bots -- boomerang --full                  160 rounds; stops after the first 32 if something is broken
   npm run bots -- fuse@grove --rules '{"strike":"out"}'  any mix of event, map and rules
-  npm run bots -- dry --rules '{"weapon":"hammer","mod":"big"}'         one weapon modifier
+  npm run bots -- dry --rules '{"loadout":["hammer","laser"],"deal":"each"}'  a weapon each
   npm run bots -- dry --rules '{"physics":{"move":{"gravity":900}}}'   and physics, of which physics.ts has the list
 
   --twist moon                                  any mix with a round twist

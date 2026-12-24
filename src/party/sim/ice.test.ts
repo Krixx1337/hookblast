@@ -8,15 +8,15 @@ import { rulesOf, type Changes } from './rules';
 import type { State } from './state';
 import { FREEZE } from './tuning';
 import type { EventId, ModId } from './types';
-import { arm } from './weapons';
+import { deal } from './weapons';
 
 const close = [{ x: 900, y: 605 }, { x: 960, y: 605 }, { x: 100, y: 605 }, { x: 1800, y: 605 }];
 function icy(rules: Changes = {}, event: EventId = 'dry', spots = close): State {
   const round = room(spots, [FLOOR], event);
-  return Object.assign(round, { rules: rulesOf({ event, rules: { weapon: 'hammer', mod: 'freeze', endless: true, ...rules } }) });
+  return Object.assign(round, { rules: rulesOf({ event, rules: { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, ...rules } }) });
 }
 const armed = (round: State): State => {
-  for (const player of round.players) arm(round, player);
+  deal(round);
   return round;
 };
 
@@ -92,7 +92,7 @@ describe('freezing', () => {
   });
 
   it('lets go of ropes and rivals, and does not throw a wound-up boomerang', () => {
-    const round = icy({ weapon: 'boomerang' });
+    const round = armed(icy({ loadout: ['boomerang'] }));
     const [player] = round.players;
     Object.assign(player, { weapon: 'boomerang', hand: 1, ammo: 3 });
     run(round, 30, [{ ...shoot, hook: true }]);

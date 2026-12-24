@@ -22,7 +22,7 @@ import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
 import { WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
-import { arm, rearm, useWeapons } from './weapons';
+import { deal, rearm, useWeapons } from './weapons';
 
 export type * from './types';
 export * from './queries';
@@ -71,7 +71,7 @@ export function createRound(setup: RoundSetup): Round {
   round.startsAt = eventOf(round).countdown;
   const [first, more] = rules.crates?.first ?? [0, 0];
   round.nextCrate = round.startsAt + first + Math.floor(random(round) * more);
-  for (const player of round.players) arm(round, player);
+  deal(round);
   eventOf(round).start?.(round);
   return round;
 }

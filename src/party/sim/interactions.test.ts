@@ -10,7 +10,7 @@ import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
 import { POWERS, SLASH, TILE } from './tuning';
 import { WIDTH, type EventId, type ModId, type RoundEvent, type WeaponId } from './types';
-import { arm, WEAPONS } from './weapons';
+import { deal, WEAPONS } from './weapons';
 
 /**
  * What every weapon does to everything it can meet: `true` for something, `false` for nothing, on purpose.
@@ -84,8 +84,8 @@ const TRIALS = {
 function tryOut(weapon: WeaponId, { event, rules, rival, at = rival ?? RIVAL, hold = 25, places = [], start, keep, worked }: Trial, mod?: ModId): boolean {
   const spots = [SHOOTER, rival ?? (at === RIVAL ? RIVAL : vec(1500, 626)), vec(1600, 626), vec(1700, 626)];
   const round = room(spots, [GROUND, ...places], event);
-  Object.assign(round, { rules: { ...rulesOf({ event }), weapon, mod, endless: true, crates: undefined, ...rules } });
-  for (const player of round.players) arm(round, player);
+  Object.assign(round, { rules: { ...rulesOf({ event }), loadout: [{ weapon, mod }], endless: true, crates: undefined, ...rules } });
+  deal(round);
   start?.(round);
   const aim = normalizeOrZero(sub(at, SHOOTER));
   for (let tick = 0; tick < 70; tick++) {

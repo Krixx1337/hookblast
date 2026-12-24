@@ -13,7 +13,7 @@ export interface Scene {
 function player(seat: number, x: number, y: number, extra: Partial<Player> = {}): Player {
   return {
     ...createCharacterState({ x, y }), seat, driver: { kind: 'human' }, aim: { x: 1, y: 0 }, wobble: 0,
-    weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: -999, grounded: true, ...extra,
+    own: { weapon: 'grenade' }, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: -999, grounded: true, ...extra,
   };
 }
 

@@ -13,13 +13,13 @@ it('rounds played side by side are the ones played here, in the same order', asy
 }, 30_000);
 
 it('counts what a weapon does, also where one hit is enough', () => {
-  const rules = { weapon: 'laser', endless: true, crates: undefined } as const;
-  for (const strike of ['throw', 'out'] as const) expect(play({ ...FIXTURES[0], rules: { ...rules, strike } }).worked).toBeGreaterThan(0);
-  expect(play({ ...FIXTURES[0], rules: { ...rules, hurt: false } }).worked).toBe(0);
+  const rules = { loadout: ['laser'], endless: true, crates: false } as const;
+  for (const strike of ['throw', 'out'] as const) expect(play({ ...FIXTURES[0], rules: { ...rules, strike } }).worked.laser).toBeGreaterThan(0);
+  expect(play({ ...FIXTURES[0], rules: { ...rules, hurt: false } }).worked).toEqual({ laser: 0 });
 }, 30_000);
 
 it('rounds keep the switches that a mode turns off', async () => {
-  const fixture: Fixture = { event: 'dry', arena: 'raft', seed: 1, level: 'normal', who: 'bots', rules: { weapon: 'hammer', endless: true, crates: undefined } };
+  const fixture: Fixture = { event: 'dry', arena: 'raft', seed: 1, level: 'normal', who: 'bots', rules: { loadout: ['hammer'], endless: true, crates: false } };
   const [apart] = await playAll([fixture], {}, 1);
   expect(apart.seen.crate).toBeUndefined();
   expect(apart.print).toBe(play(fixture).print);
@@ -58,7 +58,7 @@ it('rounds that never end are broken, and luck is not', () => {
   expect(judge(rounds, 'dry', true)).toEqual({ broken: [], odd: [] });
   expect(judge(rounds.map(one => ({ ...one, winners: [2] })), 'dry', true).odd).toContain('seat 2 wins 100%');
   expect(judge([...rounds, { ...round, over: false }], 'dry', true).broken).toEqual(['1 never ended']);
-  expect(judge(rounds.map(one => ({ ...one, worked: 0 })), 'dry', true).odd).toEqual(['the grenade never did anything to a rival or the ball']);
+  expect(judge(rounds.map(one => ({ ...one, worked: { grenade: 0 } })), 'dry', true).odd).toEqual(['the grenade never did anything to a rival or the ball']);
   const lasting = (seconds: number, mode: string) => { const { broken, odd } = judge(rounds.map(one => ({ ...one, seconds })), mode, true); return [broken.length, odd.length]; };
   expect([lasting(8, 'dry'), lasting(17, 'dry'), lasting(17, 'boomerang'), lasting(60, 'volley'), lasting(60, 'dry@raft')]).toEqual([[1, 0], [0, 1], [0, 0], [0, 0], [0, 1]]);
   expect(judge(rounds.map(one => ({ ...one, how: { blast: 1, tide: 1 } })), 'dry', true).odd).toEqual(['tide 50%']);

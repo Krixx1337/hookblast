@@ -3,6 +3,7 @@ import { forsake, mayTake, type Disc } from './boomerangs';
 import { dropHook } from './hooks';
 import type { Sweep } from './motion';
 import { floorBelow } from './queries';
+import { draw } from './pools';
 import { kitOf, sameKit, type CrateRules } from './rules';
 import { alive, emit, random, type Body, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
@@ -26,8 +27,8 @@ export function stepCrates(round: State, spots: readonly number[]): void {
     if (taker) {
       open(round, taker, crate);
       taker.ammo = rules?.shots ?? taker.ammo;
-      const nextThrow = taker.weapon === round.rules.weapon && oneThrowMod(taker);
-      const timed = !nextThrow && (round.rules.endless || taker.ammo === Infinity) && !sameKit(taker, round.rules);
+      const nextThrow = taker.weapon === taker.own.weapon && oneThrowMod(taker);
+      const timed = !nextThrow && (round.rules.endless || taker.ammo === Infinity) && !sameKit(taker, taker.own);
       const lasts = rules?.lasts ?? (timed ? CRATE.lasts : undefined);
       taker.kitUntil = lasts === undefined ? undefined : round.tick + lasts;
       const { weapon, mod } = crate;
@@ -92,15 +93,10 @@ function startOver({ blocks }: State, x: number, from: number): number {
   return Math.max(from, ...roofs.map(({ y, height }) => y + height + CRATE.radius));
 }
 
-function drop(round: State, { weapons, rare, from }: CrateRules, spots: readonly number[]): void {
-  const kits = weapons.map(kitOf);
+function drop(round: State, { pool, from }: CrateRules, spots: readonly number[]): void {
   // Among different weapons, usually pick a different one than last time.
-  const mixed = kits.some(kit => kit.weapon !== kits[0].weapon);
-  const pool = mixed && random(round) < 0.75 ? kits.filter(kit => kit.weapon !== round.lastCrate) : kits;
-  let kit = pool[pool.length > 1 || mixed ? Math.floor(random(round) * pool.length) : 0];
-  if (rare && random(round) < rare.odds) kit = rare;
-  if (!kit) return;
-  const { weapon, mod } = kit;
+  const mixed = new Set(pool.map(choice => kitOf(choice).weapon)).size > 1;
+  const { weapon, mod } = kitOf(draw(round, pool, mixed && random(round) < 0.75 ? pool.filter(choice => kitOf(choice).weapon !== round.lastCrate) : pool));
   round.lastCrate = weapon;
   const floored = spots.filter(x => floorBelow(round, { x, y: startOver(round, x, 0) }));
   const choice = floored.length ? floored : spots;

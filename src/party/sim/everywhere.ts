@@ -42,7 +42,7 @@ export const playEverywhere = (events: readonly EventId[], arenas = ARENAS) => d
   }, 20_000);
 
   it.each(Object.keys(WEAPONS) as WeaponId[])('goes on when every %s freezes', weapon => {
-    const rules = { weapon, mod: 'freeze', endless: true, crates: undefined } as const;
+    const rules = { loadout: [{ weapon, mod: 'freeze' }], endless: true, crates: false } as const;
     const round = createRound({ ...setup(event, 'icebox', 7), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
     while (!round.over && round.tick < 900) {
       step(round, []);

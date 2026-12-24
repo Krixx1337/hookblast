@@ -840,7 +840,7 @@ export class App {
       app: this,
       state: () => ({ phase: this.phase, screen: this.screen, mode: this.mode, points: this.game?.match.points, fixture: this.game?.fixture, round: this.round, profile: this.profile }),
       open: (screen: Screen) => this.open(screen),
-      /** Straight into one round of a mode, with any map and rules: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })`. */
+      /** Straight into one round of a mode, with any map and rules: `party.start('dry', 'raft', 7, { loadout: ['hammer'], endless: true, crates: false })`. */
       start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes, twist?: TwistId, standings?: RoundSetup['standings']) => {
         this.forced = {
           ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }), ...(twist && { twist }),

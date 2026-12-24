@@ -38,8 +38,9 @@ export const boomerang: Weapon = {
     throwDisc(round, player);
     // The three special crate discs change one throw. A starting kit stays equipped.
     if (oneThrowMod(player)) {
-      player.mod = round.rules.weapon === 'boomerang' ? round.rules.mod : undefined;
-      if (round.rules.weapon === 'boomerang') player.kitUntil = undefined;
+      const own = player.own.weapon === 'boomerang';
+      player.mod = own ? player.own.mod : undefined;
+      if (own) player.kitUntil = undefined;
     }
     player.charge = undefined;
   },

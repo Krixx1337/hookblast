@@ -22,7 +22,7 @@ import { emptyHanded } from './weapons';
 
 const player = (extra: Partial<Player> = {}): Player => ({
   ...createCharacterState({ x: 100, y: 100 }), seat: 0, driver: { kind: 'human' }, aim: { x: 1, y: 0 },
-  wobble: 0, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: 0, ...extra,
+  wobble: 0, own: { weapon: 'grenade' }, weapon: 'grenade', ammo: Infinity, cooldown: 0, reload: 40, hitAt: 0, ...extra,
 });
 const round = (extra: Partial<Round> = {}): Round => ({
   setup: { event: 'dry', arena: 'raft', seed: 1, drivers: [], difficulty: 'normal' }, rules: rulesOf({ event: 'dry' }), physics: physicsOf({ event: 'dry' }), tick: 0, startsAt: 0, players: [player()],

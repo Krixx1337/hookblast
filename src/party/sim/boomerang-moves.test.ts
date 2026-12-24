@@ -4,19 +4,19 @@ import { createRound, step } from '.';
 import { block, type Place } from './arenas/arena';
 import { curveOf, discOf, harms, mine, traceThrow, type Disc } from './boomerangs';
 import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
-import { rulesOf, type Rules } from './rules';
+import { rulesOf, type Pool, type Rules } from './rules';
 import type { Body, State } from './state';
 import { BODY_RADIUS, BOOMERANG, CURVE, ORBIT, PARRY, POWERS, SLASH, TILE } from './tuning';
-import type { EventId, Input, Kit, ModId } from './types';
-import { arm, equip } from './weapons';
+import type { EventId, Input, ModId } from './types';
+import { deal, equip } from './weapons';
 
-const MODE: Partial<Rules> = { weapon: 'boomerang', endless: true, strike: 'out', crates: undefined };
+const MODE = { loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined } satisfies Partial<Rules>;
 const far = vec(1800, 606);
 
-function duel(positions: readonly Vec2[], places?: readonly Place[], rules = MODE, event: EventId = 'dry'): State {
+function duel(positions: readonly Vec2[], places?: readonly Place[], rules: Partial<Rules> = MODE, event: EventId = 'dry'): State {
   const round = room(positions, places, event);
   Object.assign(round, { rules: { ...rulesOf({ event }), ...rules } });
-  for (const player of round.players) arm(round, player);
+  deal(round);
   return round;
 }
 const input = (seat: number, change: Partial<Input>): Input[] => Object.assign([], { [seat]: { ...idle, ...change } });
@@ -465,20 +465,21 @@ describe('stealing', () => {
     const lineUp = (rules: Partial<Rules>) => {
       const round = room([vec(300, 606), vec(900, 606), far]);
       Object.assign(round.rules, rules);
+      deal(round);
       equip(round.players[0], 'boomerang');
       put(round, vec(900, 606), vec(), 0, stray);
       run(round, 1);
       return round.players[1];
     };
     expect(lineUp({})).toMatchObject({ weapon: 'boomerang', ammo: 1, hand: 1 });
-    expect(lineUp({ endless: true, weapon: 'hammer' }).weapon).toBe('hammer');
+    expect(lineUp({ endless: true, loadout: ['hammer'] }).weapon).toBe('hammer');
   });
 });
 
 describe('specials', () => {
   it('restores an endless modified kit after throwing the last crate disc', () => {
     const round = duel([vec(300, 606), far], undefined, {
-      ...MODE, mod: 'bomb', crates: { ...rulesOf({ event: 'dry' }).crates!, shots: 1 },
+      ...MODE, loadout: [{ weapon: 'boomerang', mod: 'bomb' }], crates: { ...rulesOf({ event: 'dry' }).crates!, shots: 1 },
     });
     round.crates.push({ id: 99, weapon: 'boomerang', mod: 'triple', position: vec(300, 590), falling: false });
     run(round, 1);
@@ -487,7 +488,7 @@ describe('specials', () => {
     expect(round.players[0]).toMatchObject({ mod: 'bomb', ammo: Infinity });
   });
 
-  const armed = (mod: ModId, positions: readonly Vec2[], places?: readonly Place[], rules = MODE) => {
+  const armed = (mod: ModId, positions: readonly Vec2[], places?: readonly Place[], rules: Partial<Rules> = MODE) => {
     const round = duel(positions, places, rules);
     round.players[0].mod = mod;
     return round;
@@ -509,15 +510,15 @@ describe('specials', () => {
   });
 
   it('are dealt by the round, and only where the rules have any', () => {
-    const mods = (weapons: readonly ('boomerang' | Kit)[]) => {
+    const mods = (pool: Pool) => {
       const round = duel([vec(300, 606), far]);
-      Object.assign(round.rules, { crates: { weapons, most: 40, first: [0, 0], gap: [1, 0], from: 0 } });
+      Object.assign(round.rules, { crates: { pool, most: 40, first: [0, 0], gap: [1, 0], from: 0 } });
       round.crateSpots = [900, 1000];
       round.nextCrate = 0;
       run(round, 40);
       return new Set(round.crates.map(({ mod }) => mod));
     };
-    const specials: Kit[] = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
+    const specials: Pool = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
     expect(mods(specials)).toEqual(new Set(['triple', 'big', 'bomb']));
     expect(mods(['boomerang'])).toEqual(new Set([undefined]));
   });
@@ -652,8 +653,8 @@ describe('the hand', () => {
 describe('any mix', () => {
   const RULES: [EventId, 'grove' | 'range' | 'court' | 'canvas', Partial<Rules>][] = [
     ['dry', 'grove', { ...MODE }],
-    ['catch', 'range', { weapon: 'boomerang', endless: true, crates: undefined }],
-    ['volley', 'court', { weapon: 'boomerang', hurt: true, crates: undefined }],
+    ['catch', 'range', { loadout: ['boomerang'], endless: true }],
+    ['volley', 'court', { loadout: ['boomerang'], hurt: true }],
     ['paint', 'canvas', { ...MODE }],
   ];
   const mash = (i: number, seat: number): Input => ({
@@ -662,8 +663,8 @@ describe('any mix', () => {
   });
 
   it.each(RULES)('%s on %s keeps the count, and a copy plays on just the same', (event, arena, rules) => {
-    const weapons: Kit[] = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
-    const crates = { weapons, most: 2, first: [60, 0] as const, gap: [120, 0] as const, from: 70 };
+    const pool: Pool = (['triple', 'big', 'bomb'] as const).map(mod => ({ weapon: 'boomerang', mod }));
+    const crates = { pool, most: 2, first: [60, 0] as const, gap: [120, 0] as const, from: 70 };
     for (let seed = 1; seed <= 4; seed++) {
       let round = createRound({ ...setup(event, arena, seed), rules: { ...rules, crates } }) as State;
       let copy = structuredClone(round);
