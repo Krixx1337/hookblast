@@ -1,6 +1,6 @@
 # New weapons plan
 
-Status on 2026-12-24: Switcheroo is built and waits for the owner to play it. The rest are ideas.
+Status on 2026-12-24: The Yank Orb is built and waits for the owner to play it. The rest are ideas.
 
 **Temporary file:** delete it once the plan is done, meaning every weapon here is built or dropped.
 
@@ -18,7 +18,7 @@ It should also leave behind a building block that other weapons, maps and modes 
 
 | | Fun | Versatility | Emergent play | Cost | Reusable block |
 |---|---|---|---|---|---|
-| 1. Switcheroo | High | Medium–high | High | Low–medium | Swap any two things |
+| 1. Yank Orb | High | High | High | Low–medium | Stick to things, pull things in |
 | 2. Tow Rocket | High | High | Very high | High | Hook anything that moves |
 | 3. Bungee | High | High | Very high | High | Tie any two things together |
 | 4. Ball & Chain | High | Medium | High | Medium after 2 and 3, high before | Mostly reuses 2 and 3 |
@@ -27,26 +27,19 @@ It should also leave behind a building block that other weapons, maps and modes 
 
 Gulper moves up to third if ball modes become the focus.
 
-### 1. Switcheroo (built)
+### 1. Yank Orb (built, was Switcheroo)
 
-**As built:** 700 px/s, 1.5 s, 3 shots, only from the Switcheroo card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Paint Fight. Left out elsewhere: a volleyball lands at your own feet, zCatch can't be won with it, and in Bomb Tag and Boomerang hardly anybody traded.
+A slow orb that sticks to walls and floors, then pulls in every rival around it.
 
-**After the first playtests:** it was only good for escaping. Now the orb sticks to walls and floors for 2 s. Press fire again, while it flies or sticks, and you go there with a shockwave as hard as a hammer up close. Whoever you swap with doesn't get their air jump back. Going along with every orb by itself, like an ender pearl, was tried and dropped: you should choose.
+- **Fire:** shoot it. It goes off by itself 1.5 s after it sticks. Press again to set it off right away, also in the air.
+- **Never** its owner or their partners. Footballs and volleyballs, yes.
+- **Hits a rival:** goes off right there, and they fly back towards the owner. Where hits catch or take out, only that or standing right on it counts.
+- **Risk:** a hammer or a blast knocks it away, and then it belongs to whoever did that.
+- **As built:** 700 px/s, pulls from 210 px away, 3 shots, only from the Yank Orbs card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Paint Fight. It has no card in Sky Volley: bots hardly use it there.
 
-**For the owner to decide after playing:**
+**Tried and dropped:** trading places with whoever it hits, going along with the orb like an ender pearl, and arriving with a shockwave. The owner didn't like teleporting: it was good for escaping, not for fighting.
 
-- Is it fun enough for the usual crates and Grab Bag?
-- Football: stand in the rival goal, hit the ball, and it's a goal. From up to half the pitch away. Funny or cheap? If cheap, the orb pops there instead.
-
-
-A slow orb that trades places and speed with whoever it hits.
-
-- **Fire:** launch the orb. Press again mid-flight to swap with the orb itself.
-- **Skill:** you hand over your momentum. Dive at the water, hit someone, and now they are diving.
-- **Risk:** you get their spot and speed too.
-- **Why first:** one shot plus a swap, with no new physics. A cheap test of whether weird weapons are fun here.
-- **Reuse:** swap with balls and crates, or an "everyone swaps" round twist.
-- **Watch out for:** swapping into walls, hooks attached during a swap, and knockout credit when someone is swapped over water.
+**For the owner to decide after playing:** is it fun enough for the usual crates and Grab Bag? Bouncy orbs could be a power later.
 
 ### 2. Tow Rocket
 
@@ -98,8 +91,6 @@ A bubble where everything crawls but keeps its speed.
 ## Combos to aim for
 
 - Tie a rival to your rocket, then let it fly.
-- Swap with someone riding a rocket and steal the ride.
-- Tie yourself to a rival, then swap so they get the slingshot.
 
 ## Fit by mode
 
@@ -107,14 +98,14 @@ These are guesses until played.
 
 | Weapon | Last One Dry | Football | Volleyball |
 |---|---|---|---|
-| Switcheroo | Great | Great: swap with the ball | Only on your own half |
+| Yank Orb | Great | Good: pulls the ball | Weak |
 | Tow Rocket | Great | Great | Weak |
 | Bungee | Great | Great: tie the ball to a rival | Weak |
 | Ball & Chain | Great | Good | Okay |
 | Gulper | Good | Great | Great |
 | Pause Bubble | Good | Good | Good |
 
-- **Paint Fight:** most need a paint rule. Switcheroo could splash both swap spots.
+- **Paint Fight:** most need a paint rule. The Yank Orb splashes where it goes off.
 - **Bomb Tag:** only the bomb holder can use a weapon. Tow Rocket and Bungee suit that chase best.
 
 Every weapon must still work in every mode and on every map. Use the `party-modes` skill and add each one to `src/party/sim/mixing.test.ts`.
@@ -125,7 +116,7 @@ Every weapon must still work in every mode and on every map. Use the `party-mode
 2. Give bots basic use of it, then have the owner play it. Bots will probably cost more than the weapon.
 3. Keep it only if people go out of their way to grab the crate and it creates moments nobody planned.
 
-If Switcheroo isn't fun, drop it and still try Tow Rocket.
+If the Yank Orb isn't fun, drop it and still try Tow Rocket.
 
 ## Skipped
 

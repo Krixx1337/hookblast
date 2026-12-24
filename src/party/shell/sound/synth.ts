@@ -294,8 +294,6 @@ const RECIPES = {
     const glass = filter();
     return (t) => drive(1.2 * glass(noise(), 3800, 0.5).band * fall(t, 13) + [2093, 2794, 3520, 4186].reduce((sum, pitch, index) => sum + 0.4 * tone(t - index * 0.03, pitch) * fall(t - index * 0.03, 15), 0) + 0.7 * slide(t, 260, 80, 30) * fall(t, 22), 1.4) * rise(0.6 - t, 0.1);
   }),
-  // Two notes, one for each spot.
-  swap: plain(0.4, (t) => (notes(t, [659.25, 1174.66], 0.1, 10) + 0.35 * slide(t, 420, 1300, 9) * fall(t, 11)) * rise(0.4 - t, 0.06)),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

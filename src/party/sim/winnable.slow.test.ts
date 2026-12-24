@@ -31,8 +31,5 @@ function playOut(event: EventId, weapon: WeaponId): { won: boolean; used: boolea
 }
 
 it.each(pairs)('somebody wins $event with a $weapon', ({ event, weapon }) => {
-  const { won, used } = playOut(event, weapon);
-  expect(won).toBe(true);
-  // An orb drops the volleyball at the feet of whoever shot it, so bots keep theirs. `swap.test.ts` has that it does trade.
-  if (event !== 'volley' || weapon !== 'swap') expect(used).toBe(true);
+  expect(playOut(event, weapon)).toEqual({ won: true, used: true });
 }, 30_000);

@@ -1,9 +1,9 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { effectOf } from '../sim/mods';
-import { BOOMERANG, POWERS, SWAP } from '../sim/tuning';
+import { BOOMERANG, POWERS, YANK } from '../sim/tuning';
 import type { ModId, Seat, Shot } from '../sim/types';
 import { INK, mix, WHITE } from './style';
-import { boomerangArt, MOD_COLORS, modGlow, SWAPPY } from './weapons';
+import { boomerangArt, MOD_COLORS, modGlow, YANKY } from './weapons';
 
 const edge = { color: INK, width: 3, join: 'round' } as const;
 /** White parts take the owner's colour as a tint. */
@@ -18,24 +18,27 @@ const art: Record<Exclude<Shot['kind'], 'boomerang'>, { tinted: GraphicsContext;
     plain: new GraphicsContext().ellipse(0, 1, 10.5, 11).stroke(edge).poly([-4, -14, 4, -14, 0, -8]).stroke({ ...edge, width: 2.2 })
       .ellipse(-4, -3, 2.5, 3.8).fill({ color: WHITE, alpha: 0.9 }),
   },
-  // Two arrows that chase each other, and a ring in the owner's colour.
-  swap: { tinted: new GraphicsContext().circle(0, 0, 16).stroke({ color: WHITE, width: 4 }), plain: chase() },
+  // Four arrows pointing in, and a ring in the owner's colour.
+  yank: { tinted: new GraphicsContext().circle(0, 0, 16).stroke({ color: WHITE, width: 4 }), plain: inwards() },
 };
 
-function chase(): GraphicsContext {
-  const orb = new GraphicsContext().circle(0, 0, 19).stroke({ color: INK, width: 2 }).circle(0, 0, 11.5).fill(SWAPPY).stroke(edge);
-  for (const turn of [0, Math.PI]) {
-    const spot = (angle: number, far: number): [number, number] => [Math.cos(angle + turn) * far, Math.sin(angle + turn) * far];
-    orb.moveTo(...spot(0, 6)).arc(0, 0, 6, turn, turn + 1.9).stroke({ color: WHITE, width: 3 })
-      .poly([...spot(1.8, 2), ...spot(1.8, 10), ...spot(2.7, 6)]).fill(WHITE);
+function inwards(): GraphicsContext {
+  const orb = new GraphicsContext().circle(0, 0, 19).stroke({ color: INK, width: 2 }).circle(0, 0, 12).fill(YANKY).stroke(edge);
+  for (const turn of [0, 1, 2, 3].map((quarter) => quarter * Math.PI / 2)) {
+    const spot = (far: number, side: number): [number, number] => [Math.cos(turn) * far - Math.sin(turn) * side, Math.sin(turn) * far + Math.cos(turn) * side];
+    orb.poly([...spot(9.5, -4), ...spot(9.5, 4), ...spot(2, 0)]).fill(WHITE);
   }
   return orb;
 }
+
+/** As far as a stuck orb pulls. */
+const pull = new GraphicsContext().circle(0, 0, YANK.reach).fill({ color: WHITE, alpha: 0.1 }).stroke({ color: WHITE, width: 4, alpha: 0.55 });
 
 const SIZE = 1.3;
 
 class ShotView {
   readonly view = new Container();
+  private readonly pull?: Graphics;
 
   constructor(kind: keyof typeof art, color: number, mod?: ModId) {
     if (kind === 'grenade' && mod) {
@@ -43,10 +46,12 @@ class ShotView {
       glow.tint = MOD_COLORS[mod];
       glow.scale.set(0.9);
     }
-    if (kind === 'swap') {
+    if (kind === 'yank') {
       const glow = this.view.addChild(new Graphics(modGlow));
-      glow.tint = SWAPPY;
+      glow.tint = YANKY;
       glow.scale.set(1.35);
+      this.pull = this.view.addChild(new Graphics(pull));
+      this.pull.tint = color;
     }
     const tinted = new Graphics(art[kind].tinted);
     tinted.tint = color;
@@ -62,11 +67,13 @@ class ShotView {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
       this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
-    } else if (kind === 'swap') {
+    } else if (kind === 'yank') {
       // Stuck, it beats like a heart, and shrinks as its time runs out.
-      const beat = shot.resting ? (1.25 - 0.45 * shot.age / SWAP.stick) * (1 + Math.max(0, Math.sin(time * 9)) * 0.22) : grow * (1 + Math.sin(time * 14 + shot.id) * 0.08);
+      const beat = shot.resting ? (1.25 - 0.45 * shot.age / YANK.stick) * (1 + Math.max(0, Math.sin(time * 9)) * 0.22) : grow * (1 + Math.sin(time * 14 + shot.id) * 0.08);
       this.view.scale.set(SIZE * beat);
       this.view.rotation = time * (shot.resting ? 2.5 : 7);
+      this.pull!.visible = !!shot.resting;
+      this.pull!.scale.set(1 / (SIZE * beat));
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
     }

@@ -5,7 +5,7 @@ import { detach } from '../hooks';
 import { borrowed } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
-import { WIDTH, type RoundEvent } from '../types';
+import { WIDTH } from '../types';
 import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
@@ -91,10 +91,7 @@ export const fuse: GameEvent = {
           // One blast can hit several: it goes to whoever got the most of it.
           const hardest = bonks.filter(({ power }) => power === Math.max(...bonks.map(bonk => bonk.power)));
           const bonked = hardest[hardest.length > 1 ? Math.floor(random(round) * hardest.length) : 0];
-          // An orb trades with one rival at most.
-          const traded = holder.weapon === 'swap' ? round.events.find(event => event.type === 'swap' && event.seat === holder.seat && typeof event.with === 'number' && !round.players[event.with].out) as Extract<RoundEvent, { type: 'swap' }> | undefined : undefined;
-          const passedTo = bonked?.seat ?? traded?.with;
-          const tagged = typeof passedTo === 'number' ? round.players[passedTo]
+          const tagged = bonked ? round.players[bonked.seat]
             : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
           if (tagged) {
             bomb.holder = tagged.seat;

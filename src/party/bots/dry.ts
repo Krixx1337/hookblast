@@ -11,7 +11,6 @@ import { pounce, preyOf } from './ice';
 import { reelsIn } from './loot';
 import { roll, type Mind } from './mind';
 import { begin, perform, rehearse, steer } from './moves';
-import { escape } from './orb';
 import { wayDown } from './paint';
 import { crossing, rescue, swingBy } from './plans';
 import { chooseSpot } from './spots';
@@ -37,8 +36,6 @@ export function stayDry(round: Round, mind: Mind): Input {
     const here = floorAt(round, self.position);
     if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
   }
-  const trade = escape(round, mind);
-  if (trade) return { move: steer(self, homeward(round, self)), jump: false, hook: false, ...trade };
   if (!mind.run) swoop(round, mind);
   if (mind.run) {
     const input = follow(round, mind, self);

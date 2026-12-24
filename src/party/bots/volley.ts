@@ -1,13 +1,12 @@
 import { distance, scale, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { BODY_RADIUS, DT, TILE, VOLLEY } from '../sim/tuning';
-import { aimAt, rallyPace } from '../sim/queries';
+import { aimAt, rallyPace, orbOf } from '../sim/queries';
 import type { State } from '../sim/state';
 import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
 import { courtOf, forecast, swatted } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
-import { orbAtBall } from './orb';
 import { steer } from './moves';
 import { callsBack, swat } from './swat';
 
@@ -152,10 +151,6 @@ function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: nu
   return !homeSide(seat, flight[flight.length - 1].x);
 }
 
-/** Whether a ball that leaves from there comes down on the other side. Right at the net it only drops. */
-const crosses = (round: Round, seat: Seat, { position, velocity }: Pick<Player, 'position' | 'velocity'>): boolean =>
-  homeSide(seat, position.x + forward(seat) * 70) && !homeSide(seat, forecast(round, { position, velocity: vec(velocity.x, Math.max(velocity.y, -VOLLEY.rise)) }, wallsOf(round)).at(-1)!.x);
-
 /** Hammer-spike the ball when in reach, or hook-yank a ball nobody can catch. */
 function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { seat, skill } = mind;
@@ -185,12 +180,12 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     if (off > 0.12) return { ...wait, aim };
     return { aim, fire: true, hook: false };
   }
-  if (self.weapon === 'swap') {
-    // Only a ball that would come down over there, which is rare: nobody jumps as high as a ball has to go.
-    const trade = orbAtBall(round, mind, path, from => crosses(round, seat, from));
-    if (trade) return trade;
-    turnTo(mind, sub(ball.position, self.position), skill.turn);
-    return { ...wait, aim: pointing(mind) };
+  if (self.weapon === 'yank') {
+    // Straight at it, an orb brings the ball here: worth it for one that comes down too far away to run to.
+    const meet = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position).yank.speed / DT))];
+    const off = turnTo(mind, sub(meet, self.position), skill.turn);
+    const far = homeSide(seat, meet.x) && homeSide(seat, drop.x) && Math.abs(drop.x - self.position.x) > 160;
+    return { ...wait, aim: pointing(mind), fire: far && off < 0.08 && !orbOf(round, seat) };
   }
   if (self.weapon !== 'hammer') {
     const aimed = homeSide(seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;

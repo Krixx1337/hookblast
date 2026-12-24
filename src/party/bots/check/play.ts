@@ -70,8 +70,6 @@ export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (
 export function workedIn(event: RoundEvent, { players }: Pick<Round, 'players'>): WeaponId | 'balloon' | 'body' | undefined {
   if (event.type === 'hit') return event.by !== event.seat ? event.weapon : undefined;
   if (event.type === 'touch') return event.weapon;
-  // One with the ball is a touch as well.
-  if (event.type === 'swap') return typeof event.with === 'number' ? 'swap' : undefined;
   // These don't say with what: what the attacker was dealt is close enough.
   if (event.type === 'caught' || event.type === 'splash' && (event.how === 'cut' || event.how === 'burst') && event.by !== event.seat) return event.by === undefined ? undefined : players[event.by].own.weapon;
 }
@@ -122,7 +120,7 @@ export function play(fixture: Fixture): Played {
     for (const event of round.events) {
       const weapon = workedIn(event, round) as WeaponId;
       if (worked[weapon] !== undefined) worked[weapon]++;
-      const by = event.type === 'touch' || event.type === 'swap' ? event.seat : 'by' in event ? event.by : undefined;
+      const by = event.type === 'touch' ? event.seat : 'by' in event ? event.by : undefined;
       const gift = by === undefined ? undefined : lent[by];
       // Being caught or taken out doesn't say with what.
       if (weapon && gift && round.tick <= gift.until && (weapon === gift.weapon || event.type === 'caught' || event.type === 'splash')) gifts[gift.weapon] = (gifts[gift.weapon] ?? 0) + 1;
@@ -132,7 +130,6 @@ export function play(fixture: Fixture): Played {
           if (round.shots.some(({ owner, curve, age }) => owner === event.seat && curve && age <= 1)) note(event.seat, 'curved');
           break;
         case 'boomerang': note(event.seat, event.action); break;
-        case 'swap': note(event.seat, `swap ${typeof event.with === 'number' ? 'rival' : event.with}`); break;
         case 'pickup':
           gifts[event.weapon] ??= 0;
           note(event.seat, `got ${event.mod ? event.mod + ' ' : ''}${event.weapon}`);

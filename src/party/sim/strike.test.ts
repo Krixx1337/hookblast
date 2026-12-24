@@ -39,15 +39,12 @@ function attack(round: State, ticks = 70): RoundEvent[] {
 }
 
 describe.each(ALL)('a %s', weapon => {
-  // An orb never does anything but trade places, see `swap.test.ts`.
-  const strikes = weapon !== 'swap';
-
-  it.runIf(strikes)('takes out for whoever used it', () => {
+  it('takes out for whoever used it', () => {
     const round = duel('dry', { loadout: [weapon], strike: 'out' });
     expect(only(attack(round), 'splash')).toEqual([expect.objectContaining({ seat: 1, by: 0, how: weapon === 'boomerang' ? 'cut' : 'burst' })]);
   });
 
-  it.runIf(strikes)('spares partners, whoever cannot be hurt, and whoever just came back', () => {
+  it('spares partners, whoever cannot be hurt, and whoever just came back', () => {
     for (const strike of ['catch', 'out'] as const) {
       const got = (rules: Partial<Rules>, start: Partial<State['players'][number]> = {}) => {
         const round = duel('catch', { loadout: [weapon], strike, ...rules });

@@ -30,7 +30,6 @@ export class Feelings {
         this.smug = 0;
         if (event.power > LAUNCH) this.launch();
         break;
-      case 'swap': if (event.with === seat) this.ouch = 16; break;
       case 'fling':
         if (event.victim === seat && event.speed > LAUNCH) this.launch();
         break;

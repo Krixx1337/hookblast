@@ -64,8 +64,6 @@ export class MatchTally {
         this.flings.push({ by: seats[event.seat], victim: event.victim, x, y, until: round.tick + FLING_TICKS });
         break;
       }
-      // Trading places is no flight.
-      case 'swap': this.flings = this.flings.filter(({ victim }) => victim !== event.seat && victim !== event.with); break;
       case 'splash':
         of(event.seat).splashes += 1;
         if (event.by !== undefined && event.by !== event.seat) of(event.by).knockouts += 1;

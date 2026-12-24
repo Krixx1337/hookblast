@@ -4,7 +4,7 @@ import { WIDTH, type Driver, type ModId, type Player, type Round, type RoundEven
 /** Something a rival did that could end up knocking this player out. */
 export interface Influence {
   by: Seat;
-  how: 'blast' | 'hook' | 'floor' | 'swap';
+  how: 'blast' | 'hook' | 'floor';
   strength: number;
   tick: number;
 }
@@ -40,8 +40,6 @@ export interface Body extends Player {
   /** A slash that is still going: which way, and who it hit already. */
   swing?: { aim: Vec2; struck: Seat[]; /** It has hit the ball. */ batted?: boolean };
   influences: Influence[];
-  /** Traded places on this tick. Once is enough. */
-  swappedAt?: number;
   /** Ticks spent standing on something. */
   footing: number;
   /** Falling towards the water because of someone else. */

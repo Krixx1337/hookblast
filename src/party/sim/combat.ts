@@ -117,8 +117,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   shot.velocity = scale(direction, DEFLECT_SPEED);
   shot.owner = by;
   shot.age = 0;
-  shot.fresh = undefined;
-  if (shot.kind === 'swap') Object.assign(shot, { sentBy: by, resting: undefined, stuckTo: undefined });
+  shot.fresh = shot.resting = shot.stuckTo = undefined;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
@@ -145,7 +144,7 @@ interface Charge { radius: number; core: number; /** Speed for its owner. */ sel
 const INSIDE = 10;
 
 /** Whether a wall is between somebody and a blast. Not the one it went off against: that is where most of them are. */
-function walled(round: State, from: Vec2, blast: Vec2): boolean {
+export function walled(round: State, from: Vec2, blast: Vec2): boolean {
   const wall = terrainOf(round).bodies.castSegment(from, blast);
   return !!wall && wall.distance < length(sub(blast, from)) - 1;
 }
@@ -161,9 +160,8 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     const strength = blastFalloff(length(offset), charge);
     if (!strength) continue;
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
-    if (player.seat === owner) {
-      if (charge.self) selfPush(round, player, weapon, scale(direction, charge.self * strength));
-    } else if (canHurt(round, owner, player.seat)) {
+    if (player.seat === owner) selfPush(round, player, weapon, scale(direction, charge.self * strength));
+    else if (canHurt(round, owner, player.seat)) {
       // Nobody is caught or taken out through a wall.
       const covered = round.rules.strike !== 'throw' && walled(round, player.position, position);
       if (solid && covered) continue;

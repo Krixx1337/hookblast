@@ -196,7 +196,7 @@ describe('switches', () => {
         const round = turned({ teams });
         round.players[0].weapon = weapon;
         // A boomerang only flies once the button comes up again.
-        return [...run(round, 30, [shoot]), ...run(round, 10)].filter(event => event.type === 'hit' && event.seat === 1 || event.type === 'swap' && event.with === 1).length;
+        return only([...run(round, 30, [shoot]), ...run(round, 10)], 'hit').filter(({ seat }) => seat === 1).length;
       };
       expect(hits(false), weapon).toBeGreaterThan(0);
       expect(hits(true), weapon).toBe(0);

@@ -157,18 +157,11 @@ export function notice(round: Round, mind: Mind): void {
   // The events of the last step are already cleared, but the marks they left are there to see.
   for (const { seat: victim, hitAt, heldBy, influences } of round.players as Body[]) {
     const last = influences.at(-1);
-    const by = (hitAt === round.tick - 1 && last?.tick === hitAt || last?.how === 'swap' && last.tick === round.tick - 1) ? last.by : heldBy !== mind.heldBy[victim] ? heldBy : undefined;
+    const by = hitAt === round.tick - 1 && last?.tick === hitAt ? last.by : heldBy !== mind.heldBy[victim] ? heldBy : undefined;
     mind.heldBy[victim] = heldBy;
     if (by === undefined) continue;
     if (victim === seat) grudge[by] = Math.min(1.5, grudge[by] + 0.5);
     else if (by !== seat) heat[victim] = Math.min(2, heat[victim] + 0.6);
-  }
-  const { swappedAt } = round.players[seat] as Body;
-  if (swappedAt !== undefined && swappedAt >= round.tick - 1) {
-    // Suddenly somewhere else: whatever it was up to is over.
-    mind.run = mind.spot = undefined;
-    mind.spotUntil = mind.planAt = 0;
-    mind.hadFooting = false;
   }
   if (round.ball) return;
   const { hitAt, grounded } = round.players[seat];

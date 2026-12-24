@@ -13,7 +13,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'swap';
+export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'yank';
 export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
@@ -117,7 +117,7 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'balloon' | 'boomerang' | 'swap';
+  kind: 'grenade' | 'balloon' | 'boomerang' | 'yank';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
@@ -128,13 +128,13 @@ export interface Shot {
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
-  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, waiting for their owner. */
+  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, about to go off. */
   resting?: boolean;
   /** Orbs: the block it is stuck to, and where on it. */
   stuckTo?: { block: number; x: number; y: number };
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
-  /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. Orbs: whoever knocked it away, and now owns it. */
+  /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. */
   sentBy?: Seat;
   /** Boomerangs: an extra one of a triple. It is gone once it stops or gets back. */
   extra?: boolean;
@@ -252,7 +252,7 @@ export type RoundEvent =
   | { type: 'crate'; id: number; action: 'drop' | 'land' | 'lost'; position: Vec2 }
   | ({ type: 'pickup'; seat: Seat } & Kit)
   /** Out of the round. Where one hit is enough, `cut` is a boomerang and `burst` any other weapon, and `crush` is something heavy: those can happen high and dry. `by` is who gets the credit; `how` is for the callout. */
-  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush' | 'swap'; trick?: Trick; position: Vec2 }
+  | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }
@@ -273,9 +273,7 @@ export type RoundEvent =
   /** A laser shot: start, bounce, end. */
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
-  /** `seat` was at `from` and is at `to` now, and a rival or the ball the other way round. Their own orb is gone. */
-  | { type: 'swap'; seat: Seat; with: Seat | 'orb' | 'ball'; from: Vec2; to: Vec2 }
-  /** An orb of theirs popped without a swap. */
+  /** An orb of theirs is gone without a yank. */
   | { type: 'fizzle'; seat: Seat; position: Vec2 }
   | { type: 'freed'; seat: Seat; position: Vec2 }
   /** Turned to ice, by a rival or by frost. */

@@ -57,7 +57,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       }
       // The beam has its own.
       if (event.weapon === 'laser') return [];
-      if (event.weapon === 'swap') return [cue('flip', 0.5 * near, event.position, { priority: 2, rate: 0.7 })];
+      if (event.weapon === 'yank') return [cue('flip', 0.5 * near, event.position, { priority: 2, rate: 0.7 })];
       return round.players[event.seat].out
         ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]
         : [cue('pop', 0.42 * near, event.position)];
@@ -83,8 +83,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     case 'blast': {
       if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
       const near = 0.7 + 0.3 * closeness(event.owner);
-      // Air, not fire.
-      if (event.weapon === 'swap') return [cue('boom', 0.5 * near, event.position, { priority: 2, rate: 1.5, gap: 0.05 })];
+      if (event.weapon === 'yank') return [cue('suction', 0.8 * near, event.position, { priority: 2, gap: 0.05 }), cue('boom', 0.3 * near, event.position, { rate: 1.5, gap: 0.05 })];
       return [
         cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),
         cue('explosion', 0.2 * near, event.position, { rate: 1.2, gap: 0.05 }),
@@ -219,7 +218,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
       cue('zip', 0.55 * closeness(event.seat), event.points[0], { priority: 2, rate: 1.7 }),
       cue('cannon', 0.22 * closeness(event.seat), event.points[0], { priority: 1, rate: 2.2 }),
     ];
-    case 'swap': return [cue('swap', 0.6 * closeness(event.seat, typeof event.with === 'number' ? event.with : undefined), event.to, { priority: 3, rate: event.with === 'orb' ? 1.15 : 1 })];
     case 'fizzle': return [cue('plop', 0.2 * closeness(event.seat), event.position, { priority: 0, rate: 1.5 })];
     case 'caught': return [
       cue('strike', 0.7 * closeness(event.seat, event.by), event.position, { priority: 4, rate: 1.2 }),

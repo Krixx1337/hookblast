@@ -107,10 +107,10 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   }
   if (weapon === 'laser') return snipe(round, mind);
   if (weapon === 'boomerang') return toss(round, mind);
-  if (weapon === 'swap') return orb(round, mind);
+  if (weapon === 'yank') return orb(round, mind);
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
-    ? round.shots.find(({ kind, owner, position, age, resting }) => owner !== mind.seat && (!resting || kind === 'swap') && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
+    ? round.shots.find(({ kind, owner, position, age, resting }) => owner !== mind.seat && (!resting || kind === 'yank') && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
   if (incoming) {
     // Return to sender.
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);

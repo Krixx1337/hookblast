@@ -23,12 +23,12 @@ import type { Speck } from './textures';
 import { TimeWarp } from './time';
 import { WOOD } from './timber';
 import type { Water } from './water';
-import { MOD_COLORS, MUZZLE, SWAPPY } from './weapons';
+import { MOD_COLORS, MUZZLE, YANKY } from './weapons';
 
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', swap: 'SWITCHEROO' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB' };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -179,9 +179,8 @@ export class Effects {
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         if (round.setup.event === 'football') this.goal(event, round);
         break;
-      case 'swap': return this.swap(event);
       case 'fizzle':
-        this.pop(event.position, SWAPPY, 6, 170);
+        this.pop(event.position, YANKY, 6, 170);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
         break;
       case 'caught': return this.caught(event, round);
@@ -232,9 +231,9 @@ export class Effects {
         this.ribbon(shot, round.tick);
         continue;
       }
-      if (kind === 'swap') {
+      if (kind === 'yank') {
         if (shot.resting) continue;
-        this.trails.add({ look: 'dot', x, y, life: 0.4, size: 34, end: 6, color: SWAPPY, alpha: 0.7 });
+        this.trails.add({ look: 'dot', x, y, life: 0.4, size: 34, end: 6, color: YANKY, alpha: 0.7 });
         if (round.tick % 4 === 0) this.trails.add({ look: 'ring', x, y, life: 0.35, size: 30, end: 12, color: this.cast.looks[owner].color });
         continue;
       }
@@ -280,40 +279,6 @@ export class Effects {
       this.trails.add({ look: 'dot', x: x - v.x * back / 60, y: y - v.y * back / 60, life: 0.26 + 0.16 * charge + 0.3 * bent, size: 40 * big, end: 6, color, alpha: 0.85 });
     }
     if (bent > 0.2) this.trails.add({ look: 'dot', x, y, life: 0.3 + 0.35 * bent, size: 13 * big, end: 7, color: WHITE });
-  }
-
-  /** Two strands between the two spots, each in the colour of whoever went that way, bent apart so both show. */
-  private swap({ seat, with: other, from, to }: Of<'swap'>): void {
-    const { looks, gummies, ball } = this.cast;
-    const mine = looks[seat].color;
-    const theirs = typeof other === 'number' ? looks[other].color : SWAPPY;
-    gummies[seat].hit(420);
-    if (typeof other === 'number') {
-      gummies[other].hit(420);
-      this.sender[other] = mine;
-    } else if (other === 'ball') {
-      ball.hit(500);
-      this.ballTrail = undefined;
-    }
-    const way = { x: to.x - from.x, y: to.y - from.y };
-    const far = Math.hypot(way.x, way.y) || 1;
-    const steps = Math.min(36, Math.ceil(far / 22));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const bow = Math.sin(t * Math.PI) * Math.min(46, far * 0.14);
-      for (const side of other === 'orb' ? [0] : [-1, 1]) {
-        this.trails.add({
-          look: 'dot', x: from.x + way.x * t - way.y / far * bow * side, y: from.y + way.y * t + way.x / far * bow * side,
-          // The end they went to stays longest, so the eye follows them there.
-          life: 0.3 + 0.3 * (side > 0 ? 1 - t : t), size: 24, end: 5, color: side > 0 ? theirs : mine, alpha: 0.95,
-        });
-      }
-    }
-    for (const [spot, color] of [[to, mine], [from, theirs]] as const) {
-      this.sparks.add({ look: 'ring', x: spot.x, y: spot.y, life: 0.4, size: 26, end: 130, color });
-      this.sparks.add({ look: 'ring', x: spot.x, y: spot.y, life: 0.3, size: 90, end: 30, color: SWAPPY });
-      this.pop(spot, color, 7, 280);
-    }
   }
 
   confetti(at: Vec2, count: number, colors: readonly number[]): void {
@@ -587,10 +552,16 @@ export class Effects {
       this.spray(at, 10, 330, 16);
       return;
     }
-    if (weapon === 'swap') {
-      this.blasts.add('blast', at, radius, SWAPPY, 0.3, this.glare * 0.8);
-      this.camera.shake(0.28);
-      for (const [size, tint] of [[1, color], [0.7, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life: 0.3, size: 24, end: radius * 2 * size, color: tint });
+    if (weapon === 'yank') {
+      // Everything goes inwards, from as far out as it pulls.
+      this.camera.shake(0.24);
+      for (const [size, life, tint] of [[1, 0.3, color], [0.75, 0.24, YANKY], [0.5, 0.18, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life, size: radius * 2 * size, end: 16, color: tint });
+      for (let i = 0; i < 22; i++) {
+        const a = i / 22 * Math.PI * 2 + Math.random() * 0.2;
+        const far = radius * (0.7 + Math.random() * 0.3);
+        const speed = far / 0.28;
+        this.sparks.add({ look: 'streak', x: at.x + Math.cos(a) * far, y: at.y + Math.sin(a) * far, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed, life: 0.26, size: 15, end: 4, long: 2.6, color: i % 2 ? YANKY : color, follow: true });
+      }
       return;
     }
     this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);

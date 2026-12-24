@@ -6,7 +6,6 @@ import { detach, dropBall, dropHook } from '../hooks';
 import type { Sweep } from '../motion';
 import { physicsAt } from '../physics';
 import { emit, teamOf, type Body, type State } from '../state';
-import { swapWithBall } from '../swap';
 import { terrainOf } from '../terrain';
 import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HOLD_TICKS, HAUL_REST_TICKS, TICK_RATE } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
@@ -147,7 +146,7 @@ function touch(round: State, seat: number, power: number, smash: boolean, weapon
   const last = touches[teamOf(seat)];
   touches[teamOf(seat)] = { seat, tick: round.tick };
   // Dribbling is one long touch.
-  if (smash || weapon === 'swap' || power > 90 && (last?.seat !== seat || round.tick - last.tick > 6)) {
+  if (smash || power > 90 && (last?.seat !== seat || round.tick - last.tick > 6)) {
     emit(round, { type: 'touch', seat, position: { ...round.ball!.position }, power, smash, ...(weapon && { weapon }) });
   }
 }
@@ -157,11 +156,6 @@ const inPlay = (round: State): boolean => !round.over && round.tick >= round.bal
 /** The ball flies away from a blast, and where a hit sends it. */
 function push(round: State, { by, weapon, ...how }: Push): void {
   if (!inPlay(round)) return;
-  if ('swap' in how) {
-    const speed = swapWithBall(round, by);
-    if (speed) touch(round, by, length(speed), false, weapon);
-    return;
-  }
   const ball = round.ball!;
   const { velocity, strength } = 'way' in how ? { velocity: swatted(ball, how.way, how.strength), strength: how.strength } : blasted(ball, how.blast);
   if (!strength) return;
