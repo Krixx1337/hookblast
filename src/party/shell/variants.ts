@@ -50,6 +50,7 @@ const CARDS = {
       name: 'Ice Crates', line: 'Each crate gives one freeze grenade!',
       rules: { crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
     },
+    switcheroo: { name: 'Switcheroo', line: 'Crates hold an orb that trades places!', rules: { crates: { pool: ['swap'], shots: 3, most: 2, first: [120, 60], gap: [210, 90] } } },
   },
   world: {
     bounty: { ...TWISTS.bounty, twist: 'bounty' },
@@ -75,18 +76,18 @@ export const BOOMERANG_RULES: Changes = {
   },
 };
 
-/** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
+/** Which cards a mode deals. A mode that is about one weapon keeps it. Switcheroo is for where a place can be better than another: it never catches, passes no bomb, and drops a volleyball at your own feet. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
-  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'ice-crates', 'bounty', 'moon'],
+  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'switcheroo', 'ice-crates', 'bounty', 'moon'],
   // No Lucky Dip: half of those weapons can't break the floor.
-  cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'floor-busters', 'bounty', 'moon'],
-  bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'bounty', 'moon', 'heavy'],
+  cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'switcheroo', 'floor-busters', 'bounty', 'moon'],
+  bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'switcheroo', 'bounty', 'moon', 'heavy'],
   boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'crates', 'bounty', 'moon', 'long-hooks'],
   volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
-  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
+  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'switcheroo', 'moon', 'long-hooks'],
   fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
-  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'moon', 'long-hooks', 'heavy'],
+  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'switcheroo', 'moon', 'long-hooks', 'heavy'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */
