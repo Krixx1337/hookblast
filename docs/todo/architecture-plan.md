@@ -4,13 +4,15 @@
 
 From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Step 3 was rewritten around variants the same day.
 
-## Status after the small shuffle
+## Status after weapon modifiers
 
-Done on `feat/party-mvp` locally. Steps 1, 2, 3a, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
+Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, [random bot temperaments](bot-temperament-plan.md), the rating key from 3e and the first pass of 3d are in.
 
-**Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The nine decks in `src/party/shell/variants.ts` have three to five picks each. Weight affects order within a deck. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
+**Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The nine decks in `src/party/shell/variants.ts` have three to six picks each. Weight affects order within a deck. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Next up** is 3b, then Switcheroo, 3c, revisiting the decks with kits and pools, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+**Next up** is Switcheroo, then 3c, revisiting the decks with kits and pools, and the rest of 3e. Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+
+**New in the decks** are Ice Crates in Last One Dry, Big Hammers in Sky Volley, Strong Hammers in Bomb Tag and Quick Lasers in zCatch. Ice Crates gave 2.2 pickups and 1.1 freezes per round in 32 bot rounds (37 s median, 6% ties). All nine plain modes kept their play codes when compared with the old pickup names. Bot reports now include both the modifier and weapon on pickups.
 
 **Playtest notes** from 32 bot rounds per mix. One-hit grenades in Last One Dry and hammer zCatch lasted a median of 5 s and 12 s, so both stayed out. One-hit boomerangs lasted 18 s, grenade zCatch 16 s. Check whether those feel too fast and whether Moon Bounce Football draws too often (13%).
 
@@ -115,20 +117,20 @@ First, because it unlocks zCatch with anything.
 
 A **kit** is a weapon plus at most one modifier: `{ weapon: 'grenade', mod: 'freeze' }`. Players, crates and shots carry one, so a freeze grenade stays one in flight and when it gets deflected.
 
-- [ ] A typed `MODS` table. Each entry has a name, which weapons it fits, and either changed numbers (the existing `PhysicsChange`) or one effect.
-- [ ] Add hammer and laser numbers to `Physics`, so reach, reload and lunge can change like a grenade's.
-- [ ] Start with six: `freeze`, `strong`, `big`, `quick`, and the boomerang's `triple` and `bomb`. Its `giant` is `big`. **Removes** `Power`, `freeze.by` and the ice hammer's special case in `gummy.ts`. The boomerang code itself stays.
-- [ ] Every mod shows on the weapon: one shared tint or glow and a HUD badge per mod, not new art per combination.
-- [ ] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break Switcheroo too.
+- [x] A typed `MODS` table. Each entry has a name, which weapons it fits, and either changed numbers (the existing `PhysicsChange`) or one effect.
+- [x] Add hammer and laser numbers to `Physics`, so reach, reload and lunge can change like a grenade's.
+- [x] Start with six: `freeze`, `strong`, `big`, `quick`, and the boomerang's `triple` and `bomb`. Its `giant` is `big`. **Removes** `Power`, `freeze.by` and the ice hammer's special case in `gummy.ts`. The boomerang code itself stays.
+- [x] Every mod shows on the weapon: one shared tint or glow and a HUD badge per mod, not new art per combination.
+- [x] Running out of ammo is its own setting. A weapon with `hold` never runs out by itself now, which would break Switcheroo too.
 
-**Done when** one crate can hold a freeze grenade while everyone else throws normal ones, and `interactions.test.ts` tries every mod on every weapon it fits.
+**Verified** in `interactions.test.ts` for all 12 compatible pairs. `mods.test.ts` checks that the shot retains its modifier after a deflection or parry. See `sim/mods.ts` for compatibility. Until 3c, set `weapon` and `mod` in the starting rules and put kits or plain weapon IDs in `crates.weapons`.
 
 ### 3c. Loadouts and crates draw from one kind of list
 
 A **pool** is a list of kits with weights: `[{ kit, weight }]`.
 
 - [ ] `loadout`: a pool and how to deal it: `same` for all, or `each` their own. **Removes** `weapon`. In team modes both teams get the same two kits.
-- [ ] `crates.pool`. **Removes** `weapons`, `rare` and `powers`.
+- [ ] `crates.pool`. **Removes** `weapons` and `rare`. 3b already removed `powers`.
 - [ ] Crates change field by field, like `freeze` does, and `crates: false` turns them off. Today a change needs all fields, and `crates: undefined` was already lost once on its way to the bots.
 
 **Done when** "random weapon each, rare powered-up crates" is one line of configuration in every mode that fights.
