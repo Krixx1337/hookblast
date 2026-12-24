@@ -1,9 +1,10 @@
 import { add, distance, dot, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { alive, type State } from './state';
 import { nearestOn } from './shots';
 import { terrainOf } from './terrain';
-import { HURT_RADIUS, LASER } from './tuning';
+import { HURT_RADIUS } from './tuning';
 import type { Round, Seat } from './types';
 
 export interface Beam {
@@ -31,10 +32,12 @@ export function crossing({ points }: Beam, spot: Vec2, radius: number): Vec2 | u
 export function traceBeam(round: Round, seat: Seat, aim: Vec2): Beam {
   const { bodies } = terrainOf(round);
   const rivals = alive(round as State).filter(rival => canHurt(round, seat, rival.seat) && !isSafe(round, rival.seat));
-  const points = [{ ...round.players[seat].position }];
+  const { position, weapon, mod } = round.players[seat];
+  const { reach, bounces } = physicsAt(round, position, weapon === 'laser' ? mod : undefined).laser;
+  const points = [{ ...position }];
   let direction = aim;
-  let left = LASER.reach;
-  for (let leg = 0; leg <= LASER.bounces && left > 1; leg++) {
+  let left = reach;
+  for (let leg = 0; leg <= bounces && left > 1; leg++) {
     const from = points[leg];
     const wall = bodies.castSegment(from, add(from, scale(direction, left)));
     const length = wall?.distance ?? left;

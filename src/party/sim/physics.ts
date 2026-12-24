@@ -1,12 +1,15 @@
 import type { PhysicsTuning, Vec2 } from '@hookblast/physics';
-import { BALLOON, BLAST, GRENADE, HITS, TUNING } from './tuning';
-import type { Round } from './types';
+import { MODS } from './mods';
+import { BALLOON, BLAST, GRENADE, HAMMER, HITS, LASER, TUNING } from './tuning';
+import type { ModId, Round } from './types';
 
 /** The numbers a mode, twist or recipe may change, under `physics` in its rules. Everything else is the same everywhere. */
 export interface Physics {
   /** Movement and hook. */
   move: Readonly<PhysicsTuning>;
   grenade: Readonly<typeof GRENADE>;
+  hammer: Readonly<typeof HAMMER>;
+  laser: Readonly<typeof LASER>;
   balloon: Readonly<typeof BALLOON>;
   /** A grenade's blast. */
   blast: Readonly<typeof BLAST>;
@@ -22,7 +25,7 @@ type Some<T> = { readonly [K in Exclude<keyof T, Fixed>]?: T[K] extends number ?
 export type PhysicsChange = Some<Physics>;
 
 /** What Party plays with: Teeworlds, and what `tuning.ts` does differently. */
-export const PARTY: Physics = { move: TUNING, grenade: GRENADE, balloon: BALLOON, blast: BLAST, hits: HITS };
+export const PARTY: Physics = { move: TUNING, grenade: GRENADE, hammer: HAMMER, laser: LASER, balloon: BALLOON, blast: BLAST, hits: HITS };
 
 /** The same numbers with some replaced. */
 export function changed<T extends object>(numbers: T, change: object): T {
@@ -46,12 +49,13 @@ function mixed(physics: Physics, change: PhysicsChange): Physics {
   return mix;
 }
 
-/** The numbers that count at this spot, now. Always ask here, never `round.physics` or the constants behind it. */
-export function physicsAt({ physics, spell, tick, areas }: Pick<Round, 'physics' | 'spell' | 'tick' | 'areas'>, spot: Vec2): Physics {
+/** The numbers that count at this spot, now. A weapon or shot's modifier takes precedence over local changes. */
+export function physicsAt({ physics, spell, tick, areas }: Pick<Round, 'physics' | 'spell' | 'tick' | 'areas'>, spot: Vec2, mod?: ModId): Physics {
   let numbers = spell && tick >= spell.from && tick < spell.until ? mixed(physics, spell.change) : physics;
   // Area changes come after the spell. Later areas can override earlier ones where they overlap.
   for (const { x, y, radius, change } of areas) {
     if ((spot.x - x) ** 2 + (spot.y - y) ** 2 <= radius ** 2) numbers = mixed(numbers, change);
   }
-  return numbers;
+  const change = mod && MODS[mod].change;
+  return change ? mixed(numbers, change) : numbers;
 }

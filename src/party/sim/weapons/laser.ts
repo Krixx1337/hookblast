@@ -3,12 +3,12 @@ import { crossing, traceBeam } from '../beam';
 import { hit } from '../combat';
 import { pushBall } from '../events';
 import { emit } from '../state';
-import { LASER, SWAT } from '../tuning';
+import { SWAT } from '../tuning';
 import type { Weapon } from '.';
 
 export const laser: Weapon = {
-  reload: () => LASER.reload,
-  shots: LASER.shots,
+  reload: ({ laser: { reload } }) => reload,
+  shots: 2,
   fire(round, player) {
     const beam = traceBeam(round, player.seat, player.aim);
     emit(round, { type: 'beam', seat: player.seat, ...beam });
@@ -16,6 +16,6 @@ export const laser: Weapon = {
     if (way) pushBall(round, { by: player.seat, weapon: 'laser', way, strength: SWAT.laser });
     if (beam.hit === undefined) return;
     const [from, to] = beam.points.slice(-2);
-    hit(round, round.players[beam.hit], player.seat, 'laser', normalizeOrZero(sub(to, from)), 1);
+    hit(round, round.players[beam.hit], player.seat, 'laser', normalizeOrZero(sub(to, from)), 1, { mod: player.mod });
   },
 };

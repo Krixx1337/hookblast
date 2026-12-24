@@ -49,7 +49,7 @@ export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
 
-export const HAMMER = { reload: 32, shots: 2, range: 135, halfAngle: 1.05, lunge: 380 };
+export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
   reload: 38, shots: 3, radius: 22, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
@@ -167,7 +167,7 @@ export const FUSE = {
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
 export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
-export const LASER = { reload: 48, shots: 2, reach: 1500, bounces: 1 };
+export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
 
 /**

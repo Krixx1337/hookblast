@@ -10,7 +10,7 @@ import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
   BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
-import type { Seat, Shot, Trick, WeaponId } from './types';
+import type { ModId, Seat, Shot, Trick, WeaponId } from './types';
 
 /** A push this strong throws somebody off a floor, hole or no hole. */
 const LAUNCH = 1500;
@@ -51,9 +51,9 @@ export function creditFor(round: State, victim: Body): Credit | undefined {
   return { by: best.by, how: dropped ? 'floor' : best.how };
 }
 
-/** The speed and wobble one full-strength hit adds. */
-export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: WeaponId): number {
-  const { base, gain } = physicsAt(round, position).hits[weapon];
+/** The speed one full-strength hit adds. */
+export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: WeaponId, mod?: ModId): number {
+  const { base, gain } = physicsAt(round, position, mod).hits[weapon];
   return base + gain * wobble;
 }
 
@@ -69,7 +69,7 @@ export const untouchable = ({ rules: { strike }, over, tick }: State, { immuneUn
  * Every weapon's hit on a rival comes through here, and `Rules.strike` says what a solid one does. A throw goes further
  * the wobblier the victim, and leaves them wobblier.
  */
-export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number, { solid = strength >= SOLID, trick }: { solid?: boolean; trick?: Trick } = {}): void {
+export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number, { solid = strength >= SOLID, trick, mod }: { solid?: boolean; trick?: Trick; mod?: ModId } = {}): void {
   const { rules } = round;
   if (untouchable(round, victim)) return;
   if (solid && rules.strike === 'catch') {
@@ -81,9 +81,11 @@ export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, dire
     victim.taken ??= { by, how: weapon === 'boomerang' ? 'cut' : 'burst', ...(trick && { trick }) };
     return;
   }
-  const chill = chillOf(round, victim, weapon);
+  const chill = chillOf(round, victim, mod);
   const force = chill === 'freeze' ? rules.freeze.push : chill ? rules.freeze.smash : 1;
-  knock(round, victim, by, weapon, direction, hitPower(round, victim, weapon) * strength * rules.knock * force, physicsAt(round, victim.position).hits[weapon].wobble * (0.35 + 0.65 * strength));
+  const power = hitPower(round, victim, weapon, mod) * strength * rules.knock * force;
+  const wobble = physicsAt(round, victim.position, mod).hits[weapon].wobble * (0.35 + 0.65 * strength);
+  knock(round, victim, by, weapon, direction, power, wobble);
   if (chill === 'freeze') freeze(round, victim, by);
 }
 
@@ -148,7 +150,8 @@ function walled(round: State, from: Vec2, blast: Vec2): boolean {
 }
 
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
-export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge: Charge = { ...physicsAt(round, center).blast, strength: 1 }, way?: Vec2): void {
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge?: Charge, way?: Vec2, mod?: ModId): void {
+  charge ??= { ...physicsAt(round, center, mod).blast, strength: 1 };
   const { radius, bite, strength: force, solid } = charge;
   const position = { ...center };
   emit(round, { type: 'blast', position, radius, weapon, owner });
@@ -162,7 +165,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
       // Nobody is caught or taken out through a wall.
       const covered = round.rules.strike !== 'throw' && walled(round, player.position, position);
       if (solid && covered) continue;
-      hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force, { solid: !covered && (solid || strength * force >= SOLID) });
+      hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force, { solid: !covered && (solid || strength * force >= SOLID), mod });
     }
   }
   for (const shot of round.shots) {

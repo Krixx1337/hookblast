@@ -3,6 +3,7 @@ import {
 } from '@hookblast/physics';
 import { explode, hit, influence, untouchable } from './combat';
 import { pushBall } from './events';
+import { effectOf } from './mods';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
@@ -65,7 +66,8 @@ export function harms(round: Round, disc: Shot, seat: Seat): boolean {
   return !resting && (seat !== owner || !!hunting) && canHurt(round, cutterOf(disc), seat);
 }
 
-const giant = ({ power }: Shot): boolean => power === 'giant';
+const giant = ({ mod }: Pick<Shot, 'mod'>): boolean => effectOf(mod) === 'giant';
+const bomb = ({ mod }: Shot): boolean => effectOf(mod) === 'bomb';
 /** How far from its middle it cuts. */
 export const reachOf = (disc: Shot): number => BOOMERANG.reach * (giant(disc) ? POWERS.size : 1);
 const bodyOf = (disc: Shot): number => BOOMERANG.radius * (giant(disc) ? POWERS.size : 1);
@@ -123,17 +125,16 @@ function launch(disc: Disc, { position, aim }: Body, charge: number, curve: numb
 }
 
 export function throwDisc(round: State, player: Body): void {
-  const { seat, charge = 0, power } = player;
+  const { seat, charge = 0, mod } = player;
   const curve = curveOf(player);
-  for (const side of power === 'triple' ? [0, -1, 1] : [0]) {
+  for (const side of effectOf(mod) === 'triple' ? [0, -1, 1] : [0]) {
     const disc = {
       id: round.nextId++, kind: 'boomerang', owner: seat, struck: [],
-      ...(power && { power }), ...(side && { extra: true, fan: side * POWERS.fan }),
+      ...(mod && { mod }), ...(side && { extra: true, fan: side * POWERS.fan }),
     } as unknown as Disc;
     launch(disc, player, charge, curve);
     round.shots.push(disc);
   }
-  player.power = undefined;
   player.hand = Math.max(0, (player.hand ?? 1) - 1);
   if (player.hand) player.cooldown = player.reload = BOOMERANG.next;
 }
@@ -168,7 +169,7 @@ const cuts = (round: Round, player: Player): boolean => (swingAge(round, player)
 
 /** Send it back to its owner, from the air or the floor. False when it is already coming, or not theirs to call right now. */
 export function recall(round: State, disc: Disc): boolean {
-  if (disc.returning || disc.orbiting || disc.hunting || disc.power === 'bomb') return false;
+  if (disc.returning || disc.orbiting || disc.hunting || bomb(disc)) return false;
   turnBack(disc);
   if (!disc.extra) emit(round, { type: 'boomerang', seat: disc.owner, action: 'recall', position: { ...disc.position } });
   return true;
@@ -183,7 +184,7 @@ function turnBack(disc: Disc): void {
 
 /** This player's bombs that a press sets off. One that was parried isn't theirs any more. */
 export const flyingBombs = (round: Round, seat: Seat): Disc[] =>
-  mine(round, seat).filter(({ power, resting, sentBy }) => power === 'bomb' && !resting && sentBy === undefined);
+  mine(round, seat).filter(disc => bomb(disc) && !disc.resting && disc.sentBy === undefined);
 
 export function detonate(disc: Disc): void {
   disc.lit = true;
@@ -231,7 +232,7 @@ function fly(round: State, disc: Disc): void {
     disc.velocity = add(disc.velocity, scale(sub(home, disc.velocity), BOOMERANG.pull));
     // Something keeps it from ever getting there.
     if (disc.age - disc.turnAt > BOOMERANG.patience) return drop(round, disc);
-  } else if (disc.age >= disc.turnAt && disc.power === 'bomb') detonate(disc);
+  } else if (disc.age >= disc.turnAt && bomb(disc)) detonate(disc);
   else if (owner) {
     if (disc.age >= disc.turnAt) {
       if (terrainOf(round).bodies.castSegment(disc.position, owner.position)) return drop(round, disc);
@@ -309,7 +310,7 @@ function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpac
     disc.velocity = add(disc.velocity, scale(normal, into * speed));
     return;
   }
-  if (disc.power === 'bomb' && !graze) return detonate(disc);
+  if (bomb(disc) && !graze) return detonate(disc);
   if (tile) damageBlocks(round, [tile], position, cutterOf(disc));
   disc.velocity = scale(away, graze ? 1 : 0.75);
   // Skimming along a floor is not a bounce.
@@ -325,7 +326,8 @@ function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpac
 /** Out of spin: from here on it only falls, and hurts nobody. */
 function drop(round: State, disc: Disc): void {
   Object.assign(disc, {
-    resting: true, returning: undefined, orbiting: undefined, hunting: undefined, sentBy: undefined, curve: undefined, power: undefined,
+    resting: true, returning: undefined, orbiting: undefined, hunting: undefined, sentBy: undefined, curve: undefined,
+    mod: effectOf(disc.mod) === 'freeze' ? disc.mod : undefined,
     turnAt: disc.age, velocity: scale(disc.velocity, 0.2),
   });
   if (!disc.extra) emit(round, { type: 'boomerang', seat: disc.owner, action: 'drop', position: { ...disc.position } });
@@ -487,7 +489,7 @@ function strike(round: State, disc: Disc, from: Vec2): void {
     const nearest = closest(from, disc.position, position);
     // Anywhere along its way this tick counts, also for somebody who ran into it from behind. Walls still cover.
     if (distance(nearest, position) > reachOf(disc) + BODY_RADIUS || terrainOf(round).bodies.castSegment(nearest, position)) continue;
-    if (disc.power === 'bomb') {
+    if (bomb(disc)) {
       disc.position = { ...nearest };
       return detonate(disc);
     }
@@ -495,7 +497,7 @@ function strike(round: State, disc: Disc, from: Vec2): void {
     // One that circles throws them outwards.
     const middle = disc.orbiting ? round.players[disc.owner].position : disc.position;
     const direction = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(position, middle));
-    hit(round, rival, by, 'boomerang', direction, between(1, 1.8, disc.charge!) * (disc.returning ? 1.5 : 1), { trick: trickOf(disc) });
+    hit(round, rival, by, 'boomerang', direction, between(1, 1.8, disc.charge!) * (disc.returning ? 1.5 : 1), { trick: trickOf(disc), mod: disc.mod });
   }
 }
 
@@ -505,7 +507,7 @@ function strikeBall(round: State, disc: Disc, from: Vec2): void {
   if (disc.resting || disc.lit || !ball || round.tick < ball.servedAt) return;
   const nearest = closest(from, disc.position, ball.position);
   if (distance(nearest, ball.position) > reachOf(disc) + ball.radius || terrainOf(round).bodies.castSegment(nearest, ball.position)) return;
-  if (disc.power === 'bomb') {
+  if (bomb(disc)) {
     disc.position = { ...nearest };
     return detonate(disc);
   }
@@ -535,7 +537,7 @@ function slashRivals(round: State): void {
       if (!canHurt(round, seat, rival.seat) || swing.struck.includes(rival.seat) || untouchable(round, rival)
         || outOfHalf(round, rival.position.x, seat) || !inSwing(round, position, swing.aim, rival.position)) continue;
       swing.struck.push(rival.seat);
-      hit(round, rival, seat, 'boomerang', normalizeOrZero(add(scale(swing.aim, 1.4), normalizeOrZero(sub(rival.position, position)))), SLASH.strength, { trick: 'slash' });
+      hit(round, rival, seat, 'boomerang', normalizeOrZero(add(scale(swing.aim, 1.4), normalizeOrZero(sub(rival.position, position)))), SLASH.strength, { trick: 'slash', mod: player.mod });
       // From a crate, a slash that lands is one use. Swinging at nothing is free.
       player.ammo -= 1;
       player.hand = Math.min(player.hand!, player.ammo);
@@ -562,7 +564,7 @@ function slashBall(round: State): void {
 /** The bomb goes off, and a normal boomerang drops out of it. */
 function blow(round: State, disc: Disc): void {
   const { blast: radius, core, self, bite, strength } = POWERS;
-  if (!round.over || round.rules.strike === 'throw') explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, core, self, bite, strength, solid: true });
+  if (!round.over || round.rules.strike === 'throw') explode(round, disc.position, cutterOf(disc), 'boomerang', { radius, core, self, bite, strength, solid: true }, undefined, disc.mod);
   disc.lit = undefined;
   disc.velocity = { x: 0, y: 0 };
   drop(round, disc);

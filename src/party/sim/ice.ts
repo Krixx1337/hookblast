@@ -1,7 +1,8 @@
 import { dropHook } from './hooks';
+import { effectOf } from './mods';
 import { alive, emit, type Body, type State } from './state';
 import { BODY_RADIUS } from './tuning';
-import type { Input, Player, Round, Seat, WeaponId } from './types';
+import type { Input, ModId, Player, Round, Seat } from './types';
 
 /**
  * Freezing: a block of ice around somebody, who can't do anything until it melts. It comes from a weapon or from
@@ -14,10 +15,10 @@ export const isFrozen = ({ ice, out }: Pick<Player, 'ice' | 'out'>): boolean => 
 export const cannotFreeze = (round: Pick<Round, 'tick' | 'bomb'>, { seat, ice, warmUntil = 0 }: Pick<Player, 'seat' | 'ice' | 'warmUntil'>): boolean =>
   !!ice || warmUntil > round.tick || round.bomb?.holder === seat;
 
-/** What a hit with this weapon does about ice: makes it, breaks it, or neither. */
-export function chillOf(round: State, victim: Body, weapon: WeaponId): 'freeze' | 'smash' | undefined {
+/** What a hit does about ice: makes it, breaks it, or neither. */
+export function chillOf(round: State, victim: Body, mod?: ModId): 'freeze' | 'smash' | undefined {
   if (victim.ice) return victim.ice.smashed ? undefined : 'smash';
-  return round.rules.freeze.by.includes(weapon) && !cannotFreeze(round, victim) && victim.immuneUntil <= round.tick ? 'freeze' : undefined;
+  return effectOf(mod) === 'freeze' && !cannotFreeze(round, victim) && victim.immuneUntil <= round.tick ? 'freeze' : undefined;
 }
 
 /** `by` nobody: the frost did it. */

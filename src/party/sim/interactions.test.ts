@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { step } from '.';
 import { block, type Place } from './arenas/arena';
 import { idle, room } from './fixtures';
+import { MODS } from './mods';
 import { bare } from './paint';
+import { PARTY } from './physics';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
-import { TILE } from './tuning';
-import { WIDTH, type EventId, type RoundEvent, type WeaponId } from './types';
+import { POWERS, SLASH, TILE } from './tuning';
+import { WIDTH, type EventId, type ModId, type RoundEvent, type WeaponId } from './types';
 import { arm, WEAPONS } from './weapons';
 
 /**
@@ -16,19 +18,19 @@ import { arm, WEAPONS } from './weapons';
  */
 type Does = Record<keyof typeof TRIALS, boolean | 'gap'>;
 const DOES: Record<WeaponId, Does> = {
-  grenade: { rival: true, beachBall: true, football: true, tile: true, weight: true, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
-  hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
-  boomerang: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
-  laser: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: true, paints: true, passesBomb: true, catches: true, takesOut: true },
+  grenade: { rival: true, beachBall: true, football: true, tile: true, weight: true, shot: true, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
+  hammer: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: true, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
+  boomerang: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
+  laser: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
 };
 
 interface Trial {
   event: EventId;
   rules?: Partial<Rules>;
-  /** Hits with this weapon freeze. Nothing does in the other trials. */
-  freezing?: boolean;
-  /** Where the thing is. Without it, whoever stands at `RIVAL`. */
+  rival?: Vec2;
+  /** Where to aim. Without it, aim at the rival. */
   at?: Vec2;
+  hold?: number;
   places?: readonly Place[];
   start?(round: State): void;
   /** Before every step, so that nothing moves away by itself. */
@@ -65,7 +67,7 @@ const TRIALS = {
     },
     worked: ({ shots }) => shots.every(({ owner }) => owner !== 1) && shots.some(({ kind, position }) => kind === 'grenade' && distance(position, UP) < 60),
   },
-  freezes: { event: 'playground', freezing: true, worked: (_, events) => events.some(event => event.type === 'freeze' && event.seat === 1) },
+  freezes: { event: 'playground', worked: (_, events) => events.some(event => event.type === 'freeze' && event.seat === 1 && event.by === 0) },
   paints: {
     event: 'paint', start: round => { round.paint = bare(round); },
     worked: (_, events) => events.some(event => event.type === 'paint' && event.seat === 0 && event.how !== 'touch'),
@@ -79,17 +81,17 @@ const TRIALS = {
 } satisfies Record<string, Trial>;
 
 /** Shoot for long enough to throw what has to be wound up, let go, and see. Everyone stays where they are. */
-function tryOut(weapon: WeaponId, { event, rules, freezing, at = RIVAL, places = [], start, keep, worked }: Trial): boolean {
-  const spots = [SHOOTER, at === RIVAL ? RIVAL : vec(1500, 626), vec(1600, 626), vec(1700, 626)];
+function tryOut(weapon: WeaponId, { event, rules, rival, at = rival ?? RIVAL, hold = 25, places = [], start, keep, worked }: Trial, mod?: ModId): boolean {
+  const spots = [SHOOTER, rival ?? (at === RIVAL ? RIVAL : vec(1500, 626)), vec(1600, 626), vec(1700, 626)];
   const round = room(spots, [GROUND, ...places], event);
-  Object.assign(round, { rules: { ...rulesOf({ event }), weapon, endless: true, crates: undefined, freeze: { ...rulesOf({ event }).freeze, by: freezing ? [weapon] : [] }, ...rules } });
+  Object.assign(round, { rules: { ...rulesOf({ event }), weapon, mod, endless: true, crates: undefined, ...rules } });
   for (const player of round.players) arm(round, player);
   start?.(round);
   const aim = normalizeOrZero(sub(at, SHOOTER));
   for (let tick = 0; tick < 70; tick++) {
     for (const player of round.players) if (!player.out) Object.assign(player, { position: { ...spots[player.seat] }, velocity: vec() });
     keep?.(round);
-    step(round, [{ ...idle, aim, fire: tick < 25 }]);
+    step(round, [{ ...idle, aim, fire: tick < hold }]);
     if (worked(round, round.events)) return true;
   }
   return false;
@@ -100,4 +102,33 @@ describe.each(Object.keys(WEAPONS) as WeaponId[])('the %s', weapon => {
     const does = DOES[weapon][trial];
     expect(tryOut(weapon, TRIALS[trial]), does === 'gap' ? 'closes a gap: make it true in DOES' : undefined).toBe(does === true);
   });
+});
+
+const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
+  freeze: () => TRIALS.freezes,
+  strong: weapon => ({
+    ...TRIALS.rival,
+    worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.power > PARTY.hits[weapon].base),
+  }),
+  big: weapon => weapon === 'hammer'
+    ? { ...TRIALS.rival, rival: vec(670, 626) }
+    : { ...TRIALS.rival, rival: RIVAL, at: vec(590, 555) },
+  quick: weapon => ({
+    ...TRIALS.rival,
+    worked: ({ players }) => weapon !== 'boomerang' && players[0].reload > 0 && players[0].reload < PARTY[weapon].reload,
+  }),
+  triple: () => ({ ...TRIALS.rival, worked: ({ shots }) => shots.filter(({ owner }) => owner === 0).length === 3 }),
+  bomb: () => ({ ...TRIALS.rival, worked: (_, events) => events.some(event => event.type === 'blast' && event.owner === 0 && event.radius === POWERS.blast) }),
+};
+
+describe.each(Object.keys(MODS) as ModId[])('the %s modifier', mod => {
+  it.each(MODS[mod].weapons)('changes the %s', weapon => {
+    const trial = MOD_TRIALS[mod](weapon);
+    expect(tryOut(weapon, trial)).toBe(false);
+    expect(tryOut(weapon, trial, mod)).toBe(true);
+  });
+});
+
+it('freezes with the boomerang slash too', () => {
+  expect(tryOut('boomerang', { ...TRIALS.freezes, hold: SLASH.tap, rival: vec(570, 626) }, 'freeze')).toBe(true);
 });
