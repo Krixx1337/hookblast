@@ -1,4 +1,5 @@
 import type { Container } from 'pixi.js';
+import type { Round } from '../../sim/types';
 
 export interface WaterLook { top: number; deep: number; foam: number; far: number }
 
@@ -16,6 +17,8 @@ export interface ArenaLook {
   /** Bubbles, sparkles or fireflies drifting through the air. */
   motes?: { color: number; rise: number };
   scenery(): Scenery;
+  /** On a big map: what stands in one place, in world pixels, where the backdrop only drifts by. */
+  landmarks?(round: Round): Scenery;
 }
 
 export interface Scenery {

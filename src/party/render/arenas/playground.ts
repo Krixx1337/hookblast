@@ -1,5 +1,6 @@
 import { Graphics } from 'pixi.js';
 import { WHITE } from '../style';
+import { playgroundLandmarks } from './landmarks';
 import type { ArenaLook } from './look';
 import { cloud, distant, drift, hills, pool, sky, slide } from './scenery';
 
@@ -13,6 +14,7 @@ export const playground: ArenaLook = {
   raft: { light: 0xffd873, main: 0xffad2b, dark: 0xec7f18, edge: 0x9c4b10 },
   water: { top: 0x1fb4ee, deep: 0x0a62b8, foam: 0xffffff, far: 0xb9ecff },
   motes: { color: WHITE, rise: 22 },
+  landmarks: playgroundLandmarks,
   scenery() {
     const clouds = drift([[120, 150, 0.8, 5], [560, 210, 1, 4], [1050, 140, 0.9, 6]], WHITE, 0.85);
     const rainbow = new Graphics();
