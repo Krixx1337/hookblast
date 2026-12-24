@@ -42,6 +42,8 @@ export const COUNTDOWN_TICKS = 120;
 export const MUZZLE = 21;
 /** A grenade's blast as balls feel it. Both ball games are tuned to this. */
 export const BALL_BLAST = { radius: 150, core: 36 };
+/** How hard hits send a ball, next to a hammer's 1. A boomerang goes from the shortest wind-up to the longest. */
+export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.45 } as const;
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
@@ -145,9 +147,9 @@ export const VOLLEY = {
   curtain: { least: 350, back: 0.7 },
 };
 
-/** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts up towards the raised goals. */
+/** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts and hits up towards the raised goals. `swat` is the speed of a hammer's hit. */
 export const FOOTBALL = {
-  seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, lift: 0.35, bump: 1.35, bounce: 0.68,
+  seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300, serve: { x: 960, y: 300 },
   /** The mouths, as distance from the sides and height. */
   goal: { depth: 160, top: 608, bottom: 864 },

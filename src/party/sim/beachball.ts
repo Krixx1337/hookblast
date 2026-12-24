@@ -67,6 +67,12 @@ export function blasted({ position, velocity }: Flying, center: Vec2): { velocit
   };
 }
 
+/** Speed after a hit that sends it one way. The harder, the less of its own is left. */
+export function swatted({ velocity }: Pick<Flying, 'velocity'>, way: Vec2, strength: number): Vec2 {
+  const push = { x: way.x, y: way.y - FOOTBALL.lift * Math.abs(way.x) };
+  return add(scale(velocity, 1 - strength), scale(push, FOOTBALL.swat * strength / (length(push) || 1)));
+}
+
 /** Whose net the whole ball is in, as the team that scores. */
 export function goalFor({ x }: Vec2, width: number): 0 | 1 | undefined {
   const inside = FOOTBALL.goal.depth - FOOTBALL.radius;
