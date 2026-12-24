@@ -20,7 +20,7 @@ From the owner's playtest on 2026-12-24, on the live version (`9697657`). Nothin
 
 Small and sure things first, one at a time, each played before the next:
 
-1. Bomb Tag: make a pass clear
+1. ~~Bomb Tag: make a pass clear~~ done
 2. Last One Dry: stronger hits
 3. Paint Fight: stronger hits
 4. Sky Volley: pull and hold
@@ -69,7 +69,7 @@ Small and sure things first, one at a time, each played before the next:
 
 ## 6. Bomb Tag
 
-### Passing is clear (built, waits for the owner to play it)
+### Passing is clear (done, the owner played it)
 
 **Why it wasn't:** a new carrier could attack again after 45 ticks but only pass the bomb on after 75, so for half a second hits landed and did nothing. And only whoever got the bomb saw something big.
 
