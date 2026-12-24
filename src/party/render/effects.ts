@@ -156,6 +156,7 @@ export class Effects {
         break;
       }
       case 'touch': return this.touch(event, round);
+      case 'tag': return this.tag(event, round);
       case 'ball-bounce':
         cast.ball.hit(event.power);
         this.dust(event.position, 4, 120);
@@ -807,23 +808,22 @@ export class Effects {
     this.camera.shake(0.8);
   }
 
-  private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {
-    if (round.setup.event === 'fuse') {
-      const mine = this.human(seat);
-      const color = mine ? 0xff3b30 : this.cast.looks[seat].color;
-      this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
-      if (mine) {
-        this.sparks.add({ look: 'ring', x, y, life: 0.32, size: 20, end: 170, color: 0xffdf3d });
-        this.pop({ x, y }, 0xff3b30, 14, 440);
-        this.camera.shake(0.55);
-        this.warp.hit(950, 0.75);
-        this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ZOOM }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
-      } else {
-        this.pop({ x, y }, 0xff5a26, 7, 300);
-        this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ZOOM }, color, 30, 0.75);
-      }
-      return;
+  private tag({ seat, position: { x, y } }: Of<'tag'>, round: Round): void {
+    const mine = this.human(seat);
+    this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
+    if (mine) {
+      this.sparks.add({ look: 'ring', x, y, life: 0.32, size: 20, end: 170, color: 0xffdf3d });
+      this.pop({ x, y }, 0xff3b30, 14, 440);
+      this.camera.shake(0.55);
+      this.warp.hit(950, 0.75);
+      this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ZOOM }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
+    } else {
+      this.pop({ x, y }, 0xff5a26, 7, 300);
+      this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ZOOM }, this.cast.looks[seat].color, 30, 0.75);
     }
+  }
+
+  private touch({ seat, position: { x, y }, power, smash }: Of<'touch'>, round: Round): void {
     this.cast.ball.hit(power);
     this.cast.gummies[seat].recoil(4);
     const color = TEAMS[seat < 2 ? 0 : 1];

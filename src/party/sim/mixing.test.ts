@@ -6,9 +6,9 @@ import { explode, hit } from './combat';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { PARTY } from './physics';
 import { physicsOf, rulesOf } from './rules';
-import type { State } from './state';
+import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
-import { CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
+import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
 import type { BotId, EventId } from './types';
 
 /** Everything should work with everything, so a new mode or block gets the rest for free. */
@@ -101,6 +101,18 @@ it('plays Bomb Tag on a cake that falls apart, down to one', () => {
   }
 });
 
+it.each(ARENAS.filter(({ id }) => createRound(setup('dry', id)).water === undefined))('floods $id for Last One Dry, which has no water of its own', ({ id }) => {
+  const round = createRound(setup('dry', id)) as State;
+  while (!round.over && round.tick < 60 * 60) {
+    step(round, []);
+    check(round);
+  }
+  expect(round.over).toBe(true);
+  expect(round.players.filter(({ out }) => out).length).toBeGreaterThanOrEqual(3);
+  run(round, 120);
+  check(round);
+});
+
 describe('switches', () => {
   const near = [{ x: 500, y: 605 }, { x: 560, y: 605 }];
   const turned = (rules: State['setup']['rules'], event: EventId = 'dry'): State => {
@@ -184,6 +196,27 @@ describe('switches', () => {
       };
       expect(hits(false), weapon).toBeGreaterThan(0);
       expect(hits(true), weapon).toBe(0);
+    }
+  });
+
+  it('leave a crate weapon in hand for a while where the usual one is endless', () => {
+    const round = turned({ weapon: 'hammer', endless: true });
+    round.players[0].position = vec(200, 605);
+    round.crates = [{ id: 99, weapon: 'boomerang', position: vec(200, 605), falling: false }];
+    expect(only(run(round, 1), 'pickup')).toHaveLength(1);
+    run(round, CRATE.lasts - 10);
+    expect(round.players[0].weapon).toBe('boomerang');
+    run(round, 20);
+    expect(round.players[0]).toMatchObject({ weapon: 'hammer', ammo: Infinity });
+  });
+
+  it('let a hammer send back the grenades of rivals, not of a partner', () => {
+    for (const teams of [true, false]) {
+      const round = turned({ teams });
+      round.players[0].weapon = 'hammer';
+      addShot(round, 'grenade', 1, vec(560, 560), vec(0, 0));
+      run(round, 1, [shoot]);
+      expect(round.shots[0].owner).toBe(teams ? 1 : 0);
     }
   });
 

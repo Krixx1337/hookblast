@@ -256,7 +256,10 @@ export type RoundEvent =
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
   | { type: 'tide'; phase: 'warning' | 'rising' }
+  /** Somebody touched the ball. */
   | { type: 'touch'; seat: Seat; position: Vec2; power: number; smash: boolean }
+  /** Bomb Tag: `seat` has the bomb now. `by` is who passed it on; nobody for a new one. */
+  | { type: 'tag'; seat: Seat; by?: Seat; position: Vec2 }
   | { type: 'ball-bounce'; position: Vec2; power: number }
   | { type: 'serve'; team: Team }
   /** `own` is who put it in their own net, in football. */

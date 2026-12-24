@@ -184,17 +184,14 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     ];
     case 'tide': return [event.phase === 'warning' ? cue('horn', 0.5, undefined, { priority: 4 }) : cue('gurgle', 0.6, undefined, { priority: 3, rate: 0.7 })];
     case 'spell': return [event.phase === 'warning' ? cue('horn', 0.4, undefined, { priority: 4, rate: 1.35 }) : cue(event.phase === 'start' ? 'floaty' : 'sinking', 0.5, undefined, { priority: 4 })];
+    case 'tag': return human[event.seat]
+      ? [
+          cue('horn', 0.45, event.position, { priority: 4, rate: 1.45, gap: 0.08 }),
+          cue('smash', 0.7, event.position, { priority: 3, rate: 1.15 }),
+          say('yelp', event.seat, 0.55, { delay: 0.04, gap: 0.2 }),
+        ]
+      : [cue('bop', 0.45, event.position, { priority: 2, rate: 1.1 })];
     case 'touch': {
-      if (round.setup.event === 'fuse') {
-        const mine = human[event.seat];
-        return mine
-          ? [
-              cue('horn', 0.45, event.position, { priority: 4, rate: 1.45, gap: 0.08 }),
-              cue('smash', 0.7, event.position, { priority: 3, rate: 1.15 }),
-              say('yelp', event.seat, 0.55, { delay: 0.04, gap: 0.2 }),
-            ]
-          : [cue('bop', 0.45, event.position, { priority: 2, rate: 1.1 })];
-      }
       const force = share(event.power, 200, 1200);
       return event.smash
         ? [cue('smash', 0.75, event.position, { priority: 3, rate: 1.1 - force * 0.2 })]

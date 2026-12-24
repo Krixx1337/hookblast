@@ -26,6 +26,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       open(round, taker, crate);
       if (rules?.shots) taker.ammo = rules.shots;
       if (rules?.lasts) taker.powerUntil = round.tick + rules.lasts;
+      else if (round.rules.endless && taker.weapon !== round.rules.weapon) taker.powerUntil = round.tick + CRATE.lasts;
       emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon, ...(crate.power && { power: crate.power }) });
       return false;
     }

@@ -172,8 +172,8 @@ export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
  */
 export const FREEZE = { ticks: 180, safe: 120, push: 0.2, smash: 1.3, left: 20, slide: 0.97, glide: 0.98 };
 
-/** `calm` is how long Last One Dry waits for its first crate. */
-export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
+/** `calm` is how long Last One Dry waits for its first crate. `lasts` is how long its weapon stays where the usual one is endless, unless the mode says. */
+export const CRATE = { calm: 720, lasts: 480, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 
 /**
  * What falls once nothing holds it. It creaks for `creak` ticks first, and falls a bit slower than people do, so

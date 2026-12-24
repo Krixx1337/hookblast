@@ -16,6 +16,8 @@ describe('Bomb Tag (fuse)', () => {
 
     run(round, 1, [shoot, idle, idle]);
     expect(round.bomb?.holder).toBe(1);
+    expect(only(round.events, 'tag')).toMatchObject([{ seat: 1, by: 0 }]);
+    expect(only(round.events, 'touch')).toEqual([]);
     expect(round.bomb?.cooldown).toBe(FUSE.passCooldown);
     expect(round.players[0].weapon).toBe('hammer');
     expect(round.players[0].ammo).toBe(Infinity);

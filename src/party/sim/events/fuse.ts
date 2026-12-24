@@ -25,7 +25,7 @@ function assignBomb(round: State, shrink = 0): void {
   const fuseMax = span + Math.floor(random(round) * Math.max(60, FUSE.maxFuse - FUSE.minFuse));
   round.bomb = { holder: holder.seat, fuse: fuseMax, fuseMax, cooldown: FUSE.passCooldown };
   handOver(round, holder);
-  emit(round, { type: 'touch', seat: holder.seat, position: { ...holder.position }, power: 600, smash: false });
+  emit(round, { type: 'tag', seat: holder.seat, position: { ...holder.position } });
 }
 
 function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void {
@@ -105,7 +105,7 @@ export const fuse: GameEvent = {
             tagged.reload = Math.max(tagged.reload, 45);
             // Give a mercy bump if fuse is nearly 0 so the newly tagged player has time past the pass cooldown.
             if (bomb.fuse < FUSE.passCooldown + 30) bomb.fuse = FUSE.passCooldown + 30;
-            emit(round, { type: 'touch', seat: tagged.seat, position: { ...tagged.position }, power: 900, smash: !!bonked });
+            emit(round, { type: 'tag', seat: tagged.seat, by: holder.seat, position: { ...tagged.position } });
           }
         }
         bomb.fuse -= 1;

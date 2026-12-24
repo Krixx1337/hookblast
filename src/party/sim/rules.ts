@@ -74,7 +74,7 @@ export interface CrateRules {
   from: number;
   /** How many shots are in one, if not the usual. */
   shots?: number;
-  /** Ticks until the weapon is gone again, where the usual one is endless. */
+  /** Ticks until the weapon is gone again, where the usual one is endless. `CRATE.lasts` if not given. */
   lasts?: number;
 }
 

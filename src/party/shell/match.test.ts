@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '../sim';
-import { createMatch, MODES, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
+import { createMatch, lineUp, MODES, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
+import { random } from './random';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
 
@@ -196,6 +197,26 @@ describe('winning', () => {
     match.finish({ winners: [fixture.seats.indexOf(1), fixture.seats.indexOf(3)], lasted: fixture.seats.map((id) => (id % 2 ? Infinity : 5)) });
     expect(match.champion).toBeUndefined();
     expect(match.next().decider).toEqual([1, 3]);
+  });
+});
+
+describe('the order of things', () => {
+  const alike = (a: string, b: string) => a[0] === b[0];
+  const clashes = (row: readonly string[]) => row.filter((entry, i) => i > 0 && alike(row[i - 1], entry)).length;
+
+  it('keeps two of a kind apart where it can', () => {
+    for (const seed of seeds) {
+      const order = lineUp(['d0'], ['d1', 'd2', 'd3', 'd4', 'a', 'b', 'c', 'e', 'f'], random(seed), alike);
+      expect(clashes(['d0', ...order])).toBe(0);
+    }
+  });
+
+  it('still comes up with one when there is too much of a kind', () => {
+    const all = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'a', 'b'];
+    const order = lineUp(['d0'], all, random(1), alike);
+    expect([...order].sort()).toEqual([...all].sort());
+    expect(clashes(['d0', ...order])).toBeLessThan(6);
+    expect(lineUp(['only'], ['only'], random(1), alike)).toEqual(['only']);
   });
 });
 

@@ -179,17 +179,27 @@ function alike(a: QuickMode, b: QuickMode): boolean {
   return kind(a) === kind(b);
 }
 
-/** Everything once, in any order, before any of it comes back. Neighbours are never `alike`. */
+/** Shuffles to try. Plenty for any mix with a good order, and over in a moment where there is none. */
+const TRIES = 1000;
+
+/** Everything once, in any order, to follow `before`. As few neighbours as possible are `alike`: none, unless too many are. */
+export function lineUp<T>(before: readonly T[], all: readonly T[], next: Random, alike: (a: T, b: T) => boolean): T[] {
+  let best: T[] = [];
+  let fewest = Infinity;
+  for (let i = 0; i < TRIES && fewest; i++) {
+    const order = shuffled(all, next);
+    const clashes = [...before, ...order].filter((entry, at, row) => at > 0 && alike(row[at - 1], entry)).length;
+    if (clashes < fewest) [best, fewest] = [order, clashes];
+  }
+  return best;
+}
+
+/** Everything once before any of it comes back. */
 function take<T extends string>(turns: Turns, key: MatchMode, all: readonly T[], next: Random, alike = (a: T, b: T) => a === b): T {
   // A saved queue may know things that are gone by now.
   const queue = (turns[key] ?? []).filter((entry): entry is T => all.includes(entry as T));
   // Always one ahead, so the next turn knows what it follows, even in the next match.
-  if (queue.length < 2) {
-    let more = shuffled(all, next);
-    const clashes = () => [...queue, ...more].some((entry, i, row) => i > 0 && alike(row[i - 1], entry));
-    while (all.length > 1 && clashes()) more = shuffled(all, next);
-    queue.push(...more);
-  }
+  if (queue.length < 2) queue.push(...lineUp(queue, all, next, alike));
   turns[key] = queue;
   return queue.shift()!;
 }

@@ -7,7 +7,7 @@ import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
-import { WIDTH } from '../types';
+import { HEIGHT, WIDTH } from '../types';
 import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
@@ -41,7 +41,7 @@ export const dry: GameEvent = {
     const credits = fallen.map(player => creditFor(round, player));
     fallen.forEach((player, i) => {
       const { x, y } = player.position;
-      const position = { x: clamp(x, -OFFSTAGE, WIDTH + OFFSTAGE), y: Math.min(y, round.water!) };
+      const position = { x: clamp(x, -OFFSTAGE, WIDTH + OFFSTAGE), y: Math.min(y, surfaceOf(round)) };
       emit(round, {
         type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'),
         ...(credits[i]?.trick && { trick: credits[i]!.trick }), position,
@@ -62,6 +62,9 @@ export const dry: GameEvent = {
   },
 };
 
+/** The surface. A map without water gets some from below the picture, once the tide comes. */
+const surfaceOf = ({ water = HEIGHT }: State): number => water;
+
 export function tideStart(round: State): number {
   return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 22) * TICK_RATE;
 }
@@ -70,7 +73,7 @@ function rise(round: State): void {
   const since = round.tick - tideStart(round);
   if (!round.over && since === -TIDE_WARNING) emit(round, { type: 'tide', phase: 'warning' });
   if (!round.over && since === 0) emit(round, { type: 'tide', phase: 'rising' });
-  if (since > 0) round.water = Math.max(0, round.water! - (TIDE.speed + TIDE.acceleration * since * DT) * DT);
+  if (since > 0) round.water = Math.max(0, surfaceOf(round) - (TIDE.speed + TIDE.acceleration * since * DT) * DT);
 }
 
 /** The winner has won: the water holds them from here on, and the current brings them back in view. */
@@ -81,7 +84,7 @@ function float(round: State, winner: Body): void {
     velocity.x = 0;
     position.x += clamp(home - position.x, -8, 8);
   }
-  const surface = Math.max(0, round.water! - BODY_RADIUS);
+  const surface = Math.max(0, surfaceOf(round) - BODY_RADIUS);
   if (position.y > surface) {
     position.y = surface;
     velocity.y = Math.min(velocity.y, velocity.y * -0.35);
@@ -91,13 +94,13 @@ function float(round: State, winner: Body): void {
 
 /** Rising water took them, rather than a fall: they were barely dropping. */
 function tideTook(round: State, player: Body): boolean {
-  return round.tick > tideStart(round) && player.velocity.y < 400 && player.position.y > round.water! - BODY_RADIUS * 2;
+  return round.tick > tideStart(round) && player.velocity.y < 400 && player.position.y > surfaceOf(round) - BODY_RADIUS * 2;
 }
 
 function eliminate(round: State, player: Body, place: number): void {
   detach(round, player);
   player.out = { tick: round.tick, place };
-  player.position = { x: clamp(player.position.x, -OFFSTAGE, WIDTH + OFFSTAGE), y: round.water! };
+  player.position = { x: clamp(player.position.x, -OFFSTAGE, WIDTH + OFFSTAGE), y: surfaceOf(round) };
   player.velocity = { x: 0, y: 0 };
   player.grounded = false;
   player.tumble = 0;
@@ -111,6 +114,6 @@ function watchForSave(round: State, player: Body): void {
   if (player.danger && player.footing >= 5) {
     player.danger = false;
     emit(round, { type: 'save', seat: player.seat });
-  } else if (player.influences.length && player.velocity.y > 0 && player.position.y > round.water! - 150
+  } else if (player.influences.length && player.velocity.y > 0 && player.position.y > surfaceOf(round) - 150
     && !floorBelow(round, player.position)) player.danger = true;
 }
