@@ -3,7 +3,7 @@ import { createMatch, MODES, type MatchMode } from '../shell/match';
 import { TWISTS } from '../shell/words';
 import { ARENAS } from '../sim';
 import { EVENTS } from '../sim/events';
-import { physicsOf, rulesOf, type Changes } from '../sim/rules';
+import { over, physicsOf, rulesOf, type Changes } from '../sim/rules';
 import type { ArenaId, Difficulty, EventId } from '../sim/types';
 import { turn, type Settings } from './check/knobs';
 import type { Fixture, Played } from './check/play';
@@ -23,7 +23,7 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   --set habits.sly.tricks=0.8,pip.drive=2     against the same rounds without it
   --try 'habits.parry.base=0.1,0.2,0.3'       a line for each; more numbers with ;
 
-Of the first 32 rounds, a win rate can be 15 points off by luck. The [code] at the end only changes when play did.
+Of the first 32 rounds, a win rate can be 15 points off by luck. The [code] at the end only changes when play or its events did.
 Whether it is fun, only a person can say.`;
 
 const QUICK = 32;
@@ -54,7 +54,7 @@ function fixturesOf(mode: string): Pick<Fixture, 'event' | 'arena' | 'rules'>[] 
   const unknown = Object.keys(extra ?? {}).filter(key => !(key in rulesOf({ event: 'dry' })) && !['crates', 'spells', 'physics'].includes(key));
   if (unknown.length) stop(`no such rules: ${unknown.join(' ')}\nrules: ${Object.keys(rulesOf({ event: 'dry' })).join(' ')} physics`);
   try { physicsOf({ event: 'dry', rules: extra }); } catch (error) { stop((error as Error).message); }
-  const mixed = (rules?: Changes) => (rules || extra ? { rules: { ...rules, ...extra } } : {});
+  const mixed = (rules?: Changes) => (rules || extra ? { rules: over(rules, extra) } : {});
   if (mode.includes('@')) {
     const [event, arena] = mode.split('@');
     if (!(event in EVENTS) || !ARENAS.some(({ id }) => id === arena)) stop(`events: ${Object.keys(EVENTS).join(' ')}\nmaps: ${ARENAS.map(({ id }) => id).join(' ')}`);

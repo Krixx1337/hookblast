@@ -5,7 +5,7 @@ import { smashBall } from './events/volley';
 import { chillOf, freeze, smashIce } from './ice';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
-import { canHurt } from './rules';
+import { canHurt, mates } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
@@ -143,7 +143,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     else if (canHurt(round, owner, player.seat)) hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force);
   }
   for (const shot of round.shots) {
-    if (shot.owner === owner || shot.kind === 'balloon') continue;
+    if (shot.owner === owner || mates(round, shot.owner, owner) || shot.kind === 'balloon') continue;
     const offset = sub(shot.position, position);
     const strength = blastFalloff(length(offset), charge);
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));

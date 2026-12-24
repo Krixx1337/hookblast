@@ -89,6 +89,9 @@ const BASE: Rules = {
 /** What a mode, twist or recipe turns: switches and physics. Whatever comes later wins. */
 export type Changes = Partial<Omit<Rules, 'freeze'>> & { freeze?: Partial<FreezeRules>; physics?: PhysicsChange };
 
+/** Both, with `more` on top. */
+export const over = (rules: Changes = {}, more: Changes = {}): Changes => ({ ...rules, ...more, ...((rules.freeze || more.freeze) && { freeze: { ...rules.freeze, ...more.freeze } }) });
+
 const MODES: Readonly<Record<EventId, Changes>> = {
   dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0], rare: { weapon: 'laser', odds: 0.2 } } },
   volley: {

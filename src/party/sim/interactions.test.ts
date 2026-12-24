@@ -52,7 +52,7 @@ const TRIALS = {
   football: { event: 'football', at: UP, keep: holdBall, worked: ballTouched },
   tile: { event: 'playground', at: vec(592, 592), places: [block('brittle', 576, 576, TILE)], worked: (_, events) => events.some(({ type }) => type === 'break') },
   weight: {
-    event: 'playground', at: vec(622, 512), places: [{ ...block('weight', 590, 480, 64), pivot: vec(622, 112) }],
+    event: 'playground', at: UP, places: [{ ...block('weight', UP.x - 32, UP.y - 32, 64), pivot: vec(UP.x, UP.y - 400) }],
     start: round => { round.pendulums = [{ block: round.blocks[1].id, length: 400, angle: 0, spin: 0, swing: 0 }]; },
     worked: round => round.pendulums[0].pushedBy?.by === 0,
   },

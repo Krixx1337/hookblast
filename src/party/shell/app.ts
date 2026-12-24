@@ -1,6 +1,6 @@
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
-import type { Changes } from '../sim/rules';
+import { over, type Changes } from '../sim/rules';
 import type { ArenaId, Input, Round, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
@@ -299,7 +299,7 @@ export class App {
     const game = this.game!;
     const seen = game.match.fixtures.map(({ mix, event }) => mix ?? event);
     const next = game.match.next();
-    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, this.forced, this.forced?.rules && { rules: { ...next.rules, ...this.forced.rules } });
+    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, this.forced, this.forced?.rules && { rules: over(next.rules, this.forced.rules) });
     this.saveProfile();
     this.forced = undefined;
     const { cast, match, fixture } = game;

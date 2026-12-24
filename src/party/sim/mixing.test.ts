@@ -6,7 +6,7 @@ import { explode, hit } from './combat';
 import { EVENTS } from './events';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { PARTY } from './physics';
-import { physicsOf, rulesOf } from './rules';
+import { over, physicsOf, rulesOf } from './rules';
 import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
@@ -220,6 +220,19 @@ describe('switches', () => {
       run(round, 1, [shoot]);
       expect(round.shots[0].owner).toBe(teams ? 1 : 0);
     }
+  });
+
+  it('let a blast send back the grenades of rivals, not of a partner', () => {
+    for (const teams of [true, false]) {
+      const round = turned({ teams });
+      addShot(round, 'grenade', 1, vec(560, 560), vec(0, 0));
+      explode(round, vec(540, 560), 0, 'grenade');
+      expect(round.shots[0].owner).toBe(teams ? 1 : 0);
+    }
+  });
+
+  it('merge what freezes with what a recipe says about it', () => {
+    expect(over({ weapon: 'hammer', freeze: { by: ['hammer'] } }, { freeze: { ticks: 60 } })).toEqual({ weapon: 'hammer', freeze: { by: ['hammer'], ticks: 60 } });
   });
 
   it('keep everyone on their half without a net', () => {
