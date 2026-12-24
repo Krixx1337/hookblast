@@ -6,7 +6,7 @@ import type { State } from '../sim/state';
 import type { BotId, RoundEvent } from '../sim/types';
 
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
-const bonk = { weapon: 'hammer', endless: true, crates: undefined, freeze: { by: ['hammer'], ticks: 60 } } as const;
+const bonk = { weapon: 'hammer', endless: true, crates: undefined, freeze: { by: ['hammer'] } } as const;
 
 describe('bots and ice', () => {
   it('sit still while frozen, and get going again', () => {
