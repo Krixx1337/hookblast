@@ -6,11 +6,11 @@ From three independent audits on 2026-12-24 (simulation; modes, bots and present
 
 ## Status after weapon modifiers
 
-Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, 3c, 3d, [random bot temperaments](bot-temperament-plan.md), and from 3e the rating key and `--mixes` are in.
+Live on `main`. Steps 1, 2, 3a, 3b, 3c, 3d, random bot temperaments, and from 3e the rating key and `--mixes` are in.
 
 **Play and Events** open with a plain round. After that each scored mode deals one named change per round, except deciders. The cards in `src/party/shell/variants.ts` are written once, by what they change: loadout, crates or world. Each of the nine decks deals six to eight of them, never the same kind twice in a row. Saved queues carry over between matches. The old twist names still work in dev links, notes and the bot CLI.
 
-**Next up** is Switcheroo, and dropping what the owner dislikes (3e). Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
+**Next up** is the [playtest feedback](playtest-feedback.md), and dropping what the owner dislikes (3e). Switcheroo is built, see [weapons-plan.md](weapons-plan.md). Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
 
 **New in the decks** are Grab Bag (a random weapon each), Lucky Dip (one powered-up weapon for all), Power Crates, quick and freeze grenades, three boomerang rounds, Quick Bonks and Bouncy Lasers. Football, zCatch and Paint Fight can have crates now, but only on a crate card. Plain modes kept their play codes, except Last One Dry and Layer Cake, where the rare crate is now a weight.
 
@@ -162,7 +162,7 @@ Agreed with the owner on 2026-12-24. The Play button deals a random mode, map an
 
 ## Order
 
-3a → [random bot temperaments](bot-temperament-plan.md) → good or bad key (3e) → small shuffle (3d) → 3b → Switcheroo → 3c → revisit 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
+3a → random bot temperaments → good or bad key (3e) → small shuffle (3d) → 3b → Switcheroo → 3c → revisit 3d → 3e. Play after 3a (zCatch with grenades) and after 3c. If those aren't fun, change course before building the mixer.
 
 The good or bad key from 3e comes early, right after the bot temperaments: it's small, and it makes every playtest count.
 

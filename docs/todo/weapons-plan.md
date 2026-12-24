@@ -1,6 +1,6 @@
 # New weapons plan
 
-Status on 2026-12-24: ideas only. Nothing here is built or playtested, and building is on hold while other work is in progress.
+Status on 2026-12-24: Switcheroo is built and waits for the owner to play it. The rest are ideas.
 
 **Temporary file:** delete it once the plan is done, meaning every weapon here is built or dropped.
 
@@ -27,7 +27,15 @@ It should also leave behind a building block that other weapons, maps and modes 
 
 Gulper moves up to third if ball modes become the focus.
 
-### 1. Switcheroo
+### 1. Switcheroo (built)
+
+**As built:** 700 px/s, 1.5 s, 3 shots, only from the Switcheroo card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Paint Fight. Left out elsewhere: a volleyball lands at your own feet, zCatch can't be won with it, and in Bomb Tag and Boomerang hardly anybody traded.
+
+**For the owner to decide after playing:**
+
+- Is it fun enough for the usual crates and Grab Bag?
+- Football: stand in the rival goal, hit the ball, and it's a goal. From up to half the pitch away. Funny or cheap? If cheap, the orb pops there instead.
+
 
 A slow orb that trades places and speed with whoever it hits.
 

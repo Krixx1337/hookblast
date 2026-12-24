@@ -114,7 +114,7 @@ lists the files the compiler won't tell you about.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and
   breaking floor still work.
 - **Football, zCatch and Paint Fight start with `crates: false`.** A mix that
-  sets any crate field turns them on. Only grenades and bomb boomerangs paint, so
+  sets any crate field turns them on. Only grenades, bomb boomerangs and orbs paint, so
   other weapons in Paint Fight cost ground.
 - **Frost over open water is a death trap**, as nobody hooks out of it. Keep it
   in gaps, off every floor, and leave the outer sides clear.
