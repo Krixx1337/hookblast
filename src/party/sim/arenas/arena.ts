@@ -10,6 +10,8 @@ export interface Layout {
   blocks: Place[];
   /** At least one per seat, just above a floor. Shuffled, so no seat owns a good start. */
   spawns: Vec2[];
+  /** On a big map: where falling in puts you back, whichever is closest. Otherwise that is the start. */
+  returns?: Vec2[];
   /** Where crates may fall, as x. */
   crates?: number[];
   /** Middle, foot and reach of each jet. */
@@ -56,6 +58,7 @@ export function mirror(layout: Layout): Layout {
       ...(place.stem && { stem: -place.stem }), ...(place.load && { load: -place.load }),
     })),
     spawns: layout.spawns.map(({ x, y }) => ({ x: WIDTH - x, y })),
+    returns: layout.returns?.map(({ x, y }) => ({ x: WIDTH - x, y })),
     crates: layout.crates?.map(x => WIDTH - x),
     geysers: layout.geysers?.map(geyser => ({ ...geyser, x: WIDTH - geyser.x })),
     areas: layout.areas?.map(area => ({ ...area, x: WIDTH - area.x })),

@@ -22,7 +22,7 @@ import { keepSides } from './sides';
 import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
-import { ONE_SCREEN, WIDTH, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
+import { ONE_SCREEN, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
 import { deal, rearm, useWeapons } from './weapons';
 
 export type * from './types';
@@ -43,7 +43,7 @@ export function createRound(setup: RoundSetup): Round {
     setup, rules, size: arena.size ?? ONE_SCREEN, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     water: arena.water, score: [0, 0], events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
-    random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
+    random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], returns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
     rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
   };
   const layout = arena.build(() => random(round));
@@ -59,6 +59,7 @@ export function createRound(setup: RoundSetup): Round {
 
   round.frost = (layout.frost ?? []).map(zone => ({ ...zone, id: round.nextId++ }));
 
+  round.returns = layout.returns ?? [];
   const spawns = [...layout.spawns];
   if (rules.shuffled) {
     for (let i = spawns.length - 1; i > 0; i--) {
@@ -67,7 +68,8 @@ export function createRound(setup: RoundSetup): Round {
     }
   }
   // Not every map was made for teams: two spots on the left first, then the right.
-  const [left, right] = [spawns.filter(({ x }) => x < WIDTH / 2), spawns.filter(({ x }) => x >= WIDTH / 2)];
+  const middle = round.size.width / 2;
+  const [left, right] = [spawns.filter(({ x }) => x < middle), spawns.filter(({ x }) => x >= middle)];
   round.spawns = rules.teams ? [...left.slice(0, 2), ...right.slice(0, 2)] : spawns;
   round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, round.spawns[seat]));
   round.startsAt = rules.practice ? 0 : eventOf(round).countdown;

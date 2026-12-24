@@ -1,5 +1,8 @@
+import { distance, type Vec2 } from '@hookblast/physics';
 import { forgetInfluences } from '../combat';
+import { putBack } from '../comeback';
 import { sendHome } from '../hazards/timber';
+import { floorBelow } from '../queries';
 import type { State } from '../state';
 import { mendBlock, refreshTerrain } from '../terrain';
 import { BODY_RADIUS, TICK_RATE } from '../tuning';
@@ -13,8 +16,33 @@ export const playground: GameEvent = {
   judge(round) {
     forgetInfluences(round);
     regrow(round);
+    fetchDummies(round);
   },
 };
+
+/** Out of sight for this long, and a dummy comes back to whoever is closest. */
+const FAR = 1300;
+const PATIENCE = 3 * TICK_RATE;
+/** It never lands on top of anybody. */
+const APART = 150;
+
+function fetchDummies(round: State): void {
+  const people = round.players.filter(({ driver }) => driver.kind === 'human');
+  if (!people.length || !round.returns.length) return;
+  const astray = round.astray ??= [];
+  for (const dummy of round.players.filter(({ driver }) => driver.kind === 'dummy')) {
+    const away = (at: Vec2) => Math.min(...people.map(({ position }) => distance(position, at)));
+    if (away(dummy.position) < FAR) {
+      astray[dummy.seat] = undefined;
+      continue;
+    }
+    const since = astray[dummy.seat] ??= round.tick;
+    if (round.tick - since < PATIENCE) continue;
+    astray[dummy.seat] = undefined;
+    const [spot] = round.returns.filter(at => away(at) > APART && floorBelow(round, at)).sort((a, b) => away(a) - away(b));
+    if (spot) putBack(round, dummy, spot);
+  }
+}
 
 function regrow(round: State): void {
   for (const block of round.blocks) {

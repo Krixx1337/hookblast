@@ -80,6 +80,10 @@ export interface State extends Round {
   nextId: number;
   /** Where everyone starts, by seat. */
   spawns: Vec2[];
+  /** Where falling in puts people back, on a big map. */
+  returns: Vec2[];
+  /** By seat: since when a dummy has been far away from everybody. */
+  astray?: (number | undefined)[];
   nextCrate: number;
   /** Tick of the next warning that physics will change. */
   nextSpell?: number;

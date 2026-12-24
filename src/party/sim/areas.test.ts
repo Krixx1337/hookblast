@@ -5,16 +5,17 @@ import { mirror } from './arenas/arena';
 import { room, run, setup, shoot } from './fixtures';
 import { PARTY, physicsAt } from './physics';
 import { DT, LOW_GRAVITY } from './tuning';
+import { WIDTH } from './types';
 
 it('builds the bubble in the playground and mirrors areas along with the layout', () => {
   for (const { id } of ARENAS) {
     const round = createRound(setup('playground', id));
     if (id !== 'playground') expect(round.areas).toEqual([]);
     else {
-      expect(round.areas).toEqual([{ id: expect.any(Number), x: 1280, y: 774, radius: 150, change: LOW_GRAVITY }]);
+      expect(round.areas).toEqual([{ id: expect.any(Number), x: 157 * 32, y: 32 * 32, radius: 210, change: LOW_GRAVITY }]);
       const { id: areaId, ...area } = round.areas[0];
       expect(round.blocks.some(({ id }) => id === areaId)).toBe(false);
-      expect(mirror({ blocks: [], spawns: [], areas: [area] }).areas).toEqual([{ ...area, x: 640 }]);
+      expect(mirror({ blocks: [], spawns: [], areas: [area] }).areas).toEqual([{ ...area, x: WIDTH - area.x }]);
     }
   }
 });

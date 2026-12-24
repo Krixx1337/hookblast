@@ -4,7 +4,7 @@ import { block, type Place } from './arenas/arena';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF } from './tuning';
-import { WIDTH, type ArenaId, type EventId, type Input, type RoundEvent, type RoundSetup } from './types';
+import { ONE_SCREEN, WIDTH, type ArenaId, type EventId, type Input, type RoundEvent, type RoundSetup } from './types';
 
 /** Helpers for tests. */
 
@@ -24,6 +24,8 @@ export function room(positions: readonly Vec2[], places: readonly Place[] = [FLO
   round.nextCrate = Infinity;
   if (round.water !== undefined) round.water = 672;
   round.nextId = 1;
+  round.returns = [];
+  Object.assign(round, { size: ONE_SCREEN });
   round.pendulums = [];
   round.geysers = [];
   round.areas = [];

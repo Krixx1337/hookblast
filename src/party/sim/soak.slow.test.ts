@@ -4,7 +4,7 @@ import { ARENAS, createRound, step } from '.';
 import { check, setup } from './fixtures';
 import { random, type State } from './state';
 import { SKY } from './tuning';
-import { WIDTH, type Input } from './types';
+import { type Input } from './types';
 
 /** Mashes buttons, holding each choice for a random while. */
 function masher(seed: number): () => Input {
@@ -45,7 +45,7 @@ it.each(ARENAS)('survives button mashing on $id, and ends', ({ id, event }) => {
     }
     expect(round).toMatchObject({ winners, score });
     expect(round.over).toBe(event !== 'playground');
-    expect(round.players.every(({ position }) => position.x > -2000 && position.x < WIDTH + 2000 && position.y >= SKY)).toBe(true);
+    expect(round.players.every(({ position }) => position.x > -2000 && position.x < round.size.width + 2000 && position.y >= SKY)).toBe(true);
   }
   // Whole rounds, forty of them: slow when the machine is busy.
 }, 20_000);

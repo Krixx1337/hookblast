@@ -76,8 +76,8 @@ describe.each(EVENT_IDS)('%s', event => {
 describe('starts', () => {
   it.each(ARENAS)('has room for two against two on $id', ({ id }) => {
     for (let seed = 0; seed < 8; seed++) {
-      const { players } = createRound(setup('volley', id, seed));
-      expect(players.map(({ position }) => position.x < 960)).toEqual([true, true, false, false]);
+      const { players, size } = createRound(setup('volley', id, seed));
+      expect(players.map(({ position }) => position.x < size.width / 2)).toEqual([true, true, false, false]);
     }
   });
 
