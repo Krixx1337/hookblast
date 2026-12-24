@@ -43,9 +43,9 @@ function raft(g: Graphics, w: number, h: number, look: Vinyl) {
   gloss(g, 20, 6, w - 52, 6);
   g.roundRect(0, 0, w, h, 12).stroke({ color: look.edge, width: 3.5, alignment: 1 });
   // Fat bolsters at the ends make it the one piece that clearly floats and never pops.
-  for (const x of [-4, w - 14]) {
-    g.roundRect(x, -3, 18, h + 6, 9).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3 });
-    g.roundRect(x + 4, 3, 4, h * 0.4, 2).fill({ color: WHITE, alpha: 0.8 });
+  for (const x of [0, w - 18]) {
+    g.roundRect(x, 0, 18, h, 9).fill(gradient(look.light, look.main, look.dark)).stroke({ color: look.edge, width: 3.5, alignment: 1 });
+    g.roundRect(x + 5, 6, 4, h * 0.4, 2).fill({ color: WHITE, alpha: 0.8 });
   }
 }
 

@@ -7,14 +7,12 @@ import { Spring } from './spring';
 import { clamp01, gradient, mix, WHITE } from './style';
 import { teardown } from './teardown';
 
-/** Floats hang this far below what you collide with, so a thin floor still looks fat with air. */
-const BELLY = 10;
-const ROUND = 13;
-/** Tough tiles are heavier: a deeper belly, and square shoulders where foam is round. */
-const TOUGH_BELLY = 15;
+/** Every outer corner is this round, on whatever soft block. Half a tile at most, or thin floors would end in a point. */
+export const ROUND = 14;
+/** The dark line round everything. It lies inside the tiles, so they look as big as they are. */
+const RIM = 3.5;
+/** Tough tiles are heavier: square shoulders where foam is round. */
 const TOUGH_ROUND = 5;
-/** Corners where two kinds of tile meet. Nearly square, as people walk over them. */
-const SEAM = 3;
 /** How far a float reaches under whatever solid thing it is tied to. */
 const TUCK = 9;
 /** Every so many cells one is pale, like the bands on a swim ring. */
@@ -119,7 +117,7 @@ export function pieces(cells: readonly { state: number }[]): [number, number][] 
 /** All the breakable floor: fat striped floats that tear where a cell is gone. Redrawn only where something changed. */
 export class Floors {
   readonly view = new Container();
-  /** Dark edges of every float lie under all of them, so stacked rows look like one thing. */
+  /** Dark edges of every float lie under all of them, so stacked rows are one thing. */
   private readonly rims = this.view.addChild(new Container());
   private readonly skins = this.view.addChild(new Container());
   private readonly rows: Row[];
@@ -129,7 +127,6 @@ export class Floors {
     this.rows = rowsOf(blocks).map(cells => ({
       cells: cells.map((cell, i) => ({ ...cell, pale: i % BAND === (cells.length < 4 ? 1 : 2), state: -1 })), floats: [] as Float[],
     })).sort((a, b) => b.cells[0].block.y - a.cells[0].block.y);
-    // Lower rows come first, so each float hangs over the one below it.
     for (let i = 0; i < this.rows.length; i++) {
       this.rims.addChild(new Container());
       this.skins.addChild(new Container());
@@ -152,7 +149,7 @@ export class Floors {
       rim.position.set(spot.x, spot.y);
       root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x, cells * first.width, first.velocity.x);
     }
-    // The top stays put, as people stand on it. Only the belly swings.
+    // The top stays put, as people stand on it. Only the underside swings.
     skin.scale.y = rim.scale.y = 1 + bounce.advance(dt) * 0.5;
     if (float.shaking !== undefined) this.tremble(float, float.shaking += dt);
   }
@@ -245,47 +242,69 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]:
   const at = (i: number) => i * w;
   // Tied to something that never breaks: no round end there, it slips underneath.
   const [tuckLeft, tuckRight] = [left === 'tucked', right === 'tucked'];
-  const from = tuckLeft ? -TUCK : left === 'seam' ? 1 : 0;
-  const to = at(cells.length) + (tuckRight ? TUCK : right === 'seam' ? -1 : 0);
+  const from = tuckLeft ? -TUCK : 0;
+  const to = at(cells.length) + (tuckRight ? TUCK : 0);
   const r = Math.min(heavy ? TOUGH_ROUND : ROUND, (to - from) * 0.45);
-  const [a, b] = [left, right].map(end => end === 'tucked' ? 0 : end === 'seam' ? SEAM : r);
-  const corners: Corners = [a, b, b, a];
-  const belly = heavy ? TOUGH_BELLY : BELLY;
+  const [a, b] = [left, right].map(end => end === 'tucked' || end === 'seam' ? 0 : r);
+  // Free ends and bare sides show the rim. Ends against another kind of tile share one.
+  const [x0, x1] = [from + rimOf(left), to - rimOf(right)];
+  const last = cells.length - 1;
 
-  // The fat underside, wherever nothing is below.
-  stretches(cells, HANGING, (a, b) => {
-    const [x, end] = [a ? at(a) + 2 : from, b < cells.length ? at(b) - 2 : to];
-    rounded(g, x, h * 0.4, end - x, h * 0.6 + belly, [0, 0, r, r]).fill(gradient(main.main, main.main, main.dark, mix(main.dark, main.edge, 0.35)));
-    rounded(rim, x, h * 0.4, end - x, h * 0.6 + belly, [0, 0, r, r]).stroke({ color: main.edge, width: 7, join: 'round' });
+  segments(cells, (first, next) => {
+    const { state } = cells[first];
+    const [bare, hanging] = [!!(state & BARE), !!(state & HANGING)];
+    const [x, end] = [first ? at(first) : from, next > last ? to : at(next)];
+    // Only what sticks out is round: where tiles go on above or below, the side runs straight on.
+    const corners = (grow: number): Corners => [
+      !first && bare ? Math.max(0, a - grow) : 0, next > last && bare ? Math.max(0, b - grow) : 0,
+      next > last && hanging ? Math.max(0, b - grow) : 0, !first && hanging ? Math.max(0, a - grow) : 0,
+    ];
+    rounded(rim, x, 0, end - x, h, corners(0)).fill(main.edge);
+    const [inX, inEnd] = [first ? x : x0, next > last ? x1 : end];
+    const [top, bottom] = [bare ? RIM : 0, hanging ? h - RIM : h];
+    rounded(g, inX, top, inEnd - inX, bottom - top, corners(RIM))
+      .fill(gradient(bare ? main.light : main.main, main.main, main.main, hanging ? mix(main.main, main.dark, 0.8) : main.main));
   });
-  rounded(rim, from, 0, to - from, h, corners).fill(main.edge).stroke({ color: main.edge, width: 7, join: 'round' });
-  rounded(g, from, 0, to - from, h + 1, corners).fill(gradient(main.light, main.main, main.main, mix(main.main, main.dark, 0.7)));
 
-  if (heavy) chunks(g, cells, main);
-  else skin(g, cells, [from, to], [tuckLeft, tuckRight], r, pale, main);
-  cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, state & HANGING ? h + belly : h, block.id, main); });
+  if (heavy) chunks(g, cells, main, [x0, x1]);
+  else skin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
+  cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, h, block.id, main); });
 
   if (left === 'torn') tatter(g, rim, 0, h, -1, main);
   if (right === 'torn') tatter(g, rim, to, h, 1, main);
 }
 
+const rimOf = (end: End) => end === 'tucked' ? 0 : end === 'seam' ? RIM / 2 : RIM;
+
+/** Calls back with the stretches of cells that have the same above and below them. */
+function segments(cells: readonly Cell[], draw: (from: number, to: number) => void): void {
+  const sides = BARE | HANGING;
+  for (let from = 0, i = 1; i <= cells.length; i++) {
+    if (i < cells.length && (cells[i].state & sides) === (cells[from].state & sides)) continue;
+    draw(from, i);
+    from = i;
+  }
+}
+
 /** A slab of chocolate: one raised block per tile, so its weight shows and every tile can be counted. */
-function chunks(g: Graphics, cells: readonly Cell[], look: Vinyl): void {
+function chunks(g: Graphics, cells: readonly Cell[], look: Vinyl, [from, to]: readonly [number, number]): void {
   const { height: h, width: w } = cells[0].block;
   cells.forEach(({ state }, i) => {
-    const [x, tall] = [i * w, state & HANGING ? h + TOUGH_BELLY - 4 : h];
+    const [x, end] = [i ? i * w : Math.max(0, from), i < cells.length - 1 ? (i + 1) * w : Math.min(cells.length * w, to)];
+    const [top, bottom] = [state & BARE ? RIM : 0, state & HANGING ? h - RIM : h];
+    const [wide, tall] = [end - x, bottom - top];
     // A dark groove all round, then a slope that is lit from above, then the flat face.
-    g.rect(x, 1, w, tall).fill({ color: look.dark, alpha: 0.75 });
-    g.roundRect(x + 2, 1, w - 4, tall - 3, 5).fill(gradient(mix(look.light, WHITE, 0.25), look.light, look.main, look.dark));
-    g.roundRect(x + 7, 8, w - 14, tall - 17, 3).fill(gradient(look.main, mix(look.main, look.dark, 0.45)));
-    g.roundRect(x + 6, 3, w - 16, 3.5, 1.7).fill({ color: WHITE, alpha: 0.75 });
+    g.roundRect(x, top, wide, tall, 2).fill({ color: look.dark, alpha: 0.75 });
+    g.roundRect(x + 1.5, top + 1, wide - 3, tall - 2.5, 5).fill(gradient(mix(look.light, WHITE, 0.25), look.light, look.main, look.dark));
+    g.roundRect(x + 6, top + 7, wide - 12, tall - 13, 3).fill(gradient(look.main, mix(look.main, look.dark, 0.45)));
+    g.roundRect(x + 5, top + 2.5, wide - 13, 3, 1.5).fill({ color: WHITE, alpha: 0.75 });
   });
 }
 
 /** Split right through, wide enough to see from across the arena. */
 function crack(g: Graphics, x: number, w: number, h: number, id: number, look: Vinyl): void {
   // Half of them lean the other way, so a cracked stretch doesn't look like a pattern.
-  const at = ([px, py]: readonly [number, number]) => [x + (id % 2 ? 1 - px : px) * w, py * h];
+  const at = ([px, py]: readonly [number, number]) => [x + (id % 2 ? 1 - px : px) * w, 1.25 + py * (h - 2.5)];
   const split = [[0.14, 0], [0.7, 0], [0.62, 0.19], [0.97, 0.27], [0.68, 0.4], [0.82, 0.58], [0.56, 0.76], [0.68, 1], [0.32, 1], [0.24, 0.7], [0.44, 0.56], [0.34, 0.47], [0.03, 0.6], [0.26, 0.27]] as const;
   g.poly(split.flatMap(at)).fill(FILLING).stroke({ color: look.edge, width: 2.5, join: 'round' });
 }
@@ -297,33 +316,36 @@ function skin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number,
   cells.forEach((cell, i) => {
     if (!cell.pale || cell.state & SHAKING) return;
     // A band all the way round the float.
-    const low = cell.state & HANGING ? h + BELLY - 1 : h + 1;
-    const [x, end] = [i ? at(i) - 1 : from + 3, i < cells.length - 1 ? at(i + 1) + 1 : to - 3];
-    const [a, b] = [i || tuckLeft ? 0 : r - 3, i < cells.length - 1 || tuckRight ? 0 : r - 3];
-    rounded(g, x, 1, end - x, low - 1, [a, b, b, a]).fill(gradient(pale.light, pale.main, pale.main, pale.dark));
+    const [bare, hanging] = [cell.state & BARE, cell.state & HANGING];
+    const [top, low] = [bare ? RIM : 0, hanging ? h - RIM : h];
+    const [x, end] = [i ? at(i) - 1 : from, i < cells.length - 1 ? at(i + 1) + 1 : to];
+    const [a, b] = [i || tuckLeft ? 0 : Math.max(0, r - RIM), i < cells.length - 1 || tuckRight ? 0 : Math.max(0, r - RIM)];
+    rounded(g, x, top, end - x, low - top, [bare ? a : 0, bare ? b : 0, hanging ? b : 0, hanging ? a : 0])
+      .fill(gradient(bare ? pale.light : pale.main, pale.main, pale.main, hanging ? pale.dark : pale.main));
   });
 
-  // Welds between cells, pinched at the top where the skin shows.
+  // Welds between cells, pinched at the top where the skin shows, and along whatever lies on top.
+  cells.forEach(({ state }, i) => { if (!(state & BARE)) g.moveTo(i ? at(i) : Math.max(0, from), 0).lineTo(i < cells.length - 1 ? at(i + 1) : Math.min(at(cells.length), to), 0); });
   for (let i = 1; i < cells.length; i++) {
     const both = cells[i].state & cells[i - 1].state;
     const x = at(i);
-    g.moveTo(x, both & BARE ? 4 : 1).quadraticCurveTo(x + 4, h / 2, x, both & HANGING ? h + BELLY - 3 : h);
-    if (both & BARE) g.moveTo(x - 6, 0.5).quadraticCurveTo(x, 2, x, 7).quadraticCurveTo(x, 2, x + 6, 0.5);
+    g.moveTo(x, both & BARE ? 4 : 1).quadraticCurveTo(x + 4, h / 2, x, both & HANGING ? h - 3 : h);
+    if (both & BARE) g.moveTo(x - 6, 1.5).quadraticCurveTo(x, 3, x, 8).quadraticCurveTo(x, 3, x + 6, 1.5);
   }
-  if (cells.length > 1) g.stroke({ color: main.edge, width: 2, alpha: 0.42, cap: 'round' });
+  if (cells.length > 1 || !(cells[0].state & BARE)) g.stroke({ color: main.edge, width: 2, alpha: 0.42, cap: 'round', join: 'round' });
 
-  // Light along the bottom of the belly and a long wet shine on top.
+  // Light along the underside and a long wet shine on top.
   stretches(cells, HANGING, (a, b) => {
     const [x, end] = [at(a) + r, at(b) - r];
-    if (end - x > 6) g.roundRect(x, h + BELLY - 8, end - x, 3.5, 1.7).fill({ color: main.light, alpha: 0.55 });
+    if (end - x > 6) g.roundRect(x, h - 9.5, end - x, 3, 1.5).fill({ color: main.light, alpha: 0.55 });
   });
   stretches(cells, BARE, (a, b) => {
     for (let i = a; i < b;) {
       const next = Math.min(b, i + 4 - i % 4);
       const x = at(i) + (i ? 6 : r * 0.8);
       const end = at(next) - (next === cells.length ? r : 11);
-      if (end - x > 8) g.roundRect(x, 4.5, end - x, 5, 2.5).fill({ color: WHITE, alpha: 0.85 });
-      if (next < cells.length && end - x > 8) g.circle(end + 5, 7, 2.3).fill({ color: WHITE, alpha: 0.85 });
+      if (end - x > 8) g.roundRect(x, 6.5, end - x, 5, 2.5).fill({ color: WHITE, alpha: 0.85 });
+      if (next < cells.length && end - x > 8) g.circle(end + 5, 9, 2.3).fill({ color: WHITE, alpha: 0.85 });
       i = next;
     }
   });

@@ -1,7 +1,7 @@
 import { BrowserAdapter, Container, DOMAdapter, Graphics } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ARENAS, createRound } from '../sim';
-import { HEIGHT, WIDTH } from '../sim/types';
+import { HEIGHT, WIDTH, type Block } from '../sim/types';
 import { arenaLook } from './arenas';
 import { Blocks } from './blocks';
 import { History } from './history';
@@ -31,4 +31,21 @@ it.each(ARENAS.map(({ id, event }) => ({ id, event })))('paints every block of $
     });
     expect(missing).toEqual([]);
   }
+});
+
+it.each<[string, Partial<Block>]>([
+  ['solid', { kind: 'solid' }], ['a raft', { kind: 'raft' }], ['a bumper', { kind: 'bumper' }],
+  ['foam', {}], ['chocolate', { tough: true }], ['cracked chocolate', { tough: true, cracked: true }],
+])('draws %s as big as it is', (_, extra) => {
+  const round = createRound({ event: 'dry', arena: 'cake', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
+  const wide = extra.kind ? 160 : 32;
+  round.blocks = Array.from({ length: 160 / wide }, (_, i) => ({ id: i + 1, kind: 'brittle', x: 320 + i * wide, y: 640, width: wide, height: 32, broken: false, ...extra }));
+  const blocks = new Blocks(round, arenaLook('cake'));
+  const history = new History();
+  history.start(round);
+  blocks.update(round, history, 1, 0);
+  const boxes = drawings(blocks.view).map(g => g.getBounds()).filter(({ width }) => width > 0);
+  const [minX, minY] = [Math.min(...boxes.map(box => box.minX)), Math.min(...boxes.map(box => box.minY))];
+  const [maxX, maxY] = [Math.max(...boxes.map(box => box.maxX)), Math.max(...boxes.map(box => box.maxY))];
+  expect([minX, minY, maxX, maxY].map(Math.round)).toEqual([320, 640, 480, 672]);
 });

@@ -2,12 +2,10 @@ import { Graphics } from 'pixi.js';
 import { TILE } from '../sim/tuning';
 import { WIDTH, type Block, type Size } from '../sim/types';
 import type { Vinyl } from './arenas/look';
-import { rounded } from './floors';
+import { ROUND, rounded } from './floors';
 import { BEYOND } from './frame';
 import { gradient, TEAMS, WHITE } from './style';
 
-/** Every outer corner is this round, on whatever block. Half a tile at most, or thin floors would end in a point. */
-const ROUND = 14;
 /** How far light from above and shade from below reach in. More than half of a thin floor, so there they run into each other. */
 const SHADE = 24;
 /** A weld on every third tile line of the world, so they line up from one block to the next. */
@@ -173,7 +171,7 @@ function welds(g: Graphics, cover: Cover, look: Vinyl, floor: number): void {
       while (joins(col - 1, row, true) && joins(col, row, true)) row++;
       if (row === from) continue;
       const [top, bottom] = [ys[from], ys[row]];
-      g.moveTo(x, top + 1).quadraticCurveTo(x + 7, (top + bottom) / 2, x, bottom - 1).stroke(line);
+      g.moveTo(x, top + 2).quadraticCurveTo(x + 7, (top + bottom) / 2, x, bottom - 2).stroke(line);
       if (!cover.has(col - 1, from - 1) && !cover.has(col, from - 1)) g.poly([x - 7, top, x + 7, top, x + 1, top + 7]).fill({ color: look.edge, alpha: 0.6 });
     }
   });
@@ -182,7 +180,7 @@ function welds(g: Graphics, cover: Cover, look: Vinyl, floor: number): void {
     for (let col = 0; col < xs.length; col++) {
       const from = col;
       while (joins(col, row - 1, false) && joins(col, row, false)) col++;
-      if (col > from) g.moveTo(xs[from] + 1, y).quadraticCurveTo((xs[from] + xs[col]) / 2, y + 7, xs[col] - 1, y).stroke(line);
+      if (col > from) g.moveTo(xs[from] + 2, y).quadraticCurveTo((xs[from] + xs[col]) / 2, y + 7, xs[col] - 2, y).stroke(line);
     }
   });
 }
