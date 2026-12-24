@@ -114,6 +114,8 @@ lists the files the compiler won't tell you about.
 - **Ask `physicsAt(round, spot)` in sim, bots and rendering.** Reading
   `round.physics` or tuning constants skips spells and areas. See
   `sim/physics.ts` for overrides. Body size (28 px) and tiles (32 px) stay fixed.
+- **Keep solid blocks 32 px thick.** Only lasers check line of sight to the body, so
+  grenades and balloons hit people through a platform thinner than about 24 px.
 - **The sim is deterministic.** Chance comes from the round (`random(round)`),
   never `Math.random`, or replays and tests drift.
 - **Changing shared code changes other modes quietly.** Run `npm run bots`

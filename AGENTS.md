@@ -32,5 +32,4 @@ Add its id in `src/party/sim/types.ts` and run `npx tsc -b`: it lists most of th
 - Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.
 - Shared code asks `round.rules`, not which event it is.
 - Every new block, weapon or rule has to work in all modes.
-- `.ai/`, `docs/STATUS.md` and `docs/assets/party-directions.png` are the owner's own files. Don't commit them.
 - Ask before pushing or deploying.
