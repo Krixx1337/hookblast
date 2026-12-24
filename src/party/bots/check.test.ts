@@ -11,6 +11,12 @@ it('rounds played side by side are the ones played here, in the same order', asy
   expect(fingerprint(changed)).not.toBe(fingerprint(apart));
 }, 30_000);
 
+it('counts what a weapon does, also where one hit is enough', () => {
+  const rules = { weapon: 'laser', endless: true, crates: undefined } as const;
+  for (const strike of ['throw', 'out'] as const) expect(play({ ...FIXTURES[0], rules: { ...rules, strike } }).worked).toBeGreaterThan(0);
+  expect(play({ ...FIXTURES[0], rules: { ...rules, hurt: false } }).worked).toBe(0);
+}, 30_000);
+
 it('rounds keep the switches that a mode turns off', async () => {
   const fixture: Fixture = { event: 'dry', arena: 'raft', seed: 1, level: 'normal', who: 'bots', rules: { weapon: 'hammer', endless: true, crates: undefined } };
   const [apart] = await playAll([fixture], {}, 1);

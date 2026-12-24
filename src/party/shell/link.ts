@@ -8,7 +8,8 @@ import { MODES, type MatchMode } from './match';
 
 type Fields = Record<string, unknown>;
 /** One of everything, to compare with. */
-const EXAMPLE = rulesOf({ event: 'dry', twist: 'moon' }) as unknown as Fields;
+const { crates: usual, ...others } = rulesOf({ event: 'dry', twist: 'moon' });
+const EXAMPLE: Fields = { ...others, crates: { ...usual, powers: ['triple'], shots: 1, lasts: 1 } };
 const STRIKES: Record<ReturnType<typeof rulesOf>['strike'], true> = { throw: true, catch: true, out: true };
 /** These replace the usual ones as a whole. */
 const WHOLE: Record<string, readonly string[]> = { crates: ['weapons', 'most', 'first', 'gap', 'from'], spells: ['change', 'first', 'gap', 'lasts'] };
@@ -23,7 +24,8 @@ function misfit(value: unknown, like: unknown, path: string): string | undefined
   }
   if (!isFields(like)) return typeof value === typeof like ? undefined : path;
   if (!isFields(value)) return path;
-  return Object.keys(value).flatMap(key => (key in like ? misfit(value[key], like[key], `${path}.${key}`) ?? [] : []))[0];
+  // Physics know their own names: `physicsOf` checks those.
+  return Object.keys(value).flatMap(key => (!Object.hasOwn(like, key) ? `${path}.${key}` : key === 'change' && isFields(value[key]) ? [] : misfit(value[key], like[key], `${path}.${key}`) ?? []))[0];
 }
 
 /** Changes to the rules, from JSON. That can't say `undefined`, so `null` does: `{"crates":null}` turns crates off. Throws when something is wrong with them. */
@@ -37,15 +39,16 @@ export function parseRules(text: string): Changes {
   for (const [key, value] of Object.entries(rules)) {
     if (value === undefined && (key in WHOLE || key === 'physics')) continue;
     const wrong = key === 'physics' ? !isFields(value) && key : misfit(value, EXAMPLE[key], key);
-    if (wrong) throw new Error(`wrong kind of value for ${wrong}`);
+    if (wrong) throw new Error(`no such thing, or the wrong kind of value: ${wrong}`);
     const missing = WHOLE[key]?.filter(field => !(field in (value as Fields)));
     if (missing?.length) throw new Error(`${key} also needs: ${missing.join(' ')}`);
   }
-  const { weapon, strike, crates, freeze } = rules as Changes;
+  const { weapon, strike, crates, freeze, spells } = rules as Changes;
   const wrong = [weapon, ...crates?.weapons ?? [], crates?.rare?.weapon, ...freeze?.by ?? []].filter(one => one !== undefined && !Object.hasOwn(WEAPONS, one));
   if (wrong.length || crates?.weapons.length === 0) throw new Error(`weapons: ${Object.keys(WEAPONS).join(' ')}`);
   if (strike !== undefined && !Object.hasOwn(STRIKES, strike)) throw new Error(`strike: ${Object.keys(STRIKES).join(' ')}`);
   physicsOf({ event: 'dry', rules: rules as Changes });
+  if (spells) physicsOf({ event: 'dry', rules: { physics: spells.change } });
   return rules as Changes;
 }
 

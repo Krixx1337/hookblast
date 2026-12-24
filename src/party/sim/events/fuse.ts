@@ -86,8 +86,11 @@ export const fuse: GameEvent = {
         }
         // Pass by a hit with what the holder has in hand, or close body tag.
         if (bomb.cooldown <= 0) {
-          const bonked = round.events.find((event): event is Extract<typeof event, { type: 'hit' }> =>
-            event.type === 'hit' && event.weapon === holder.weapon && event.by === bomb.holder && event.seat !== bomb.holder && !round.players[event.seat].out);
+          const bonks = round.events.flatMap(event =>
+            (event.type === 'hit' && event.weapon === holder.weapon && event.by === bomb.holder && event.seat !== bomb.holder && !round.players[event.seat].out ? [event] : []));
+          // One blast can hit several: it goes to whoever got the most of it.
+          const hardest = bonks.filter(({ power }) => power === Math.max(...bonks.map(bonk => bonk.power)));
+          const bonked = hardest[hardest.length > 1 ? Math.floor(random(round) * hardest.length) : 0];
           const tagged = bonked ? round.players[bonked.seat]
             : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
           if (tagged) {

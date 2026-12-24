@@ -109,3 +109,18 @@ it('lets a laser through to the rival behind the ball', () => {
   expect(only(events, 'touch')).toHaveLength(1);
   expect(only(events, 'hit')).toMatchObject([{ seat: 2, by: 0, weapon: 'laser' }]);
 });
+
+it.each(['volley', 'football'] as const)('two hammers at once: luck decides who sends the ball in %s, not the seat', event => {
+  let left = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const middle = vec(WIDTH / 2, 400);
+    const round = court(event, 'hammer', middle);
+    round.random = seed * 7919;
+    round.players[0].position = vec(middle.x - 90, 400);
+    round.players[2].position = vec(middle.x + 90, 400);
+    run(round, 1, [shoot, idle, { ...shoot, aim: vec(-1, 0) }]);
+    if (round.ball!.velocity.x < 0) left++;
+  }
+  expect(left).toBeGreaterThan(8);
+  expect(left).toBeLessThan(32);
+});

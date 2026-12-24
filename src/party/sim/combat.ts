@@ -61,7 +61,7 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
   return clamp((radius - distance) / (radius - core), 0, 1);
 }
 
-/** Where hits catch or take out, they pass right through whoever just came back, and everybody once it is decided. */
+/** Where hits catch or take out, they do nothing to whoever just came back, and to nobody once it is decided. */
 export const untouchable = ({ rules: { strike }, over, tick }: State, { immuneUntil, safeUntil = 0 }: Body): boolean =>
   strike !== 'throw' && (over || (strike === 'catch' ? safeUntil : immuneUntil) > tick);
 
@@ -141,6 +141,12 @@ interface Charge { radius: number; core: number; /** Speed for its owner. */ sel
 /** A blast this near the middle of a body has no side to push from. Only point-blank shots get there. */
 const INSIDE = 10;
 
+/** Whether a wall is between somebody and a blast. Not the one it went off against: that is where most of them are. */
+function walled(round: State, from: Vec2, blast: Vec2): boolean {
+  const wall = terrainOf(round).bodies.castSegment(from, blast);
+  return !!wall && wall.distance < length(sub(blast, from)) - 1;
+}
+
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
 export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge: Charge = { ...physicsAt(round, center).blast, strength: 1 }, way?: Vec2): void {
   const { radius, bite, strength: force, solid } = charge;
@@ -154,7 +160,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     if (player.seat === owner) selfPush(round, player, weapon, scale(direction, charge.self * strength));
     else if (canHurt(round, owner, player.seat)) {
       // Nobody is caught or taken out through a wall.
-      const covered = round.rules.strike !== 'throw' && !!terrainOf(round).bodies.castSegment(position, player.position);
+      const covered = round.rules.strike !== 'throw' && walled(round, player.position, position);
       if (solid && covered) continue;
       hit(round, player, owner, weapon, way && length(offset) < INSIDE ? way : direction, strength * force, { solid: !covered && (solid || strength * force >= SOLID) });
     }

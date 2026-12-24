@@ -1,5 +1,5 @@
 import type { Vec2 } from '@hookblast/physics';
-import type { State } from '../state';
+import { random, type State } from '../state';
 import type { EventId, Seat, WeaponId } from '../types';
 import { catching } from './catch';
 import { dry } from './dry';
@@ -27,5 +27,10 @@ export interface GameEvent {
 
 export const EVENTS: Readonly<Record<EventId, GameEvent>> = { dry, volley, fuse, football, catch: catching, paint, playground };
 
-/** Every weapon moves the ball through here, whatever game it is. */
-export const pushBall = (round: State, push: Push): void => EVENTS[round.setup.event].push?.(round, push);
+/** Every weapon moves the ball through here, whatever game it is. The weapons need this and events need them, so import this file before a single event. */
+export function pushBall(round: State, push: Push): void {
+  // The last of two hits in a tick would win, and that goes by seat. So luck decides if it counts.
+  const earlier = 'way' in push ? round.events.filter(event => event.type === 'touch' && event.weapon).length : 0;
+  if (earlier && random(round) * (earlier + 1) >= 1) return;
+  EVENTS[round.setup.event].push?.(round, push);
+}

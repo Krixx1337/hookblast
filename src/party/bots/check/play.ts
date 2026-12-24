@@ -61,7 +61,7 @@ export const add = (tally: Tally, key: string, by = 1): void => { tally[key] = (
 /** How often this weapon did something to a rival or the ball. One that never does has no part in its mode. */
 export const worksIn = (events: readonly RoundEvent[], weapon: WeaponId): number => events.filter(event =>
   event.type === 'hit' && event.weapon === weapon && event.by !== event.seat || event.type === 'touch' && event.weapon === weapon
-  || event.type === 'caught' || event.type === 'splash' && event.how === 'cut' && event.by !== undefined && event.by !== event.seat).length;
+  || event.type === 'caught' || event.type === 'splash' && (event.how === 'cut' || event.how === 'burst') && event.by !== undefined && event.by !== event.seat).length;
 
 /** Every bot gets every seat. The person always has the first. */
 function start({ event, arena, rules, twist, seed, level, who }: Fixture): { round: Round; names: string[] } {

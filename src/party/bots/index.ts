@@ -24,7 +24,7 @@ function decide(round: Round, seat: Seat): Input {
     mind.run = undefined;
     return { ...mind.last, move: 0, jump: false, hook: false, fire: false };
   }
+  if (round.ball) return (round.setup.event === 'football' ? playFootball : playVolley)(round, mind);
   if (round.rules.strike === 'catch') return (round.players[seat].weapon === 'laser' ? hunt : chase)(viewOf(round), mind);
-  if (round.setup.event === 'football') return playFootball(round, mind);
-  return round.ball ? playVolley(round, mind) : stayDry(viewOf(round), mind);
+  return stayDry(viewOf(round), mind);
 }

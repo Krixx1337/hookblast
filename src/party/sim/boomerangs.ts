@@ -437,7 +437,7 @@ function parry(round: State, discs: readonly Disc[], starts: readonly Vec2[]): v
     Object.assign(disc, {
       velocity: scale(way, clamp(length(disc.velocity) * PARRY.faster, PARRY.least, PARRY.most)),
       sentBy: player.seat, hunting: thrower.seat === disc.owner || undefined, returning: undefined, curve: undefined, lit: undefined,
-      turnAt: disc.age + PARRY.flight, bounces: 0, banked: undefined, swerved: undefined, struck: [],
+      turnAt: disc.age + PARRY.flight, bounces: 0, banked: undefined, swerved: undefined, struck: [], ballAt: undefined,
     });
     player.cooldown = Math.min(player.cooldown, PARRY.rest);
     emit(round, { type: 'boomerang', seat: player.seat, action: 'parry', position: { ...spot } });

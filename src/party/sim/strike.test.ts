@@ -113,6 +113,16 @@ describe('a blast', () => {
     expect(blastAt(strike, SOLID - 0.05)).toEqual({ hits: 1, struck: 0 });
   });
 
+  it.each(['catch', 'out'] as const)('against the floor or a wall can %s whoever is next to it', strike => {
+    const wall = block('solid', SPOTS[1].x + 40, 500, 32, 140);
+    for (const [from, way] of [[vec(SPOTS[1].x - 30, 560), vec(0, 1000)], [vec(SPOTS[1].x + 10, 590), vec(1000, 0)]]) {
+      const round = duel('catch', { weapon: 'grenade', strike }, SPOTS, [GROUND, wall]);
+      addShot(round, 'grenade', 0, from, way);
+      const events = attack(round, 12).filter(({ type }) => type === 'caught' || type === 'splash');
+      expect(events).toMatchObject([{ seat: 1, by: 0 }]);
+    }
+  });
+
   it('only throws through a wall', () => {
     const wall = block('solid', SPOTS[1].x + 24, 560, 8, 80);
     expect(blastAt('catch', SOLID + 0.05, [GROUND, wall])).toEqual({ hits: 1, struck: 0 });
@@ -129,6 +139,15 @@ it('balloons and thrown bodies only throw', () => {
     expect(round.strikes).toEqual([]);
     expect(round.players.some(({ taken }) => taken)).toBe(false);
   }
+});
+
+it('a bomb goes to whoever the blast hits hardest, not to the lower seat', () => {
+  const round = duel('fuse', { weapon: 'grenade' }, [vec(200, 626), vec(560, 626), vec(700, 626)]);
+  round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
+  addShot(round, 'grenade', 0, vec(672, 600), vec(0, 1000));
+  const events = attack(round, 6);
+  expect(only(events, 'hit').map(({ seat }) => seat)).toEqual(expect.arrayContaining([1, 2]));
+  expect(only(events, 'tag')).toMatchObject([{ seat: 2, by: 0 }]);
 });
 
 it('a bomb is not passed on by what its holder threw before they had it', () => {
