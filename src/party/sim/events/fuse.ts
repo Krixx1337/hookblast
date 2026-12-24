@@ -92,7 +92,7 @@ export const fuse: GameEvent = {
           const hardest = bonks.filter(({ power }) => power === Math.max(...bonks.map(bonk => bonk.power)));
           const bonked = hardest[hardest.length > 1 ? Math.floor(random(round) * hardest.length) : 0];
           // An orb trades with one rival at most.
-          const traded = holder.weapon === 'swap' ? round.events.find(event => event.type === 'swap' && event.seat === holder.seat && typeof event.with === 'number') as Extract<RoundEvent, { type: 'swap' }> | undefined : undefined;
+          const traded = holder.weapon === 'swap' ? round.events.find(event => event.type === 'swap' && event.seat === holder.seat && typeof event.with === 'number' && !round.players[event.with].out) as Extract<RoundEvent, { type: 'swap' }> | undefined : undefined;
           const passedTo = bonked?.seat ?? traded?.with;
           const tagged = typeof passedTo === 'number' ? round.players[passedTo]
             : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);

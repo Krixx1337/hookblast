@@ -44,6 +44,18 @@ describe('counting', () => {
     tally.watch(roundWith([], victim(1200)), SEATS);
     expect(tally.players[2].longestFling).toBe(420);
   });
+
+  it.each([
+    { type: 'swap', seat: 3, with: 1, from: at(1600, 0), to: at(200, 0) },
+    { type: 'swap', seat: 1, with: 'orb', from: at(200, 0), to: at(1600, 0) },
+  ] satisfies RoundEvent[])('does not count trading places as part of a fling', swap => {
+    const tally = new MatchTally();
+    const victim = (x: number) => [{}, { position: at(x, 0), grounded: false }];
+    tally.watch(roundWith([{ type: 'fling', seat: 0, victim: 1, speed: 900 }], victim(100)), SEATS);
+    tally.watch(roundWith([], victim(200)), SEATS);
+    tally.watch(roundWith([swap], victim(1600)), SEATS);
+    expect(tally.players[2].longestFling).toBe(100);
+  });
 });
 
 describe('awards', () => {
