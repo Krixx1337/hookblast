@@ -1,7 +1,7 @@
-import type { Section, Song } from '../../../momentum/shell/music/songs';
+import type { Section, Song } from './music/types';
 
-// All in the notation of Heist's music engine. One tune in D major runs through everything:
-// lazy by the pool, bouncing in a fight, sambaing over the net, and frantic when a match hangs on it.
+// One tune in D major runs through everything: lazy by the pool, bouncing in a fight,
+// sambaing over the net, and frantic when a match hangs on it.
 
 const SKA = {
   kick: ['X...x...X...x...', 'X...x...X..xx...'],

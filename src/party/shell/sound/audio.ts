@@ -1,8 +1,8 @@
-import { CALM, MusicPlayer, type Mood } from '../../../momentum/shell/music/player';
-import type { Song } from '../../../momentum/shell/music/songs';
 import type { Round } from '../../sim/types';
 import type { Settings } from '../settings';
 import { cuesFor, makeRoom, passing, TAKES, Whirrs, type Cue, type Listeners, type Playing } from './cues';
+import { CALM, MusicPlayer, type Mood } from './music/player';
+import type { Song } from './music/types';
 import { RATE, render, SOUNDS, type Sound } from './synth';
 
 const MOST_VOICES = 22;
