@@ -20,14 +20,15 @@ const play = (match: Match, rounds: number) => Array.from({ length: rounds }, ()
 
 describe('Quick Play', () => {
   const nameOf = ({ mix, event }: Fixture) => mix ?? event;
-  const ALL = ['bonk', 'boomerang', 'cake', 'catch', 'dry', 'football', 'fuse', 'paint', 'volley'];
+  const ALL = [...MODES].sort();
+  const all = ALL.length;
 
   it('plays every mode before any comes back, and never two of a kind in a row', () => {
     const openers = new Set<string>();
     for (const seed of seeds) {
-      const rounds = play(createMatch('quick', seed), 36);
+      const rounds = play(createMatch('quick', seed), 4 * all);
       openers.add(nameOf(rounds[0]));
-      for (let turn = 0; turn < 36; turn += 9) expect(rounds.slice(turn, turn + 9).map(nameOf).sort()).toEqual(ALL);
+      for (let turn = 0; turn < 4 * all; turn += all) expect(rounds.slice(turn, turn + all).map(nameOf).sort()).toEqual(ALL);
       const kinds = rounds.map(({ event }) => (event === 'volley' || event === 'football' ? 'teams' : event));
       expect(kinds.some((kind, i) => kind === kinds[i + 1])).toBe(false);
     }
@@ -38,10 +39,10 @@ describe('Quick Play', () => {
     for (const seed of seeds) {
       const turns: Turns = {};
       const first = play(createMatch('quick', seed, undefined, turns), 5);
-      const second = play(createMatch('quick', seed, undefined, JSON.parse(JSON.stringify(turns))), 13);
+      const second = play(createMatch('quick', seed, undefined, JSON.parse(JSON.stringify(turns))), 2 * all - 5);
       const names = [...first, ...second].map(nameOf);
-      expect(names.slice(0, 9).sort()).toEqual(ALL);
-      expect(names.slice(9).sort()).toEqual(ALL);
+      expect(names.slice(0, all).sort()).toEqual(ALL);
+      expect(names.slice(all).sort()).toEqual(ALL);
     }
   });
 

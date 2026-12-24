@@ -138,6 +138,9 @@ function paint(g: Graphics, block: Block, look: ArenaLook, court: boolean, block
     case 'raft': return raft(g, w, h, look.raft);
     case 'weight': return weight(g, w, h);
     case 'net': return net(g, w, h);
+    // Floors draws these.
+    case 'brittle': return;
+    default: block.kind satisfies never;
   }
 }
 

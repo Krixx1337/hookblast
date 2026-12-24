@@ -11,8 +11,12 @@ export const merge = (tallies: readonly Tally[]): Tally => {
 const list = (tally: Tally, whole = Object.values(tally).reduce((a, b) => a + b, 0)) =>
   Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${percent(value, whole)}`).join('  ') || 'none';
 
-/** How long half the rounds of a mode should last at least and at most, between normal bots. */
-const LENGTHS: Record<string, readonly [number, number]> = { boomerang: [16, 32] };
+/** Seconds the middle round should last at least and at most, between normal bots. */
+const USUAL = [20, 45] as const;
+/** By mode, where that is different: one hit is quick, and a ball game runs on a clock. */
+const LENGTHS: Record<string, readonly [number, number]> = { boomerang: [16, 32], volley: [35, 75], football: [45, 75] };
+/** Share of those who are out that the rising water may take. */
+const TIDE = 0.25;
 
 export interface Verdict {
   /** Broken: more rounds won't change that. */
@@ -35,9 +39,12 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
   if (ties > count * 0.25) broken.push(`ties ${percent(ties, count)}`);
   else if (ties > count * 0.08 + 1) odd.push(`ties ${percent(ties, count)}`);
   const middle = at(rounds.map(({ seconds }) => seconds), 0.5);
-  const [least, most] = LENGTHS[mode] ?? [];
-  if (plain && least !== undefined && (middle < least * 0.7 || middle > most! * 1.4)) broken.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
-  else if (plain && least !== undefined && (middle < least || middle > most!)) odd.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
+  const [least, most] = LENGTHS[mode.split('@')[0]] ?? USUAL;
+  if (plain && (middle < least * 0.7 || middle > most * 1.4)) broken.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
+  else if (plain && (middle < least || middle > most)) odd.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
+  const out = merge(rounds.map(({ how }) => how));
+  const all = Object.values(out).reduce((a, b) => a + b, 0);
+  if (plain && (out.tide ?? 0) > all * TIDE) odd.push(`tide ${percent(out.tide, all)}`);
   const stood = rounds.filter(one => one.stood).length;
   // Volleyball is mostly waiting for the ball.
   if (!mode.startsWith('volley') && stood > count * 0.05 + 1) odd.push(`somebody stood about in ${percent(stood, count)}`);

@@ -112,8 +112,13 @@ export function stepShots(round: State): void {
   // Only once all have flown. Or of two who shoot each other at once, the lower seat would knock the other's shot away.
   round.shots = round.shots.filter(shot => !landed.includes(shot));
   for (const shot of landed) {
-    if (shot.kind === 'balloon') popBalloon(round, shot);
-    else explode(round, shot.position, shot.owner, 'grenade', undefined, normalizeOrZero(shot.velocity));
+    switch (shot.kind) {
+      case 'balloon': popBalloon(round, shot); break;
+      case 'grenade': explode(round, shot.position, shot.owner, 'grenade', undefined, normalizeOrZero(shot.velocity)); break;
+      // They never land like this: see `stepBoomerangs`.
+      case 'boomerang': break;
+      default: shot.kind satisfies never;
+    }
   }
   stepBoomerangs(round);
 }

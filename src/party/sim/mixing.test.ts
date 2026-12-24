@@ -3,21 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { ARENAS, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { explode, hit } from './combat';
+import { EVENTS } from './events';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { PARTY } from './physics';
 import { physicsOf, rulesOf } from './rules';
 import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRATE, CRUMBLE_TICKS, LOW_GRAVITY, TILE, TIMBER } from './tuning';
-import type { BotId, EventId } from './types';
+import type { BotId, EventId, WeaponId } from './types';
+import { WEAPONS } from './weapons';
 
 /** Everything should work with everything, so a new mode or block gets the rest for free. */
 
-const EVENTS: readonly EventId[] = ['dry', 'volley', 'fuse', 'football', 'catch', 'paint', 'playground'];
+const EVENT_IDS = Object.keys(EVENTS) as EventId[];
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 const floor = [FLOOR];
 
-describe.each(EVENTS)('%s', event => {
+describe.each(EVENT_IDS)('%s', event => {
   it('freezes whoever touches frost, and lets them go again', () => {
     const round = room([vec(500, 605), vec(900, 605)], floor, event);
     round.frost = [{ id: round.nextId++, x: 880, y: 560, width: 64, height: 64 }];
@@ -171,7 +173,7 @@ describe('switches', () => {
     expect(drop()).toEqual(usual);
   });
 
-  it.each(EVENTS)('let %s shoot at the pace its physics say', event => {
+  it.each(EVENT_IDS)('let %s shoot at the pace its physics say', event => {
     const round = createRound({ ...setup(event, 'raft'), rules: { weapon: 'grenade', endless: true, carrierOnly: false, crates: undefined, physics: { grenade: { reload: 50, speed: 700 } } } }) as State;
     round.tick = round.startsAt;
     const [first] = only(run(round, 1, [shoot]), 'fire');
@@ -187,7 +189,7 @@ describe('switches', () => {
   });
 
   it('spare partners from every weapon', () => {
-    for (const weapon of ['grenade', 'hammer', 'boomerang', 'laser'] as const) {
+    for (const weapon of Object.keys(WEAPONS) as WeaponId[]) {
       const hits = (teams: boolean) => {
         const round = turned({ teams });
         round.players[0].weapon = weapon;

@@ -5,7 +5,8 @@ import { check, setup } from './fixtures';
 import { physicsAt } from './physics';
 import type { State } from './state';
 import { LOW_GRAVITY } from './tuning';
-import type { BotId, EventId } from './types';
+import type { BotId, EventId, WeaponId } from './types';
+import { WEAPONS } from './weapons';
 
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 
@@ -40,7 +41,7 @@ export const playEverywhere = (events: readonly EventId[], arenas = ARENAS) => d
     expect(round.physics).toEqual(usual);
   }, 20_000);
 
-  it.each(['hammer', 'grenade', 'boomerang', 'laser'] as const)('goes on when every %s freezes', weapon => {
+  it.each(Object.keys(WEAPONS) as WeaponId[])('goes on when every %s freezes', weapon => {
     const rules = { weapon, endless: true, crates: undefined, freeze: { by: [weapon] } };
     const round = createRound({ ...setup(event, 'icebox', 7), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) }) as State;
     while (!round.over && round.tick < 900) {

@@ -1,6 +1,7 @@
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
-import type { ArenaId, EventId, Input, Round, Seat, TwistId } from '../sim/types';
+import type { Changes } from '../sim/rules';
+import type { ArenaId, Input, Round, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
@@ -297,7 +298,8 @@ export class App {
   private nextRound(): void {
     const game = this.game!;
     const seen = game.match.fixtures.map(({ mix, event }) => mix ?? event);
-    game.fixture = Object.assign(game.match.next(), this.twist && { twist: this.twist }, this.forced);
+    const next = game.match.next();
+    game.fixture = Object.assign(next, this.twist && { twist: this.twist }, this.forced, this.forced?.rules && { rules: { ...next.rules, ...this.forced.rules } });
     this.saveProfile();
     this.forced = undefined;
     const { cast, match, fixture } = game;
@@ -807,10 +809,10 @@ export class App {
       app: this,
       state: () => ({ phase: this.phase, screen: this.screen, mode: this.mode, points: this.game?.match.points, fixture: this.game?.fixture, round: this.round, profile: this.profile }),
       open: (screen: Screen) => this.open(screen),
-      /** Straight into one round: `party.start('dry', 'raft', 7)`. */
-      start: (event: EventId = 'dry', arena?: ArenaId, seed?: number) => {
-        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }) };
-        this.startMatch(event);
+      /** Straight into one round of a mode, with any map and rules: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })`. */
+      start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes) => {
+        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }) };
+        this.startMatch(mode);
       },
       /** Ends the running round for these contestants. 0 is the first person. */
       win: (...contestants: number[]) => {
