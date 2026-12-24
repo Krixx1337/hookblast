@@ -51,7 +51,7 @@ const HINTS: readonly Hint[] = [
   {
     id: 'smash-ice', text: 'Frozen! Hit them again to launch them',
     when: ({ round, people }) => round.players.some(({ seat, ice, out }) => ice && !ice.smashed && !out && !people.includes(seat) && ice.by !== undefined && people.includes(ice.by)),
-    done: (event) => event.type === 'smash',
+    done: (event, people) => event.type === 'smash' && people.includes(event.by),
   },
   {
     id: 'freeze', text: 'Hit someone with <k fire> to freeze them',

@@ -151,5 +151,5 @@ it('teaches freezing first, and the smash once somebody is in the ice', () => {
   expect(run(1, { type: 'freeze', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
   round.players[2].ice = { from: 40, until: 400, by: 1 };
   expect(run(110)).toBe('smash-ice');
-  expect(run(1, { type: 'smash', seat: 2, position: { x: 0, y: 0 } })).toBeUndefined();
+  expect(run(1, { type: 'smash', seat: 2, by: 1, position: { x: 0, y: 0 } })).toBeUndefined();
 });

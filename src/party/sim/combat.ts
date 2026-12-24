@@ -83,7 +83,7 @@ export function knock(
   if (victim.charge) victim.charge = 0;
   stagger(victim, power, weapon === 'grenade' ? STAGGER.grenade : STAGGER.most);
   influence(round, victim, by, 'blast', power);
-  smashIce(round, victim);
+  smashIce(round, victim, by);
   emit(round, { type: 'hit', seat: victim.seat, by, power, wobble: victim.wobble, weapon });
 }
 

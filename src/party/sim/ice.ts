@@ -33,12 +33,12 @@ export function freeze(round: State, victim: Body, by?: Seat): void {
 }
 
 /** A hit on somebody frozen: only a little of the ice is left, for the flight. */
-export function smashIce(round: State, victim: Body): void {
+export function smashIce(round: State, victim: Body, by: Seat): void {
   const { ice } = victim;
   if (!ice || ice.smashed) return;
   ice.smashed = true;
   ice.until = Math.min(ice.until, round.tick + round.rules.freeze.left);
-  emit(round, { type: 'smash', seat: victim.seat, position: { ...victim.position } });
+  emit(round, { type: 'smash', seat: victim.seat, by, position: { ...victim.position } });
 }
 
 function thaw(round: State, player: Body): void {

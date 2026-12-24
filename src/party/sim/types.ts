@@ -274,7 +274,7 @@ export type RoundEvent =
   /** Turned to ice, by a rival or by frost. */
   | { type: 'freeze'; seat: Seat; by?: Seat; position: Vec2 }
   /** Somebody frozen got hit. The `hit` comes on its own. */
-  | { type: 'smash'; seat: Seat; position: Vec2 }
+  | { type: 'smash'; seat: Seat; by: Seat; position: Vec2 }
   | { type: 'thaw'; seat: Seat; position: Vec2 }
   | { type: 'over' };
 

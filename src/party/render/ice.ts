@@ -6,21 +6,21 @@ import { INK, WHITE } from './style';
 export const COLD = 0x7fdcff;
 
 const block = new GraphicsContext()
-  .roundRect(-31, -45, 62, 62, 9).fill({ color: COLD, alpha: 0.5 })
-  .poly([-31, -36, -22, -45, 6, -45, -31, -8]).fill({ color: WHITE, alpha: 0.42 })
-  .poly([31, -4, 31, 8, 22, 17, 10, 17]).fill({ color: WHITE, alpha: 0.32 })
-  .roundRect(-31, -45, 62, 62, 9).stroke({ color: INK, width: 6 })
-  .roundRect(-31, -45, 62, 62, 9).stroke({ color: 0xe9fbff, width: 3 });
-const crack = (points: readonly number[]) => new GraphicsContext().poly([...points], false).stroke({ color: WHITE, width: 3, join: 'round', cap: 'round' });
+  .roundRect(-38, -48, 76, 76, 11).fill({ color: COLD, alpha: 0.5 })
+  .poly([-38, -34, -24, -48, 8, -48, -38, -2]).fill({ color: WHITE, alpha: 0.4 })
+  .poly([38, 2, 38, 14, 24, 28, 12, 28]).fill({ color: WHITE, alpha: 0.32 })
+  .roundRect(-38, -48, 76, 76, 11).stroke({ color: INK, width: 7 })
+  .roundRect(-38, -48, 76, 76, 11).stroke({ color: 0xe9fbff, width: 3.5 });
+const crack = (points: readonly number[]) => new GraphicsContext().poly([...points], false).stroke({ color: WHITE, width: 3.5, join: 'round', cap: 'round' });
 const cracks = [
-  crack([-31, -22, -17, -26, -11, -15, -1, -19]), crack([31, -32, 18, -26, 20, -13, 9, -6, 13, 4]), crack([-12, 17, -15, 5, -5, -1, -8, -10]),
+  crack([-38, -20, -21, -25, -14, -11, -1, -16]), crack([38, -32, 22, -25, 25, -10, 11, -1, 16, 11]), crack([-15, 28, -18, 13, -6, 5, -10, -6]),
 ];
 
 /** The ice around somebody. It cracks as it melts and rattles just before it is gone. Then a ring, for as long as they stay too warm to freeze. */
 export class IceBlock {
   readonly view = new Container();
   /** Doesn't tumble with the body. */
-  readonly warm = new Graphics().circle(0, -12, 38).stroke({ color: 0xffd9a0, width: 3 });
+  readonly warm = new Graphics().circle(0, -12, 38).stroke({ color: INK, width: 8, alpha: 0.55 }).circle(0, -12, 38).stroke({ color: 0xffb347, width: 4.5 });
   private readonly cracks = cracks.map(context => new Graphics(context));
 
   constructor() {
@@ -32,7 +32,7 @@ export class IceBlock {
     this.view.visible = frozen;
     const warmth = out || frozen ? 0 : Math.max(0, warmUntil - tick) / rules.freeze.safe;
     this.warm.visible = warmth > 0;
-    this.warm.alpha = 0.25 + 0.4 * warmth;
+    this.warm.alpha = 0.35 + 0.6 * warmth;
     if (!frozen) return;
     const left = ice.until - tick;
     const gone = ice.smashed ? 1 : 1 - left / rules.freeze.ticks;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
+import { ARENAS } from '../sim';
+import { createMatch, MODES, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
 
@@ -207,4 +208,11 @@ it('never keeps score in the playground', () => {
 it('plays Layer Cake on its own map only, and nowhere else', () => {
   expect(play(createMatch('cake', 3), 6).map(({ event, arena }) => `${event} ${arena}`)).toEqual(Array(6).fill('dry cake'));
   for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena, mix }) => arena === 'cake' && !mix)).toBe(false);
+});
+
+it('has a real map for every mode, also for mixes that name none', () => {
+  for (const mode of MODES) {
+    const match = createMatch(mode, 3);
+    for (let i = 0; i < 12; i++) expect(ARENAS.map(({ id }) => id), mode).toContain(match.next().arena);
+  }
 });

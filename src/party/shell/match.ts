@@ -163,8 +163,12 @@ const DRY_TWISTS: readonly TwistId[] = ['bounty', 'hammers', 'crates', 'moon'];
 const pickTwist = (event: EventId, next: Random): TwistId | undefined =>
   (event === 'dry' ? DRY_TWISTS[Math.floor(next() * DRY_TWISTS.length)] : undefined);
 
-const arenasOf = (mode: MatchMode): readonly ArenaId[] => recipeOf(mode)?.arenas
-  ?? [...ARENAS.filter(({ event, alone }) => event === mode && !alone).map(({ id }) => id), ...GUESTS[mode as EventId] ?? []];
+/** A recipe without maps of its own plays on those of its event. */
+function arenasOf(mode: MatchMode): readonly ArenaId[] {
+  const recipe = recipeOf(mode);
+  const of = recipe?.event ?? mode as EventId;
+  return recipe?.arenas ?? [...ARENAS.filter(({ event, alone }) => event === of && !alone).map(({ id }) => id), ...GUESTS[of] ?? []];
+}
 
 /** Too much of the same in a row: two fights to stay dry, or two ball games. */
 function alike(a: QuickMode, b: QuickMode): boolean {
