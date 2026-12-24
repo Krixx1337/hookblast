@@ -1,8 +1,7 @@
-import { add, distance, dot, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
+import { add, distance, dot, nearestOn, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { alive, type State } from './state';
-import { nearestOn } from './shots';
 import { terrainOf } from './terrain';
 import { HURT_RADIUS } from './tuning';
 import type { Round, Seat } from './types';

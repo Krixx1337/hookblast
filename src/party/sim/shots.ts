@@ -1,5 +1,5 @@
 import {
-  add, clamp, distance, dot, normalizeOrZero, RectCollisionWorld, scale, stepBallistic, sub,
+  distance, dot, nearestOn, normalizeOrZero, RectCollisionWorld, scale, stepBallistic, sub,
   type BallisticStepResult, type DynamicCircleCollider, type Vec2,
 } from '@hookblast/physics';
 import { stepBoomerangs } from './boomerangs';
@@ -33,13 +33,6 @@ export const isFired = (kind: Shot['kind']): kind is Fired => kind === 'grenade'
 /** A grenade or an orb as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
 export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId, kind: Fired = 'grenade'): Shot =>
   ({ id: -1, kind, owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod)[kind].speed), age: 0, fresh: true, ...(mod && { mod }) });
-
-/** The point of a line that is nearest to a spot. */
-export function nearestOn(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
-  const way = sub(to, from);
-  const along = clamp(dot(sub(spot, from), way) / (dot(way, way) || 1), 0, 1);
-  return add(from, scale(way, along));
-}
 
 /** Where a shot going this way passes nearest to the first player it hits. */
 function struckOn(from: Vec2, to: Vec2, radius: number, targets: readonly DynamicCircleCollider[]): Vec2 | undefined {

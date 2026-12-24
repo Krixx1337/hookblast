@@ -1,10 +1,10 @@
 import {
-  add, clamp, clampLength, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec, type Vec2,
+  add, clamp, clampLength, distance, dot, length, normalizeOrZero, scale, sub, vec, type Vec2,
 } from '@hookblast/physics';
 import { blasted, goalFor, rollBall, swatted, wallsOf } from '../beachball';
 import { blastFalloff } from '../combat';
 import { detach, dropBall, dropHook } from '../hooks';
-import { stagger, type Sweep } from '../motion';
+import { hookPasses, stagger, type Sweep } from '../motion';
 import { physicsAt } from '../physics';
 import { alive, emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
@@ -208,10 +208,10 @@ export function hookBall(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
   if (!round.pitch || !ball) return;
   const live = inPlay(round);
-  for (const { player, from, to } of live ? sweeps : []) {
+  for (const sweep of live ? sweeps : []) {
+    const { player } = sweep;
     if (player.reeling !== undefined || round.tick < (player.haulAgainAt ?? 0)) continue;
-    const contact = movingCircleContact({ start: from, end: to }, { start: ball.position, end: ball.position }, ball.radius + 10);
-    if (contact === undefined || terrainOf(round).hooks.castSegment(from, add(from, scale(sub(to, from), contact * 0.99)))) continue;
+    if (!hookPasses(sweep, ball.position, ball.radius + 10)) continue;
     player.hauling = round.tick;
     player.hookedTo = undefined;
     player.hook.phase = 'attached';

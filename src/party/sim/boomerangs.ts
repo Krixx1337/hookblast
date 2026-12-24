@@ -1,5 +1,5 @@
 import {
-  add, applyImpulse, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, stepBallistic, sub, type BallisticImpact, type Vec2,
+  add, applyImpulse, clamp, distance, dot, length, movingCircleContact, nearestOn, normalizeOrZero, scale, stepBallistic, sub, type BallisticImpact, type Vec2,
 } from '@hookblast/physics';
 import { explode, hit, influence, untouchable } from './combat';
 import { pushBall } from './events';
@@ -465,13 +465,6 @@ function clash(round: State, discs: readonly Disc[], starts: readonly Vec2[]): v
 
 // ---- Hits
 
-/** The point between two others that is nearest to a third. */
-function closest(from: Vec2, to: Vec2, spot: Vec2): Vec2 {
-  const way = sub(to, from);
-  const long = dot(way, way);
-  return long ? add(from, scale(way, Math.max(0, Math.min(1, dot(sub(spot, from), way) / long)))) : from;
-}
-
 function trickOf({ sentBy, orbiting, returning, banked, swerved = 0 }: Disc): Trick | undefined {
   if (sentBy !== undefined) return 'parry';
   if (orbiting) return 'orbit';
@@ -486,7 +479,7 @@ function strike(round: State, disc: Disc, from: Vec2): void {
   for (const rival of alive(round)) {
     const { seat, position } = rival;
     if (!harms(round, disc, seat) || round.tick - (disc.struck[seat] ?? -Infinity) < BOOMERANG.again || untouchable(round, rival)) continue;
-    const nearest = closest(from, disc.position, position);
+    const nearest = nearestOn(from, disc.position, position);
     // Anywhere along its way this tick counts, also for somebody who ran into it from behind. Walls still cover.
     if (distance(nearest, position) > reachOf(disc) + BODY_RADIUS || terrainOf(round).bodies.castSegment(nearest, position)) continue;
     if (bomb(disc)) {
@@ -505,7 +498,7 @@ function strike(round: State, disc: Disc, from: Vec2): void {
 function strikeBall(round: State, disc: Disc, from: Vec2): void {
   const { ball } = round;
   if (disc.resting || disc.lit || !ball || round.tick < ball.servedAt) return;
-  const nearest = closest(from, disc.position, ball.position);
+  const nearest = nearestOn(from, disc.position, ball.position);
   if (distance(nearest, ball.position) > reachOf(disc) + ball.radius || terrainOf(round).bodies.castSegment(nearest, ball.position)) return;
   if (bomb(disc)) {
     disc.position = { ...nearest };

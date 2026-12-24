@@ -1,10 +1,9 @@
-import { add, distance, length, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { distance, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { influence } from './combat';
-import { stagger, type Sweep } from './motion';
+import { hookPasses, stagger, type Sweep } from './motion';
 import { physicsAt } from './physics';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
-import { terrainOf } from './terrain';
 import { DT, FLING, HAUL_REST_TICKS, HOLD_TICKS, HOOK_GRAB_RADIUS, TUNING } from './tuning';
 
 /** Let the held rival go. They keep their speed, which is what makes a swing and release a throw. */
@@ -46,17 +45,16 @@ export function detach(round: State, player: Body): void {
   for (const holder of round.players) if (holder.holding === player.seat) dropHook(round, holder);
 }
 
-function grab(round: State, { player, from, to }: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {
+function grab(round: State, sweep: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {
+  const { player, from } = sweep;
   let best: Body | undefined;
   let first = Infinity;
   for (const rival of rivals) {
     if (player.reeling !== undefined || player.hauling !== undefined || rival === player || mates(round, player.seat, rival.seat) || rival.immuneUntil > round.tick) continue;
-    const still = { start: rival.position, end: rival.position };
-    const contact = movingCircleContact({ start: from, end: to }, still, HOOK_GRAB_RADIUS);
-    if (contact !== undefined && contact < first) [best, first] = [rival, contact];
+    const away = distance(from, rival.position);
+    if (away < first && hookPasses(sweep, rival.position, HOOK_GRAB_RADIUS)) [best, first] = [rival, away];
   }
-  if (!best || terrainOf(round).hooks.castSegment(from, add(from, scale(sub(to, from), first)))) return undefined;
-  return { player, victim: best, reach: distance(player.position, best.position) };
+  return best && { player, victim: best, reach: distance(player.position, best.position) };
 }
 
 /** Teeworlds player hooks: the first rival the hook head passes is pulled in, and pulls back a little. */

@@ -1,7 +1,7 @@
-import { distance, movingCircleContact, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { distance, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { forsake, mayTake, type Disc } from './boomerangs';
 import { dropHook } from './hooks';
-import type { Sweep } from './motion';
+import { hookPasses, type Sweep } from './motion';
 import { floorBelow } from './queries';
 import { draw } from './pools';
 import { kitOf, sameKit, type CrateRules } from './rules';
@@ -56,9 +56,9 @@ function open(round: State, taker: Body, { weapon, mod }: Crate): void {
 
 /** Hook a crate to pull it in, or a boomerang off the floor: your own, or one anybody may take. Whoever is on the way can snatch it. */
 export function reelCrates(round: State, sweeps: readonly Sweep[]): void {
-  for (const { player, from, to } of sweeps) {
-    const item = itemsFor(round, player).find(({ position }) =>
-      movingCircleContact({ start: from, end: to }, { start: position, end: position }, CRATE.radius + 6) !== undefined);
+  for (const sweep of sweeps) {
+    const { player, from } = sweep;
+    const item = itemsFor(round, player).find(({ position }) => hookPasses(sweep, position, CRATE.radius + 6));
     if (!item || terrainOf(round).bodies.castSegment(from, item.position)) continue;
     player.reeling = item.id;
     player.hookedTo = undefined;

@@ -1,5 +1,5 @@
 import {
-  add, clamp, dot, length, movingCircleContact, normalizeOrZero, scale, stepCharacter, sub,
+  add, clamp, distance, dot, length, movingCircleContact, nearestOn, normalizeOrZero, scale, stepCharacter, sub,
   type PhysicsTuning, type Vec2,
 } from '@hookblast/physics';
 import { physicsAt } from './physics';
@@ -16,6 +16,23 @@ export interface Sweep {
   player: Body;
   from: Vec2;
   to: Vec2;
+}
+
+/**
+ * Whether a hook head came this near to a spot anywhere on its way, as in Teeworlds. Not `movingCircleContact`: that
+ * lets go of whatever is already inside and leaving, which is right for bodies, but misses rivals who move onto the
+ * path between two ticks.
+ */
+export const hookPasses = ({ from, to }: Pick<Sweep, 'from' | 'to'>, spot: Vec2, reach: number): boolean =>
+  distance(nearestOn(from, to, spot), spot) < reach;
+
+/** The way of a hook just thrown. It starts ahead of the body, so it never catches somebody behind, or at a wall closer than that. */
+export function thrown(terrain: Terrain, position: Vec2, direction: Vec2, offset: number, to: Vec2): Pick<Sweep, 'from' | 'to'> {
+  const hand = add(position, scale(direction, offset));
+  const wall = terrain.castSegment(position, hand);
+  if (!wall) return { from: hand, to };
+  const spot = add(position, scale(direction, Math.max(0, wall.distance - 0.5)));
+  return { from: spot, to: spot };
 }
 
 // Six ticks of grace either way. Gravity is added here because the shared
@@ -82,7 +99,7 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     if (player.holding !== undefined || player.reeling !== undefined || player.hauling !== undefined) player.hook.position = { ...player.position };
     const wasFlying = player.hook.phase === 'flying';
     const wasGrounded = player.grounded;
-    const from = wasFlying ? { ...player.hook.position } : { ...player.position };
+    const from = { ...(wasFlying ? player.hook : player).position };
     const falling = player.velocity.y;
     const events = stepCharacter(
       player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move, round.rules.freeze, leaned), DT,
@@ -103,7 +120,9 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
       if (type === 'hook-attach') player.hookedTo = blockAt(round, position)?.id;
     }
     const launched = events.some(({ type }) => type === 'hook-launch');
-    if (launched || wasFlying && player.hook.phase !== 'idle') sweeps.push({ player, from, to: { ...player.hook.position } });
+    const to = { ...player.hook.position };
+    if (launched) sweeps.push({ player, ...thrown(terrain, from, player.hook.direction, move.hookLaunchOffset, to) });
+    else if (wasFlying && player.hook.phase !== 'idle') sweeps.push({ player, from, to });
   }
   if (round.rules.bump) collide(movers, starts, terrain, movers.map(({ grounded, seat }) => grounded && !inputs[seat].move));
   return sweeps;

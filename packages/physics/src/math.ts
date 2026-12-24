@@ -16,6 +16,11 @@ export const normalizeOrZero = (value: Vec2): Vec2 => {
   const magnitude = length(value);
   return magnitude > 1e-8 ? scale(value, 1 / magnitude) : vec();
 };
+/** The point of a line that is nearest to a spot. */
+export const nearestOn = (from: Vec2, to: Vec2, spot: Vec2): Vec2 => {
+  const way = sub(to, from);
+  return add(from, scale(way, clamp(dot(sub(spot, from), way) / (dot(way, way) || 1), 0, 1)));
+};
 export const clampLength = (value: Vec2, maximum: number): Vec2 => {
   const magnitude = length(value);
   return magnitude > maximum ? scale(value, maximum / magnitude) : { ...value };

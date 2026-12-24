@@ -1,6 +1,7 @@
 import {
-  add, distance, movingCircleContact, normalizeOrZero, scale, type Vec2,
+  add, distance, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
+import { hookPasses, thrown } from './motion';
 import { physicsAt } from './physics';
 import { flyShot, grenadeFrom, isFired, shotTargets, shotNumbers } from './shots';
 import { mates } from './rules';
@@ -161,14 +162,14 @@ export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | un
   const from = add(position, scale(direction, hookLaunchOffset));
   const to = add(position, scale(direction, hookLength));
   const wall = terrainOf(round).hooks.castSegment(from, to);
-  let first = wall ? hookLaunchOffset + wall.distance : Infinity;
+  const path = thrown(terrainOf(round), position, direction, hookLaunchOffset, wall?.point ?? to);
+  let first = Infinity;
   let caught: Seat | undefined;
   if (round.rules.hook) {
     for (const rival of round.players as State['players']) {
       if (rival.seat === seat || mates(round, seat, rival.seat) || rival.out || rival.caught || rival.immuneUntil > round.tick) continue;
-      const still = { start: rival.position, end: rival.position };
-      const contact = movingCircleContact({ start: position, end: to }, still, HOOK_GRAB_RADIUS);
-      if (contact !== undefined && contact * hookLength < first) [caught, first] = [rival.seat, contact * hookLength];
+      const away = distance(path.from, rival.position);
+      if (away < first && hookPasses(path, rival.position, HOOK_GRAB_RADIUS)) [caught, first] = [rival.seat, away];
     }
   }
   if (caught !== undefined) {

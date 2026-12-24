@@ -1,7 +1,7 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block, deck } from './arenas/arena';
-import { createRound } from '.';
+import { createRound, hookTarget } from '.';
 import { FLOOR, idle, only, room, run, setup } from './fixtures';
 import { hit } from './combat';
 import type { State } from './state';
@@ -102,6 +102,26 @@ describe('hooking rivals', () => {
     const round = room([vec(300, 606), vec(500, 606)], [FLOOR, block('solid', 400, 500, 30, 120)]);
     expect(only(run(round, 10, [hookRight]), 'grab')).toHaveLength(0);
     expect(round.players[0].hook.phase).toBe('attached');
+  });
+
+  it('grabs whoever moves onto its path between two ticks', () => {
+    const round = room([vec(300, 300), vec(425, 300)], []);
+    const [player, rival] = round.players;
+    rival.immuneUntil = Infinity;
+    run(round, 1, [hookRight]);
+    // The head is now 109 px out, and flies on from there with the rival a little behind it.
+    const { x, y } = player.hook.position;
+    Object.assign(rival, { position: vec(x - 10, y + 5), velocity: vec(), immuneUntil: 0 });
+    expect(only(run(round, 1, [hookRight]), 'grab')).toHaveLength(1);
+  });
+
+  it('grabs a rival right in front, but not one behind', () => {
+    for (const [aim, grabs] of [[hookRight, 1], [hookLeft, 0]] as const) {
+      const round = room([vec(300, 606), vec(329, 606)]);
+      expect(only(run(round, 8, [aim]), 'grab')).toHaveLength(grabs);
+      const target = hookTarget(room([vec(300, 606), vec(329, 606)]), 0, aim.aim);
+      expect(target?.kind === 'player').toBe(!!grabs);
+    }
   });
 
   it('survives any hit on the holder, as in Teeworlds', () => {

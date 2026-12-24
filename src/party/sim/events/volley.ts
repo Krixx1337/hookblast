@@ -5,7 +5,7 @@ import {
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { dropBall, dropHook, heave, tug, type Pull } from '../hooks';
-import { stagger, type Sweep } from '../motion';
+import { hookPasses, stagger, type Sweep } from '../motion';
 import { rallyPace } from '../queries';
 import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HOLD_TICKS, TICK_RATE, VOLLEY } from '../tuning';
 import { WIDTH, type Team, type WeaponId } from '../types';
@@ -140,10 +140,9 @@ export function hookVolleyball(round: State, sweeps: readonly Sweep[]): void {
   if (round.setup.event !== 'volley' || !ball) return;
   const ours = ({ seat }: Body): boolean => (ball.position.x - WIDTH / 2) * forward(teamOf(seat)) <= 0;
   if (round.over || round.tick < ball.servedAt) return letGo(round);
-  for (const { player, from, to } of sweeps) {
-    if (!ours(player)) continue;
-    const still = { start: ball.position, end: ball.position };
-    if (movingCircleContact({ start: from, end: to }, still, ball.radius + 8) === undefined) continue;
+  for (const sweep of sweeps) {
+    const { player } = sweep;
+    if (!ours(player) || !hookPasses(sweep, ball.position, ball.radius + 8)) continue;
     touch(round, player.seat, ball.velocity, false);
     player.hauling = round.tick;
     player.hookedTo = undefined;
