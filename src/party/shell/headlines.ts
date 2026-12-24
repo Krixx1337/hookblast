@@ -1,3 +1,4 @@
+import { rollOf } from '../bots/temper';
 import { isTeamEvent } from '../sim/rules';
 import type { Contender } from './cast';
 import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
@@ -7,7 +8,9 @@ interface Headline { headline: string; line: string }
 
 const taunt = (contenders: readonly Contender[]): string => {
   const talker = pick(contenders);
-  return talker.driver.kind === 'bot' ? `${talker.look.name}: ${pick(TAUNTS[talker.driver.bot])}` : '';
+  if (talker.driver.kind !== 'bot') return '';
+  const { temper } = talker.driver;
+  return `${talker.look.name}: ${pick([...TAUNTS.any, ...(temper === undefined ? [] : TAUNTS[rollOf(temper).after])])}`;
 };
 
 const names = (contenders: readonly Contender[]): string => contenders.map(({ look }) => look.name).join(' & ');

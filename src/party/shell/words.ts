@@ -1,5 +1,6 @@
+import type { PreyId } from '../bots/temper';
 import type { CharacterId } from '../render/style';
-import type { ArenaId, BotId, Difficulty, EventId, TwistId } from '../sim/types';
+import type { ArenaId, Difficulty, EventId, TwistId } from '../sim/types';
 import type { MatchMode, MixId } from './match';
 
 /** `<k jump>` in any text becomes the key or button the player has for it. */
@@ -79,11 +80,13 @@ export const YOU_WIN = ['Dry as toast!', 'Still standing!', 'Nice and crispy!', 
 export const PAINT_WINS = ['What a mess!', 'That’ll never wash out!', 'Gallery quality!'];
 export const TEAM_WINS = ['High five!', 'Beach bosses!', 'Sand in their eyes!', 'Told you we had it!'];
 export const NOBODY_WINS = ['Everybody’s soggy!', 'Group bath!', 'Well, that’s awkward.'];
-export const TAUNTS: Readonly<Record<BotId, readonly string[]>> = {
-  pip: ['“Too slow!”', '“Winner? Where? Oh, me!”', '“Did you even try?”'],
-  zest: ['“You were standing on what, exactly?”', '“Floors are overrated.”', '“Mind the gap!”'],
-  mochi: ['“Come here. Now go away.”', '“I just wanted a hug.”', '“You dropped. Oops.”'],
-  taffy: ['“I simply waited.”', '“Patience, dear.”', '“Oh, is it over already?”'],
+/** For any bot, and by who it goes after. */
+export const TAUNTS: Readonly<Record<PreyId | 'any', readonly string[]>> = {
+  any: ['“Too slow!”', '“Did you even try?”', '“You dropped. Oops.”', '“Oh, is it over already?”'],
+  leader: ['“Winner? Where? Oh, me!”'],
+  near: ['“Come here. Now go away.”', '“I just wanted a hug.”'],
+  floor: ['“You were standing on what, exactly?”', '“Floors are overrated.”', '“Mind the gap!”'],
+  wobbly: ['“I simply waited.”', '“Patience, dear.”'],
 };
 
 export const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
