@@ -77,7 +77,7 @@ function rise(round: State): void {
 }
 
 /** The winner has won: the water holds them from here on, and the current brings them back in view. */
-function float(round: State, winner: Body): void {
+export function float(round: State, winner: Body): void {
   const { position, velocity } = winner;
   const home = clamp(position.x, BODY_RADIUS, WIDTH - BODY_RADIUS);
   if (home !== position.x) {

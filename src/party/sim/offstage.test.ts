@@ -4,15 +4,15 @@ import { block } from './arenas/arena';
 import { influence } from './combat';
 import { idle, only, room, run } from './fixtures';
 import { OFFSTAGE } from './tuning';
-import { WIDTH } from './types';
+import { WIDTH, type EventId } from './types';
 
 const DECK = block('solid', 160, 400, WIDTH - 320, 64);
-const off = (x: number, y = 300) => room([vec(x, y), vec(900, 386)], [DECK]);
+const off = (x: number, y = 300, event: EventId = 'dry') => Object.assign(room([vec(x, y), vec(900, 386)], [DECK], event), { water: 672 });
 
-describe('off the sides in Last One Dry', () => {
+describe.each(['dry', 'fuse'] as const)('off the sides in %s', event => {
   it('only the water knocks you out, however far out you are', () => {
     for (const x of [-60, -700, WIDTH + 60, WIDTH + 700]) {
-      const round = off(x);
+      const round = off(x, 300, event);
       expect(only(run(round, 15), 'splash')).toEqual([]);
       const [splash] = only(run(round, 120), 'splash');
       expect(splash).toMatchObject({ seat: 0 });
@@ -22,13 +22,27 @@ describe('off the sides in Last One Dry', () => {
   });
 
   it('a hook brings you back', () => {
-    const round = off(-100, 380);
+    const round = off(-100, 380, event);
     const back = { ...idle, move: 1, hook: true, aim: vec(260, 40) };
     run(round, 16, [back]);
     run(round, 60, [{ ...idle, move: 1, jump: true }]);
     expect(round.players[0].out).toBeUndefined();
     expect(round.players[0].position.x).toBeGreaterThan(160);
     expect(round.players[0].grounded).toBe(true);
+  });
+
+  it('the current brings a winner back into view, without a jump', () => {
+    const round = off(-300, 300, event);
+    const [winner, loser] = round.players;
+    loser.position = vec(900, round.water! + 40);
+    run(round, 1);
+    expect(round).toMatchObject({ over: true, winners: [0] });
+    for (let tick = 0; tick < 120; tick++) {
+      const { x } = winner.position;
+      run(round, 1);
+      expect(Math.abs(winner.position.x - x)).toBeLessThan(20);
+    }
+    expect(winner.position.x).toBeGreaterThan(0);
   });
 
   it('a hit from a rival gives the air jump back, your own does not', () => {

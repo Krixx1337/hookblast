@@ -2,7 +2,7 @@
 
 **Temporary file:** delete it once every step is done or dropped.
 
-From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done, apart from one question for the owner.
+From three independent audits on 2026-12-24 (simulation; modes, bots and presentation; AI workflow), run on `1b49357`. The claims behind steps 1–3 were rechecked in the source at `36dffad`, unless marked *(auditor)*: those rest on an auditor's own run. Steps 1 and 2 are done.
 
 ## Verdict: 6.5/10
 
@@ -30,7 +30,7 @@ Cost of the latest mechanic: freezing, its recipe and the Icebox map touched 51 
 - [x] **Bomb Tag reuses the ball's `touch` event**, so passes count as smashes in awards and hints. Give it its own event.
 - [x] **A hammer takes over a partner's grenade.** Add a `mates` check in `weapons/hammer.ts`.
 - [x] **`npm test` also runs old agent worktrees** *(auditor)*. Exclude `.claude/worktrees` in `vite.config.ts`.
-- [ ] **Owner decides:** Bomb Tag kills 30 px off the side, on open maps too (`events/fuse.ts`). Everywhere else only water does.
+- [x] **Bomb Tag kills 30 px off the side**, on open maps too (`events/fuse.ts`). Everywhere else only water does. The owner dropped it.
 
 ## 2. Make mistakes loud (small to medium)
 

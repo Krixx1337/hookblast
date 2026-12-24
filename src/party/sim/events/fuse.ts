@@ -1,12 +1,13 @@
-import { distance, vec } from '@hookblast/physics';
+import { clamp, distance, vec } from '@hookblast/physics';
 import { creditFor } from '../combat';
 import { isOut } from '../comeback';
 import { detach } from '../hooks';
 import { alive, emit, random, type Body, type State } from '../state';
-import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, SIDE_MARGIN } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
 import { WIDTH } from '../types';
 import { arm } from '../weapons';
 import type { GameEvent } from '.';
+import { float } from './dry';
 
 /** The bomb comes with its hammer, whatever they had in hand. */
 function handOver(round: State, player: Body): void {
@@ -34,12 +35,12 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
   for (const player of victims) {
     detach(round, player);
     const credit = how === 'water' ? creditFor(round, player) : undefined;
-    const at = { ...player.position };
+    const x = clamp(player.position.x, -OFFSTAGE, WIDTH + OFFSTAGE);
+    const at = { x, y: player.position.y };
     player.out = { tick: round.tick, place };
     player.velocity = vec();
     player.wobble = 0;
-    player.position.x = Math.max(BODY_RADIUS, Math.min(WIDTH - BODY_RADIUS, player.position.x));
-    player.position.y = round.water !== undefined ? round.water : 1300;
+    player.position = { x, y: round.water ?? 1300 };
     emit(round, {
       type: 'splash', seat: player.seat,
       by: credit?.by,
@@ -54,21 +55,14 @@ export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   epilogue(round) {
     round.bomb = undefined;
-    for (const player of alive(round)) {
-      player.position.x = Math.max(BODY_RADIUS, Math.min(WIDTH - BODY_RADIUS, player.position.x));
-      if (round.water !== undefined && player.position.y + BODY_RADIUS > round.water) {
-        player.position.y = round.water - BODY_RADIUS;
-        player.velocity.y = Math.min(0, player.velocity.y);
-      }
-    }
+    for (const winner of alive(round)) float(round, winner);
   },
   judge(round) {
     if (round.tick <= round.startsAt) return;
     if (!round.bomb) assignBomb(round, 0);
 
-    // 1. Check water/side falls and cuts first.
-    const fallen = alive(round).filter(player =>
-      isOut(round, player) || player.position.x < -SIDE_MARGIN || player.position.x > WIDTH + SIDE_MARGIN);
+    // 1. Check falls into the water and cuts first.
+    const fallen = alive(round).filter(player => isOut(round, player));
     if (fallen.length) {
       eliminate(round, fallen, 'water');
       if (round.bomb && fallen.some(({ seat }) => seat === round.bomb!.holder)) {

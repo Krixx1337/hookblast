@@ -184,7 +184,7 @@ export const TIMBER = { creak: 36, gravity: 1100, fastest: 1000, smash: 200, kee
 /** Nobody flies higher than this: well above the picture. */
 export const SKY = -480;
 
-/** Crates past this margin at the sides are lost. In Bomb Tag, so are players, should they ever leave the dome. */
+/** Crates past this margin at the sides are lost. */
 export const SIDE_MARGIN = 30;
-/** Last One Dry has no such limit, only water. This is how far off the sides a splash shows and ducks surface. */
+/** Players have no such limit, only water. This is how far off the sides a splash shows and ducks surface. */
 export const OFFSTAGE = 420;
