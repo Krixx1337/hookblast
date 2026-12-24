@@ -166,7 +166,7 @@ export class Hud {
     }
   }
 
-  /** Practice: every weapon and what fits the one in hand. With more people there is only room for what each one holds. */
+  /** Practice: every weapon as a toy, and for a moment after a switch what it is and what fits it. With more people there is only room for what each one holds. */
   private updatePickers(round: Round): void {
     const pickers = [...this.pickers.children] as HTMLElement[];
     for (const picker of pickers) {
@@ -174,17 +174,17 @@ export class Hud {
       const { weapon, mod } = round.players[seat].own;
       const held = `${weapon}/${mod ?? ''}`;
       if (picker.dataset.kit === held) continue;
+      const switched = picker.dataset.kit !== undefined;
       picker.dataset.kit = held;
       const look = this.looks[this.seats[seat]];
-      const chip = (id: typeof mod) => `<span class="mod-badge ${id === mod ? 'on' : ''}" style="--mod:${id ? hex(MOD_COLORS[id]) : 'white'}">${id ? MODS[id].name : 'Plain'}</span>`;
-      if (pickers.length > 1) {
-        picker.innerHTML = `<b>${look.name}</b>${weaponIcon(weapon, look, mod)}<span>${WEAPON_NAMES[weapon]}</span>${mod ? chip(mod) : ''}`;
-        continue;
-      }
-      const mods = modsOf(weapon, round.rules);
-      picker.innerHTML = `<div class="mods"><b>${WEAPON_NAMES[weapon]}</b>${mods.length > 1 ? mods.map(chip).join('') : ''}</div>
-        <div class="toys">${WEAPON_IDS.map((id, index) => `<span class="${id === weapon ? 'on' : ''}">${weaponIcon(id, look, id === weapon ? mod : undefined)}<kbd>${index + 1}</kbd></span>`).join('')}
-        <p>${withCaps('<k again> Start over')}</p><p>${withCaps(`<k pause> ${round.ball ? 'Other courts' : 'Ball courts'}`)}</p></div>`;
+      const alone = pickers.length === 1;
+      const mods = alone ? modsOf(weapon, round.rules) : [mod];
+      const chips = mods.length > 1 || mod ? mods.map((id) =>
+        `<span class="mod-badge ${id === mod ? 'on' : ''}" style="--mod:${id ? hex(MOD_COLORS[id]) : 'white'}">${id ? MODS[id].name : 'Plain'}</span>`).join('') : '';
+      const toys = (alone ? WEAPON_IDS : [weapon]).map((id, index) => (id === weapon
+        ? `<span class="on ${mod ? 'special' : ''}" style="${mod ? `--mod:${hex(MOD_COLORS[mod])}` : ''}">${weaponIcon(id, look, mod)}${alone ? `<kbd>${index + 1}</kbd>` : ''}</span>`
+        : `<span>${weaponIcon(id, look)}<kbd>${index + 1}</kbd></span>`)).join('');
+      picker.innerHTML = `${switched ? `<div class="mods"><b>${WEAPON_NAMES[weapon]}</b>${chips}</div>` : ''}<div class="toys">${alone ? '' : `<b>${look.name}</b>`}${toys}</div>`;
     }
   }
 

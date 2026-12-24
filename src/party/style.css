@@ -337,19 +337,26 @@ kbd svg { height: 1.2em }
 @keyframes count { from { transform: scale(2); opacity: 0 } 35%, 75% { transform: none; opacity: 1 } to { transform: scale(.7); opacity: 0 } }
 @keyframes go { from { transform: scale(.4) } 30% { transform: scale(1.15) rotate(-4deg); opacity: 1 } 60% { opacity: .9 } to { transform: scale(1.8); opacity: 0 } }
 
-/* The playground: every weapon to pick from. */
-.pickers { position: absolute; bottom: 12px; left: 50%; translate: -50%; display: flex; gap: 12px; white-space: nowrap }
-.picker { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700 }
-.picker .mods, .picker .toys { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 22px; background: #16295fd9 }
-.picker .mods b { font-size: 19px; margin: 0 4px }
-.picker .mod-badge { opacity: .6 } .picker .mod-badge.on { opacity: 1; box-shadow: 0 0 0 3px white }
-.picker .toys > span { position: relative; width: 74px; height: 56px; display: grid; place-items: center; border-radius: 15px; border: 3px solid transparent }
-.picker .toys > .on { background: #ffffff2e; border-color: var(--gummy) }
-.picker .toys svg { width: 48px; height: 44px }
-.picker .toys > span kbd { position: absolute; left: -3px; top: -5px; font-size: 13px } .on-pad .picker .toys > span kbd { display: none }
-.picker p { margin: 0 6px 0 10px; font-size: 16px } .picker p kbd { margin-right: 6px }
-.picker:not(:only-child) { flex-direction: row; padding: 4px 14px; border-radius: 26px; background: #16295fd9; border: 3px solid var(--gummy) }
-.picker:not(:only-child) svg { width: 44px; height: 36px } .picker:not(:only-child) .mod-badge.on { box-shadow: none }
+/* The playground: toys to pick from, lying on the edge. */
+.pickers { position: absolute; bottom: 8px; left: 50%; translate: -50%; display: flex; gap: 40px; white-space: nowrap; font-weight: 700 }
+.picker { position: relative }
+.toys { display: flex; align-items: center; gap: 4px } .toys b { font-size: 24px; color: color-mix(in srgb, var(--gummy) 45%, white); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill }
+.toys > span { position: relative; width: 58px; height: 58px; display: grid; place-items: center; opacity: .85 }
+.toys svg { width: 46px; height: 40px; filter: drop-shadow(0 3px 0 #1e103c59) }
+.toys kbd { position: absolute; left: 2px; bottom: 0; font-size: 11px }
+.toys > .on { width: 84px; opacity: 1; animation: toy .35s var(--bounce) } .toys > .on svg { width: 68px; height: 60px; rotate: -14deg }
+.toys > .special svg { filter: drop-shadow(0 0 3px var(--mod)) drop-shadow(0 0 9px var(--mod)) }
+@keyframes toy { from { transform: scale(.45) rotate(35deg) } }
+/* What it is and what fits it, only while switching. */
+.mods { position: absolute; bottom: 100%; left: 50%; translate: -50%; display: flex; align-items: center; gap: 6px; padding-bottom: 8px; opacity: 0; animation: mods 2.2s }
+.mods b { font-size: 24px; margin-right: 4px; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill }
+.mods .mod-badge { border: 2.5px solid var(--ink); background: color-mix(in srgb, var(--mod) 55%, #5b6a94) } .mods .mod-badge.on { background: var(--mod); transform: scale(1.18); margin: 0 5px }
+@keyframes mods { 0%, 82% { opacity: 1 } 100% { opacity: 0 } }
+/* A D-pad goes through them instead. */
+.on-pad .toys kbd { display: none }
+.on-pad .picker:only-child .toys::before { content: '◀' } .on-pad .picker:only-child .toys::after { content: '▶' }
+.on-pad .picker:only-child .mods:has(.mod-badge)::after { content: '▲▼'; font-size: 14px }
+.on-pad .toys::before, .on-pad .toys::after, .on-pad .mods::after { color: white; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill }
 
 /* Up here they never cover a duck or the waterline. */
 .hint, .skip {
