@@ -10,7 +10,7 @@ import { physicsAt } from './physics';
 import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
-import { landOrbs } from './swap';
+import { hang, landOrbs } from './swap';
 import { blockAt, terrainOf } from './terrain';
 import { BOOMERANG, DT, HURT_RADIUS, MUZZLE } from './tuning';
 import type { ModId, Round, Seat, Shot } from './types';
@@ -113,7 +113,7 @@ export function shotTargets(round: State): DynamicCircleCollider[] {
 export function stepShots(round: State): void {
   const targets = shotTargets(round);
   const landed = round.shots.filter(shot => shot.kind !== 'boomerang'
-    && flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner))));
+    && (shot.resting ? !hang(round, shot) : flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))));
   // Only once all have flown. Or of two who shoot each other at once, the lower seat would knock the other's shot away.
   round.shots = round.shots.filter(shot => !landed.includes(shot));
   for (const shot of landed) {

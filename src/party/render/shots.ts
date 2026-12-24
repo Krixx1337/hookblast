@@ -1,6 +1,6 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { effectOf } from '../sim/mods';
-import { BOOMERANG, POWERS } from '../sim/tuning';
+import { BOOMERANG, POWERS, SWAP } from '../sim/tuning';
 import type { ModId, Seat, Shot } from '../sim/types';
 import { INK, mix, WHITE } from './style';
 import { boomerangArt, MOD_COLORS, modGlow, SWAPPY } from './weapons';
@@ -63,8 +63,10 @@ class ShotView {
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
       this.view.scale.set(SIZE * (1 + wave), SIZE * (1 - wave));
     } else if (kind === 'swap') {
-      this.view.scale.set(SIZE * grow * (1 + Math.sin(time * 14 + shot.id) * 0.08));
-      this.view.rotation = time * 7;
+      // Stuck, it beats like a heart, and shrinks as its time runs out.
+      const beat = shot.resting ? (1.25 - 0.45 * shot.age / SWAP.stick) * (1 + Math.max(0, Math.sin(time * 9)) * 0.22) : grow * (1 + Math.sin(time * 14 + shot.id) * 0.08);
+      this.view.scale.set(SIZE * beat);
+      this.view.rotation = time * (shot.resting ? 2.5 : 7);
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
     }

@@ -233,6 +233,7 @@ export class Effects {
         continue;
       }
       if (kind === 'swap') {
+        if (shot.resting) continue;
         this.trails.add({ look: 'dot', x, y, life: 0.4, size: 34, end: 6, color: SWAPPY, alpha: 0.7 });
         if (round.tick % 4 === 0) this.trails.add({ look: 'ring', x, y, life: 0.35, size: 30, end: 12, color: this.cast.looks[owner].color });
         continue;
@@ -584,6 +585,12 @@ export class Effects {
     if (weapon === 'balloon') {
       this.blasts.add('blast', at, radius, 0x5cc4ff, 0.26, this.glare * 0.8);
       this.spray(at, 10, 330, 16);
+      return;
+    }
+    if (weapon === 'swap') {
+      this.blasts.add('blast', at, radius, SWAPPY, 0.3, this.glare * 0.8);
+      this.camera.shake(0.28);
+      for (const [size, tint] of [[1, color], [0.7, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life: 0.3, size: 24, end: radius * 2 * size, color: tint });
       return;
     }
     this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);

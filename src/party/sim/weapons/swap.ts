@@ -4,11 +4,11 @@ import { swapWithOrb } from '../swap';
 import { SWAP } from '../tuning';
 import { arm, type Weapon } from '.';
 
-/** One orb at a time: whoever or whatever it hits trades places with its owner. Another press trades with the orb. */
+/** One orb at a time: whoever it hits trades places with its owner. Another press takes the owner to it, with a bang. */
 export const swap: Weapon = {
   reload: ({ swap: { reload } }) => reload,
   shots: SWAP.shots,
-  // The last one can still be used while it flies.
+  // The last one can still be used while it is out.
   returnsAmmo: true,
   hold(round, player, pressed) {
     const orb = orbOf(round, player.seat);

@@ -49,8 +49,11 @@ export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
 
-/** Slow enough to dodge, and to follow with your eyes. */
-export const SWAP = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3 };
+/**
+ * Slow enough to dodge, and to follow with your eyes. On a wall or floor it sticks for `stick` ticks. Whoever goes to
+ * their orb arrives with a `burst`: as hard as a hammer right next to them, and no floor breaks.
+ */
+export const SWAP = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 120, burst: { radius: 150, core: 50, self: 0, bite: 0, strength: 1 } };
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 380 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
@@ -105,9 +108,8 @@ export const HITS = {
   hammer: { base: 780, gain: 1350, wobble: 0.24 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
+  swap: { base: 780, gain: 1350, wobble: 0.2 },
 };
-/** The weapons that throw whoever they hit. */
-export type Hitter = keyof typeof HITS;
 /** From this share of a full hit on it catches or takes out, where hits do that. Below, a splash only throws. */
 export const SOLID = 0.5;
 /**

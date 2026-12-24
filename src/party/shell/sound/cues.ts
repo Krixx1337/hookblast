@@ -83,6 +83,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
     case 'blast': {
       if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
       const near = 0.7 + 0.3 * closeness(event.owner);
+      // Air, not fire.
+      if (event.weapon === 'swap') return [cue('boom', 0.5 * near, event.position, { priority: 2, rate: 1.5, gap: 0.05 })];
       return [
         cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),
         cue('explosion', 0.2 * near, event.position, { rate: 1.2, gap: 0.05 }),

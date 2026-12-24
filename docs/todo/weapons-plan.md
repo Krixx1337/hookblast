@@ -31,7 +31,7 @@ Gulper moves up to third if ball modes become the focus.
 
 **As built:** 700 px/s, 1.5 s, 3 shots, only from the Switcheroo card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Paint Fight. Left out elsewhere: a volleyball lands at your own feet, zCatch can't be won with it, and in Bomb Tag and Boomerang hardly anybody traded.
 
-**After the first playtest:** like an ender pearl, the orb now takes you along when it hits a wall or floor, and you stop there. It only pops in the water, when time runs out, where there is no room, or if a rival knocked it away.
+**After the first playtests:** it was only good for escaping. Now the orb sticks to walls and floors for 2 s. Press fire again, while it flies or sticks, and you go there with a shockwave as hard as a hammer up close. Whoever you swap with doesn't get their air jump back. Going along with every orb by itself, like an ender pearl, was tried and dropped: you should choose.
 
 **For the owner to decide after playing:**
 

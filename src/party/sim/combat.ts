@@ -8,7 +8,7 @@ import { canHurt, mates } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING, type Hitter,
+  BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
 import type { ModId, Seat, Shot, Trick, WeaponId } from './types';
 
@@ -21,7 +21,7 @@ export function influence(round: State, victim: Body, by: Seat, how: Influence['
   if (by === victim.seat) return;
   victim.influences.push({ by, how, strength, tick: round.tick });
   // Whoever gets knocked off always has a jump left to come back with.
-  if ((how === 'blast' || how === 'swap') && round.rules.spareJump) victim.airJumpsUsed = 0;
+  if (how === 'blast' && round.rules.spareJump) victim.airJumpsUsed = 0;
 }
 
 /** Drop pushes that are too old to matter, or that the victim has clearly shrugged off. */
@@ -52,7 +52,7 @@ export function creditFor(round: State, victim: Body): Credit | undefined {
 }
 
 /** The speed one full-strength hit adds. */
-export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: Hitter, mod?: ModId): number {
+export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: WeaponId, mod?: ModId): number {
   const { base, gain } = physicsAt(round, position, mod).hits[weapon];
   return base + gain * wobble;
 }
@@ -69,7 +69,7 @@ export const untouchable = ({ rules: { strike }, over, tick }: State, { immuneUn
  * Every weapon's hit on a rival comes through here, and `Rules.strike` says what a solid one does. A throw goes further
  * the wobblier the victim, and leaves them wobblier.
  */
-export function hit(round: State, victim: Body, by: Seat, weapon: Hitter, direction: Vec2, strength: number, { solid = strength >= SOLID, trick, mod }: { solid?: boolean; trick?: Trick; mod?: ModId } = {}): void {
+export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number, { solid = strength >= SOLID, trick, mod }: { solid?: boolean; trick?: Trick; mod?: ModId } = {}): void {
   const { rules } = round;
   if (untouchable(round, victim)) return;
   if (solid && rules.strike === 'catch') {
@@ -118,7 +118,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   shot.owner = by;
   shot.age = 0;
   shot.fresh = undefined;
-  if (shot.kind === 'swap') shot.sentBy = by;
+  if (shot.kind === 'swap') Object.assign(shot, { sentBy: by, resting: undefined, stuckTo: undefined });
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
@@ -151,7 +151,7 @@ function walled(round: State, from: Vec2, blast: Vec2): boolean {
 }
 
 /** `way` is where the shot was going: with the blast right inside them, that is where a rival goes. */
-export function explode(round: State, center: Vec2, owner: Seat, weapon: Hitter, charge?: Charge, way?: Vec2, mod?: ModId): void {
+export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponId, charge?: Charge, way?: Vec2, mod?: ModId): void {
   charge ??= { ...physicsAt(round, center, mod).blast, strength: 1 };
   const { radius, bite, strength: force, solid } = charge;
   const position = { ...center };
@@ -161,8 +161,9 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: Hitter,
     const strength = blastFalloff(length(offset), charge);
     if (!strength) continue;
     const direction = length(offset) > 0 ? normalizeOrZero(offset) : { x: 0, y: -1 };
-    if (player.seat === owner) selfPush(round, player, weapon, scale(direction, charge.self * strength));
-    else if (canHurt(round, owner, player.seat)) {
+    if (player.seat === owner) {
+      if (charge.self) selfPush(round, player, weapon, scale(direction, charge.self * strength));
+    } else if (canHurt(round, owner, player.seat)) {
       // Nobody is caught or taken out through a wall.
       const covered = round.rules.strike !== 'throw' && walled(round, player.position, position);
       if (solid && covered) continue;

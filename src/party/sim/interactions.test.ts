@@ -8,7 +8,7 @@ import { bare } from './paint';
 import { PARTY } from './physics';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
-import { POWERS, SLASH, TILE, type Hitter } from './tuning';
+import { POWERS, SLASH, TILE } from './tuning';
 import { WIDTH, type EventId, type ModId, type RoundEvent, type WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
@@ -109,7 +109,7 @@ const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
   freeze: () => TRIALS.freezes,
   strong: weapon => ({
     ...TRIALS.rival,
-    worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.power > PARTY.hits[weapon as Hitter].base),
+    worked: (_, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.power > PARTY.hits[weapon as WeaponId].base),
   }),
   big: weapon => weapon === 'hammer'
     ? { ...TRIALS.rival, rival: vec(670, 626) }

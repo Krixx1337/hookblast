@@ -1,17 +1,21 @@
 import { distance, RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { wallsOf } from './beachball';
-import { influence, untouchable } from './combat';
+import { explode, influence, untouchable } from './combat';
 import { pushBall } from './events';
 import { detach, dropHook } from './hooks';
 import { canHurt } from './rules';
 import { shotNumbers } from './shots';
 import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
-import { terrainOf } from './terrain';
+import { physicsAt } from './physics';
+import { blockAt, terrainOf } from './terrain';
 import { BODY_RADIUS, HURT_RADIUS } from './tuning';
 import type { Seat, Shot } from './types';
 
-/** Switcheroo: an orb whose owner trades place and speed with a rival, a ball, or the orb itself. On a wall or floor it takes them there. */
+/**
+ * Switcheroo: an orb whose owner trades place and speed with the rival or ball it hits. It sticks to walls and floors,
+ * and flying or stuck, its owner can go there and arrive with a bang.
+ */
 
 /** How much it counts for a knockout. Older pushes are gone by then, and a good hit afterwards is worth more. */
 const CREDIT = 800;
@@ -51,16 +55,22 @@ function letGoOf(round: State, player: Body): void {
 
 const gone = ({ out, caught, taken, crushedBy }: Body): boolean => !!out || !!caught || !!taken || crushedBy !== undefined;
 
-/** Go where your own orb is, as fast as it flies unless told otherwise. False when there is no room for a body: then nothing happens. */
-export function swapWithOrb(round: State, player: Body, orb: Shot, velocity = orb.velocity): boolean {
-  const to = fitBody(round, orb.position);
-  if (!to || outOfHalf(round, to.x, player.seat)) return false;
+/** Where a body would be if it went to this orb, if it can. */
+function roomAt(round: State, { position, owner }: Shot): Vec2 | undefined {
+  const to = fitBody(round, position);
+  return to && !outOfHalf(round, to.x, owner) ? to : undefined;
+}
+
+/** Go where your own orb is, as fast as it flies, and push away everybody there. Nothing happens when there is no room for a body. */
+export function swapWithOrb(round: State, player: Body, orb: Shot): void {
+  const to = roomAt(round, orb);
+  if (!to) return;
   const from = player.position;
   letGoOf(round, player);
-  place(round, player, to, velocity);
+  place(round, player, to, orb.velocity);
   round.shots = round.shots.filter(shot => shot !== orb);
   emit(round, { type: 'swap', seat: player.seat, with: 'orb', from: { ...from }, to });
-  return true;
+  explode(round, to, player.seat, 'swap', physicsAt(round, to).swap.burst);
 }
 
 function swapWithRival(round: State, owner: Body, rival: Body): boolean {
@@ -106,19 +116,40 @@ function struckBy(round: State, orb: Shot): Seat | 'ball' | undefined {
   return round.ball && distance(round.ball.position, orb.position) < round.ball.radius + radius + 0.01 ? 'ball' : undefined;
 }
 
-/** Whether an orb went off against something to stand on or next to, and not in the water or for lack of time. */
-function landed(round: State, { position, kind }: Shot): boolean {
-  const reach = shotNumbers(round, position, kind).radius + 2;
-  return position.y < (round.water ?? Infinity) && terrainOf(round).shots.overlapsBox(position, { x: reach, y: reach });
+const wet = (round: State, { position }: Shot): boolean => position.y >= (round.water ?? Infinity);
+
+/** Leave an orb on the wall or floor it hit. False in the water, for lack of time, or where its owner couldn't go anyway. */
+function stick(round: State, orb: Shot): boolean {
+  const { position } = orb;
+  const reach = shotNumbers(round, position, 'swap').radius + 2;
+  if (wet(round, orb) || !roomAt(round, orb) || !terrainOf(round).shots.overlapsBox(position, { x: reach, y: reach })) return false;
+  const block = blockAt(round, position);
+  round.shots.push(Object.assign(orb, {
+    resting: true, age: 0, velocity: { x: 0, y: 0 }, ...(block && { stuckTo: { block: block.id, x: position.x - block.x, y: position.y - block.y } }),
+  }));
+  return true;
+}
+
+/** Keep a stuck orb where it is, also on something that moves. False once its time is up, or its owner or what it is stuck to is gone. */
+export function hang(round: State, orb: Shot): boolean {
+  const { stuckTo, owner } = orb;
+  orb.age += 1;
+  if (stuckTo) {
+    const block = round.blocks.find(({ id }) => id === stuckTo.block);
+    if (!block || block.broken) return false;
+    orb.position = { x: block.x + stuckTo.x, y: block.y + stuckTo.y };
+  }
+  return orb.age < physicsAt(round, orb.position).swap.stick && !wet(round, orb) && !gone(round.players[owner]);
 }
 
 /** What one orb does to what it hit. False when it just pops. */
 function trade(round: State, orb: Shot, target: Seat | 'ball' | undefined): boolean {
   const owner = round.players[orb.owner];
   const free = (body: Body) => !gone(body) && body.swappedAt !== round.tick;
-  if (round.over || !free(owner)) return false;
-  // Whoever only knocked it away didn't ask to go anywhere.
-  if (target === undefined) return orb.sentBy === undefined && landed(round, orb) && swapWithOrb(round, owner, orb, { x: 0, y: 0 });
+  if (round.over || orb.resting || gone(owner)) return false;
+  // Whoever only knocked it away has no use for it.
+  if (target === undefined) return orb.sentBy === undefined && stick(round, orb);
+  if (!free(owner)) return false;
   if (target === 'ball') {
     pushBall(round, { by: owner.seat, weapon: 'swap', swap: true });
     return !free(owner);

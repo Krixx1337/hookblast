@@ -128,8 +128,10 @@ export interface Shot {
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
-  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. */
+  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, waiting for their owner. */
   resting?: boolean;
+  /** Orbs: the block it is stuck to, and where on it. */
+  stuckTo?: { block: number; x: number; y: number };
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
   /** Boomerangs: whoever parried it last. Until it is back in a hand it cuts for them, its owner included. Orbs: whoever knocked it away, and now owns it. */

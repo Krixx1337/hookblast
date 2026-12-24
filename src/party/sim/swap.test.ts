@@ -88,10 +88,8 @@ describe('hitting a rival', () => {
     const island = [block('solid', 300, 620, 300, 50)];
     const round = orbs([vec(1200, 500), vec(450, 605), vec(350, 605), vec(550, 605)], island);
     round.players[1].influences = [{ by: 2, how: 'blast', strength: 1900, tick: round.tick }];
-    round.players[1].airJumpsUsed = 1;
     orbAt(round, 0, vec(450, 605));
     run(round, 1);
-    expect(round.players[1].airJumpsUsed).toBe(0);
     expect(only(run(round, 90), 'splash')).toMatchObject([{ seat: 1, by: 0, how: 'swap' }]);
 
     const other = orbs([vec(450, 605), vec(1200, 500), vec(350, 605), vec(550, 605)], island);
@@ -102,11 +100,12 @@ describe('hitting a rival', () => {
     expect(splash.by).toBeUndefined();
   });
 
-  it('leaves the jump alone where nobody gets one back', () => {
-    const round = orbs([vec(500, 300), vec(900, 300), ...FAR], [FLOOR], 'dry', { spareJump: false });
+  it('gives nobody their jump back: the bad spot is theirs now', () => {
+    const round = orbs([vec(500, 300), vec(900, 300), ...FAR]);
     round.players[1].airJumpsUsed = 1;
     orbAt(round, 0, vec(900, 300));
     run(round, 1);
+    expect(only(round.events, 'swap')).toHaveLength(1);
     expect(round.players[1].airJumpsUsed).toBe(1);
   });
 });
@@ -229,39 +228,91 @@ it('finds the nearest free place that still has the spot in it', () => {
 
 describe('on a wall or floor', () => {
   const wall = [FLOOR, block('solid', 900, 300, 32, 200)];
-
-  it('takes its owner there and stops them, next to it and not inside', () => {
-    const round = orbs([vec(300, 400), vec(1400, 605), ...FAR], wall);
-    round.players[0].velocity = vec(-300, 200);
+  const thrown = (me: Vec2 = vec(300, 605), places: readonly Place[] = wall, event: EventId = 'dry', rules: Partial<Rules> = {}, rival = vec(1400, 605)) => {
+    const round = orbs([me, rival, ...FAR], places, event, rules);
     addShot(round, 'swap', 0, vec(890, 400), vec(700, 0));
-    run(round, 1);
+    return round;
+  };
+
+  it('sticks for a while and then pops, and its owner stays where they are', () => {
+    const round = thrown();
+    run(round, 2);
+    expect(round.shots).toMatchObject([{ resting: true, velocity: vec() }]);
+    expect(only(run(round, SWAP.stick - 5), 'fizzle')).toEqual([]);
+    const events = run(round, 5);
+    expect(only(events, 'fizzle')).toHaveLength(1);
+    expect(only(events, 'swap')).toEqual([]);
+    expect(round.players[0].position.x).toBe(300);
+  });
+
+  it('brings its owner there with a press, standing still, next to the wall and with a bang', () => {
+    const round = thrown(vec(300, 400), wall, 'dry', {}, vec(850, 400));
+    round.players[0].velocity = vec(-300, 200);
+    round.players[1].position = vec(1400, 605);
+    run(round, 2);
+    round.players[1].position = vec(850, 400);
+    round.players[1].velocity = vec();
+    const events = run(round, 1, [press()]);
     check(round);
-    expect(only(round.events, 'swap')).toMatchObject([{ seat: 0, with: 'orb' }]);
-    expect(only(round.events, 'fizzle')).toEqual([]);
+    expect(only(events, 'swap')).toMatchObject([{ seat: 0, with: 'orb' }]);
+    expect(only(events, 'blast')).toMatchObject([{ owner: 0, weapon: 'swap' }]);
+    // Only the rival feels it.
+    expect(only(events, 'hit').map(({ seat, by }) => [seat, by])).toEqual([[1, 0]]);
+    expect(round.players[1].velocity.x).toBeLessThan(-400);
     const { position, velocity } = round.players[0];
     expect(position.x).toBeGreaterThan(870);
     expect(position.x).toBeLessThan(887);
-    expect(velocity).toEqual(vec());
+    expect(Math.abs(velocity.x)).toBeLessThan(1);
+    expect(round.shots).toEqual([]);
   });
 
-  it('works from the hand and with the last one, held down or not', () => {
+  it('works with the last one, from the hand', () => {
     const round = orbs([vec(700, 605), vec(1400, 605), ...FAR], [FLOOR, block('solid', 900, 400, 32, 220)]);
     round.players[0].ammo = 1;
-    expect(only(run(round, 40, [press()]), 'swap')).toMatchObject([{ seat: 0, with: 'orb' }]);
-    expect(round.players[0].position.x).toBeGreaterThan(870);
+    expect(only(run(round, 60, [press()]), 'swap')).toEqual([]);
+    run(round, 1, [idle]);
+    expect(round.players[0].weapon).toBe('swap');
+    expect(only(run(round, 1, [press()]), 'swap')).toHaveLength(1);
     run(round, 2);
     expect(round.players[0].weapon).toBe('grenade');
   });
 
-  it('pops in the water, when time runs out, and where a body has no room', () => {
+  it.each([['catch', 'catch'], ['dry', 'out']] as const)('hits like any other weapon in %s with %s', (event, strike) => {
+    const round = thrown(vec(300, 605), wall, event, { strike, endless: false });
+    run(round, 2);
+    Object.assign(round.players[1], { position: vec(850, 400), velocity: vec() });
+    run(round, 1, [press()]);
+    expect(!!round.players[1].out || !!round.players[1].caught).toBe(true);
+  });
+
+  it('breaks no floor and leaves rivals alone who walk past it', () => {
+    const round = thrown(vec(300, 605), [FLOOR, block('brittle', 900, 384, 32)]);
+    run(round, 2);
+    Object.assign(round.players[1], { position: vec(880, 400), velocity: vec() });
+    expect(only(run(round, 1), 'swap')).toEqual([]);
+    const events = run(round, 1, [press()]);
+    expect(only(events, 'swap')).toHaveLength(1);
+    expect(only(events, 'break')).toEqual([]);
+  });
+
+  it('moves with what it is stuck to, and is gone with it', () => {
+    const round = thrown();
+    run(round, 2);
+    const { x } = round.shots[0].position;
+    round.blocks[1].x += 50;
+    run(round, 1);
+    expect(round.shots[0].position.x).toBe(x + 50);
+    round.blocks[1].broken = true;
+    expect(only(run(round, 1), 'fizzle')).toHaveLength(1);
+  });
+
+  it('pops in the water, when time runs out, where a body has no room, and with its owner', () => {
     const pops = (round: State) => {
-      const events = run(round, 2);
-      expect(only(events, 'fizzle')).toHaveLength(1);
-      expect(only(events, 'swap')).toEqual([]);
+      expect(only(run(round, 2), 'fizzle')).toHaveLength(1);
+      expect(round.shots).toEqual([]);
     };
-    const wet = orbs([vec(300, 605), vec(1400, 605), ...FAR]);
+    const wet = orbs([vec(300, 605), vec(1400, 605), ...FAR], [{ ...FLOOR, height: 20 }]);
     addShot(wet, 'swap', 0, vec(1000, wet.water! - 5), vec(0, 700));
-    wet.blocks = wet.blocks.map(floor => ({ ...floor, y: 620, height: 20 }));
     pops(wet);
     const late = orbs([vec(300, 605), vec(1400, 605), ...FAR]);
     addShot(late, 'swap', 0, vec(700, 300), vec(700, 0));
@@ -270,13 +321,19 @@ describe('on a wall or floor', () => {
     const tight = orbs([vec(300, 605), vec(1400, 605), ...FAR], [FLOOR, block('solid', 600, 474, 200, 20), block('solid', 600, 520, 200, 20), block('solid', 720, 494, 20, 26)]);
     addShot(tight, 'swap', 0, vec(706, 507), vec(700, 0));
     pops(tight);
+    const left = thrown();
+    run(left, 2);
+    left.players[0].out = { tick: left.tick, place: 4 };
+    pops(left);
   });
 
-  it('takes nobody along who only knocked it away', () => {
-    const round = orbs([vec(500, 400), vec(1400, 605), ...FAR], wall);
-    addShot(round, 'swap', 1, vec(600, 400), vec(-700, 0));
-    explode(round, vec(570, 400), 0, 'grenade');
-    const events = run(round, 60);
+  it('can be knocked off by a rival, and then takes nobody anywhere', () => {
+    const round = thrown();
+    run(round, 2);
+    explode(round, vec(920, 390), 1, 'grenade');
+    expect(round.shots[0]).toMatchObject({ owner: 1, sentBy: 1 });
+    expect(round.shots[0].resting).toBeUndefined();
+    const events = run(round, 100);
     expect(only(events, 'swap')).toEqual([]);
     expect(only(events, 'fizzle')).toHaveLength(1);
   });

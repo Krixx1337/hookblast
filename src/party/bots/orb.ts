@@ -1,8 +1,9 @@
 import { add, distance, scale, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { aimAt, coast, floorUnder, orbOf, traceShot } from '../sim/queries';
+import { canHurt } from '../sim/rules';
 import { DT } from '../sim/tuning';
-import type { Input, Player, Round } from '../sim/types';
+import type { Input, Player, Round, Shot } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
 import { expect } from './fight';
@@ -47,6 +48,13 @@ export function escape(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire'> | 
   return undefined;
 }
 
+/** Whether going to its orb now would blow somebody away, and leave the bot itself on a floor. */
+function pounces(round: Round, { seat, skill, last }: Mind, { position, velocity, age }: Shot): boolean {
+  if (last.fire || age < skill.reaction || !holds(round, position, velocity)) return false;
+  const { radius, core } = physicsAt(round, position).swap.burst;
+  return round.players.some(rival => canHurt(round, seat, rival.seat) && !rival.out && !rival.caught && distance(rival.position, position) < (radius + core) / 2);
+}
+
 /** With both feet on the ground: shoot when the other one has the better spot, and before long at anybody. */
 export function orb(round: Round, mind: Mind): Hands {
   const { seat, skill, style, target, sights } = mind;
@@ -58,7 +66,9 @@ export function orb(round: Round, mind: Mind): Hands {
   const angle = Math.atan2(wanted.y, wanted.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);
   const hold = { aim: pointing(mind), fire: false, hook: false };
-  if (off > 0.05 || self.cooldown || orbOf(round, seat) || round.tick < mind.fireAt) return hold;
+  const mine = orbOf(round, seat);
+  if (mine) return { ...hold, fire: pounces(round, mind, mine) };
+  if (off > 0.05 || self.cooldown || round.tick < mind.fireAt) return hold;
   const { hits, position } = traceShot(round, seat, wanted, 'swap');
   const good = (hits !== undefined || distance(position, spot) < 40) && (round.bomb?.holder === seat || !stays(round, self) || floorUnder(round, spot));
   if (!good) {
