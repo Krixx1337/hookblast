@@ -162,8 +162,15 @@ export const FUSE = {
  * hits, one of at least `soak` makes the victim leave a `drop` in the attacker's colour where they land.
  */
 export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 0.75, soak: 300, drop: 60 };
-export const LASER = { reload: 48, reach: 1500, bounces: 1 };
+export const LASER = { reload: 48, shots: 2, reach: 1500, bounces: 1 };
 export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
+
+/**
+ * Being frozen, in ticks and shares. The hit that freezes throws at `push` of its strength, the next one at `smash`,
+ * and leaves `left` ticks of ice. Then nothing can freeze them for `safe` ticks. `slide` is how much speed ice keeps per
+ * step on the floor, and `glide` in the air.
+ */
+export const FREEZE = { ticks: 75, safe: 120, push: 0.35, smash: 1.3, left: 30, slide: 0.97, glide: 0.995 };
 
 /** `calm` is how long Last One Dry waits for its first crate. */
 export const CRATE = { calm: 720, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };

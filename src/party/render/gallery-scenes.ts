@@ -24,7 +24,7 @@ const block = (kind: BlockKind, x: number, y: number, width: number, height: num
 function blank(event: EventId, arena: ArenaId, players: Player[]): Round {
   return {
     setup: { event, arena, seed: 1, drivers: players.map(p => p.driver), difficulty: 'normal' },
-    rules: rulesOf({ event }), physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [], areas: [],
+    rules: rulesOf({ event }), physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     score: [0, 0], events: [], over: false, winners: [],
   };
 }

@@ -77,7 +77,7 @@ function kickOff(round: State): void {
   round.shots = [];
   for (const player of round.players) detach(round, player);
   for (const player of round.players) {
-    Object.assign(player, { position: { ...round.spawns[player.seat] }, velocity: vec(), tumble: 0, cooldown: 0, influences: [], haulAgainAt: undefined });
+    Object.assign(player, { position: { ...round.spawns[player.seat] }, velocity: vec(), tumble: 0, cooldown: 0, influences: [], haulAgainAt: undefined, ice: undefined });
     player.hook.position = { ...player.position };
   }
   drop(round, teamOf(round.players.length - 1), round.tick + FOOTBALL.drop);

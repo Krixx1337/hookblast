@@ -56,7 +56,7 @@ export class Feelings {
     if (round.over && round.winners.includes(player.seat)) return 'joy';
     if (player.out) return this.smug || this.shout ? 'scheming' : 'sulk';
     if (player.caught) return 'sulk';
-    if (player.heldBy !== undefined) return 'terrified';
+    if (player.heldBy !== undefined || player.ice) return 'terrified';
     if (this.ouch > 6) return 'ouch';
     const doomed = round.water !== undefined && player.velocity.y > 380 && round.water - player.position.y < 170;
     if (this.launched || doomed) return 'panic';

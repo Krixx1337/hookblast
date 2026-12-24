@@ -47,6 +47,15 @@ export const HELD = 27;
 export const emptyHanded = ({ shots }: Pick<Round, 'shots'>, { seat, weapon, cooldown, hand }: Pick<Player, 'seat' | 'weapon' | 'cooldown' | 'hand'>): boolean =>
   weapon === 'boomerang' && (hand !== undefined ? hand <= 0 : cooldown > 0 || shots.some(({ kind, owner }) => kind === 'boomerang' && owner === seat));
 
+const hammerArt = (head: number, bands: number): GraphicsContext => new GraphicsContext()
+  .roundRect(10, -4, 22, 8, 3.5).fill(0xc47b3b).stroke(edge)
+  .roundRect(24, -17, 16, 34, 6).fill(head).stroke(edge)
+  .roundRect(27, -14, 10, 6, 2.5).fill(bands)
+  .roundRect(27, 8, 10, 6, 2.5).fill(bands)
+  .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 });
+/** The hammer where it freezes. */
+export const iceHammer = hammerArt(0x8fe3ff, 0x2f86e0);
+
 /** Drawn pointing right from the middle of the body, so the muzzle sits on the line of fire. */
 export const weaponArt: Record<WeaponId, GraphicsContext> = {
   grenade: new GraphicsContext()
@@ -54,12 +63,7 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(14, -4.5, 11, 3, 1.5).fill({ color: WHITE, alpha: 0.6 })
     .roundRect(27, -9, 8, 18, 3.5).fill(0xffc93a).stroke(edge)
     .ellipse(33, 0, 1.8, 5).fill(INK),
-  hammer: new GraphicsContext()
-    .roundRect(10, -4, 22, 8, 3.5).fill(0xc47b3b).stroke(edge)
-    .roundRect(24, -17, 16, 34, 6).fill(0xffcf33).stroke(edge)
-    .roundRect(27, -14, 10, 6, 2.5).fill(0xff4a55)
-    .roundRect(27, 8, 10, 6, 2.5).fill(0xff4a55)
-    .roundRect(26, -4, 4, 8, 2).fill({ color: WHITE, alpha: 0.55 }),
+  hammer: hammerArt(0xffcf33, 0xff4a55),
   boomerang: boomerangArt(0xffcf33, HELD),
   laser: new GraphicsContext()
     .roundRect(8, -6, 15, 12, 5).fill(0xf4f7ff).stroke(edge)

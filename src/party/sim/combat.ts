@@ -2,6 +2,7 @@ import { applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, type Vec
 import { batAway, type Disc } from './boomerangs';
 import { blastBall } from './events/football';
 import { smashBall } from './events/volley';
+import { chillOf, freeze, smashIce } from './ice';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
@@ -63,7 +64,11 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
 
 /** A rival's hit: throws harder the wobblier the victim, and leaves them wobblier. */
 export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, direction: Vec2, strength: number): void {
-  knock(round, victim, by, weapon, direction, hitPower(round, victim, weapon) * strength * round.rules.knock, physicsAt(round, victim.position).hits[weapon].wobble * (0.35 + 0.65 * strength));
+  const { rules } = round;
+  const chill = chillOf(round, victim, weapon);
+  const force = chill === 'freeze' ? rules.freeze.push : chill ? rules.freeze.smash : 1;
+  knock(round, victim, by, weapon, direction, hitPower(round, victim, weapon) * strength * rules.knock * force, physicsAt(round, victim.position).hits[weapon].wobble * (0.35 + 0.65 * strength));
+  if (chill === 'freeze') freeze(round, victim, by);
 }
 
 export function knock(
@@ -78,6 +83,7 @@ export function knock(
   if (victim.charge) victim.charge = 0;
   stagger(victim, power, weapon === 'grenade' ? STAGGER.grenade : STAGGER.most);
   influence(round, victim, by, 'blast', power);
+  smashIce(round, victim);
   emit(round, { type: 'hit', seat: victim.seat, by, power, wobble: victim.wobble, weapon });
 }
 

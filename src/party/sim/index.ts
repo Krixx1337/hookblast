@@ -13,6 +13,7 @@ import { createGeyser, stepGeysers } from './hazards/geysers';
 import { stepTimber } from './hazards/timber';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
+import { restrain, stepIce } from './ice';
 import { movePlayers } from './motion';
 import { physicsOf, rulesOf } from './rules';
 import { stepShots } from './shots';
@@ -37,7 +38,7 @@ export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const rules = rulesOf(setup);
   const round: State = {
-    setup, rules, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [],
+    setup, rules, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     water: arena.water, score: [0, 0], events: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
@@ -53,6 +54,8 @@ export function createRound(setup: RoundSetup): Round {
   round.crateSpots = rules.crates && layout.crates || [];
   round.geysers = (layout.geysers ?? []).map(({ x, y, height, width }) => createGeyser(round, x, y, height, width));
   round.areas = (layout.areas ?? []).map(area => ({ ...area, id: round.nextId++ }));
+
+  round.frost = (layout.frost ?? []).map(zone => ({ ...zone, id: round.nextId++ }));
 
   const spawns = [...layout.spawns];
   if (rules.shuffled) {
@@ -87,6 +90,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   stepTimber(round);
   swingWeights(round);
   moveBlocks(round);
+  stepIce(round);
 
   // Everyone decides from the same picture, before anyone acts.
   const chosen = round.players.map((player): Input => {
@@ -99,7 +103,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
       return { ...input, fire: false };
     }
     return (human ? inputs[player.seat] : think(round, player.seat)) ?? idle;
-  });
+  }).map((input, seat) => restrain(round, round.players[seat], input));
   eventOf(round).prepare?.(round);
   useWeapons(round, chosen);
   // Whoever leans on the button through the 3-2-1 has to let go first.

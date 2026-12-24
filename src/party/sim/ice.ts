@@ -1,0 +1,75 @@
+import { dropHook } from './hooks';
+import { alive, emit, type Body, type State } from './state';
+import { BODY_RADIUS } from './tuning';
+import type { Input, Player, Round, Seat, WeaponId } from './types';
+
+/**
+ * Freezing: a block of ice around somebody, who can't do anything until it melts. It comes from a weapon or from
+ * frost in the air, and `Rules.freeze` has the numbers. The next hit smashes it and throws whoever is inside.
+ */
+
+export const isFrozen = ({ ice, out }: Pick<Player, 'ice' | 'out'>): boolean => !!ice && !out;
+
+/** Just thawed or just back in, or hot from the bomb. Hits still throw them as usual. */
+export const cannotFreeze = (round: Pick<Round, 'tick' | 'bomb'>, { seat, ice, warmUntil = 0 }: Pick<Player, 'seat' | 'ice' | 'warmUntil'>): boolean =>
+  !!ice || warmUntil > round.tick || round.bomb?.holder === seat;
+
+/** What a hit with this weapon does about ice: makes it, breaks it, or neither. */
+export function chillOf(round: State, victim: Body, weapon: WeaponId): 'freeze' | 'smash' | undefined {
+  if (victim.ice) return victim.ice.smashed ? undefined : 'smash';
+  return round.rules.freeze.by.includes(weapon) && !cannotFreeze(round, victim) && victim.immuneUntil <= round.tick ? 'freeze' : undefined;
+}
+
+/** `by` nobody: the frost did it. */
+export function freeze(round: State, victim: Body, by?: Seat): void {
+  if (cannotFreeze(round, victim)) return;
+  victim.ice = { from: round.tick, until: round.tick + round.rules.freeze.ticks, ...(by !== undefined && { by }) };
+  // A wind-up must not count as let go, or it would throw.
+  victim.charge = undefined;
+  victim.swing = undefined;
+  victim.jumpBuffer = 0;
+  dropHook(round, victim);
+  emit(round, { type: 'freeze', seat: victim.seat, position: { ...victim.position }, ...(by !== undefined && { by }) });
+}
+
+/** A hit on somebody frozen: only a little of the ice is left, for the flight. */
+export function smashIce(round: State, victim: Body): void {
+  const { ice } = victim;
+  if (!ice || ice.smashed) return;
+  ice.smashed = true;
+  ice.until = Math.min(ice.until, round.tick + round.rules.freeze.left);
+  emit(round, { type: 'smash', seat: victim.seat, position: { ...victim.position } });
+}
+
+function thaw(round: State, player: Body): void {
+  player.ice = undefined;
+  player.warmUntil = round.tick + round.rules.freeze.safe;
+  emit(round, { type: 'thaw', seat: player.seat, position: { ...player.position } });
+}
+
+/** Once a tick, before anybody acts: ice melts, and frost catches whoever is in it. */
+export function stepIce(round: State): void {
+  for (const player of round.players) {
+    if (!player.ice) continue;
+    if (player.out || player.caught) player.ice = undefined;
+    else if (round.tick >= player.ice.until || round.bomb?.holder === player.seat) thaw(round, player);
+  }
+  if (round.over || round.tick <= round.startsAt) return;
+  for (const player of round.frost.length ? alive(round) : []) {
+    if (player.immuneUntil <= round.tick && inFrost(round, player.position)) freeze(round, player);
+  }
+}
+
+/** Whether a body here touches frost. */
+export const inFrost = ({ frost }: Pick<Round, 'frost'>, { x, y }: { x: number; y: number }): boolean =>
+  frost.some(zone => x + BODY_RADIUS > zone.x && x - BODY_RADIUS < zone.x + zone.width && y + BODY_RADIUS > zone.y && y - BODY_RADIUS < zone.y + zone.height);
+
+/** What is left of somebody's input through the ice. Aiming always works. */
+export function restrain(round: Round, player: Player, input: Input): Input {
+  if (!isFrozen(player)) return input;
+  const { keeps } = round.rules.freeze;
+  return {
+    aim: input.aim, move: keeps.includes('move') ? input.move : 0, jump: input.jump && keeps.includes('jump'),
+    hook: input.hook && keeps.includes('hook'), fire: input.fire && keeps.includes('fire'),
+  };
+}

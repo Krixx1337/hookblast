@@ -24,6 +24,7 @@ export function stepCrates(round: State, spots: readonly number[]): void {
       .sort((a, b) => distance(a.position, crate.position) - distance(b.position, crate.position))[0];
     if (taker) {
       open(round, taker, crate);
+      if (rules?.shots) taker.ammo = rules.shots;
       if (rules?.lasts) taker.powerUntil = round.tick + rules.lasts;
       emit(round, { type: 'pickup', seat: taker.seat, weapon: crate.weapon, ...(crate.power && { power: crate.power }) });
       return false;

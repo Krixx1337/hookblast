@@ -82,6 +82,10 @@ export interface Player extends CharacterState {
   caught?: { by: Seat; tick: number };
   /** zCatch: lasers pass through until this tick, just after being freed. */
   safeUntil?: number;
+  /** Frozen solid, by a rival or by frost. `smashed` once a hit broke it: the last bit melts on the way. */
+  ice?: { from: number; until: number; by?: Seat; smashed?: boolean };
+  /** Too warm to freeze again until this tick. */
+  warmUntil?: number;
 }
 
 /** `anchor` and `weight` can be hooked. Nobody can stand on an anchor for long: it is small or out of the way. */
@@ -140,7 +144,7 @@ export interface Shot {
 
 export interface Crate {
   id: number;
-  weapon: Exclude<WeaponId, 'laser'>;
+  weapon: WeaponId;
   /** A special boomerang. */
   power?: Power;
   position: Vec2;
@@ -173,6 +177,11 @@ export interface PhysicsArea extends Vec2 {
   id: number;
   radius: number;
   change: PhysicsChange;
+}
+
+/** Freezing air. Bodies, shots and hooks pass through it, and whoever touches it turns to ice. */
+export interface Frost extends Rect {
+  id: number;
 }
 
 export interface Ball {
@@ -262,6 +271,11 @@ export type RoundEvent =
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
   | { type: 'freed'; seat: Seat; position: Vec2 }
+  /** Turned to ice, by a rival or by frost. */
+  | { type: 'freeze'; seat: Seat; by?: Seat; position: Vec2 }
+  /** Somebody frozen got hit. The `hit` comes on its own. */
+  | { type: 'smash'; seat: Seat; position: Vec2 }
+  | { type: 'thaw'; seat: Seat; position: Vec2 }
   | { type: 'over' };
 
 /** Seats 0 and 1 play left, 2 and 3 right. */
@@ -283,6 +297,7 @@ export interface Round {
   crates: Crate[];
   geysers: Geyser[];
   areas: PhysicsArea[];
+  frost: Frost[];
   /** Volcano world: telegraphed magma meteors that smash craters in the floor. */
   meteors?: Meteor[];
   /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */

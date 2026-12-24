@@ -1,5 +1,5 @@
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
-import { CRATE, LOW_GRAVITY, PAINT } from './tuning';
+import { CRATE, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
 import type { Crate, EventId, Power, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
@@ -29,7 +29,7 @@ export interface Rules {
   weapon: WeaponId;
   /** That weapon never runs out, and nobody keeps another one. */
   endless: boolean;
-  /** Only whoever has the bomb may use their weapon. */
+  /** Only whoever has the bomb may use the usual weapon. */
   carrierOnly: boolean;
   /** Lasers only point somebody out, and the event decides what that means. Otherwise they hit like any weapon. */
   catching: boolean;
@@ -37,9 +37,18 @@ export interface Rules {
   oneHit: boolean;
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
+  freeze: FreezeRules;
   crates?: CrateRules;
   /** Now and then the physics change for a while. */
   spells?: SpellRules;
+}
+
+/** The numbers are explained at `FREEZE`. Frost on a map uses them too. */
+export interface FreezeRules extends Readonly<typeof FREEZE> {
+  /** Hits with these freeze. */
+  by: readonly WeaponId[];
+  /** What somebody frozen can still do. */
+  keeps: readonly ('move' | 'jump' | 'hook' | 'fire')[];
 }
 
 export interface SpellRules {
@@ -61,6 +70,8 @@ export interface CrateRules {
   gap: readonly [number, number];
   /** Height they start from. */
   from: number;
+  /** How many shots are in one, if not the usual. */
+  shots?: number;
   /** Ticks until the weapon is gone again, where the usual one is endless. */
   lasts?: number;
 }
@@ -70,10 +81,11 @@ const CRATES: CrateRules = { weapons: ['hammer', 'boomerang'], most: 2, first: [
 const BASE: Rules = {
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
   weapon: 'grenade', endless: false, carrierOnly: false, catching: false, oneHit: false, deadly: false, crates: CRATES,
+  freeze: { ...FREEZE, by: ['laser'], keeps: [] },
 };
 
 /** What a mode, twist or recipe turns: switches and physics. Whatever comes later wins. */
-export type Changes = Partial<Rules> & { physics?: PhysicsChange };
+export type Changes = Partial<Omit<Rules, 'freeze'>> & { freeze?: Partial<FreezeRules>; physics?: PhysicsChange };
 
 const MODES: Readonly<Record<EventId, Changes>> = {
   dry: { spareJump: true, deadly: true, crates: { ...CRATES, most: 1, first: [CRATE.calm, 0] } },
@@ -83,7 +95,7 @@ const MODES: Readonly<Record<EventId, Changes>> = {
   },
   fuse: { weapon: 'hammer', endless: true, carrierOnly: true, deadly: true, crates: undefined },
   football: { teams: true, shuffled: false },
-  catch: { bowl: false, weapon: 'laser', catching: true },
+  catch: { bowl: false, weapon: 'laser', endless: true, catching: true },
   paint: { knock: PAINT.knock },
   playground: { shuffled: false },
 };
@@ -99,8 +111,9 @@ type Mix = Pick<RoundSetup, 'event' | 'twist' | 'rules'>;
 const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (twist && TWISTS[twist]) ?? {}, rules ?? {}];
 
 export function rulesOf(mix: Mix): Rules {
-  const { physics: _, ...rules }: Rules & Changes = Object.assign({}, BASE, ...layersOf(mix));
-  return rules;
+  const layers = layersOf(mix);
+  const { physics: _, ...rules }: Omit<Rules, 'freeze'> & { physics?: PhysicsChange } = Object.assign({}, BASE, ...layers);
+  return { ...rules, freeze: Object.assign({}, BASE.freeze, ...layers.map(({ freeze }) => freeze)) };
 }
 
 /** Teeworlds, then Party, then the mode, the twist and the recipe. */
@@ -109,8 +122,8 @@ export const physicsOf = (mix: Mix): Physics => layersOf(mix).reduce((so, { phys
 /** Events played two against two. */
 export const isTeamEvent = (event: EventId): boolean => rulesOf({ event }).teams;
 
-/** Whether this player may use what they hold. */
-export const hasWeapon = (round: Pick<Round, 'rules' | 'bomb'>, seat: Seat): boolean => !round.rules.carrierOnly || round.bomb?.holder === seat;
+/** Whether this player may use what they hold. Something out of a crate is anybody's. */
+export const hasWeapon = ({ rules, bomb, players }: Pick<Round, 'rules' | 'bomb' | 'players'>, seat: Seat): boolean => !rules.carrierOnly || bomb?.holder === seat || players[seat].weapon !== rules.weapon;
 
 /** Partners don't hurt or hook each other. The ball counts as nobody. */
 export const mates = ({ rules }: Pick<Round, 'rules'>, a: Seat, b: Seat): boolean => rules.teams && a !== b && a >> 1 === b >> 1;
