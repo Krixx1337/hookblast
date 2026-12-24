@@ -38,9 +38,9 @@ const CARDS = {
     'strong-hammer': { name: 'Strong Hammers', line: 'Lunge farther and hit harder!', rules: { loadout: [{ weapon: 'hammer', mod: 'strong' }], endless: true } },
     'quick-bonks': { name: 'Quick Bonks', line: 'Your hammer swings faster!', rules: { physics: { hammer: { reload: 20 } } } },
     'quick-laser': { name: 'Quick Lasers', line: 'Your laser reloads faster!', rules: { loadout: [{ weapon: 'laser', mod: 'quick' }] } },
-    'triple-boomerang': { name: 'Triple Boomerangs', line: 'Every throw sends three!', rules: { loadout: [{ weapon: 'boomerang', mod: 'triple' }], endless: true } },
-    'big-boomerang': { name: 'Giant Boomerangs', line: 'Twice the size on every throw!', rules: { loadout: [{ weapon: 'boomerang', mod: 'big' }], endless: true } },
-    'bomb-boomerang': { name: 'Bomb Boomerangs', line: 'Every throw goes boom!', rules: { loadout: [{ weapon: 'boomerang', mod: 'bomb' }], endless: true } },
+    'triple-boomerang': { name: 'Triple Boomerangs', line: 'Every throw sends three!', rules: { loadout: [{ weapon: 'boomerang', mod: 'triple' }], endless: true, crates: false } },
+    'big-boomerang': { name: 'Giant Boomerangs', line: 'Twice the size on every throw!', rules: { loadout: [{ weapon: 'boomerang', mod: 'big' }], endless: true, crates: false } },
+    'bomb-boomerang': { name: 'Bomb Boomerangs', line: 'Every throw goes boom!', rules: { loadout: [{ weapon: 'boomerang', mod: 'bomb' }], endless: true, crates: false } },
   },
   crates: {
     /** The usual crates of the mode, but more of them and faster. */
@@ -78,7 +78,8 @@ export const BOOMERANG_RULES: Changes = {
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'ice-crates', 'bounty', 'moon'],
-  cake: ['quick-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'floor-busters', 'bounty', 'moon'],
+  // No Lucky Dip: half of those weapons can't break the floor.
+  cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'floor-busters', 'bounty', 'moon'],
   bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'bounty', 'moon', 'heavy'],
   boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'crates', 'bounty', 'moon', 'long-hooks'],
   volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],

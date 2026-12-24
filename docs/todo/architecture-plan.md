@@ -12,7 +12,7 @@ Done on `feat/party-mvp` locally. Steps 1, 2, 3a, 3b, 3c, 3d, [random bot temper
 
 **Next up** is Switcheroo, and dropping what the owner dislikes (3e). Step 4 only comes with the features that need it. Football's exploding goals have [their own plan](goal-explosion-plan.md).
 
-**New in the decks** are Grab Bag (a random weapon each), Lucky Dip (one powered-up weapon for all), Power Crates, quick and freeze grenades, three boomerang rounds, Quick Bonks and Bouncy Lasers. Football, zCatch and Paint Fight can have crates now, but only on a crate card. All nine plain modes kept their play codes.
+**New in the decks** are Grab Bag (a random weapon each), Lucky Dip (one powered-up weapon for all), Power Crates, quick and freeze grenades, three boomerang rounds, Quick Bonks and Bouncy Lasers. Football, zCatch and Paint Fight can have crates now, but only on a crate card. Plain modes kept their play codes, except Last One Dry and Layer Cake, where the rare crate is now a weight.
 
 **Left out after 160 bot rounds each:** Grab Bag in Paint Fight (grenades win 86%, as little else paints) and in zCatch (a hammer wins 43%, a boomerang 12%). One-Hit Boomerangs in Last One Dry went too: that is the Boomerang mode.
 
