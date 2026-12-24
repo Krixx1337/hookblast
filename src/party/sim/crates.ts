@@ -85,6 +85,12 @@ function itemsFor(round: State, player: Body): (Crate | Disc)[] {
   return [...round.crates, ...discs];
 }
 
+/** How high a crate starts: `from`, or right under the roof where there is one, or it would end up on top. */
+function startOver({ blocks }: State, x: number, from: number): number {
+  const roofs = blocks.filter(({ kind, broken, ...roof }) => !broken && kind !== 'anchor' && kind !== 'weight' && roof.y <= 0 && roof.x < x + CRATE.radius && roof.x + roof.width > x - CRATE.radius);
+  return Math.max(from, ...roofs.map(({ y, height }) => y + height + CRATE.radius));
+}
+
 function drop(round: State, { weapons, rare, powers, from }: CrateRules, spots: readonly number[]): void {
   let [weapon] = weapons;
   if (weapons.length > 1) {
@@ -95,11 +101,12 @@ function drop(round: State, { weapons, rare, powers, from }: CrateRules, spots: 
   if (rare && random(round) < rare.odds) weapon = rare.weapon;
   round.lastCrate = weapon;
   const power = weapon === 'boomerang' && powers?.length ? powers[Math.floor(random(round) * powers.length)] : undefined;
-  const floored = spots.filter(x => floorBelow(round, { x, y: 0 }));
+  const floored = spots.filter(x => floorBelow(round, { x, y: startOver(round, x, 0) }));
   const choice = floored.length ? floored : spots;
+  const x = choice[Math.floor(random(round) * choice.length)];
   const crate: Crate = {
     id: round.nextId++, weapon, ...(power && { power }), falling: true,
-    position: { x: choice[Math.floor(random(round) * choice.length)], y: from },
+    position: { x, y: startOver(round, x, from) },
   };
   round.crates.push(crate);
   emit(round, { type: 'crate', id: crate.id, action: 'drop', position: { ...crate.position } });

@@ -4,6 +4,8 @@ import { ARENAS, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { explode, hit } from './combat';
 import { EVENTS } from './events';
+import { stepCrates } from './crates';
+import { layoutsOf } from './explore';
 import { check, FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
 import { PARTY } from './physics';
 import { over, physicsOf, rulesOf } from './rules';
@@ -250,4 +252,19 @@ describe('switches', () => {
       expect(round.players[1].airJumpsUsed).toBe(spareJump ? 0 : 1);
     }
   });
+});
+
+it.each(ARENAS.map(({ id }) => id))('no crate lands on the roof of %s, whatever mode is played there', id => {
+  const crates = rulesOf({ event: 'fuse' }).crates!;
+  for (const layout of layoutsOf(id)) {
+    const round = layout as State;
+    Object.assign(round, { rules: { ...round.rules, crates: { ...crates, most: Infinity } }, crates: [], events: [] });
+    for (const x of round.crateSpots) {
+      round.nextCrate = round.tick;
+      stepCrates(round, [x]);
+    }
+    round.nextCrate = Infinity;
+    for (let tick = 0; tick < 360; tick++) stepCrates(round, []);
+    for (const { action, position } of only(round.events, 'crate')) if (action === 'land') expect(position.y, `at ${position.x}`).toBeGreaterThan(TILE);
+  }
 });
