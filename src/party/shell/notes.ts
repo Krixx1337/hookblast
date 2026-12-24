@@ -17,6 +17,8 @@ interface Note {
   seconds: number;
   /** The fixture's rule changes. `null` is `undefined`, which JSON can't say. */
   rules?: Record<string, unknown>;
+  /** Earlier notes used weapon-wide freezing and boomerang powers. */
+  kits?: true;
   twist?: TwistId;
   variant?: string;
   /** Points by seat when a Bounty round began. */
@@ -30,6 +32,30 @@ const isNote = (raw: unknown): raw is Note => {
 
 const jsonOf = (rules: Changes): Record<string, unknown> => Object.fromEntries(Object.entries(rules).map(([key, value]) => [key, value ?? null]));
 const codeOf = (rules: Record<string, unknown>): string => `{ ${Object.entries(rules).map(([key, value]) => `${key}: ${value === null ? 'undefined' : JSON.stringify(value)}`).join(', ')} }`;
+
+/** Read older rated rounds without changing the saved copy. */
+function withKits(note: Note): Note {
+  if (note.kits || !note.rules) return note;
+  const { freeze, crates, ...rules } = note.rules;
+  const { by, ...ice } = freeze as Record<string, unknown> ?? {};
+  const frosty = Array.isArray(by) ? by : ['laser'];
+  if (frosty.includes(rules.weapon)) rules.mod = 'freeze';
+  if (Object.keys(ice).length) rules.freeze = ice;
+  if (crates && typeof crates === 'object') {
+    const { weapons, powers, rare, ...drops } = crates as Record<string, unknown>;
+    if (Array.isArray(weapons)) {
+      drops.weapons = weapons.flatMap(weapon => {
+        if (weapon === 'boomerang' && Array.isArray(powers) && powers.length) {
+          return powers.map(mod => ({ weapon, mod: mod === 'giant' ? 'big' : mod }));
+        }
+        return [frosty.includes(weapon) ? { weapon, mod: 'freeze' } : weapon];
+      });
+    }
+    if (rare && typeof rare === 'object' && 'weapon' in rare) drops.rare = frosty.includes(rare.weapon) ? { ...rare, mod: 'freeze' } : rare;
+    rules.crates = drops;
+  } else if ('crates' in note.rules) rules.crates = crates;
+  return { ...note, rules, kits: true };
+}
 
 /** `party.start(…)` with just as much as it takes. */
 function replay({ mode, arena, seed, rules, twist, standings }: Note): string {
@@ -51,7 +77,7 @@ export class Notes {
     if (this.rated === fixture) notes.pop();
     notes.push({
       good, mode: mix ?? event, arena, seed, seconds: Math.round(seconds),
-      ...(rules && { rules: jsonOf(rules) }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
+      ...(rules && { rules: jsonOf(rules), kits: true }), ...(twist && { twist }), ...(variant && { variant: variant.name }),
       ...(twist === 'bounty' && standings && { standings }),
     });
     const saved = this.store.write(KEY, notes.slice(-MOST));
@@ -71,6 +97,6 @@ export class Notes {
 
   private read(): Note[] {
     const saved = this.store.read(KEY);
-    return Array.isArray(saved) ? saved.filter(isNote) : [];
+    return Array.isArray(saved) ? saved.filter(isNote).map(withKits) : [];
   }
 }

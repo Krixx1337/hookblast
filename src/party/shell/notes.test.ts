@@ -60,6 +60,20 @@ it('replays the starting standings for Bounty notes and keeps older notes playab
   ]);
 });
 
+it('replays old ice and boomerang cards with kits, leaving new plain lasers alone', () => {
+  const saved = { mode: 'dry', arena: 'raft', seed: 2, seconds: 15, good: true };
+  const { notes, again } = fresh(JSON.stringify([
+    { ...saved, rules: { weapon: 'hammer', freeze: { by: ['hammer'], ticks: 80 }, crates: null } },
+    { ...saved, rules: { crates: { weapons: ['boomerang'], powers: ['giant', 'bomb'] } } },
+  ]));
+  notes.rate({ ...plain, rules: { weapon: 'laser' } }, 20, true);
+  expect(again().list().split('\n').map(line => started(line)[3])).toEqual([
+    { weapon: 'laser' },
+    { crates: { weapons: [{ weapon: 'boomerang', mod: 'big' }, { weapon: 'boomerang', mod: 'bomb' }] } },
+    { weapon: 'hammer', mod: 'freeze', freeze: { ticks: 80 }, crates: undefined },
+  ]);
+});
+
 it('takes a second thought about the same round, and only that one', () => {
   const { notes } = fresh();
   notes.rate(plain, 30, true);
