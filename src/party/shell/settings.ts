@@ -1,6 +1,4 @@
-import {
-  canBindButton, canBindKey, DEFAULT_PAD as HEIST_PAD, parseBindings, type PadBindings,
-} from '../../momentum/shell/bindings';
+import { canBindButton, canBindKey, parseBindings } from './controls/bindings';
 import { clampGauge, type Gauge } from './gauge';
 
 export const ACTIONS = ['left', 'right', 'jump', 'fire', 'hook'] as const;
@@ -21,7 +19,8 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = {
 export const DEFAULT_KEYS: Keys = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['Space', 'KeyW'], fire: ['Mouse0'], hook: ['Mouse2'],
 };
-export const DEFAULT_BUTTONS: Buttons = { jump: HEIST_PAD.jump, fire: HEIST_PAD.fire, hook: HEIST_PAD.hook };
+/** Jump on a shoulder button too, so the right thumb can stay on the aim stick. */
+export const DEFAULT_BUTTONS: Buttons = { jump: [4, 0], fire: [7], hook: [6] };
 
 export interface Settings {
   /** All 0–1. */
@@ -76,9 +75,3 @@ export function parseSettings(raw: unknown): Settings {
 
 /** Rounded, as steps of 0.1 leave dust like 0.30000000000000004. */
 export const clampLevel = (value: number): number => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
-
-const UNUSED = { nextWeapon: [], lastWeapon: [], slot1: [], slot2: [], slot3: [], slot4: [] };
-
-/** The device code is Heist's, which also has weapon buttons. */
-export const heistKeys = (keys: Keys) => ({ ...UNUSED, slot5: [], ...keys });
-export const heistButtons = (buttons: Buttons): PadBindings => ({ ...UNUSED, ...buttons });

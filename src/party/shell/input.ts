@@ -1,13 +1,12 @@
-import { InputHub, type ConnectedPad } from '../../momentum/input';
-import { bindKeyboardMouse, readPads } from '../../momentum/devices';
-import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
-import { DEFAULT_SETTINGS as HEIST_SETTINGS } from '../../momentum/shell/settings';
 import type { Vec2 } from '@hookblast/physics';
 import type { CameraView, Crosshair } from '../render';
 import { frameFor } from '../render/frame';
 import { HEIGHT, WIDTH, type Input } from '../sim/types';
+import { padStyle, type PadStyle } from './controls/bindings';
+import { bindKeyboardMouse, readPads } from './controls/devices';
+import { InputHub, type ConnectedPad } from './controls/hub';
 import { MouseLock } from './mouseLock';
-import { heistButtons, heistKeys, type Settings } from './settings';
+import type { Settings } from './settings';
 
 /** What a player plays with. `any` is for one human alone, who may switch between everything. */
 export type Device = 'any' | 'keyboard' | { pad: number };
@@ -46,8 +45,8 @@ export class PlayerInputs {
     });
     this.lock = new MouseLock(canvas, settings, onMouseLost);
     this.mouse = bindKeyboardMouse({
-      hub: this.main, canvas, playerScreen: this.screen, playing, mayCapture: inMatch, onPause,
-      settings: () => ({ ...HEIST_SETTINGS, aimMode: 'free', keys: heistKeys(settings().keys) }),
+      hub: this.main, canvas, lock: this.lock, playerScreen: this.screen, playing, inMatch, onPause,
+      keys: () => settings().keys,
     });
   }
 
@@ -73,10 +72,8 @@ export class PlayerInputs {
 
   /** After a menu: nothing pressed before now counts, but running carries on. */
   reset(): void {
-    this.hubs.forEach((hub, human) => {
-      hub.padConfig.bindings = heistButtons(this.options.settings().buttons);
-      hub.start(['grenade'], 'grenade', this.padsOf(human));
-    });
+    const { buttons } = this.options.settings();
+    this.hubs.forEach((hub, human) => hub.reset(buttons, this.padsOf(human)));
     this.mouse.resume();
   }
 
@@ -122,9 +119,7 @@ export class PlayerInputs {
         this.lock.aimAt((cursor.x - this.screen.x) / size, (cursor.y - this.screen.y) / size);
       }
     }
-    const { moveX, aim, jump, fire, hook } = hub.nextTick('grenade');
-    const length = Math.hypot(aim.x, aim.y) || 1;
-    return { move: moveX, aim: { x: aim.x / length, y: aim.y / length }, jump, fire, hook };
+    return hub.nextTick();
   }
 
   holding(button: 'jump' | 'fire'): boolean { return this.hubs.some((hub) => hub.active[button].held); }

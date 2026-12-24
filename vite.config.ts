@@ -1,14 +1,7 @@
-import { existsSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 
-const input = [
-  'index.html',
-  'heist.html',
-  'classic.html',
-  'party.html',
-  ...(existsSync('gallery.html') ? ['gallery.html'] : []),
-];
+const input = ['index.html', 'classic.html', 'party.html'];
 
 export default defineConfig({
   plugins: [tailwindcss()],

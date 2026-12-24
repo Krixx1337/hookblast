@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { ConnectedPad } from '../../momentum/input';
+import type { ConnectedPad } from './controls/hub';
 import { PadPresses } from './padPresses';
 
 const pad = (index: number, held: number[] = [], x = 0): ConnectedPad => ({

@@ -1,9 +1,9 @@
-import type { ConnectedPad } from '../../momentum/input';
-import { padStyle, type PadStyle } from '../../momentum/shell/bindings';
+import { padStyle, PAUSE_BUTTON, type PadStyle } from './controls/bindings';
+import type { ConnectedPad } from './controls/hub';
 
 export type PadPress = 'confirm' | 'back' | 'start' | 'left' | 'right' | 'other';
 
-const BUTTONS: Readonly<Record<number, PadPress>> = { 0: 'confirm', 1: 'back', 9: 'start', 14: 'left', 15: 'right' };
+const BUTTONS: Readonly<Record<number, PadPress>> = { 0: 'confirm', 1: 'back', [PAUSE_BUTTON]: 'start', 14: 'left', 15: 'right' };
 const PUSHED = 0.6;
 const RELAXED = 0.35;
 

@@ -16,7 +16,7 @@ Status: **Steps 0–5 implemented locally for Party.** Playtest the feel of the 
 - Fix hit detection once, not weapon by weapon.
 - Let modes and moments change physics and weapons, built only as far as something fun needs it.
 
-**Heist and Classic must play exactly as they do now.** They share `packages/physics`, so changes go in `src/party`.
+**Keep Classic gameplay unchanged.** Party and Classic share `packages/physics`, so Party changes go in `src/party`.
 
 ## Original hit detection problem
 

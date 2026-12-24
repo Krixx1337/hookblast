@@ -34,7 +34,7 @@ Bots import `../sim/queries` and `../sim/tuning`, never `../sim`: that makes an 
 3. **Fix Easy.** It is easier mostly because bots ignore the person (6–13% of their targeting). Lower `mercy` in `skill.ts` and make the bots clumsier instead.
 4. **Teach volley bots the yank limit** (`round.rally.tugged`). They may still try a useless second one.
 5. **Full check.** `npm run build`, all tests, complete matches with each input type, other window shapes, frame time in a busy round, memory over a long session. Somebody has to listen to the sound and hold a real controller.
-6. **Swap the home page.** Party at `/`, Heist at `/heist.html`, Classic stays at `/classic.html`. Touches `index.html`, `vite.config.ts` and `src/party/shell/links.ts`. Check that old saves still work.
+6. **Home page (done).** Party at `/`, Classic at `/classic.html`. Keep existing saves working.
 7. **Play it with friends, then ask the owner** before pushing or deploying.
 
 ### Known and left alone

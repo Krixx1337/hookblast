@@ -2,10 +2,17 @@ import { expect, it } from 'vitest';
 import { fakeCanvas } from '../render/fakeCanvas';
 import { castOf } from './cast';
 import { createMatch, type MatchMode } from './match';
-import { intro, result } from './screens';
+import { parseProfile } from './profile';
+import { intro, result, title } from './screens';
 import { EVENTS, MIXES } from './words';
 
 fakeCanvas();
+
+it('links directly to Classic from the title', () => {
+  const [me, ...others] = castOf([]);
+  const html = title(me, others, parseProfile({}).stats);
+  expect(html.match(/href="[^"]+"/g)).toEqual(['href="/classic.html"']);
+});
 
 const card = (mode: MatchMode, extra = {}) => intro({ ...createMatch(mode, 7).next(), ...extra }, castOf([]), [0, 0, 0, 0], true);
 

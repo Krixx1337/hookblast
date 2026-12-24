@@ -1,14 +1,13 @@
-import { buttonName, type PadStyle } from '../../momentum/shell/bindings';
 import type { Mood } from '../render/feelings';
 import { isTeamEvent } from '../sim/rules';
 import type { Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
+import { buttonName, type PadStyle } from './controls/bindings';
 import type { Human } from './couch';
 import { GAUGES, shareOf, type Gauge } from './gauge';
 import { tint } from './hud';
 import type { Device } from './input';
-import { OLDER_GAMES } from './links';
 import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode } from './match';
 import { ICONS, IMPACT, LOGO, WAVES, wobbly } from './art';
 import { portrait } from './portrait';
@@ -43,7 +42,7 @@ export function title(me: Contender, others: readonly Contender[], stats: Stats)
       ${button('open', 'My gummy', 'pill purple', 'gummy')}
       ${button('open', 'Settings', 'pill blue', 'settings')}
     </div>
-    <nav class="older">Older games ${OLDER_GAMES.map(({ name, href }) => `<a href="${href}" tabindex="-1" data-nav>${name}</a>`).join('')}</nav>
+    <nav class="older"><a href="/classic.html" tabindex="-1" data-nav>Play Classic</a></nav>
   </div>`;
 }
 

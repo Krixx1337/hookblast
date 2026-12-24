@@ -1,4 +1,4 @@
-import { buttonName, keyName, type PadStyle } from '../../momentum/shell/bindings';
+import { buttonName, keyName, PAUSE_BUTTON, type PadStyle } from './controls/bindings';
 import type { Prompts } from './input';
 import type { Action, ButtonAction, Settings } from './settings';
 
@@ -7,8 +7,8 @@ const MENU = {
   confirm: { key: 'Enter', button: 0 },
   back: { key: 'Esc', button: 1 },
   join: { key: 'Space', button: 0 },
-  start: { key: 'Enter', button: 9 },
-  pause: { key: 'Esc', button: 9 },
+  start: { key: 'Enter', button: PAUSE_BUTTON },
+  pause: { key: 'Esc', button: PAUSE_BUTTON },
 } as const;
 export type PromptKey = Action | keyof typeof MENU;
 

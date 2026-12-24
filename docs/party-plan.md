@@ -2,7 +2,7 @@
 
 A party game with Teeworlds-style movement. Short rounds, one hook, one trigger, and a different reason to fly every round. The longer idea list (more minigames, worlds and objects) is in this file's first commit on `feat/party-mvp`.
 
-**The bar.** Solo against bots has to be fun for many matches in a row. The previous game, Heist, was "not bad, but boring quick". Every choice should fight sameness, waiting and weightless hits.
+**The bar.** Solo against bots has to be fun for many matches in a row. Every choice should fight sameness, waiting and weightless hits.
 
 ## Agreed with the owner
 
@@ -16,7 +16,7 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 - The picture fills any window shape. Other shapes than 16:9 show more of the world, never bars or margins.
 - Gummy characters in the inflatable water park.
 - Runs on Cloudflare Workers Free as static files. No online play, accounts or progression.
-- Party becomes the home page. Heist moves to `/heist.html`, Classic stays at `/classic.html`. Their saves keep working.
+- Party is the home page. Classic stays at `/classic.html` with its existing saves.
 
 ## Last One Dry
 

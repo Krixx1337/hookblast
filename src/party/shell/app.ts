@@ -1,12 +1,12 @@
-import { rebind, type PadStyle } from '../../momentum/shell/bindings';
-import { MenuNav } from '../../momentum/shell/nav';
-import { SafeStore } from '../../momentum/shell/storage';
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
 import type { ArenaId, EventId, Input, Round, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
+import { rebind, type PadStyle } from './controls/bindings';
+import { MenuNav } from './controls/nav';
+import { SafeStore } from './controls/storage';
 import { Couch, type Human } from './couch';
 import { clampGauge, GAUGES, shareOf, valueAt, type Gauge } from './gauge';
 import { matchHeadline, roundHeadline } from './headlines';
@@ -107,7 +107,6 @@ export class App {
     this.fps = new FpsCounter(root.parentElement!);
     this.nav = new MenuNav({
       onHover: () => this.audio.ui('hover', 0.12),
-      onClick: () => {},
       onBack: () => this.audio.ui('back'),
       onUnlockAudio: () => this.audio.unlock(),
     });
