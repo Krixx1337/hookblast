@@ -132,7 +132,7 @@ Today only plain Last One Dry gets a twist in Quick Play, in 20% of its rounds: 
 
 - [ ] `npm run bots -- <mode> --mixes`: a few rounds of every single ingredient in every mode, worst first. Bots sift out broken mixes, they can't judge fun.
 - [x] The bot check says when a weapon does nothing, as `winnable.slow.test.ts` does. It missed the volleyball case above.
-- [ ] A dev-only key after a round: good or bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
+- [x] A dev-only key after a round: G for good, B for bad. It saves the mix, map and seed in the browser, and `party.notes()` prints them, each with the `party.start(...)` line that plays it again.
 - [ ] Drop or down-weight ingredients the owner dislikes. A small good deck beats a big one.
 
 ## Order

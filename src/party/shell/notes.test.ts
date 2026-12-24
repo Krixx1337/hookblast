@@ -1,0 +1,56 @@
+import { expect, it } from 'vitest';
+import type { Changes } from '../sim/rules';
+import { SafeStore } from './controls/storage';
+import { createMatch, type Fixture } from './match';
+import { Notes } from './notes';
+
+function fresh(saved?: string) {
+  const data = new Map(saved === undefined ? [] : [['hookblast-party-notes', saved]]);
+  const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) } as unknown as Storage;
+  return { notes: new Notes(new SafeStore(() => storage)), again: () => new Notes(new SafeStore(() => storage)) };
+}
+
+/** What a noted line would call `party.start` with. */
+function started(line: string): unknown[] {
+  let got: unknown[] = [];
+  new Function('party', line.slice(line.indexOf('party.')))({ start: (...args: unknown[]) => { got = args; } });
+  return got;
+}
+const plain: Fixture = { event: 'dry', arena: 'raft', seed: 7, seats: [0, 1, 2, 3] };
+
+it('notes every round with what plays it again, over a reload', () => {
+  const { notes, again } = fresh();
+  const rules: Changes = { weapon: 'hammer', endless: true, crates: undefined };
+  notes.rate(plain, 31.4, true);
+  notes.rate({ ...plain, seed: 8, twist: 'moon' }, 20, false);
+  notes.rate({ ...plain, seed: 9, rules }, 12, true);
+  const lines = again().list().split('\n');
+  expect(lines.map(line => line.slice(0, 8))).toEqual(['good 12s', 'good 31s', 'bad  20s']);
+  expect(lines.map(started)).toEqual([['dry', 'raft', 9, rules], ['dry', 'raft', 7], ['dry', 'raft', 8, undefined, 'moon']]);
+  // Without its crates, and not with the usual ones.
+  expect('crates' in (started(lines[0])[3] as object)).toBe(true);
+});
+
+it('notes a mixed mode by its own name, with all of its rules', () => {
+  const { notes } = fresh();
+  const fixture = createMatch('bonk', 3).next();
+  notes.rate(fixture, 30, true);
+  expect(started(notes.list())).toEqual(['bonk', fixture.arena, fixture.seed, fixture.rules]);
+});
+
+it('takes a second thought about the same round, and only that one', () => {
+  const { notes } = fresh();
+  notes.rate(plain, 30, true);
+  notes.rate({ ...plain }, 30, true);
+  const last = { ...plain, seed: 8 };
+  notes.rate(last, 30, true);
+  notes.rate(last, 30, false);
+  expect(notes.list().split('\n').map(line => line.slice(0, 4))).toEqual(['good', 'good', 'bad ']);
+});
+
+it.each(['{', '7', '[null, 5, {"good":true}]'])('starts over from a broken save: %s', saved => {
+  const { notes } = fresh(saved);
+  expect(notes.list()).toContain('Nothing rated yet');
+  expect(notes.rate(plain, 30, true)).toBe(true);
+  expect(notes.list().split('\n')).toHaveLength(1);
+});

@@ -1,6 +1,7 @@
 import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
+import { TICK_RATE } from '../sim/tuning';
 import type { ArenaId, Input, Round, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
 import { castOf, GUMMY_IDS, VOICES, type Contender } from './cast';
@@ -18,6 +19,7 @@ import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
 import { createMatch, outcomeOf, type Fixture, type Match, type MatchMode } from './match';
 import { Excitement } from './mood';
+import { Notes } from './notes';
 import { PadPresses } from './padPresses';
 import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
 import { fillPrompts } from './prompts';
@@ -61,6 +63,9 @@ export class App {
   private readonly audio = new PartyAudio(this.settings);
   private readonly hints = new Hints(this.profile.hints, () => this.saveProfile());
   private readonly excitement = new Excitement();
+  /** Dev only: which rounds were fun. */
+  private readonly notes = new Notes(this.store);
+  private readonly rating = document.createElement('div');
   private readonly clock = new Clock();
   private readonly pads = new PadPresses();
   private readonly tide: Tide;
@@ -106,6 +111,9 @@ export class App {
     this.tide = new Tide(root);
     this.hud = new Hud(this.layer('hud'));
     this.fps = new FpsCounter(root.parentElement!);
+    this.rating.className = 'rating';
+    this.rating.hidden = true;
+    root.parentElement!.append(this.rating);
     this.nav = new MenuNav({
       onHover: () => this.audio.ui('hover', 0.12),
       onBack: () => this.audio.ui('back'),
@@ -270,6 +278,7 @@ export class App {
   /** Gummies having a go behind the menus. */
   private startDemo(): void {
     this.game = undefined;
+    this.rating.hidden = true;
     this.phase = 'demo';
     this.timer = 0;
     const { arena } = createMatch('dry', Math.floor(Math.random() * 1e9)).next();
@@ -317,6 +326,7 @@ export class App {
       drivers: crew.map(({ driver }) => driver), standings: seats.map((id) => match.points[id]),
       twist: fixture.twist, rules: fixture.rules,
     }), crew);
+    this.rating.hidden = true;
     game.tally.startRound();
     this.hints.startRound();
     this.excitement.startRound();
@@ -363,6 +373,7 @@ export class App {
     this.finished = { before, gained };
     this.phase = 'finale';
     this.timer = FINALE;
+    this.askRating('Fun round? <kbd>G</kbd> Good <kbd>B</kbd> Bad');
     const won = gained.some((id) => cast[id].human !== undefined);
     this.audio.sting(won ? 'clear' : 'lose');
     if (this.humans.length > 1) return;
@@ -374,6 +385,19 @@ export class App {
     stats.splashes += tally.players[0].splashes;
     countMatch(stats, match.champion === 0);
     this.saveProfile();
+  }
+
+  private askRating(text: string): void {
+    if (!import.meta.env.DEV) return;
+    this.rating.innerHTML = text;
+    this.rating.hidden = false;
+  }
+
+  /** Until the next round starts, the last one can be rated. */
+  private rate(good: boolean): void {
+    if (!import.meta.env.DEV || this.rating.hidden || this.screen && this.screen !== 'podium') return;
+    const saved = this.notes.rate(this.game!.fixture, (this.round.tick - this.round.startsAt) / TICK_RATE, good);
+    this.askRating(!saved ? 'Could not save that' : good ? '👍 Noted as good' : '👎 Noted as bad');
   }
 
   private showResult(): void {
@@ -709,6 +733,7 @@ export class App {
       this.device = 'keyboard';
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code === 'KeyM' && !this.waiting && !Object.values(this.settings.keys).flat().includes('KeyM')) this.toggleMute();
+      if (event.code === 'KeyG' || event.code === 'KeyB') this.rate(event.code === 'KeyG');
       if (this.screen === 'couch') this.couchKey(event);
       else if (event.defaultPrevented) return;
       else if (!this.screen && event.code === 'Escape' && this.phase !== 'play') this.pause();
@@ -810,8 +835,8 @@ export class App {
       state: () => ({ phase: this.phase, screen: this.screen, mode: this.mode, points: this.game?.match.points, fixture: this.game?.fixture, round: this.round, profile: this.profile }),
       open: (screen: Screen) => this.open(screen),
       /** Straight into one round of a mode, with any map and rules: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })`. */
-      start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes) => {
-        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }) };
+      start: (mode: Exclude<MatchMode, 'quick'> = 'dry', arena?: ArenaId, seed?: number, rules?: Changes, twist?: TwistId) => {
+        this.forced = { ...(arena && { arena }), ...(seed !== undefined && { seed }), ...(rules && { rules }), ...(twist && { twist }) };
         this.startMatch(mode);
       },
       /** Ends the running round for these contestants. 0 is the first person. */
@@ -822,6 +847,8 @@ export class App {
       },
       points: (...points: number[]) => points.forEach((value, id) => { this.game!.match.points[id] = value; }),
       home: () => this.goHome(),
+      /** Every round rated with G or B, each with the line that plays it again. `copy(party.notes())` to hand them on. */
+      notes: () => this.notes.list(),
     };
   }
 }

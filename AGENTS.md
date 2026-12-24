@@ -11,7 +11,7 @@ For modes, maps, blocks, weapons and rules, read the [party-modes skill](.agents
 
 | | |
 |---|---|
-| `npm run dev` | Then `/party.html`. In its console: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })` |
+| `npm run dev` | Then `/party.html`. In its console: `party.start('dry', 'raft', 7, { weapon: 'hammer', endless: true, crates: undefined })`. G or B after a round rates it, `party.notes()` lists those with what plays them again |
 | `npx tsc -b` | Types. No other flags: `--noEmit false` litters the sources with `.js` files |
 | `npm run test:quick` | 8 s, after every change to code |
 | `npm run test:party` | 40 s, once, when a piece is finished |
