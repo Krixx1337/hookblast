@@ -78,8 +78,11 @@ export interface Player extends CharacterState, Kit {
   heldBy?: Seat;
   /** Tick of the last enemy hit taken. */
   hitAt: number;
-  /** Set once out of the round. The player then rides a duck at `position`, on the waterline. */
-  out?: { tick: number; place: number; /** Only for a moment: back in on this tick. */ back?: number };
+  /**
+   * Set once out of the round. The player then rides a duck at `position`, on the waterline. With `back` it is only for a
+   * moment: nobody sees them until that tick, when they start again at `spot`. `by` is whoever got them.
+   */
+  out?: { tick: number; place: number; back?: number; spot?: Vec2; by?: Seat };
   /** zCatch: a bubble trailing behind whoever caught them, until that one is caught. Not `out`. */
   caught?: { by: Seat; tick: number };
   /** Where hits catch or take out: nothing hits them until this tick, just after coming back, or until they attack. */

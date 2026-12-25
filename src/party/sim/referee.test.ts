@@ -139,10 +139,10 @@ it('refuses goals that cannot work', () => {
 });
 
 describe('being away for a moment', () => {
-  it('puts whoever fell in on a duck without balloons, and then back', () => {
+  it('takes whoever fell in away without balloons, and then puts them back', () => {
     const round = playing({ counts: 'splashes', seconds: 30 }, { deadly: false, away: 60 });
     expect(only(dunk(round, 1, 0), 'splash')).toMatchObject([{ seat: 1, by: 0 }]);
-    expect(round.players[1].out).toMatchObject({ back: round.tick + 60 });
+    expect(round.players[1].out).toEqual({ tick: round.tick, place: 4, back: round.tick + 60, by: 0, spot: SPOTS[1] });
     expect(isGone(round.players[1])).toBe(false);
     run(round, 59, [undefined, { move: 0, jump: false, hook: false, fire: true, aim: vec(0, -1) }]);
     expect(round.players[1].out).toBeDefined();

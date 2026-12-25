@@ -182,7 +182,7 @@ export class Gummy {
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.bombGlow, this.raft, this.core, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm, this.guard.view);
+    this.figure.addChild(this.bombGlow, this.raft, this.core, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm, this.guard.view, this.guard.culprit);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -205,7 +205,7 @@ export class Gummy {
     // Whoever is in the ice holds still, mid-flail.
     if (!isFrozen(player)) this.time += dt;
     this.ice.update(player, round);
-    this.guard.update(round, player.seat);
+    this.guard.update(round, player.seat, this.look.color, this.time);
     this.core.alpha = this.gun.alpha = this.arms[1].alpha = this.guard.alpha;
     const { time, body, view } = this;
     const { velocity: v, aim, wobble } = player;

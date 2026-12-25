@@ -184,7 +184,8 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
           ? [cue('splat', loud, event.position, { priority: 4, gap: 0, rate: 0.75 }), cue('plop', 0.45, event.position, { priority: 3, delay: 1.25, gap: 0 })]
           : [cue('splash', loud, event.position, { priority: 4, gap: 0 })]),
         ...(by !== undefined && by !== seat ? [say('giggle', by, 0.5, { delay: 0.3, priority: 3 })] : []),
-        say('quack', seat, 0.4, { delay: 0.65, priority: 3, rate: 0.7 + voice[seat] * 0.3 }),
+        // The duck.
+        ...(round.players[seat].out?.back === undefined ? [say('quack', seat, 0.4, { delay: 0.65, priority: 3, rate: 0.7 + voice[seat] * 0.3 })] : []),
       ];
     }
     case 'save': return [

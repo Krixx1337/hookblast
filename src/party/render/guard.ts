@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { isSafe } from '../sim/beam';
 import { SAFE_TICKS } from '../sim/tuning';
 import type { Round, Seat } from '../sim/types';
@@ -12,10 +12,24 @@ const BLINK = { rate: 4, last: 8, faint: 0.4 };
 /** Nothing can hit them: they blink, and a white ring runs out. */
 export class Guard {
   readonly view = new Graphics();
+  /** Around whoever got a person who is away for a moment. */
+  readonly culprit = new Container();
   /** How solid to draw whoever is inside. */
   alpha = 1;
 
-  update(round: Round, seat: Seat): void {
+  constructor() {
+    this.culprit.position.set(0, MIDDLE);
+    this.culprit.addChild(new Graphics().circle(0, 0, RADIUS + 12).stroke({ color: WHITE, width: 7 }));
+    this.culprit.visible = false;
+  }
+
+  update(round: Round, seat: Seat, color: number, time: number): void {
+    // Whoever they just got is looking for them.
+    this.culprit.visible = !round.over && round.players.some(({ out, driver }) => out?.back !== undefined && out.by === seat && driver.kind === 'human');
+    if (this.culprit.visible) {
+      this.culprit.tint = color;
+      this.culprit.scale.set(1 + 0.07 * Math.sin(time * 12));
+    }
     const safe = isSafe(round, seat) && !round.over;
     this.alpha = 1;
     this.view.visible = safe;

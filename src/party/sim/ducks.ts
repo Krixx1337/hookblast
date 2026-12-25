@@ -13,7 +13,7 @@ const DUCK = { speed: 330, acceleration: 900 };
 /** Knocked-out players paddle along the water and lob balloons at whoever is left. */
 export function stepDucks(round: State, inputs: readonly Input[]): void {
   for (const player of round.players) {
-    if (!player.out || round.water === undefined) continue;
+    if (!isGone(player) || round.water === undefined) continue;
     const { move, fire } = inputs[player.seat];
     const change = clamp(move, -1, 1) * DUCK.speed - player.velocity.x;
     player.velocity = { x: player.velocity.x + clamp(change, -DUCK.acceleration * DT, DUCK.acceleration * DT), y: 0 };
@@ -22,7 +22,7 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     if (x !== player.position.x + player.velocity.x * DT) player.velocity.x = 0;
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };
-    if (!fire || player.cooldown || !isGone(player)) continue;
+    if (!fire || player.cooldown) continue;
     const { reload, speed } = physicsAt(round, player.position).balloon;
     player.cooldown = player.reload = reload;
     // Always thrown upwards: the water is right below.

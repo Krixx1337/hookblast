@@ -39,7 +39,7 @@ export interface Rules {
   strike: 'throw' | 'catch' | 'out';
   /** Falling in the water puts you out of the round. Otherwise you just start again from your spot. */
   deadly: boolean;
-  /** Ticks on a duck before starting again, where that isn't deadly. Right away without. */
+  /** Ticks they are gone before starting again, where that isn't deadly. Right away without. */
   away?: number;
   /** Nothing counts and it never ends. People pick their own weapons, and start over whenever they like. */
   practice: boolean;

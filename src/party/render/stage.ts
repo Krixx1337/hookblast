@@ -1,5 +1,6 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
+import { isGone } from '../sim/queries';
 import type { Frost, PhysicsArea, Player, Round, Shot } from '../sim/types';
 import type { Aims, Crosshair } from '.';
 import { Veil } from './veil';
@@ -10,6 +11,7 @@ import type { ArenaLook } from './arenas/look';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
+import { AwayView } from './camera/away';
 import { pastOf } from './camera/past';
 import { cameraFor, crowdOf, shotFor, soloOf, type CameraPlan } from './camera/plans';
 import { Rig } from './camera/rig';
@@ -58,6 +60,7 @@ export class Stage {
   readonly view = new Container();
   readonly effects: Effects;
   private readonly camera: Rig;
+  private readonly away = new AwayView();
   private readonly look: ArenaLook;
   private readonly shade = new Sprite(vignette());
   private readonly scenery;
@@ -213,7 +216,7 @@ export class Stage {
     for (const player of round.players) {
       const { at } = this.actors[player.seat];
       this.history.at('p' + player.seat, player.position, alpha, at);
-      if (player.out && round.water !== undefined) at.y = round.water - this.sea.heightAt(at.x);
+      if (isGone(player) && round.water !== undefined) at.y = round.water - this.sea.heightAt(at.x);
     }
     this.spread(round, world);
   }
@@ -227,7 +230,7 @@ export class Stage {
     const solo = options.followCamera ? soloOf(round) : undefined;
     const crowd = crowdOf(round);
     camera.advance(dt, shotFor(plan, !!solo, size, pane), {
-      size, pane, plan, close: options.zoom ?? 1, you: solo && actors[solo.seat].at,
+      size, pane, plan, close: options.zoom ?? 1, you: solo && (this.away.aim(round, solo.seat, seat => actors[seat].at, alpha) ?? actors[solo.seat].at),
       crowd: players.map(player => (crowd.includes(player) ? actors[player.seat].at : undefined)),
       ball: plan.ball && round.ball ? this.history.at('ball', round.ball.position, alpha, { x: 0, y: 0 }) : undefined,
       loose: plan.sides ? players.filter(({ out }) => !out).map(({ seat }) => actors[seat].at) : [],
@@ -309,11 +312,14 @@ export class Stage {
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     if (player.caught) gummy.view.scale.set(0.68);
-    gummy.view.visible = marker.view.visible = !this.effects.halves.has(player.seat);
+    // Popped and not back yet, or still in pieces. Whoever is back in is always there to see.
+    const gone = player.out?.back !== undefined;
+    gummy.view.visible = marker.view.visible = !gone && !(player.out && this.effects.halves.has(player.seat));
     ribbon.draw(at, alpha, motion);
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.screen.sight);
     aim.update(player, round, at, this.screen.sight, crosshair);
+    if (gone) aim.view.visible = false;
   }
 
   private ambience(round: Round, world: number): void {
