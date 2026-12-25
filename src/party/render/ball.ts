@@ -4,6 +4,7 @@ import { rallyPace } from '../sim/queries';
 import { DT, FOOTBALL, VOLLEY } from '../sim/tuning';
 import type { Ball, Round } from '../sim/types';
 import { forecast } from '../sim/volleyball';
+import { paceOf, type MotionPlan } from './motion';
 import { Spring } from './spring';
 import { clamp01, INK, WHITE } from './style';
 
@@ -55,7 +56,7 @@ export class BallView {
     this.squash.kick(-Math.min(11, 3 + power / 120));
   }
 
-  update(ball: Ball | undefined, round: Round, at: Vec2, time: number, dt: number): void {
+  update(ball: Ball | undefined, round: Round, at: Vec2, time: number, dt: number, { ball: stretch }: MotionPlan): void {
     this.view.visible = this.shadow.visible = !!ball;
     this.aim(round);
     if (!ball) return;
@@ -68,10 +69,10 @@ export class BallView {
     this.view.position.set(at.x + Math.sin(time * 95) * 7 * full, at.y + Math.sin(time * 83 + 1) * 7 * full);
     const { x, y } = ball.velocity;
     const pace = round.setup.event === 'volley' ? rallyPace(round) : 1;
-    const long = waiting ? 0 : 0.2 * clamp01((Math.hypot(x, y) * pace - 800) / 1400);
+    const long = waiting ? 0 : stretch.most * paceOf(Math.hypot(x, y) * pace, stretch);
     const way = Math.atan2(y, x);
     this.view.rotation = way;
-    this.view.scale.set(1 + long, 1 - long * 0.7);
+    this.view.scale.set(1 + long, 1 - long * stretch.thin);
     this.upright.rotation = -way;
     this.upright.scale.set(size * (1 - s), size * (1 + s));
     this.heat.alpha = clamp01((pace - 1) / (VOLLEY.hottest - 1));

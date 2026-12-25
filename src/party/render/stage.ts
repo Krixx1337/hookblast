@@ -27,6 +27,7 @@ import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
 import { Lasers } from './lasers';
+import { motionFor, type MotionChanges, type MotionPlan } from './motion';
 import { Marker } from './markers';
 import { PaintView } from './paint';
 import { Rope } from './ropes';
@@ -88,7 +89,7 @@ export class Stage {
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; camera?: Partial<CameraPlan>; grid?: boolean },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; camera?: Partial<CameraPlan>; motion?: MotionChanges; grid?: boolean },
     private readonly screen: View,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
@@ -171,7 +172,8 @@ export class Stage {
     this.blocks.update(round, history, alpha, world);
     this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
-    for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
+    const motion = motionFor(this.options.motion);
+    for (const player of round.players) this.act(player, round, alpha, dt, world, motion, aims?.[player.seat]);
     this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
     const at = (seat: number) => actors[seat].at;
@@ -185,7 +187,7 @@ export class Stage {
       view.update(shot, this.time);
     });
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
-    this.ball.update(round.ball, round, this.spot, this.time, world);
+    this.ball.update(round.ball, round, this.spot, this.time, world, motion);
     this.goals.advance(world);
     this.grid.update(round, !!this.options.grid);
     this.ambience(round, world);
@@ -280,14 +282,14 @@ export class Stage {
     }
   }
 
-  private act(player: Player, round: Round, alpha: number, dt: number, world: number, crosshair?: Crosshair): void {
+  private act(player: Player, round: Round, alpha: number, dt: number, world: number, motion: MotionPlan, crosshair?: Crosshair): void {
     const { gummy, rope, marker, aim, feelings, at, hook } = this.actors[player.seat];
     if (player.holding !== undefined) {
       const held = this.actors[player.holding].at;
       hook.x = held.x;
       hook.y = held.y;
     } else this.history.at('h' + player.seat, player.hook.position, alpha, hook);
-    gummy.update(player, round, feelings, at, world, this.effects.warp.frozen);
+    gummy.update(player, round, feelings, at, world, this.effects.warp.frozen, motion);
     // Everyone plops in one after another at the start of a round.
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));

@@ -5,6 +5,7 @@ import type { Round } from '../sim/types';
 import { FONT } from './callouts';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
+import type { MotionChanges } from './motion';
 import { Stage } from './stage';
 import type { SeatLook } from './style';
 import { createTextures } from './textures';
@@ -13,6 +14,7 @@ export { CHARACTERS, SEAT_LOOKS } from './style';
 export type { CharacterId, SeatLook } from './style';
 export type { CameraPlan } from './camera/plans';
 export type { View } from './camera/view';
+export type { MotionChanges } from './motion';
 
 /** A picture bigger than this costs more than it shows. */
 const MOST_PIXELS = 6e6;
@@ -36,9 +38,9 @@ export interface PartyRenderer {
   readonly view: View;
   /**
    * `zoom` is for the follow camera, 1 showing 1920 × 1080 of the world or a little more. `camera` changes how the round is filmed, for
-   * trying things out. `grid` shows the tile lines, for building maps.
+   * trying things out, and `motion` how speed shows. `grid` shows the tile lines, for building maps.
    */
-  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; camera?: Partial<CameraPlan>; grid: boolean };
+  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; camera?: Partial<CameraPlan>; motion?: MotionChanges; grid: boolean };
   destroy(): void;
 }
 
