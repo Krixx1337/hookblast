@@ -9,9 +9,8 @@ it('picks a weapon by its number, and its next modifier when pressed again', () 
   let kit: Kit = { weapon: 'grenade' };
   const seen = [1, 1, 1, 1, 1, 1].map(slot => (kit = picked(kit, { slot }, hurt)!));
   expect(seen.map(({ weapon, mod }) => `${weapon} ${mod ?? 'plain'}`)).toEqual(['hammer plain', 'hammer freeze', 'hammer strong', 'hammer big', 'hammer quick', 'hammer plain']);
-  expect(picked({ weapon: 'yank' }, { slot: 4 }, hurt)).toEqual({ weapon: 'yank' });
-  expect(picked({ weapon: 'yank' }, { slot: 5 }, hurt)).toEqual({ weapon: 'spear' });
-  expect(picked({ weapon: 'yank' }, { slot: 6 }, hurt)).toBeUndefined();
+  expect(picked({ weapon: 'spear' }, { slot: 4 }, hurt)).toEqual({ weapon: 'spear' });
+  expect(picked({ weapon: 'spear' }, { slot: 5 }, hurt)).toBeUndefined();
 });
 
 it('goes round in both directions with a D-pad', () => {
@@ -28,6 +27,6 @@ it('offers only what fits, and no freezing where nobody gets hurt', () => {
 });
 
 it('knows its keys', () => {
-  expect(['Digit1', 'Numpad5', 'KeyR', 'Digit7', 'Digit0', 'NumpadEnter', 'KeyA'].map(pressOf))
+  expect(['Digit1', 'Numpad5', 'KeyR', 'Digit6', 'Digit0', 'NumpadEnter', 'KeyA'].map(pressOf))
     .toEqual([{ slot: 0 }, { slot: 4 }, 'again', undefined, undefined, undefined, undefined]);
 });

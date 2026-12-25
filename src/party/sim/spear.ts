@@ -1,14 +1,15 @@
-import { clamp, normalizeOrZero, scale, type Vec2 } from '@hookblast/physics';
+import { clamp, distance, normalizeOrZero, scale, type Vec2 } from '@hookblast/physics';
 import { hit, hitPower, undercut, untouchable } from './combat';
 import { pushBall } from './events';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { layersOf, physicsAt } from './physics';
-import { emit, type Body, type State } from './state';
+import { canHurt } from './rules';
+import { outOfHalf } from './sides';
+import { alive, emit, type Body, type State } from './state';
 import { blockAt, crumbleBlocks, damageBlocks, isWeak, terrainOf, tilesNear } from './terrain';
-import { BODY_HALF, SWAT } from './tuning';
+import { BODY_HALF, HURT_RADIUS, SWAT } from './tuning';
 import type { Block, Seat, Shot } from './types';
-import { hang, lost, stick, struckBy } from './yank';
 
 /**
  * The Spear: heavy, and thrown harder the longer it is wound up. It takes along whoever it hits, and a hard throw pins them
@@ -20,6 +21,41 @@ import { hang, lost, stick, struckBy } from './yank';
 const TOUCH = 2;
 
 const between = (tap: number, full: number, { charge = 0 }: Shot): number => tap + (full - tap) * charge;
+
+/** In the water, or over the middle where everybody has a half. */
+const lost = (round: State, { position, owner }: Shot): boolean => position.y >= (round.water ?? Infinity) || outOfHalf(round, position.x, owner);
+
+/** What it hit in flight. */
+function struckBy(round: State, { owner, position }: Shot): Seat | 'ball' | undefined {
+  const { radius } = physicsAt(round, position).spear;
+  const [rival] = alive(round).filter(({ seat, position: at }) => canHurt(round, owner, seat) && distance(at, position) < HURT_RADIUS + radius)
+    .sort((a, b) => distance(a.position, position) - distance(b.position, position));
+  if (rival) return rival.seat;
+  return round.ball && distance(round.ball.position, position) < round.ball.radius + radius + 0.01 ? 'ball' : undefined;
+}
+
+/** Leave it in the wall or floor it hit. False if it is not at one, because its time ran out in the air. */
+function stick(round: State, spear: Shot): boolean {
+  if (!spear.wall) return false;
+  const { position } = spear;
+  const block = blockAt(round, position);
+  round.shots.push(Object.assign(spear, {
+    resting: true, age: 0, velocity: { x: 0, y: 0 }, ...(block && { stuckTo: { block: block.id, x: position.x - block.x, y: position.y - block.y } }),
+  }));
+  return true;
+}
+
+/** Keep a stuck one where it is, also on something that moves. False once its time is up, or what it is stuck to is gone. */
+export function hang(round: State, spear: Shot, lasts = physicsAt(round, spear.position).spear.stick): boolean {
+  const { stuckTo } = spear;
+  spear.age += 1;
+  if (stuckTo) {
+    const block = round.blocks.find(({ id }) => id === stuckTo.block);
+    if (!block || block.broken) return false;
+    spear.position = { x: block.x + stuckTo.x, y: block.y + stuckTo.y };
+  }
+  return spear.age < lasts && !lost(round, spear);
+}
 
 /** A spear that hit something, or whose time is up. */
 export function landSpear(round: State, spear: Shot): void {

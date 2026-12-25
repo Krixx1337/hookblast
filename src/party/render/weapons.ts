@@ -11,9 +11,6 @@ export const MOD_COLORS: Readonly<Record<ModId, number>> = {
   freeze: COLD, strong: 0xff5d9d, big: 0xb18aff, quick: 0xffe45c, triple: 0x67ffc2, bomb: 0xff8750,
 };
 
-/** An orb and everything it does. Nothing else in the game is this colour. */
-export const YANKY = 0xd43bff;
-
 /** A wooden spear with a steel tip, pointing right. The tip is `x` from its middle. */
 export const spearArt = (x: number): GraphicsContext => new GraphicsContext()
   .roundRect(x - 40, -3, 26, 6, 3).fill(0xc47b3b).stroke(edge)
@@ -89,14 +86,7 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .roundRect(11, -10, 11, 5, 2).fill(0x39406b).stroke({ ...edge, width: 1.8 })
     .circle(37, 0, 4.5).fill(0xff4557).stroke(edge)
     .circle(36, -1.5, 1.5).fill(WHITE),
-  // A fork with an orb between its two ends.
-  yank: new GraphicsContext()
-    .roundRect(8, -4, 13, 8, 3.5).fill(0x39406b).stroke(edge)
-    .moveTo(36, -12).quadraticCurveTo(20, -14, 20, 0).quadraticCurveTo(20, 14, 36, 12).stroke({ color: INK, width: 8.5, cap: 'round' })
-    .moveTo(36, -12).quadraticCurveTo(20, -14, 20, 0).quadraticCurveTo(20, 14, 36, 12).stroke({ color: 0xf4f7ff, width: 4, cap: 'round' })
-    .circle(33, 0, 6.5).fill(YANKY).stroke(edge)
-    .circle(31, -2, 1.8).fill(WHITE),
   spear: spearArt(42),
 };
 
-export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, hammer: 52 * BODY, boomerang: 48 * BODY, laser: 50 * BODY, yank: 50 * BODY, spear: 50 * BODY };
+export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, hammer: 52 * BODY, boomerang: 48 * BODY, laser: 50 * BODY, spear: 50 * BODY };

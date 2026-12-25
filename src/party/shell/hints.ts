@@ -102,18 +102,6 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'hit' && event.by !== event.seat && people.includes(event.by),
   },
   {
-    id: 'yank-now', text: 'Press <k fire> to yank right now',
-    when: ({ round, people }) => people.some((seat) => active(round, seat) && round.shots.some(({ kind, owner, age, resting }) => kind === 'yank' && owner === seat && (resting || age > 15))),
-    available: (moment) => using(moment, 'yank'),
-    done: (event, people) => event.type === 'hit' && event.weapon === 'yank' && by(event, people),
-  },
-  {
-    id: 'yank', text: 'Shoot an orb with <k fire> to pull rivals in',
-    when: ({ round }) => round.rules.hurt,
-    available: (moment) => using(moment, 'yank'),
-    done: (event, people) => event.type === 'blast' && event.weapon === 'yank' && people.includes(event.owner),
-  },
-  {
     id: 'spear', text: 'Hold <k fire> for a harder spear throw',
     when: ({ round }) => round.rules.hurt,
     available: (moment) => using(moment, 'spear'),

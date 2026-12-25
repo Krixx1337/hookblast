@@ -197,6 +197,16 @@ it('belongs to a rival who blasts it off the wall', () => {
   expect(distance(spear(round)!.position, at)).toBeGreaterThan(20);
 });
 
+it('belongs to a rival who hammers it off the wall', () => {
+  const round = duel([vec(500, 500), vec(1500, 605)], [FLOOR, WALL]);
+  until(round, () => !!spear(round)?.resting);
+  const at = { ...spear(round)!.position };
+  Object.assign(round.players[1], { weapon: 'hammer', position: vec(at.x - 60, at.y), velocity: vec(), cooldown: 0, trigger: 'up' });
+  run(round, 4, [idle, { ...shoot, aim: vec(1, 0) }]);
+  expect(spear(round)).toMatchObject({ owner: 1 });
+  expect(distance(spear(round)!.position, at)).toBeGreaterThan(20);
+});
+
 it('leaves partners alone', () => {
   const round = duel([vec(500, 605), vec(700, 605)], [FLOOR], 'dry', { teams: true });
   toss(round);

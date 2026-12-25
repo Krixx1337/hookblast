@@ -11,7 +11,7 @@ import { WEAPONS } from './weapons';
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 /** Longer than any round should take. */
 const LONGEST = 150 * 60;
-/** Rounds to play at most. In volley an orb gets to the ball in only about one of three. */
+/** Rounds to play at most. */
 const TRIES = 8;
 
 const events = (Object.keys(EVENTS) as EventId[]).filter(event => event !== 'playground');

@@ -73,7 +73,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   else if (self.weapon === 'boomerang') score += stance(round, mind, spot);
   else if (target !== undefined) {
     const rival = round.players[target].position;
-    const range = { grenade: style.range, hammer: 75, yank: 330, spear: 260 }[self.weapon];
+    const range = { grenade: style.range, hammer: 75, spear: 260 }[self.weapon];
     score -= Math.abs(distance(rival, spot) - range) / 260 * style.drive;
     // Behind somebody frozen, so the smash sends them towards the water.
     if (preyOf(round, mind)) score += wayOff(round, rival) === Math.sign(rival.x - x) ? HABITS.behind : 0;

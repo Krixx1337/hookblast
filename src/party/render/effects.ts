@@ -27,12 +27,12 @@ import type { Speck } from './textures';
 import { TimeWarp } from './time';
 import { WOOD } from './timber';
 import type { Water } from './water';
-import { MOD_COLORS, MUZZLE, YANKY } from './weapons';
+import { MOD_COLORS, MUZZLE } from './weapons';
 
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB', spear: 'SPEAR' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', spear: 'SPEAR' };
 /** How fast somebody has to go along the floor to kick up dust. Runners never do. */
 const SKID = { from: 520, full: 1300 };
 /** What can come out of a single hit, the most important first. Only that one gets a word. */
@@ -230,10 +230,6 @@ export class Effects {
         this.mention(round, this.human(seat, victim), 'PINNED!', this.above(victim, round), looks[seat].color, 40);
         break;
       }
-      case 'fizzle':
-        this.pop(event.position, YANKY, 6, 170);
-        sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
-        break;
       case 'caught': return this.caught(event, round);
       case 'freed': {
         const { x, y } = event.position;
@@ -292,12 +288,6 @@ export class Effects {
       const { kind, owner, position: { x, y } } = shot;
       if (kind === 'boomerang') {
         this.ribbon(shot, round.tick);
-        continue;
-      }
-      if (kind === 'yank') {
-        if (shot.resting) continue;
-        this.trails.add({ look: 'dot', x, y, life: 0.4, size: 34, end: 6, color: YANKY, alpha: 0.7 });
-        if (round.tick % 4 === 0) this.trails.add({ look: 'ring', x, y, life: 0.35, size: 30, end: 12, color: this.cast.looks[owner].color });
         continue;
       }
       if (kind === 'spear' && shot.resting) continue;
@@ -633,18 +623,6 @@ export class Effects {
     if (weapon === 'balloon') {
       this.blasts.add('blast', at, radius, 0x5cc4ff, 0.26, this.glare * 0.8);
       this.spray(at, 10, 330, 16);
-      return;
-    }
-    if (weapon === 'yank') {
-      // Everything goes inwards, from as far out as it pulls.
-      this.cast.camera.shake(0.24);
-      for (const [size, life, tint] of [[1, 0.3, color], [0.75, 0.24, YANKY], [0.5, 0.18, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life, size: radius * 2 * size, end: 16, color: tint });
-      for (let i = 0; i < 22; i++) {
-        const a = i / 22 * Math.PI * 2 + Math.random() * 0.2;
-        const far = radius * (0.7 + Math.random() * 0.3);
-        const speed = far / 0.28;
-        this.sparks.add({ look: 'streak', x: at.x + Math.cos(a) * far, y: at.y + Math.sin(a) * far, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed, life: 0.26, size: 15, end: 4, long: 2.6, color: i % 2 ? YANKY : color, follow: true });
-      }
       return;
     }
     this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);

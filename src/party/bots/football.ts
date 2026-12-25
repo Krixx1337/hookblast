@@ -13,7 +13,6 @@ import { reelsIn } from './loot';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { wantedCrate } from './fight';
 import { steer } from './moves';
-import { orb } from './orb';
 import { swat } from './swat';
 import { toss } from './toss';
 
@@ -219,10 +218,6 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     if (hit) return hit;
   }
   if (self.weapon === 'laser' || self.weapon === 'spear') return zap(round, mind, self);
-  if (self.weapon === 'yank') {
-    mind.target = markOf(round, self);
-    return orb(round, mind);
-  }
   if (self.weapon === 'boomerang') {
     mind.target = markOf(round, self);
     return toss(round, mind);

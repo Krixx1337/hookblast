@@ -69,7 +69,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
           ...(charge > 0.5 ? [cue('whoosh', 0.5 * charge * near, event.position, { priority: 2, rate: 0.8 })] : []),
         ];
       }
-      if (event.weapon === 'yank') return [cue('flip', 0.5 * near, event.position, { priority: 2, rate: 0.7 })];
       return round.players[event.seat].out
         ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]
         : [cue('pop', 0.42 * near, event.position)];
@@ -95,7 +94,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
     case 'blast': {
       if (event.weapon === 'balloon') return [cue('splat', 0.42, event.position, { rate: 1.1 })];
       const near = 0.7 + 0.3 * closeness(event.owner);
-      if (event.weapon === 'yank') return [cue('suction', 0.8 * near, event.position, { priority: 2, gap: 0.05 }), cue('boom', 0.3 * near, event.position, { rate: 1.5, gap: 0.05 })];
       return [
         cue('boom', 0.62 * near, event.position, { priority: 2, gap: 0.05 }),
         cue('explosion', 0.2 * near, event.position, { rate: 1.2, gap: 0.05 }),
@@ -269,7 +267,6 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       ];
       return [cue('thud', 0.7 * near, event.position, { priority: 3 }), cue('tock', 0.5 * near, event.position, { priority: 2, rate: 0.6 })];
     }
-    case 'fizzle': return [cue('plop', 0.2 * closeness(event.seat), event.position, { priority: 0, rate: 1.5 })];
     case 'caught': return [
       cue('strike', 0.7 * closeness(event.seat, event.by), event.position, { priority: 4, rate: 1.2 }),
       cue('pop', 0.6 * closeness(event.seat, event.by), event.position, { priority: 3, rate: 0.8 }),

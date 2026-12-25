@@ -4,7 +4,7 @@ import type { Kit, ModId, WeaponId } from '../sim/types';
 
 /** Choosing a weapon in the playground. */
 
-export const WEAPON_NAMES: Readonly<Record<WeaponId, string>> = { grenade: 'Grenade', hammer: 'Hammer', boomerang: 'Boomerang', laser: 'Laser', yank: 'Yank Orb', spear: 'Spear' };
+export const WEAPON_NAMES: Readonly<Record<WeaponId, string>> = { grenade: 'Grenade', hammer: 'Hammer', boomerang: 'Boomerang', laser: 'Laser', spear: 'Spear' };
 /** In the order of their number keys. */
 export const WEAPON_IDS = Object.keys(WEAPON_NAMES) as WeaponId[];
 

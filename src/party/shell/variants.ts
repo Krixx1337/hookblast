@@ -56,7 +56,7 @@ const CARDS = {
       name: 'Ice Rain', line: 'Nonstop crates full of freeze weapons!',
       rules: { strike: 'throw', crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }, { weapon: 'hammer', mod: 'freeze' }, { weapon: 'laser', mod: 'freeze' }], shots: 2, most: 5, first: [30, 0], gap: [40, 20] } },
     },
-    'yank-orbs': { name: 'Yank Orbs', line: 'Crates hold orbs that pull rivals in!', rules: { crates: { pool: ['yank'], shots: 3, most: 2, first: [120, 60], gap: [210, 90] } } },
+    spears: { name: 'Spears', line: 'Crates hold spears! Hold to throw harder!', rules: { crates: { pool: ['spear'], shots: 3, most: 2, first: [120, 60], gap: [210, 90] } } },
   },
   world: {
     bounty: { ...TWISTS.bounty, twist: 'bounty' },
@@ -97,14 +97,14 @@ export const PAINT_RULES: Changes = { strike: 'out', away: SPLASHES.away };
 
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
-  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'ice-crates', 'bounty', 'moon', 'team-up'],
+  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'spears', 'ice-crates', 'bounty', 'moon', 'team-up'],
   // No Lucky Dip: half of those weapons can't break the floor.
-  cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'yank-orbs', 'floor-busters', 'bounty', 'moon'],
-  bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'yank-orbs', 'bounty', 'moon', 'heavy'],
+  cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'spears', 'floor-busters', 'bounty', 'moon'],
+  bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'spears', 'bounty', 'moon', 'heavy'],
   boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'crates', 'bounty', 'moon', 'long-hooks'],
-  splash: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
+  splash: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'spears', 'moon', 'long-hooks', 'team-up'],
   volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
-  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
+  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'spears', 'moon', 'long-hooks'],
   fuse: ['freeze-hammers', 'strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
   // With ice, hits throw instead of popping, or nobody would ever freeze.

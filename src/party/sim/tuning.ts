@@ -54,11 +54,6 @@ export const REGROW_TICKS = 45;
 export const DRIFT_FADE = 80;
 
 /**
- * Slow enough to dodge, and to follow with your eyes. On a wall or floor it sticks for `stick` ticks, then pulls in
- * everybody within `reach`. Only where it hits, or within `core`, does it catch or take out.
- */
-export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 90, reach: 210, core: 60 };
-/**
  * Thrown at `speed` after a tap, up to `fast` after winding up for `windUp` ticks. Heavy, so a tap is a short lob and only a long wind-up gets far.
  * Whoever it hits comes along for `carry` ticks, up to `far`, at least `least` and at most `most` px/s fast, and then keeps `keep` of that.
  * A tap hits `weak` as hard as a full throw. Wound up to `pins` or more, a wall met more squarely than `headOn` pins them for `pin` ticks.
@@ -136,7 +131,6 @@ export const HITS = {
   hammer: { base: 600, gain: 900, wobble: 0.18 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
-  yank: { base: 720, gain: 1350, wobble: 0.18 },
   spear: { base: 950, gain: 700, wobble: 0.18 },
 };
 /** Where rivals have to go in the water. With the usual grenades, seven in ten steer back and the tide decides. */
