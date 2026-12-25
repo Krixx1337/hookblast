@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS } from './plans';
-import { Rig, type ShotId } from './rig';
+import { DEFAULTS, type ShotId } from './plans';
+import { Rig } from './rig';
 import type { Scene } from './shots';
 import { REACH, View } from './view';
 

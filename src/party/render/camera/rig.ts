@@ -1,9 +1,8 @@
 import type { Vec2 } from '@hookblast/physics';
 import { ART } from '../frame';
+import type { ShotId } from './plans';
 import { clamp, ease, Follow, Group, Whole, type Pose, type Scene, type Shot } from './shots';
 import type { View } from './view';
-
-export type ShotId = 'follow' | 'group' | 'map';
 
 /** Seconds from one shot to another. */
 const GLIDE = 0.4;

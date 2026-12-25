@@ -47,6 +47,13 @@ describe('people on a big map', () => {
     expect(shot(crowd, camera, 60).x).toBeCloseTo(x);
   });
 
+  it('never lets go of the ball, and takes along whoever fits', () => {
+    const crowd = [at(300), at(5000), at(5200)];
+    const pose = new Group().aim(DT, { size, pane, plan: DEFAULTS, close: 1, crowd, ball: at(900), loose: [] });
+    const half = pane.width / 2 / pose.zoom;
+    expect([900, 300, 5000].map(x => Math.abs(x - pose.x) < half)).toEqual([true, true, false]);
+  });
+
   it('is quicker out than in', () => {
     const [near, apart] = [[at(2800), at(3000)], [at(1700), at(4100)]];
     const camera = new Group();

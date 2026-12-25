@@ -3,7 +3,7 @@ export const GAUGES = {
   /** Teeworlds' own range and steps. */
   mouseSens: { name: 'Mouse sens', min: 1, max: 500, step: 1 },
   mouseDistance: { name: 'Aim distance', min: 100, max: 1000, step: 10 },
-  /** In percent, 100 showing as much as the whole arena. */
+  /** In percent, 100 showing 1920 × 1080 of the world or a little more. */
   zoom: { name: 'Follow zoom', min: 70, max: 160, step: 5 },
 } as const;
 export type Gauge = keyof typeof GAUGES;

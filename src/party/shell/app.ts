@@ -1,4 +1,4 @@
-import { createPartyRenderer, type Crosshair, type PartyRenderer } from '../render';
+import { createPartyRenderer, type CameraPlan, type Crosshair, type PartyRenderer } from '../render';
 import { createRound, pickKit, startAgain, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
@@ -912,6 +912,8 @@ export class App {
       home: () => this.goHome(),
       /** Shows or hides the tile lines and what you really collide with. Red is off the lines. */
       grid: () => (this.renderer.options.grid = !this.renderer.options.grid),
+      /** Films the game another way until the page reloads, for example `party.camera({ shared: 'group', zoom: [0.5, 1.25] })`. Each call starts over, so an empty one goes back to normal. */
+      camera: (plan: Partial<CameraPlan> = {}) => (this.renderer.options.camera = plan),
       /** Every round rated with G or B, each with the line that plays it again. `copy(party.notes())` to hand them on. */
       notes: () => this.notes.list(),
     };

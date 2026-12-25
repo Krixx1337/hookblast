@@ -1,5 +1,6 @@
 import type { Container } from 'pixi.js';
 import type { Round } from '../../sim/types';
+import type { CameraPlan } from '../camera/plans';
 
 export interface WaterLook { top: number; deep: number; foam: number; far: number }
 
@@ -16,6 +17,8 @@ export interface ArenaLook {
   water: WaterLook;
   /** Bubbles, sparkles or fireflies drifting through the air. */
   motes?: { color: number; rise: number };
+  /** How this map wants to be filmed, where that is different. */
+  camera?: Partial<CameraPlan>;
   scenery(): Scenery;
   /** On a big map: what stands in one place, in world pixels, where the backdrop only drifts by. */
   landmarks?(round: Round): Scenery;

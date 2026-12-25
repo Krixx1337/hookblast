@@ -19,6 +19,8 @@ export interface Scene {
   close: number;
   /** Whom `group` is about. */
   crowd: Crowd;
+  /** What `group` never lets out of view. */
+  ball?: Vec2;
   /** Whom `map` opens up to the sides for. */
   loose: readonly Vec2[];
 }
@@ -104,13 +106,13 @@ export class Group implements Shot {
     this.settled = false;
   }
 
-  aim(dt: number, { crowd, pane: { width: wide, height: high }, size, plan: { room, slack, zoom: [furthest, closest] } }: Scene): Pose {
+  aim(dt: number, { ball, crowd, pane: { width: wide, height: high }, size, plan: { room, slack, zoom: [furthest, closest] } }: Scene): Pose {
     const { goal, focus } = this;
     if (!this.settled) {
       Object.assign(focus, { x: size.width / 2, y: size.height / 2 });
       this.kept = [];
     }
-    const party = this.choose(crowd, wide / furthest, high / furthest, size, room);
+    const party = this.choose(ball ? [...crowd, ball] : crowd, ball && crowd.length, wide / furthest, high / furthest, size, room);
     if (party) {
       this.kept = party.seats;
       const needed = clamp(Math.min(wide / (party.width + room * 2), high / (party.height + room * 2)), furthest, closest);
@@ -118,7 +120,7 @@ export class Group implements Shot {
       const free = this.settled ? slack : { x: 0, y: 0 };
       goal.x = clamp(this.settled ? goal.x : party.x, party.x - free.x, party.x + free.x);
       goal.y = clamp(this.settled ? goal.y : party.y, party.y - free.y, party.y + free.y);
-    } else if (!this.settled) Object.assign(goal, focus, { zoom: 1 });
+    } else if (!this.settled) Object.assign(goal, focus, { zoom: closest });
 
     const [pan, zoom] = this.settled ? [ease(PAN, dt), ease(goal.zoom < this.zoom ? FAST : SLOW, dt)] : [1, 1];
     this.settled = true;
@@ -135,12 +137,13 @@ export class Group implements Shot {
     return { x: focus.x, y: focus.y, zoom: this.zoom };
   }
 
-  /** The most people that fit in the furthest view, and of equal groups the nearest one. */
-  private choose(crowd: Crowd, wide: number, high: number, { width }: Readonly<Size>, around: number): Party | undefined {
+  /** The most people that fit in the furthest view, and of equal groups the nearest one. `must` is always in it. */
+  private choose(crowd: Crowd, must: number | undefined, wide: number, high: number, { width }: Readonly<Size>, around: number): Party | undefined {
     const seats = crowd.flatMap((at, seat) => (at ? [seat] : []));
     let best: Party | undefined;
     for (let mask = 1; mask < 1 << seats.length; mask++) {
       const picked = seats.filter((_, i) => mask & 1 << i);
+      if (must !== undefined && !picked.includes(must)) continue;
       const xs = picked.map(seat => clamp(crowd[seat]!.x, -ASTRAY, width + ASTRAY));
       const ys = picked.map(seat => crowd[seat]!.y);
       const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];

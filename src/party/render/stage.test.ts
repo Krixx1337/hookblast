@@ -63,6 +63,15 @@ describe('on a map of three screens', () => {
     expect(focus.y).toBeCloseTo(at.y);
   });
 
+  it('goes over to whoever is left once the only person is out', () => {
+    const { place, draw, round } = shoot(crewOf(), { size });
+    [500, 4000, 4300, 800].forEach((x, seat) => place(seat, x, 900));
+    round.players[3].out = { tick: 1, place: 4 };
+    expect(draw(3).x).toBeCloseTo(500);
+    round.players[0].out = { tick: 1, place: 3 };
+    expect(draw(60).x).toBeCloseTo(4150);
+  });
+
   it('frames two people and leaves the dummy out, and one person with the setting off', () => {
     const both = focusOf([one, two, dummyOf(bot)], true, size);
     // The start of the map is closer to them than half a window, so the view stops there.
@@ -73,14 +82,13 @@ describe('on a map of three screens', () => {
 });
 
 /** A round that is only drawn: the test moves people and says what happens. */
-function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], size = ONE_SCREEN }: {
-  event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; size?: Size;
+function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], size = ONE_SCREEN, view = new View() }: {
+  event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; size?: Size; view?: View;
 } = {}) {
   const arena = { dry: 'raft', fuse: 'dome', football: 'pitch', playground: 'playground', catch: 'range' } as const;
   const round = createRound({ event, arena: arena[event], seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
   Object.assign(round, { size, tick: 400, startsAt: 0, events: [] });
   round.players.forEach((player, seat) => { player.position = { x: 700 + seat * 150, y: 500 }; });
-  const view = new View();
   view.resize(window[0], window[1]);
   const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera, zoom }, view);
   const { width: wide, height: high } = view.pane;
@@ -141,6 +149,14 @@ it('sea and backdrop reach as far as the view does, in any window and on any map
   }
 });
 
+it('a new round starts in place, whatever the last one ended on', () => {
+  const view = new View();
+  const old = shoot(crewOf(), { view });
+  old.draw(20, { type: 'splash', seat: 1, how: 'slip', position: { x: 1800, y: 1000 } }, { type: 'over' });
+  const { sight } = shoot([one, two], { view }).view;
+  expect(sight).toEqual({ left: 0, top: 0, right: WIDTH, bottom: HEIGHT });
+});
+
 describe('what used to go wrong', () => {
   it('a knockout glides to the whole map instead of cutting', () => {
     const { round, place, draw } = shoot(crewOf());
@@ -176,6 +192,17 @@ describe('what used to go wrong', () => {
     const [word] = stage.effects.callouts.view.children;
     expect(word.x).toBeGreaterThan(left);
     expect(word.x).toBeLessThan(right);
+  });
+
+  it('opens up for people off the sides wherever water takes you out', () => {
+    for (const event of ['dry', 'fuse'] as const) {
+      const { place, draw } = shoot([one, two, ...castOf([]).slice(2)], { event });
+      place(2, -200);
+      expect(draw(90).left, event).toBeLessThan(-200);
+    }
+    const { place, draw } = shoot([one, two, ...castOf([]).slice(2)], { event: 'catch' });
+    place(2, -200);
+    expect(draw(90).left).toBeCloseTo(0);
   });
 
   it('arrows at the edge go along with the view in the same frame', () => {

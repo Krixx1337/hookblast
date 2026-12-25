@@ -3,6 +3,7 @@ import type { Vec2 } from '@hookblast/physics';
 import { Application, Container, Text } from 'pixi.js';
 import type { Round } from '../sim/types';
 import { FONT } from './callouts';
+import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
 import { Stage } from './stage';
 import type { SeatLook } from './style';
@@ -10,6 +11,7 @@ import { createTextures } from './textures';
 
 export { CHARACTERS, SEAT_LOOKS } from './style';
 export type { CharacterId, SeatLook } from './style';
+export type { CameraPlan } from './camera/plans';
 export type { View } from './camera/view';
 
 /** A picture bigger than this costs more than it shows. */
@@ -32,8 +34,11 @@ export interface PartyRenderer {
   timeScale(): number;
   /** What is on screen: for the mouse, the sound and the panels on top. */
   readonly view: View;
-  /** `zoom` is for the follow camera, 1 showing as much as the whole arena. `grid` shows the tile lines, for building maps. */
-  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; grid: boolean };
+  /**
+   * `zoom` is for the follow camera, 1 showing 1920 × 1080 of the world or a little more. `camera` changes how the round is filmed, for
+   * trying things out. `grid` shows the tile lines, for building maps.
+   */
+  options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; camera?: Partial<CameraPlan>; grid: boolean };
   destroy(): void;
 }
 
@@ -51,7 +56,7 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     document.fonts.load(`700 40px ${FONT}`).catch(() => []),
   ]);
   const textures = createTextures();
-  const options = { shake: 1, flashes: true, followCamera: false, zoom: 1, grid: false };
+  const options: PartyRenderer['options'] = { shake: 1, flashes: true, followCamera: false, zoom: 1, grid: false };
   let stage: Stage | undefined;
 
   // Measured in world pixels at 100% zoom, from the middle, where the camera looks.

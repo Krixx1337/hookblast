@@ -7,10 +7,11 @@ import { Veil } from './veil';
 import { aimedNow, AimGuide } from './aim';
 import { AreaView } from './areas';
 import { arenaLook } from './arenas';
+import type { ArenaLook } from './arenas/look';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
-import { DEFAULTS } from './camera/plans';
+import { cameraFor, crowdOf, shotFor, soloOf, type CameraPlan } from './camera/plans';
 import { Rig } from './camera/rig';
 import { ASTRAY, clamp } from './camera/shots';
 import { REACH, type View } from './camera/view';
@@ -54,7 +55,7 @@ export class Stage {
   readonly view = new Container();
   readonly effects: Effects;
   private readonly camera: Rig;
-  private readonly look;
+  private readonly look: ArenaLook;
   private readonly shade = new Sprite(vignette());
   private readonly scenery;
   private readonly landmarks;
@@ -83,18 +84,16 @@ export class Stage {
   private sinceConfetti = 0;
   private sinceMote = 0;
   private rising = false;
-  private readonly big: boolean;
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; grid?: boolean },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; camera?: Partial<CameraPlan>; grid?: boolean },
     private readonly screen: View,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
     this.look = arenaLook(round.setup.arena);
-    this.big = round.size.width > REACH.width || round.size.height > REACH.height;
     this.scenery = this.look.scenery();
-    this.landmarks = this.big ? this.look.landmarks?.(round) : undefined;
+    this.landmarks = this.look.landmarks?.(round);
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
     this.sea = new Water(this.look.water, round.size);
@@ -209,25 +208,21 @@ export class Stage {
 
   /** Moves the view. */
   private shoot(round: Round, dt: number): void {
-    const { camera, effects, options, screen, screen: { focus, offset }, view } = this;
-    const humans = round.players.filter(({ driver }) => driver.kind === 'human');
-    const solo = options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
-    // Last One Dry has open sides, and whoever is out there should see their way back.
-    const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
-    camera.advance(dt, solo ? 'follow' : this.big ? 'group' : 'map', {
-      size: round.size, pane: screen.pane, plan: DEFAULTS, you: solo, close: options.zoom ?? 1, crowd: this.crowd(round), loose,
+    const { actors, camera, effects, options, screen, screen: { focus, offset }, view } = this;
+    const { players, size } = round;
+    const { pane } = screen;
+    const plan = cameraFor(round, this.look.camera, options.camera);
+    const solo = options.followCamera ? soloOf(round) : undefined;
+    const crowd = crowdOf(round);
+    camera.advance(dt, shotFor(plan, !!solo, size, pane), {
+      size, pane, plan, close: options.zoom ?? 1, you: solo && actors[solo.seat].at,
+      crowd: players.map(player => (crowd.includes(player) ? actors[player.seat].at : undefined)),
+      ball: plan.ball ? round.ball?.position : undefined,
+      loose: plan.sides ? players.filter(({ out }) => !out).map(({ seat }) => actors[seat].at) : [],
     }, effects.warp.drama, options.shake);
     view.pivot.set(focus.x, focus.y);
     view.position.set(offset.x, offset.y);
     view.scale.set(screen.zoom);
-  }
-
-  /** The people, bots only when there is nobody else. A dummy never counts: it gets knocked far away. */
-  private crowd({ players }: Round): (Vec2 | undefined)[] {
-    const kind = players.some(({ driver }) => driver.kind === 'human') ? 'human' : 'bot';
-    const those = players.map(player => player.driver.kind === kind);
-    const playing = players.some(({ out, seat }) => those[seat] && !out);
-    return players.map(({ seat, out }) => (those[seat] && !(playing && out) ? this.actors[seat].at : undefined));
   }
 
   destroy(): void {
