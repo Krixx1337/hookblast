@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import type { Block, BlockKind } from '../sim/types';
-import { driftFade, endOf, pieces, refresh, rowsOf } from './floors';
+import { arenaLook } from './arenas';
+import type { BrittleSkin } from './arenas/look';
+import { fakeCanvas } from './fakeCanvas';
+import { driftFade, endOf, Floors, pieces, refresh, rowsOf } from './floors';
+import { History } from './history';
 
 let ids = 0;
 const cell = (column: number, row = 0, kind: BlockKind = 'brittle'): Block =>
@@ -90,5 +94,24 @@ describe('floors', () => {
       });
     }
     expect(jumps).toBeGreaterThan(5);
+  });
+});
+
+describe('what a hole leaves', () => {
+  fakeCanvas();
+
+  it.each<BrittleSkin>(['crate', 'crystal', 'crust'])('keeps torn %s off the tiles above and below, and out of the middle of the hole', brittleSkin => {
+    for (const tough of [false, true]) {
+      const blocks = [0, 1, 2].map(i => ({ ...cell(i), tough, broken: i === 1 }));
+      const floors = new Floors(blocks, { ...arenaLook('cake'), brittleSkin }, 1920);
+      floors.update(new History(), 1, 0);
+      const ends = floors.view.children.flatMap(layer => layer.children[0].children).map(part => part.getBounds());
+      expect(ends).toHaveLength(4);
+      for (const { minX, maxX, minY, maxY } of ends) {
+        expect(minY).toBeGreaterThanOrEqual(400 - 0.5);
+        expect(maxY).toBeLessThanOrEqual(432 + 0.5);
+        expect(maxX < 148 + 1 || minX > 148 - 1, `${minX} to ${maxX}`).toBe(true);
+      }
+    }
   });
 });

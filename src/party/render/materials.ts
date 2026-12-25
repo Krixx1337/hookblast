@@ -31,7 +31,7 @@ const MATERIALS = {
   pastry: { tough: CHOCOLATE, split: FILLING, debris: 'shard', breaks: { sound: 'crunch', volume: 0.9, rate: 0.85 } },
   bamboo: { own: THIN, tough: THICK, split: 0xfff6d6, debris: 'shard', breaks: { sound: 'snap', volume: 1, rate: 1.25 } },
   // Old boards and the iron round them.
-  crate: { tough: { light: 0x9a8a80, main: 0x5e483a, dark: 0x382a22, edge: 0x19110d }, split: 0xffe9c4, debris: 'shard', breaks: { sound: 'snap', volume: 1, rate: 0.9 } },
+  crate: { tough: { light: 0xbd8a5c, main: 0x7d5232, dark: 0x4e311f, edge: 0x21140e }, split: 0xffe9c4, debris: 'shard', breaks: { sound: 'snap', volume: 1, rate: 0.9 } },
   // Ice so thick that it is blue.
   crystal: { tough: { light: 0x78c8ee, main: 0x2479b4, dark: 0x124c80, edge: 0x08284c }, split: 0xf2fdff, debris: 'shard', breaks: { sound: 'chink', volume: 0.9, rate: 1 } },
   crust: { tough: { light: 0x8a5a4e, main: 0x5a2f2a, dark: 0x381a18, edge: 0x1a0a0a }, split: 0xffefb8, debris: 'shard', breaks: { sound: 'crunch', volume: 1, rate: 0.7 } },

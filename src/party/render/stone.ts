@@ -8,7 +8,7 @@ import { mix, WHITE } from './style';
 const MOSS = 0x5d9c72;
 
 /** Chance that only depends on the place, so a wall looks the same every time. */
-const rollAt = (x: number, y: number) => {
+export const rollAt = (x: number, y: number) => {
   let n = 0;
   return () => { const v = Math.sin(x * 12.9 + y * 4.7 + ++n * 78.2) * 43758.5; return v - Math.floor(v); };
 };

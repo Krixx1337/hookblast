@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { DRIFT_FADE } from '../sim/tuning';
 import type { Block } from '../sim/types';
 import type { ArenaLook, BrittleSkin, Vinyl } from './arenas/look';
-import { crust } from './crust';
+import { crust, snapped, thickCrust } from './crust';
 import type { History } from './history';
 import { madeOf } from './materials';
 import { Spring } from './spring';
@@ -248,6 +248,8 @@ export interface Stretch {
 
 /** How one skin is drawn. All of it stays inside the tiles, except for what hangs out of a tear. */
 interface TileArt {
+  /** How round free corners are where it takes one hit, for what is harder than foam. */
+  round?: number;
   plain(g: Graphics, stretch: Stretch): void;
   /** Takes two hits: one raised slab per tile, on any map. */
   tough(g: Graphics, stretch: Stretch): void;
@@ -259,9 +261,9 @@ const FOAM: TileArt = { plain: foamSkin, tough: chunks, torn: tatter };
 const SKINS: Record<BrittleSkin, TileArt> = {
   foam: FOAM,
   pastry: { plain: pastrySkin, tough: chunks, torn: tatter },
-  crate: { plain: crateSkin, tough: chunks, torn: tatter },
-  crystal: { plain: crystalSkin, tough: chunks, torn: tatter },
-  crust: { plain: crust, tough: chunks, torn: tatter },
+  crate: { round: 7, plain: crateSkin, tough: ironbound, torn: splintered },
+  crystal: { round: 10, plain: crystalSkin, tough: thickIce, torn: shattered },
+  crust: { round: 7, plain: crust, tough: thickCrust, torn: snapped },
   // Never gets here: `Bamboo` draws it.
   bamboo: FOAM,
 };
@@ -277,7 +279,7 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]:
   const [tuckLeft, tuckRight] = [left === 'tucked', right === 'tucked'];
   const from = tuckLeft ? -TUCK : 0;
   const to = at(cells.length) + (tuckRight ? TUCK : 0);
-  const r = Math.min(heavy ? TOUGH_ROUND : ROUND, (to - from) * 0.45);
+  const r = Math.min(heavy ? TOUGH_ROUND : skin.round ?? ROUND, (to - from) * 0.45);
   const [a, b] = [left, right].map(end => end === 'tucked' || end === 'seam' ? 0 : r);
   // Free ends and bare sides show the rim. Ends against another kind of tile share one.
   const [x0, x1] = [from + rimOf(left), to - rimOf(right)];
@@ -318,13 +320,18 @@ function segments(cells: readonly Cell[], draw: (from: number, to: number) => vo
   }
 }
 
+/** What tile `i` has to draw on: inside the rim, and never what is tucked under something. */
+export function tileOf({ cells, from, to }: Stretch, i: number): { x: number; y: number; w: number; h: number } {
+  const { state, block: { width, height } } = cells[i];
+  const [x, y] = [i ? i * width : Math.max(0, from), state & BARE ? RIM : 0];
+  return { x, y, w: (i < cells.length - 1 ? (i + 1) * width : Math.min(cells.length * width, to)) - x, h: (state & HANGING ? height - RIM : height) - y };
+}
+
 /** Slabs of whatever it is, like chocolate: one raised block per tile, so its weight shows and every tile can be counted. */
-export function chunks(g: Graphics, { cells, from, to, main: look }: Stretch): void {
-  const { height: h, width: w } = cells[0].block;
-  cells.forEach(({ state }, i) => {
-    const [x, end] = [i ? i * w : Math.max(0, from), i < cells.length - 1 ? (i + 1) * w : Math.min(cells.length * w, to)];
-    const [top, bottom] = [state & BARE ? RIM : 0, state & HANGING ? h - RIM : h];
-    const [wide, tall] = [end - x, bottom - top];
+function chunks(g: Graphics, stretch: Stretch): void {
+  const { cells, main: look } = stretch;
+  cells.forEach((_, i) => {
+    const { x, y: top, w: wide, h: tall } = tileOf(stretch, i);
     // A dark groove all round, then a slope that is lit from above, then the flat face.
     g.roundRect(x, top, wide, tall, 2).fill({ color: look.dark, alpha: 0.75 });
     g.roundRect(x + 1.5, top + 1, wide - 3, tall - 2.5, 5).fill(gradient(mix(look.light, WHITE, 0.25), look.light, look.main, look.dark));
@@ -485,6 +492,38 @@ function crateSkin(g: Graphics, { cells, from, to, main }: Stretch): void {
   });
 }
 
+/** Old boards in an iron frame, bolted at the corners. */
+function ironbound(g: Graphics, stretch: Stretch): void {
+  const { cells, main: look } = stretch;
+  const iron = cells[0].state & SHAKING ? look.main : mix(look.edge, 0x9aa8bc, 0.7);
+  const lit = mix(iron, WHITE, 0.4);
+  cells.forEach((_, i) => {
+    const { x, y, w, h } = tileOf(stretch, i);
+    g.rect(x, y, w, h).fill(look.edge);
+    g.roundRect(x + 1, y + 1, w - 2, h - 2, 3).fill(gradient(lit, iron, mix(iron, look.edge, 0.5)));
+    // The boards lie deeper than the frame.
+    const [l, t, wide, tall] = [x + 5.5, y + 5.5, w - 11, h - 11];
+    g.rect(l - 1.2, t - 1.2, wide + 2.4, tall + 2.4).fill(look.edge);
+    for (let n = 0; n < 3; n++) {
+      const at = t + tall * n / 3;
+      g.rect(l, at, wide, tall / 3 - 1.2).fill(n === 1 ? look.main : mix(look.main, look.light, 0.45));
+    }
+    g.moveTo(x + 4, y + 2.2).lineTo(x + w - 4, y + 2.2).stroke({ color: mix(lit, WHITE, 0.4), width: 1.6, alpha: 0.8 });
+    for (const bx of [x + 5, x + w - 5]) for (const by of [y + 5, y + h - 5]) g.circle(bx, by, 2.6).fill(look.edge).circle(bx - 0.4, by - 0.5, 1.6).fill(mix(lit, WHITE, 0.35));
+  });
+}
+
+/** Snapped boards: long splinters, pale inside. */
+function splintered(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
+  for (const [top, low, long, tip] of [[0.12, 0.34, 11, 0.2], [0.36, 0.52, 6, 0.48], [0.55, 0.68, 13, 0.6], [0.7, 0.88, 8, 0.82]]) {
+    const shape = [x - side * 4, h * top, x + side * long * 0.45, h * (top + 0.02), x + side * long, h * tip, x + side * long * 0.3, h * low, x - side * 4, h * low];
+    rim.poly(shape).stroke({ color: look.edge, width: 4.5, join: 'round' });
+    g.poly(shape).fill(mix(look.light, 0xffe9c4, 0.4));
+    g.moveTo(x - side * 4, h * (top + low) / 2).lineTo(x + side * long * 0.5, h * tip);
+  }
+  g.stroke({ color: look.dark, width: 1.5, alpha: 0.8, cap: 'round' });
+}
+
 /** Crystal: faceted translucent ice/glass segments with crisp internal fracture seams per cell. */
 function crystalSkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRight], r, pale, main }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
@@ -517,10 +556,10 @@ function crystalSkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRigh
     g.poly([fx0, top + 1, splitTop, top + 1, splitBot, bottom - 1, fx0, bottom - 1]).fill({ color: WHITE, alpha: 0.28 });
     g.poly([splitTop, top + 1, fx1, top + 1, fx1, bottom - 1, splitBot, bottom - 1]).fill({ color: main.dark, alpha: 0.22 });
     // Crisp internal fracture seam.
-    g.moveTo(splitTop, top + 2).lineTo(splitBot, bottom - 2).stroke({ color: WHITE, width: 1.8, alpha: 0.78, cap: 'round' });
-    g.moveTo(splitTop + 1.4, top + 2).lineTo(splitBot + 1.4, bottom - 2).stroke({ color: main.edge, width: 1.1, alpha: 0.32, cap: 'round' });
+    g.moveTo(splitTop, top + 2).lineTo(splitBot, bottom - 2).stroke({ color: WHITE, width: 1.6, alpha: 0.6, cap: 'round' });
+    g.moveTo(splitTop + 1.4, top + 2).lineTo(splitBot + 1.4, bottom - 2).stroke({ color: main.edge, width: 1, alpha: 0.2, cap: 'round' });
     if (i > 0) {
-      g.moveTo(x, top + 1).lineTo(x, bottom - 1).stroke({ color: main.edge, width: 1.8, alpha: 0.42 });
+      g.moveTo(x, top + 1).lineTo(x, bottom - 1).stroke({ color: main.edge, width: 2.2, alpha: 0.75 });
       g.moveTo(x + 1.5, top + 2).lineTo(x + 1.5, bottom - 2).stroke({ color: WHITE, width: 1.2, alpha: 0.55 });
     }
   });
@@ -537,8 +576,38 @@ function crystalSkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRigh
   });
 }
 
+/** A block of ice cut like a gem, so deep that it goes dark in the middle. */
+function thickIce(g: Graphics, stretch: Stretch): void {
+  const { cells, main: look } = stretch;
+  cells.forEach(({ block }, i) => {
+    const { x, y, w, h } = tileOf(stretch, i);
+    const [l, t, r, b] = [x + 1.5, y + 1.5, x + w - 1.5, y + h - 1.5];
+    const [il, it, ir, ib] = [l + 6, t + 6, r - 6, b - 6];
+    g.rect(x, y, w, h).fill(look.edge);
+    g.poly([l, t, r, t, ir, it, il, it]).fill(mix(look.light, WHITE, 0.6));
+    g.poly([l, t, il, it, il, ib, l, b]).fill(look.light);
+    g.poly([r, t, r, b, ir, ib, ir, it]).fill(mix(look.main, look.dark, 0.35));
+    g.poly([l, b, il, ib, ir, ib, r, b]).fill(look.dark);
+    g.rect(il, it, ir - il, ib - it).fill(gradient(look.main, mix(look.main, look.dark, 0.6)));
+    // Light that got caught inside, now and then the other way round.
+    const at = (f: number) => block.id % 2 ? ir - (ir - il) * f : il + (ir - il) * f;
+    g.poly([at(0.12), ib, at(0.62), it, at(0.88), it, at(0.38), ib]).fill({ color: look.light, alpha: 0.5 });
+    g.moveTo(l + 1, t + 1).lineTo(il, it).lineTo(ir, it).stroke({ color: WHITE, width: 1.4, alpha: 0.75, join: 'round' });
+  });
+}
+
+/** Broken ice: long sharp points, one side of each in the light. */
+function shattered(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
+  for (const [top, low, long, tip] of [[0.1, 0.36, 8, 0.16], [0.32, 0.66, 14, 0.52], [0.64, 0.9, 9, 0.84]]) {
+    const [back, out] = [x - side * 4, x + side * long];
+    rim.poly([back, h * top, out, h * tip, back, h * low]).stroke({ color: look.edge, width: 4.5, join: 'round' });
+    g.poly([back, h * top, out, h * tip, back, h * low]).fill(look.main);
+    g.poly([back, h * top, out, h * tip, back, h * (top + low) / 2]).fill(mix(look.light, WHITE, 0.5));
+  }
+}
+
 /** Where a float was torn: puckered skin and a few loose shreds. */
-export function tatter(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
+function tatter(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
   for (const [t, long, drop] of [[0.2, 9, -5], [0.52, 12, 2], [0.8, 7, 7]]) {
     const y = h * t;
     const shape = [x - side * 3, y - 4.5, x + side * long, y + drop, x - side * 3, y + 4.5];
