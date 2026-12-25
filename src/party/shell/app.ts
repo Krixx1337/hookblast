@@ -32,7 +32,7 @@ import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAc
 import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
-import { Waiting } from './waiting';
+import { absenceOf, Waiting } from './waiting';
 import { TWISTS } from './words';
 
 const SETTINGS_KEY = 'hookblast-party-settings';
@@ -184,11 +184,9 @@ export class App {
     }
   }
 
-  private runSteps(seconds: number, run: () => void, speed = 1): void {
-    this.alpha = this.clock.advance(seconds, this.renderer.timeScale() * speed, () => {
-      run();
-      return !this.round.over;
-    });
+  /** `run` returns whether this frame may go on. */
+  private runSteps(seconds: number, run: () => boolean | void, speed = 1): void {
+    this.alpha = this.clock.advance(seconds, this.renderer.timeScale() * speed, () => run() !== false && !this.round.over);
   }
 
   private runEpilogue(seconds: number): void {
@@ -205,11 +203,16 @@ export class App {
       this.pause();
       return;
     }
+    const people = this.peopleSeats();
     const speed = this.wait.update(seconds, {
-      out: this.everyoneIsOut(), alone: this.peopleSeats().length === 1, duck: this.round.water !== undefined,
+      absence: absenceOf(this.round, people), alone: people.length === 1,
+      duck: this.round.water !== undefined && people.some((seat) => this.round.players[seat].out),
       jump: this.inputs.holding('jump'), fire: this.inputs.holding('fire'),
     });
-    this.runSteps(seconds, () => this.stepGame(), speed);
+    this.runSteps(seconds, () => {
+      this.stepGame();
+      return this.wait.carriesOn(absenceOf(this.round, people));
+    }, speed);
     this.hud.update(this.round, this.hints.current, this.wait.offer, this.renderer.view);
     if (this.hud.counted) this.audio.ui(this.hud.counted === 'go' ? 'go' : 'count', 0.36);
     if (this.round.over) this.finishRound();
@@ -268,11 +271,6 @@ export class App {
   private peopleSeats(): number[] {
     const { cast, fixture } = this.game!;
     return this.round.players.flatMap(({ seat }) => (cast[fixture.seats[seat]]?.human === undefined ? [] : [seat]));
-  }
-
-  private everyoneIsOut(): boolean {
-    const people = this.peopleSeats();
-    return people.length > 0 && people.every((seat) => this.round.players[seat].out);
   }
 
   // ---- Practice ----
