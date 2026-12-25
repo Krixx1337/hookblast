@@ -108,26 +108,28 @@ export class Ribbon {
     point.cut = cut;
   }
 
-  /** `at` is where the body is drawn, on its way from the step before to the last one. */
+  /**
+   * `at` is where the body is drawn, on its way from the step before to the last one. The ribbon starts there as a point,
+   * and no part is wider than it is far from there: all of it stays behind the middle of the body.
+   */
   draw(at: Readonly<Vec2>, alpha: number, { trail }: MotionPlan): void {
     const life = Math.min(MOST - 1, Math.max(1, trail.life * 60));
     const { points, newest, attached, view, view: { geometry } } = this;
     let [drawn, widest] = [0, 0];
     let [aheadX, aheadY, aheadWidth, joined] = [0, 0, 0, false];
+    const [headX, headY] = [at.x, at.y + this.drop];
     if (attached) {
-      const { width, color, cut } = points[newest];
-      aheadX = at.x;
-      aheadY = at.y + this.drop;
-      // Narrow there, so that it comes out from behind them and never shows in front.
-      aheadWidth = widest = width * 0.5;
-      this.place(drawn++, aheadX, aheadY, aheadWidth, color, aheadX, aheadY, aheadWidth);
+      const { color, cut } = points[newest];
+      [aheadX, aheadY] = [headX, headY];
+      this.place(drawn++, headX, headY, 0, color, headX, headY, 0);
       joined = !cut;
     }
     // The last step is still ahead of the body.
     for (let i = attached ? 1 : 0; i < life; i++) {
       const { x, y, width: full, color, cut } = points[(newest - i + MOST) % MOST];
       // Holds its width at first, then runs out to a point.
-      const width = full * (1 - Math.min(1, Math.max(0, i - 1 + alpha) / life) ** 1.5);
+      const room = attached ? 2 * Math.hypot(x - headX, y - headY) : Infinity;
+      const width = Math.min(room, full * (1 - Math.min(1, Math.max(0, i - 1 + alpha) / life) ** 1.5));
       this.place(drawn++, x, y, width, color, joined ? aheadX : x, joined ? aheadY : y, aheadWidth);
       widest = Math.max(widest, width);
       [aheadX, aheadY, aheadWidth, joined] = [x, y, width, !cut];

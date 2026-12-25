@@ -11,7 +11,7 @@ import { castOf, dummyOf, type Contender } from '../shell/cast';
 import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
-import { apart, shapeOf, sunk } from './fakeCanvas';
+import { apart, outlineOf, shapeOf, sunk } from './fakeCanvas';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
@@ -477,6 +477,32 @@ it('somebody thrown trails until they are out, in a bubble or in pieces', () => 
     expect(ribbon['attached']).toBe(false);
     for (let i = 0; i < 30; i++) fly();
     expect(ribbon.view.visible).toBe(false);
+  }
+});
+
+it('no trail shows ahead of the body, however it tumbles, and there is no gap between them', () => {
+  for (let degrees = 0; degrees < 360; degrees += 45) for (const speed of [400, 1200, 1800]) for (const alpha of [0, 0.4, 1]) {
+    const { round, stage, place } = shoot(crewOf());
+    const way = { x: Math.cos(degrees * Math.PI / 180), y: Math.sin(degrees * Math.PI / 180) };
+    const { gummy, ribbon, at } = stage['actors'][1];
+    round.players[1].velocity = { x: way.x * speed, y: way.y * speed };
+    for (let i = 0; i < 40; i++) {
+      place(1, 900 + way.x * speed / 60 * i, 500 + way.y * speed / 60 * i);
+      round.events = i ? [] : [{ type: 'fling', seat: 0, victim: 1, speed: 1200 }];
+      stage.observe(round);
+      stage.draw(round, alpha, 1 / 60);
+      if (i < 12) continue;
+      const { x, y, reach } = outlineOf({ view: gummy.view, flight: gummy['flight'] });
+      const { positions } = ribbon.view.geometry;
+      let ahead = -Infinity;
+      for (let j = 0; j < positions.length; j += 2) if (positions[j] || positions[j + 1]) ahead = Math.max(ahead, (positions[j] - x) * way.x + (positions[j + 1] - y) * way.y);
+      expect(ahead, `${degrees}° ${speed} ${alpha} ${i}`).toBeLessThan(reach(way.x, way.y));
+      // Its tip is under the body.
+      const [tipX, tipY] = [positions[0] - x, positions[1] - y];
+      const far = Math.hypot(tipX, tipY);
+      expect(far, `${degrees}° ${speed} ${alpha} ${i}`).toBeLessThan(reach(tipX / far, tipY / far));
+      expect(Math.hypot(positions[0] - at.x, positions[1] - at.y)).toBeLessThan(12);
+    }
   }
 });
 

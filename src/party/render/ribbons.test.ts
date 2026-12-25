@@ -42,6 +42,11 @@ function trailing() {
       ribbon.draw(where, alpha, plan);
       return shot;
     },
+    /** Everything there is to see of it. */
+    get corners() {
+      const { positions } = ribbon.view.geometry;
+      return Array.from({ length: positions.length / 2 }, (_, i) => ({ x: positions[i * 2], y: positions[i * 2 + 1] })).filter(({ x, y }) => x || y);
+    },
     /** From the body back: where each joint is, how wide, in what colour, and how far its piece goes. */
     get parts() {
       const { positions, uvs } = ribbon.view.geometry;
@@ -94,12 +99,17 @@ it('every part keeps the colour it was left in', () => {
   expect(new Set(trailing().fly(20, 1000, true).fly(4, 200).parts.map(({ color }) => color))).toEqual(new Set([SENDER]));
 });
 
-it('hangs on to the drawn body, and never shows ahead of it', () => {
-  const shot = trailing().fly(20, 1800, true);
-  const drawn = { x: shot.at.x - 1800 / 60 * 0.7, y: shot.at.y + 3 };
-  const [head, ...others] = shot.draw(drawn, 0.3).parts;
-  expect(head.x).toBeCloseTo(drawn.x, 1);
-  for (const { x } of others) expect(x).toBeLessThan(drawn.x);
+it('hangs on to the drawn body, and never shows ahead of its middle', () => {
+  for (const speed of [400, 900, 1800]) for (const alpha of [0, 0.05, 0.3, 0.7, 1]) {
+    const shot = trailing().fly(20, speed, true);
+    const drawn = { x: shot.at.x - speed / 60 * (1 - alpha), y: shot.at.y };
+    const { corners, parts } = shot.draw(drawn, alpha);
+    const ahead = Math.max(...corners.map(({ x }) => x));
+    expect(ahead, `${speed} ${alpha}`).toBeCloseTo(drawn.x, 1);
+    // No gap, and full width again where the body ends.
+    expect(parts[0].x + parts[0].piece).toBeCloseTo(drawn.x, 1);
+    expect(parts.find(({ x }) => x < drawn.x - 22)!.width).toBeGreaterThan(trail.launched * 0.85);
+  }
 });
 
 it('breaks where somebody is put elsewhere, and leaves the old part behind', () => {
@@ -130,7 +140,8 @@ it('stays as it is for as long as no step passes, and is finite whatever the num
   for (let i = 0; i < 100; i++) shot.draw();
   expect(shot.parts).toEqual(before);
   for (const life of [0, 100]) {
-    const { parts } = trailing().fly(200, 0, true).draw(undefined, 0.5, motionFor({ trail: { life } }));
-    expect(parts.flatMap(({ x, y, width }) => [x, y, width]).every(Number.isFinite)).toBe(true);
+    const { corners } = trailing().fly(200, 0, true).draw(undefined, 0.5, motionFor({ trail: { life } }));
+    expect(corners.length).toBeGreaterThan(0);
+    expect(corners.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
   }
 });
