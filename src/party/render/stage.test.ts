@@ -12,6 +12,7 @@ import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
 import { apart, outlineOf, shapeOf, sunk } from './fakeCanvas';
+import type { MotionChanges } from './motion';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
@@ -452,6 +453,20 @@ describe('in the real simulation', () => {
     expect(Math.max(...talls.map(({ long, thin }) => long / thin))).toBeGreaterThan(1.15);
     expect(talls.at(-1)!.long / talls.at(-1)!.thin).toBeLessThan(1.06);
   });
+});
+
+it('other numbers for how speed shows count from the next picture on, and none go back', () => {
+  const { round, draw, stage } = shoot(crewOf());
+  const long = (motion?: MotionChanges) => {
+    if (motion) stage['options'].motion = motion;
+    draw(40);
+    return stage['actors'][0].gummy['flight'].scale.x;
+  };
+  round.players[0].velocity = { x: 1500, y: 0 };
+  const usual = long();
+  expect(usual).toBeGreaterThan(1.3);
+  expect(long({ stretch: { most: 0.1 } })).toBeCloseTo(1.1, 1);
+  expect(long({})).toBeCloseTo(usual, 3);
 });
 
 it('somebody thrown trails until they are out, in a bubble or in pieces', () => {
