@@ -71,7 +71,7 @@ export class Stage {
   private readonly areas = new Roster((_: PhysicsArea) => new AreaView());
   private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
-  private readonly ball = new BallView();
+  private readonly ball;
   private readonly goals;
   private readonly shots;
   private readonly actors: Actor[];
@@ -105,6 +105,7 @@ export class Stage {
     this.paint = new PaintView(round, looks);
     this.sea = new Water(this.look.water, round.size, pastOf(round.size, cameraFor(round, this.look.camera, options.camera).zoom[0]));
     this.goals = new Goals(round);
+    this.ball = new BallView(round.setup.event);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = round.rules.teams;

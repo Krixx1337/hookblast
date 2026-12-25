@@ -5,7 +5,7 @@ import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
 import { middleOf } from '../sim/sides';
 import type { Block, Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
-import { BALL_COLORS, type BallView } from './ball';
+import type { BallView } from './ball';
 import { ART, BODY } from './frame';
 import type { View } from './camera/view';
 import { Blasts } from './blasts';
@@ -902,6 +902,7 @@ export class Effects {
     const { x, y } = position;
     const color = TEAMS[team];
     const { reach } = FOOTBALL.bang;
+    const { colors } = this.cast.ball;
     this.blasts.add('blast', position, reach[0] + (reach[1] - reach[0]) * force, color, 0.35 + 0.2 * force, this.glare);
     this.cast.goals.bulge(position, force);
     this.cast.camera.shake(0.3 + 0.7 * force);
@@ -913,7 +914,7 @@ export class Effects {
     for (let i = 0; i < 8 + 16 * force; i++) {
       this.sparks.add({
         look: 'shard', x: x + spread(20), y: y + spread(20), vx: out * (Math.random() * (260 + 900 * force) - 80), vy: -160 - Math.random() * (300 + 560 * force),
-        gravity: 900, drag: 0.6, life: 1 + Math.random() * 0.6, size: 30 + Math.random() * 22, color: i % 4 ? BALL_COLORS[(i * 5 >> 2) % BALL_COLORS.length] : color, angle: Math.random() * 6, spin: spread(11),
+        gravity: 900, drag: 0.6, life: 1 + Math.random() * 0.6, size: 30 + Math.random() * 22, color: i % 4 ? colors[(i * 5 >> 2) % colors.length] : color, angle: Math.random() * 6, spin: spread(11),
       });
     }
     for (const { seat, power } of thrown) {
