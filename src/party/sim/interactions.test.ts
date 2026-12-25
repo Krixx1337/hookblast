@@ -14,7 +14,7 @@ import { deal, WEAPONS } from './weapons';
 
 /**
  * What every weapon does to everything it can meet: `true` for something, `false` for nothing, on purpose.
- * `'gap'` is nothing so far, though it should: see docs/todo/architecture-plan.md. Once it works, this test says so.
+ * `'gap'` is nothing so far, though it should. Once it works, this test says so.
  */
 type Does = Record<keyof typeof TRIALS, boolean | 'gap'>;
 const DOES: Record<WeaponId, Does> = {

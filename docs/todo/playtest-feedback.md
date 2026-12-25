@@ -105,3 +105,25 @@ They can only run and hook. Pick one to try:
 - Try numbers with `npm run bots -- <mode> --rules '…'` first, then have the owner play two or three of them.
 - Numbers that change a mode also change its surprise rounds. Run `--mixes` for it.
 - Bots only show that nothing is broken. Fun is the owner's call.
+
+## Which cards to keep
+
+- [ ] Drop or down-weight cards the owner dislikes (`VARIANTS` in `src/party/shell/variants.ts`). A small good deck beats a big one. Rate rounds with G and B, then `copy(party.notes())`.
+- [ ] Try ten rounds of one Events card. Do the changes feel different enough?
+- [ ] Two matches in a row: do the bots feel different?
+- [ ] One-hit boomerangs lasted a median of 18 s with bots, grenade zCatch 16 s. Do those feel too fast?
+
+**Left out after 160 bot rounds each:** Grab Bag in Paint Fight (grenades win 86%, as little else paints) and in zCatch (a hammer wins 43%, a boomerang 12%). After 32 rounds each: one-hit grenades in Last One Dry and hammer zCatch, over in a median of 5 s and 12 s.
+
+## Known and left as it is
+
+As of 2026-12-24:
+
+- Football bots ignore their temper, so they all play alike.
+- Volleyball bots mostly stand about with boomerangs.
+- Layer Cake bots stand about in 14% of rounds, up from 4% before the temperaments. Bonk & Freeze ties in 6%, up from 1%.
+- G and B are keyboard only.
+
+## Ideas, if wanted
+
+- Hook Football, other ways for the ball to go after a goal: a balloon that whizzes off, a rocket through the roof, a net that swallows it, lots of small balls.

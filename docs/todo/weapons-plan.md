@@ -88,6 +88,34 @@ A bubble where everything crawls but keeps its speed.
 - **Limit:** about a second for players.
 - **Watch out for:** slowing time touches everything that moves.
 
+## Build together with the feature that needs it
+
+From the architecture audit on 2026-12-24. Not before, and not on their own.
+
+| Feature | Block to build with it |
+|---|---|
+| Next weapon | Small bot tables: how to use a weapon, whom to chase, what is dangerous |
+| Tow Rocket | One hook system for rivals, crates, balls and moving objects. **Highest risk to feel:** record today's hooks first and match them |
+| Wind, slow time | Areas that push, and that also affect balls, crates and timber |
+| Next timed or zone mode | A shared clock, and an objective spot that bots understand |
+| Next block | One traits table per block kind: solid, standable, hookable, stops shots, stops balls. Replaces lists in `terrain.ts`, `beachball.ts`, `volleyball.ts`, `queries.ts` and `bots/survey.ts` |
+| Teams in a mode that has none | UI, seating and who wins ask `rules.teams` and `round.ball`, not the event's name |
+
+**Leave alone**
+
+- `packages/physics` and the Teeworlds reference tests, `physicsAt`, the layering in `rules.ts`, the round's event list, arena grid helpers, bot rehearsal, `npm run bots`.
+- The different flight of the two balls. Share how they get hit, not how they fly.
+- `boomerangs.ts`, `app.ts` and `effects.ts`: long, but they hang together.
+
+**Don't build**
+
+- An entity-component system, plugin system or scripting language for modes. The compiler already lists what is missing wherever a typed table is used.
+- Free stacking of modifiers. One per kit until playing shows that two are fun.
+- A rule engine for which ingredients go together. One function with a few checks is enough.
+- A custom-game screen for players. Mixing is for whoever builds the game.
+- One big weapon definition with simulation, art, sound and bots in it.
+- A general physics engine, or code shared with Classic.
+
 ## Combos to aim for
 
 - Tie a rival to your rocket, then let it fly.
