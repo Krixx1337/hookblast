@@ -22,6 +22,7 @@ import { physicsOf, rulesOf } from './rules';
 import { stepPractice } from './practice';
 import { stepShots } from './shots';
 import { keepSides, middleOf } from './sides';
+import { carried, carry, dropLoosened } from './spear';
 import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
@@ -98,6 +99,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
   stepDrift(round);
+  dropLoosened(round);
   dropCrumbled(round);
   stepTimber(round);
   swingWeights(round);
@@ -121,8 +123,9 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   useWeapons(round, chosen);
   // Whoever leans on the button through the 3-2-1 has to let go first.
   if (round.tick <= round.startsAt) for (const player of round.players) player.trigger = inputs[player.seat]?.fire ? 'spent' : 'up';
-  // So does whoever leans on it while frozen, or thawing would count as a press.
-  round.players.forEach((player, seat) => { if (inputs[seat]?.fire && !chosen[seat].fire && isFrozen(player)) player.trigger = 'spent'; });
+  // So does whoever leans on it while frozen or on a spear, or thawing would count as a press.
+  round.players.forEach((player, seat) => { if (inputs[seat]?.fire && !chosen[seat].fire && (isFrozen(player) || carried(round, seat))) player.trigger = 'spent'; });
+  carry(round);
   const before = round.players.map(({ velocity }) => ({ ...velocity }));
   const sweeps = movePlayers(round, chosen);
   bowl(round, before);

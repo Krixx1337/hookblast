@@ -139,6 +139,10 @@ function touching(a: Block, b: Block): boolean {
   return Math.abs(across) < 1 && down > 1 || Math.abs(down) < 1 && across > 1;
 }
 
+/** Brittle blocks this close to a spot. */
+export const tilesNear = (round: Round, position: Vec2, reach: number): Block[] =>
+  round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < reach);
+
 /** Whether one more blast takes this brittle block out. */
 export const isWeak = ({ tough, cracked }: Block): boolean => !tough || !!cracked;
 
@@ -179,7 +183,7 @@ export function smashBlocks(round: State, blocks: readonly Block[], position: Ve
 export function mendBlock(block: Block): void {
   block.broken = false;
   block.cracked = undefined;
-  block.crumbleAt = undefined;
+  block.crumbleAt = block.loosenedBy = undefined;
   block.growAt = undefined;
   block.creaksUntil = undefined;
   block.falling = undefined;

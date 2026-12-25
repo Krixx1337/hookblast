@@ -1,6 +1,8 @@
 import { distance, normalizeOrZero, sub, vec, type Vec2 } from '@hookblast/physics';
 import { discOf } from '../sim/boomerangs';
 import { BOOMERANG, DT, SLASH, SWAT } from '../sim/tuning';
+import { physicsAt } from '../sim/physics';
+import { aimAt } from '../sim/queries';
 import type { Input, Round } from '../sim/types';
 import { pointing, turnBetween, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
@@ -16,7 +18,7 @@ const SLASHES = [vec(0.88, 0.45), vec(0.95, -0.3), vec(0.78, -0.62)];
 /** The shortest wind-up that throws, with a tick to spare. */
 const WIND = SLASH.tap + 2;
 
-/** Hit the ball itself, with a laser or a boomerang: `path` is where it goes, tick by tick. Undefined when there is nothing worth trying. */
+/** Hit the ball itself, with a laser, a spear or a boomerang: `path` is where it goes, tick by tick. Undefined when there is nothing worth trying. */
 export function swat(round: Round, mind: Mind, path: readonly Vec2[], sends: Sends): Hands | undefined {
   const self = round.players[mind.seat];
   const { skill } = mind;
@@ -26,9 +28,12 @@ export function swat(round: Round, mind: Mind, path: readonly Vec2[], sends: Sen
     mind.miss = wander(mind) * skill.error;
   };
   const ready = !self.cooldown && round.tick >= mind.fireAt;
-  if (self.weapon === 'laser') {
-    const way = normalizeOrZero(sub(at(1), self.position));
-    if (!ready || !sends(way, 1, SWAT.laser)) return undefined;
+  if (self.weapon === 'laser' || self.weapon === 'spear') {
+    let tick = 1;
+    if (self.weapon === 'spear') for (let i = 0; i < 3; i++) tick = distance(at(tick), self.position) / physicsAt(round, self.position).spear.speed / DT;
+    // They only tap it, so it drops on the way and doesn't get far.
+    const way = self.weapon === 'spear' ? aimAt(round, self.position, at(tick), 'spear') : normalizeOrZero(sub(at(tick), self.position));
+    if (!ready || !way || !sends(way, tick, self.weapon === 'spear' ? SWAT.spear[0] : SWAT.laser)) return undefined;
     const fire = turnTo(mind, turned(way, mind.miss), skill.turn) < 0.05;
     if (fire) done();
     return { aim: pointing(mind), fire, hook: false };

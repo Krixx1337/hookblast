@@ -8,6 +8,7 @@ import type { Run } from './moves';
 import { SKILLS, type Skill } from './skill';
 import { watch, type Read } from './reads';
 import type { Snipe } from './snipe';
+import type { Heave } from './spear';
 import { seedOf, temperOf, type Temper } from './temper';
 import type { Toss } from './toss';
 
@@ -89,6 +90,8 @@ export interface Mind extends Hand {
   snipe?: Snipe;
   /** Its boomerang, and until when it gets out of the way of another by hook. */
   toss?: Toss;
+  /** Its big throw with a spear. */
+  heave?: Heave;
   /** It is winding up, or slashing, for the ball and not for a rival. */
   batting?: boolean;
   ropeUntil?: number;

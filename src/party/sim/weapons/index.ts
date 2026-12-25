@@ -9,7 +9,7 @@ import { boomerang, oneThrowMod } from './boomerang';
 import { grenade } from './grenade';
 import { hammer } from './hammer';
 import { laser } from './laser';
-import { yank } from './yank';
+import { spear } from './spear';
 
 export interface Weapon {
   /** Ticks until the next shot. */
@@ -23,7 +23,7 @@ export interface Weapon {
   hold?(round: State, player: Body, pressed: boolean): boolean;
 }
 
-export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, hammer, boomerang, laser, yank };
+export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, hammer, boomerang, laser, spear };
 
 export function useWeapons(round: State, inputs: readonly Input[]): void {
   for (const player of round.players) {

@@ -3,6 +3,7 @@ import {
   type PhysicsTuning, type Vec2,
 } from '@hookblast/physics';
 import { physicsAt, type Physics } from './physics';
+import { carried } from './spear';
 import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
 import { BODY_HALF, DT, SKY, STAGGER, TUNING } from './tuning';
@@ -118,7 +119,9 @@ export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
     const from = { ...(wasFlying ? player.hook : player).position };
     const falling = player.velocity.y;
     const events = stepCharacter(
-      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain, tuningFor(player, move, round.rules.freeze, leaned), DT,
+      player, { direction: input.move, aimDirection: player.aim, jump: false, hook: input.hook }, terrain,
+      // Nothing slows down whoever is on a spear.
+      carried(round, player.seat) ? { ...move, gravity: 0, groundFriction: 1, airFriction: 1 } : tuningFor(player, move, round.rules.freeze, leaned), DT,
     );
     player.previousJump = input.jump;
     if (player.tumble) player.tumble = Math.max(0, player.tumble - (player.grounded ? 2 : 1));

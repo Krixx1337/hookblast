@@ -11,7 +11,7 @@ import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
   BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
-import type { ModId, Seat, Shot, Trick, WeaponId } from './types';
+import type { Block, ModId, Seat, Shot, Trick, WeaponId } from './types';
 
 /** A push this strong throws somebody off a floor, hole or no hole. */
 const LAUNCH = 1500;
@@ -118,6 +118,8 @@ export function selfPush(round: State, player: Body, weapon: WeaponId, delta: Ve
 
 /** Send a rival's shot back. From now on it is yours, unless it is a boomerang: that only gets knocked away. */
 export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
+  // Whoever is on a spear gets hit instead.
+  if (shot.carrying) return;
   if (shot.kind === 'boomerang') return batAway(shot as Disc, direction);
   shot.velocity = scale(direction, DEFLECT_SPEED);
   if (shot.wall) {
@@ -128,7 +130,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   }
   shot.owner = by;
   shot.age = 0;
-  shot.fresh = shot.resting = shot.stuckTo = shot.wall = undefined;
+  shot.fresh = shot.resting = shot.stuckTo = shot.wall = shot.pointing = undefined;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */
@@ -198,8 +200,13 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
 
   const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < bite);
   if (!struck.length) return;
+  undercut(round, struck, position, owner);
+}
+
+/** One blast on these brittle blocks. Whoever loses their footing owes it to `owner`. */
+export function undercut(round: State, blocks: readonly Block[], position: Vec2, owner: Seat): void {
   const footings = alive(round).map(player => ({ player, floor: supportOf(round, player.position, 6) }));
-  const broken = damageBlocks(round, struck, position, owner);
+  const broken = damageBlocks(round, blocks, position, owner);
   for (const { player, floor } of footings) {
     if (floor && broken.includes(floor) && !supportOf(round, player.position, 6)) influence(round, player, owner, 'floor', 620);
   }

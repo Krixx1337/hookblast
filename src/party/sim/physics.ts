@@ -1,6 +1,6 @@
 import type { PhysicsTuning, Vec2 } from '@hookblast/physics';
 import { MODS } from './mods';
-import { BALLOON, BLAST, GRENADE, HAMMER, HITS, LASER, TUNING, YANK } from './tuning';
+import { BALLOON, BLAST, GRENADE, HAMMER, HITS, LASER, SPEAR, TUNING } from './tuning';
 import type { ModId, Round } from './types';
 
 /** The numbers a mode, twist or recipe may change, under `physics` in its rules. Everything else is the same everywhere. */
@@ -11,7 +11,7 @@ export interface Physics {
   hammer: Readonly<typeof HAMMER>;
   laser: Readonly<typeof LASER>;
   balloon: Readonly<typeof BALLOON>;
-  yank: Readonly<typeof YANK>;
+  spear: Readonly<typeof SPEAR>;
   /** A grenade's blast. */
   blast: Readonly<typeof BLAST>;
   /** How hard each weapon throws. `Rules.knock` turns all of them up or down. */
@@ -26,7 +26,7 @@ type Some<T> = { readonly [K in Exclude<keyof T, Fixed>]?: T[K] extends number ?
 export type PhysicsChange = Some<Physics>;
 
 /** What Party plays with: Teeworlds, and what `tuning.ts` does differently. */
-export const PARTY: Physics = { move: TUNING, grenade: GRENADE, hammer: HAMMER, laser: LASER, balloon: BALLOON, yank: YANK, blast: BLAST, hits: HITS };
+export const PARTY: Physics = { move: TUNING, grenade: GRENADE, hammer: HAMMER, laser: LASER, balloon: BALLOON, spear: SPEAR, blast: BLAST, hits: HITS };
 
 /** The same numbers with some replaced. */
 export function changed<T extends object>(numbers: T, change: object): T {
@@ -60,3 +60,10 @@ export function physicsAt({ physics, spell, tick, areas }: Pick<Round, 'physics'
   const change = mod && MODS[mod].change;
   return change ? mixed(numbers, change) : numbers;
 }
+
+/** How fast a spear flies, wound up this far. A click takes a few ticks too, so speed comes slowly at first, and a tap stays a tap. */
+export const paceOf = ({ speed, fast }: Physics['spear'], charge = 0): number => speed + (fast - speed) * charge ** 2;
+
+/** How many layers of breakable tiles a spear goes through, wound up this far. */
+export const layersOf = ({ pins, layers }: Physics['spear'], charge = 0): number =>
+  (charge < pins ? 0 : 1 + Math.floor((layers - 1) * (charge - pins) / (1 - pins) + 1e-6));

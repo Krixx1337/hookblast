@@ -2,7 +2,7 @@ import {
   add, distance, normalizeOrZero, scale, type Vec2,
 } from '@hookblast/physics';
 import { hookPasses, thrown } from './motion';
-import { physicsAt } from './physics';
+import { paceOf, physicsAt } from './physics';
 import { flyShot, grenadeFrom, isFired, shotTargets, shotNumbers } from './shots';
 import { mates } from './rules';
 import type { State } from './state';
@@ -59,8 +59,8 @@ export interface ShotTrace {
 /** Four seconds covers a full stock grenade or balloon flight. */
 const FORECAST_TICKS = 240;
 
-/** Where a shot fired now would go, up to `maxTicks` or four seconds. */
-export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'] = 'grenade', maxTicks?: number): ShotTrace {
+/** Where a shot fired now would go, up to `maxTicks` or four seconds. `charge` is how far a spear is wound up. */
+export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'] = 'grenade', maxTicks?: number, charge = 0): ShotTrace {
   // Its own event list keeps bounces out of the real one.
   const state = { ...round, events: [] } as unknown as State;
   shareTerrain(round, state);
@@ -70,6 +70,7 @@ export function traceShot(round: Round, seat: Seat, aim: Vec2, kind: Shot['kind'
   const longest = Math.max(0, Math.min(Math.floor(limit), FORECAST_TICKS)) || 0;
   const shot: Shot = isFired(kind) ? grenadeFrom(round, seat, position, aim, undefined, kind)
     : { id: -1, kind, owner: seat, age: 0, position: { ...position }, velocity: scale(normalizeOrZero(aim), speed) };
+  if (kind === 'spear') shot.velocity = scale(normalizeOrZero(aim), paceOf(physicsAt(round, position).spear, charge));
   const targets = shotTargets(state).filter(({ id }) => id !== seat && !mates(round, id, seat));
   const path = [{ ...position }];
   for (let ticks = 1; ticks <= longest; ticks++) {
@@ -112,9 +113,10 @@ function spellChangesWithin({ spell, tick }: Round, ticks: number): boolean {
   return !!spell && (tick < spell.from && spell.from < end || tick < spell.until && spell.until < end);
 }
 
-/** Aim that lands a shot on a spot, allowing for its drop. Undefined when out of reach. */
-export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade'): Vec2 | undefined {
-  const { speed, gravity, life } = shotNumbers(round, from, kind);
+/** Aim that lands a shot on a spot, allowing for its drop. Undefined when out of reach. `charge` is how far a spear is wound up. */
+export function aimAt(round: Round, from: Vec2, to: Vec2, kind: Shot['kind'] = 'grenade', charge = 0): Vec2 | undefined {
+  const { gravity, life, speed: usual } = shotNumbers(round, from, kind);
+  const speed = kind === 'spear' ? paceOf(physicsAt(round, from).spear, charge) : usual;
   const arc = (start: Vec2, gravity: number) => kind !== 'boomerang' && Math.abs(gravity) < 1e-6
     ? normalizeOrZero({ x: to.x - start.x, y: to.y - start.y }) : arcTo(start, to, speed, gravity);
   let aim = arc(from, gravity);
@@ -227,9 +229,6 @@ function freeFall(position: Vec2, velocity: Vec2, time: number, gravityAt: (spot
   }
   return spot;
 }
-
-/** This player's own orb, the oldest if there are more: one that was sent back belongs to whoever did that. */
-export const orbOf = (round: Round, seat: Seat): Shot | undefined => round.shots.find(({ kind, owner }) => kind === 'yank' && owner === seat);
 
 /** Out for good, and not just for a moment. */
 export const isGone = ({ out }: Pick<Player, 'out'>): boolean => !!out && out.back === undefined;

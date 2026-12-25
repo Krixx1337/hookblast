@@ -14,7 +14,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'yank';
+export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'spear';
 export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
@@ -67,7 +67,7 @@ export interface Player extends CharacterState, Kit {
   cooldown: number;
   /** The cooldown the last shot started from. */
   reload: number;
-  /** 0 to 1 while winding up a boomerang throw. */
+  /** 0 to 1 while winding up a throw, of a boomerang or a spear. */
   charge?: number;
   /** Boomerangs in hand. 0 while the only one is out there; more than 1 with a stolen one. Undefined with any other weapon. */
   hand?: number;
@@ -120,6 +120,8 @@ export interface Block extends Rect {
   cracked?: boolean;
   /** It shakes, and falls by itself on this tick. */
   crumbleAt?: number;
+  /** Whose spear made it shake. */
+  loosenedBy?: Seat;
   /** Movement this second, for blocks that move. */
   velocity?: Vec2;
   /** Needs a `velocity` along x. Not for stems and loads. */
@@ -138,22 +140,28 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'balloon' | 'boomerang' | 'yank';
+  kind: 'grenade' | 'balloon' | 'boomerang' | 'spear';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
   age: number;
   /** Still in the hand: it has the way to the muzzle ahead of it. */
   fresh?: boolean;
-  /** Boomerangs: how hard it was thrown, 0 to 1. */
+  /** Boomerangs and spears: how hard it was thrown, 0 to 1. */
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
-  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, about to go off. */
+  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Spears: stuck in something, and harmless. */
   resting?: boolean;
-  /** Orbs: which way the wall or floor it hit faces. */
+  /** Spears: whoever is on it, and since when. */
+  carrying?: { seat: Seat; since: number };
+  /** Spears: how many layers of tiles it went through. */
+  smashed?: number;
+  /** Spears: which way it points, once it hit something. */
+  pointing?: Vec2;
+  /** Spears: which way the wall or floor it hit faces. */
   wall?: Vec2;
-  /** Orbs: the block it is stuck to, and where on it. */
+  /** Spears: the block it is stuck to, and where on it. */
   stuckTo?: { block: number; x: number; y: number };
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
@@ -254,7 +262,7 @@ export interface Paint {
 export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
   | { type: 'land'; seat: Seat; speed: number }
-  | ({ type: 'fire'; seat: Seat; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number } & Kit)
+  | ({ type: 'fire'; seat: Seat; position: Vec2; aim: Vec2; /** Boomerangs and spears: how hard, 0 to 1. */ charge?: number } & Kit)
   /** A swing with the boomerang in hand. */
   | { type: 'slash'; seat: Seat; position: Vec2; aim: Vec2 }
   /** What became of a thrown boomerang. `clash` is two of them meeting, `parry` a slash that sent one back (`seat` slashed), `orbit` and `fling` the start and end of circling, `stray` when anybody may take it, `steal` when a rival did. */
@@ -304,8 +312,8 @@ export type RoundEvent =
   /** A laser shot: start, bounce, end. */
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
-  /** An orb of theirs is gone without a yank. */
-  | { type: 'fizzle'; seat: Seat; position: Vec2 }
+  /** Their spear got stuck in something, with `victim` pinned there or nobody on it. */
+  | { type: 'lodge'; seat: Seat; victim?: Seat; position: Vec2; /** How hard it was thrown, 0 to 1. */ charge: number }
   | { type: 'freed'; seat: Seat; position: Vec2 }
   /** Turned to ice, by a rival or by frost. */
   | { type: 'freeze'; seat: Seat; by?: Seat; position: Vec2 }

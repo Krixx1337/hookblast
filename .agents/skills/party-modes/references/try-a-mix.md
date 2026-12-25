@@ -74,7 +74,7 @@ With `&map=pitch` or `&map=court` it has the ball of that game, with no clock or
   breaking floor still work.
 - **Football, zCatch and Paint Fight start with `crates: false`.** A mix that
   sets any crate field turns them on.
-- **Only grenades, bomb boomerangs and orbs paint by themselves**, so other weapons in Paint Fight
+- **Only grenades and bomb boomerangs paint by themselves**, so other weapons in Paint Fight
   cost ground unless they pop somebody, smash ice or throw hard.
 - **Ball events need their own kind of court.** On the raft, volley ends in
   seconds or in a tie when the clock runs out.

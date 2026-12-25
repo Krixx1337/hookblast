@@ -27,12 +27,12 @@ import type { Speck } from './textures';
 import { TimeWarp } from './time';
 import { WOOD } from './timber';
 import type { Water } from './water';
-import { MOD_COLORS, MUZZLE, YANKY } from './weapons';
+import { MOD_COLORS, MUZZLE } from './weapons';
 
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', spear: 'SPEAR' };
 /** How fast somebody has to go along the floor to kick up dust. Runners never do. */
 const SKID = { from: 520, full: 1300 };
 /** What can come out of a single hit, the most important first. Only that one gets a word. */
@@ -218,10 +218,18 @@ export class Effects {
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         break;
       case 'bang': return this.bang(event, round);
-      case 'fizzle':
-        this.pop(event.position, YANKY, 6, 170);
-        sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
+      case 'lodge': {
+        const { seat, victim, position, charge } = event;
+        this.dust(position, victim === undefined ? 4 + Math.round(5 * charge) : 10, victim === undefined ? 90 + 100 * charge : 210);
+        if (victim === undefined) {
+          if (charge > 0.5) camera.shake(0.2 * charge * (this.human(seat) ? 1 : 0.5));
+          break;
+        }
+        camera.shake(0.3);
+        gummies[victim].hit(700);
+        this.mention(round, this.human(seat, victim), 'PINNED!', this.above(victim, round), looks[seat].color, 40);
         break;
+      }
       case 'caught': return this.caught(event, round);
       case 'freed': {
         const { x, y } = event.position;
@@ -282,12 +290,7 @@ export class Effects {
         this.ribbon(shot, round.tick);
         continue;
       }
-      if (kind === 'yank') {
-        if (shot.resting) continue;
-        this.trails.add({ look: 'dot', x, y, life: 0.4, size: 34, end: 6, color: YANKY, alpha: 0.7 });
-        if (round.tick % 4 === 0) this.trails.add({ look: 'ring', x, y, life: 0.35, size: 30, end: 12, color: this.cast.looks[owner].color });
-        continue;
-      }
+      if (kind === 'spear' && shot.resting) continue;
       const color = kind === 'balloon' ? 0x9fe6ff : this.cast.looks[owner].color;
       this.trails.add({ look: 'dot', x, y, life: 0.24, size: 19, end: 3, color: mix(color, WHITE, 0.3), alpha: 0.85 });
     }
@@ -424,7 +427,7 @@ export class Effects {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
     const accent = mod ? MOD_COLORS[mod] : undefined;
-    if (weapon === 'boomerang') return this.fling(seat, aim, charge, from, accent);
+    if (weapon === 'boomerang' || weapon === 'spear') return this.fling(seat, aim, charge, from, accent);
     gummy.recoil(weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);
@@ -620,18 +623,6 @@ export class Effects {
     if (weapon === 'balloon') {
       this.blasts.add('blast', at, radius, 0x5cc4ff, 0.26, this.glare * 0.8);
       this.spray(at, 10, 330, 16);
-      return;
-    }
-    if (weapon === 'yank') {
-      // Everything goes inwards, from as far out as it pulls.
-      this.cast.camera.shake(0.24);
-      for (const [size, life, tint] of [[1, 0.3, color], [0.75, 0.24, YANKY], [0.5, 0.18, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life, size: radius * 2 * size, end: 16, color: tint });
-      for (let i = 0; i < 22; i++) {
-        const a = i / 22 * Math.PI * 2 + Math.random() * 0.2;
-        const far = radius * (0.7 + Math.random() * 0.3);
-        const speed = far / 0.28;
-        this.sparks.add({ look: 'streak', x: at.x + Math.cos(a) * far, y: at.y + Math.sin(a) * far, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed, life: 0.26, size: 15, end: 4, long: 2.6, color: i % 2 ? YANKY : color, follow: true });
-      }
       return;
     }
     this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);

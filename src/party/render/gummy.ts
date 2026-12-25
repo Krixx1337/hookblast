@@ -413,8 +413,10 @@ export class Gummy {
     this.wasEmpty = empty;
     const pop = this.pop.advance(dt);
     const kick = this.bump.advance(dt) * 7;
-    // Winding up swings the arm back over the shoulder.
-    const { charge = 0 } = player;
+    // Winding up swings the arm back over the shoulder. A spear stays on its target, and is pulled straight back.
+    const { charge: wound = 0 } = player;
+    const spear = weapon === 'spear';
+    const charge = spear ? 0 : wound;
     // A slash swings it through, from one end of the crescent to the other.
     const since = player.slashAt === undefined ? Infinity : round.tick - player.slashAt;
     const swing = since >= 0 && since < SLASH.lead + SLASH.ticks + 3 ? SLASH.half * (2 * Math.min(1, Math.max(0, since - SLASH.lead + 1) / SLASH.ticks) - 1) : 0;
@@ -422,7 +424,7 @@ export class Gummy {
     const [x, y] = [Math.cos(angle), Math.sin(angle)];
     // Aiming up, the gun goes behind the head and a little further out, so it never covers the face.
     const above = aim.y < -0.4 || charge > 0;
-    const reach = above ? 16 + 6 * charge : 0;
+    const reach = (above ? 16 + 6 * charge : 0) - (spear ? 20 * wound : 0);
     if (above !== this.gunBehind) {
       this.gunBehind = above;
       this.figure.setChildIndex(gun, this.figure.getChildIndex(this.core));

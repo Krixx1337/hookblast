@@ -1,7 +1,7 @@
 import { distance, scale, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { BODY_RADIUS, DT, VOLLEY } from '../sim/tuning';
-import { aimAt, rallyPace, orbOf } from '../sim/queries';
+import { aimAt, rallyPace } from '../sim/queries';
 import { middleOf } from '../sim/sides';
 import type { Body, State } from '../sim/state';
 import type { Input, Player, Round, Seat } from '../sim/types';
@@ -190,13 +190,6 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     const aim = pointing(mind);
     if (off > 0.12) return { ...wait, aim };
     return { aim, fire: true, hook: false };
-  }
-  if (self.weapon === 'yank') {
-    // Straight at it, an orb brings the ball here: worth it for one that comes down too far away to run to.
-    const meet = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position).yank.speed / DT))];
-    const off = turnTo(mind, sub(meet, self.position), skill.turn);
-    const far = homeSide(round, seat, meet.x) && homeSide(round, seat, drop.x) && Math.abs(drop.x - self.position.x) > 160;
-    return { ...wait, aim: pointing(mind), fire: far && off < 0.08 && !orbOf(round, seat) };
   }
   if (self.weapon !== 'hammer') {
     const aimed = homeSide(round, seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;

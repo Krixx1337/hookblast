@@ -32,7 +32,7 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
   if (timber) return timber;
 
   for (const shot of round.shots) {
-    if (shot.owner === seat || mates(round, shot.owner, seat) || shot.kind === 'boomerang' || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
+    if (shot.owner === seat || mates(round, shot.owner, seat) || shot.kind === 'boomerang' || shot.carrying || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
     const spot = closest(position, shot.position, shot.velocity, shotNumbers(round, shot.position, shot.kind).gravity);
     if (!spot) continue;
     // Decided once per shot: sometimes it just isn't quick enough.

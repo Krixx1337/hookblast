@@ -10,7 +10,7 @@ import { physicsAt } from './physics';
 import { mates } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, type State } from './state';
-import { hang, landOrb } from './yank';
+import { hang, haul, landSpear } from './spear';
 import { blockAt, terrainOf } from './terrain';
 import { BOOMERANG, DT, HURT_RADIUS, MUZZLE } from './tuning';
 import type { ModId, Round, Seat, Shot } from './types';
@@ -27,10 +27,10 @@ const ESCAPE_TICKS = 6;
 const OPEN = new RectCollisionWorld([]);
 
 /** What leaves the hand this way. A boomerang is thrown, and ducks have no hands. */
-export type Fired = 'grenade' | 'yank';
-export const isFired = (kind: Shot['kind']): kind is Fired => kind === 'grenade' || kind === 'yank';
+export type Fired = 'grenade' | 'spear';
+export const isFired = (kind: Shot['kind']): kind is Fired => kind === 'grenade' || kind === 'spear';
 
-/** A grenade or an orb as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
+/** A grenade or a spear as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
 export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId, kind: Fired = 'grenade'): Shot =>
   ({ id: -1, kind, owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod)[kind].speed), age: 0, fresh: true, ...(mod && { mod }) });
 
@@ -79,7 +79,7 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
   if (impact?.kind === 'terrain') {
     const bumper = blockAt(round, impact.position, 'bumper');
     if (!bumper) {
-      if (shot.kind === 'yank') shot.wall = { ...impact.normal };
+      if (shot.kind === 'spear') shot.wall = { ...impact.normal };
       return true;
     }
     bounce(shot, impact.normal);
@@ -109,14 +109,15 @@ export function shotTargets(round: State): DynamicCircleCollider[] {
 export function stepShots(round: State): void {
   const targets = shotTargets(round);
   const landed = round.shots.filter(shot => shot.kind !== 'boomerang'
-    && (shot.resting ? !hang(round, shot) : flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))));
+    && (shot.carrying ? !haul(round, shot) : shot.resting ? !hang(round, shot) : flyShot(round, shot, targets.filter(({ id }) => id !== shot.owner && !mates(round, id, shot.owner)))));
   // Only once all have flown. Or of two who shoot each other at once, the lower seat would knock the other's shot away.
   round.shots = round.shots.filter(shot => !landed.includes(shot));
   for (const shot of landed) {
     switch (shot.kind) {
       case 'balloon': popBalloon(round, shot); break;
       case 'grenade': explode(round, shot.position, shot.owner, 'grenade', undefined, normalizeOrZero(shot.velocity), shot.mod); break;
-      case 'yank': landOrb(round, shot); break;
+      // One that let go of somebody, or was stuck for long enough, is just gone.
+      case 'spear': if (!shot.carrying && !shot.resting) landSpear(round, shot); break;
       // They never land like this: see `stepBoomerangs`.
       case 'boomerang': break;
       default: shot.kind satisfies never;

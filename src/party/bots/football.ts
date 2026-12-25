@@ -13,7 +13,6 @@ import { reelsIn } from './loot';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { wantedCrate } from './fight';
 import { steer } from './moves';
-import { orb } from './orb';
 import { swat } from './swat';
 import { toss } from './toss';
 
@@ -210,7 +209,7 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     }
   }
 
-  if (self.weapon === 'boomerang' || self.weapon === 'laser') {
+  if (self.weapon === 'boomerang' || self.weapon === 'laser' || self.weapon === 'spear') {
     const before = worth(round, path.slice(0, AFTER), way);
     const hit = swat(round, mind, path.map(({ position }) => position), (to, tick, strength) => {
       const ball = path[Math.min(path.length - 1, Math.round(tick))];
@@ -218,11 +217,7 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     });
     if (hit) return hit;
   }
-  if (self.weapon === 'laser') return zap(round, mind, self);
-  if (self.weapon === 'yank') {
-    mind.target = markOf(round, self);
-    return orb(round, mind);
-  }
+  if (self.weapon === 'laser' || self.weapon === 'spear') return zap(round, mind, self);
   if (self.weapon === 'boomerang') {
     mind.target = markOf(round, self);
     return toss(round, mind);
@@ -246,12 +241,14 @@ const turned = (aim: Vec2, by: number): Vec2 => {
   return vec(Math.cos(angle), Math.sin(angle));
 };
 
-/** A laser at a rival, when there is nothing to do with the ball. */
+/** A laser or a spear at a rival, when there is nothing to do with the ball. */
 function zap(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { skill } = mind;
   const { position } = mind.sights[0][markOf(round, self)];
-  const off = turnTo(mind, turned(sub(position, self.position), mind.miss), skill.turn);
-  const fire = off < 0.05 && !self.cooldown && round.tick >= mind.fireAt && inSight(round, self.position, position);
+  // They only tap a spear, so it drops on the way and doesn't get far.
+  const way = self.weapon === 'spear' ? aimAt(round, self.position, position, 'spear') : sub(position, self.position);
+  const off = turnTo(mind, turned(way ?? sub(position, self.position), mind.miss), skill.turn);
+  const fire = !!way && off < 0.05 && !self.cooldown && round.tick >= mind.fireAt && inSight(round, self.position, position);
   if (fire) {
     mind.fireAt = round.tick + Math.round(skill.rest * (0.4 + roll(mind) * 0.8));
     mind.miss = wander(mind) * skill.error;

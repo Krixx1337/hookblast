@@ -9,9 +9,9 @@ import { physicsAt } from './physics';
 import { canHurt } from './rules';
 import { outOfHalf } from './sides';
 import { alive, emit, random, type Body, type State } from './state';
-import { blockAt, blockDistance, damageBlocks, free, isWeak, supportOf, terrainOf } from './terrain';
+import { blockAt, damageBlocks, free, isWeak, supportOf, terrainOf, tilesNear } from './terrain';
 import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, SWAT } from './tuning';
-import { type Block, type Player, type Round, type Seat, type Shot, type Trick } from './types';
+import { type Player, type Round, type Seat, type Shot, type Trick } from './types';
 import { arm, equip } from './weapons';
 
 /** A boomerang out there, with what only the simulation needs to know. Its owner never changes: whoever steals one gets it in hand. */
@@ -301,9 +301,6 @@ export function traceThrow(round: Round, seat: Seat, aim: Vec2, charge = 1, curv
   }
   return path;
 }
-
-const tilesNear = (round: State, position: Vec2, reach: number): Block[] =>
-  round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < reach);
 
 function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpact): void {
   const speed = length(disc.velocity);
