@@ -14,8 +14,8 @@ export const icebox: ArenaLook = {
   brittleSkin: 'crystal',
   solid: { light: 0x9d8bff, main: 0x6a55e0, dark: 0x4c39b8, edge: 0x2f2280 },
   brittle: [
-    { light: 0xffffff, main: 0xfff0f6, dark: 0xf5bcd6, edge: 0xa8447c },
-    { light: 0xffb3d4, main: 0xff7fb4, dark: 0xe85797, edge: 0x962a62 },
+    { light: 0xffffff, main: 0xeefaff, dark: 0xb5def2, edge: 0x24607f },
+    { light: 0xf2fcff, main: 0xb4e6f8, dark: 0x74bedd, edge: 0x24607f },
   ],
   raft: { light: 0x9d8bff, main: 0x6a55e0, dark: 0x4c39b8, edge: 0x2f2280 },
   water: { top: 0x2f7fd6, deep: 0x1b3f9c, foam: 0xffffff, far: 0xc9d8ff },

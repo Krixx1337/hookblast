@@ -5,13 +5,16 @@ import { cloud, distant, drift, hills, pool, rays, sky, sun } from './scenery';
 
 /** Hot springs under a sleepy volcano, late afternoon. */
 export const geyser: ArenaLook = {
-  solidSkin: 'vinyl',
-  brittleSkin: 'foam',
-  solid: { light: 0x74b2ff, main: 0x2f74f0, dark: 0x1c4fc4, edge: 0x143684 },
+  solidSkin: 'stone',
+  brittleSkin: 'crust',
+  moss: false,
+  solid: { light: 0xe59a68, main: 0xb4603c, dark: 0x823e2c, edge: 0x3e1a18 },
   brittle: [
-    { light: 0xffffff, main: 0xe8f0ff, dark: 0xbccdf5, edge: 0x4c63b0 },
-    { light: 0xb5d2ff, main: 0x86b1fb, dark: 0x608fe8, edge: 0x2c4fa3 },
+    // Rust between the plates, then the plates: what hot springs leave behind as they dry.
+    { light: 0xc4683c, main: 0xf3e2bd, dark: 0xc9a878, edge: 0x5e3322 },
+    { light: 0xfffaea, main: 0xf3e2bd, dark: 0xcfae80, edge: 0x5e3322 },
   ],
+  tough: { light: 0xf6dcae, main: 0x8f6d5c, dark: 0x5f4238, edge: 0x36201c },
   raft: { light: 0xffd873, main: 0xffad2b, dark: 0xec7f18, edge: 0x9c4b10 },
   water: { top: 0x1fc3c9, deep: 0x0b6f96, foam: 0xffffff, far: 0xffe7b8 },
   scenery() {

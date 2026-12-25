@@ -3,14 +3,14 @@ import { WHITE } from '../style';
 import type { ArenaLook } from './look';
 import { distant, drift, PAST, pool, sky, sun } from './scenery';
 
-/** Harbor cranes. Crisp morning sky, weathered dockyard timber, and distant port crane silhouettes. */
+/** Harbor cranes. Crisp morning sky, red girders, crates of cargo, and distant port crane silhouettes. */
 export const towers: ArenaLook = {
-  solidSkin: 'wood',
+  solidSkin: 'metal',
   brittleSkin: 'crate',
-  solid: { light: 0xd6b594, main: 0xa67f5b, dark: 0x785538, edge: 0x422b18 },
+  solid: { light: 0xd97a68, main: 0xa3403a, dark: 0x702730, edge: 0x35131f },
   brittle: [
     { light: 0xffe2b8, main: 0xe8b068, dark: 0xbd803c, edge: 0x6e4318 },
-    { light: 0xd4e6f2, main: 0x8ab3cf, dark: 0x5982a3, edge: 0x2c4b66 },
+    { light: 0xffdca4, main: 0xe0ad6a, dark: 0xb27a40, edge: 0x5e3a18 },
   ],
   raft: { light: 0xffa885, main: 0xe36240, dark: 0xb03c23, edge: 0x661d10 },
   water: { top: 0x1c699e, deep: 0x0c2e59, foam: 0xf2fbff, far: 0x8ebad4 },

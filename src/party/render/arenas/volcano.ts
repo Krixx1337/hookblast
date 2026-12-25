@@ -6,12 +6,14 @@ import { cloud, distant, drift, hills, pool, sky } from './scenery';
 /** Second World — Volcano: fiery twilight sky, jagged obsidian peaks, glowing lava caldera, and rising embers. */
 export const volcano: ArenaLook = {
   solidSkin: 'basalt',
-  brittleSkin: 'foam',
+  brittleSkin: 'crust',
   solid: { light: 0x766987, main: 0x41384f, dark: 0x261f31, edge: 0x161120 },
   brittle: [
-    { light: 0x997c94, main: 0x5c475f, dark: 0x3b2c40, edge: 0x1e1526 },
-    { light: 0xffb84d, main: 0xe05226, dark: 0x942416, edge: 0x4d1010 },
+    // What glows between the plates, then the plates.
+    { light: 0xff9a2e, main: 0xe05226, dark: 0x942416, edge: 0x260a0c },
+    { light: 0xa8604e, main: 0x7f4038, dark: 0x4e2224, edge: 0x260a0c },
   ],
+  tough: { light: 0xff8a24, main: 0x4e2428, dark: 0x2c1218, edge: 0x17070b },
   raft: { light: 0xffb84d, main: 0xe05226, dark: 0x942416, edge: 0x4d1010 },
   water: { top: 0xff6e1a, deep: 0x8f180b, foam: 0xffe45e, far: 0xffa62b },
   motes: { color: 0xffcf3d, rise: 55 },

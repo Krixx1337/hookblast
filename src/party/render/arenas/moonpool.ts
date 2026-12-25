@@ -6,12 +6,14 @@ import { distant, drift, hills, PAST, pool, sky, sun } from './scenery';
 /** Lunar lagoon. Starry cerulean night, giant cratered moon, and bioluminescent water. */
 export const moonpool: ArenaLook = {
   solidSkin: 'stone',
-  brittleSkin: 'foam',
+  brittleSkin: 'crust',
   solid: { light: 0xd4e2f5, main: 0x8ea2c2, dark: 0x5c6e8f, edge: 0x2b3652 },
   brittle: [
-    { light: 0xe8ffff, main: 0x9ef0f0, dark: 0x5ec2cf, edge: 0x28697d },
-    { light: 0xe6ebff, main: 0xb2c2f2, dark: 0x7d90cf, edge: 0x3c4b82 },
+    { light: 0x9efcff, main: 0xb2c2f2, dark: 0x7d90cf, edge: 0x28305c },
+    { light: 0xdfe6ff, main: 0xa3b1e0, dark: 0x6d7cb8, edge: 0x28305c },
   ],
+  // Moonstone, lit from inside.
+  tough: { light: 0x7df4ff, main: 0x45599a, dark: 0x2a3768, edge: 0x10173a },
   raft: { light: 0x9ef7ff, main: 0x36cde0, dark: 0x1b8fa8, edge: 0x0f4c66 },
   water: { top: 0x18d8e6, deep: 0x0a3866, foam: 0xd9ffff, far: 0x62b8d4 },
   motes: { color: 0x9efcff, rise: 14 },
