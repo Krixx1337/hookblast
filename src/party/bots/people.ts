@@ -1,6 +1,7 @@
 import { distance, sub, vec } from '@hookblast/physics';
 import { aimAt, floorBelow } from '../sim/queries';
-import { WIDTH, type Input, type Round, type Seat } from '../sim/types';
+import { middleOf } from '../sim/sides';
+import type { Input, Round, Seat } from '../sim/types';
 import { think } from '.';
 import { coach } from './mind';
 import { SKILLS, type Skill } from './skill';
@@ -37,7 +38,7 @@ function weak(round: Round, seat: Seat): Input {
   if (round.ball) {
     // Runs to where the ball is now, not to where it comes down.
     const left = round.ball.position.x - x;
-    const ours = (round.ball.position.x < WIDTH / 2) === (seat < 2);
+    const ours = (round.ball.position.x < middleOf(round)) === (seat < 2);
     return { move: ours && Math.abs(left) > 20 ? Math.sign(left) : 0, jump: false, hook: false, fire: round.tick % 90 < 3, aim: sub(round.ball.position, self.position) };
   }
   const noise = Math.sin(round.tick * 0.05 + round.setup.seed) * 0.12;
@@ -45,7 +46,7 @@ function weak(round: Round, seat: Seat): Input {
   if (!self.out && !floorBelow(round, self.position)) {
     const hold = nearest(round.blocks.filter(block => !block.broken && block.y + block.height < y + 60), block => Math.hypot(block.x - x, block.y - y));
     return {
-      move: Math.sign(WIDTH / 2 - x), jump: velocity.y > 150 && !self.previousJump && round.tick % 9 === 0, fire: false,
+      move: Math.sign(middleOf(round) - x), jump: velocity.y > 150 && !self.previousJump && round.tick % 9 === 0, fire: false,
       // Holds on for a second or two, then lets go to try something else.
       hook: self.hook.phase !== 'retracting' && round.tick % 110 > 30,
       aim: hold ? sub(vec(hold.x + hold.width / 2 + noise * 300, hold.y + hold.height / 2), self.position) : vec(0, -1),

@@ -1,6 +1,9 @@
 import { TILE } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { both, hold, line, mass, on, over, pick, slab } from './grid';
+import { gridOf, hold, line, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const WATER = 1008;
 /** A jet around a line between columns, reaching up to a row. */
@@ -36,6 +39,7 @@ export const geyser: Arena = {
   id: 'geyser',
   name: 'Geyser Grounds',
   event: 'dry',
+  size: SIZE,
   water: WATER,
   tideAfter: 21,
   build: roll => pick(FIELDS, roll),

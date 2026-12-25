@@ -4,9 +4,10 @@ import { inSight } from '../sim/beam';
 import { physicsAt, type Physics } from '../sim/physics';
 import { aimAt } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
+import { middleOf } from '../sim/sides';
 import type { Body, State } from '../sim/state';
 import { BODY_RADIUS, DT, FOOTBALL } from '../sim/tuning';
-import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
+import type { Input, Player, Round, Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
 import { reelsIn } from './loot';
 import { mindOf, roll, wander, type Mind } from './mind';
@@ -57,11 +58,14 @@ function foresee(round: Round, from: Flying, ticks: number): Flying[] {
   return path;
 }
 
+/** What a goal is worth on top of getting all the way there. */
+const GOAL = 4000;
+
 /** How good a flight is for a team: a goal beats everything, else how far it gets. */
-function worth(path: readonly Flying[], way: number): number {
+function worth({ size }: Round, path: readonly Flying[], way: number): number {
   for (let i = 0; i < path.length; i++) {
-    const team = goalFor(path[i].position, WIDTH);
-    if (team !== undefined) return (team ? -1 : 1) * way * (4000 - i * 8);
+    const team = goalFor(path[i].position, size.width);
+    if (team !== undefined) return (team ? -1 : 1) * way * (GOAL + size.width - i * 8);
   }
   const { position, velocity } = path[path.length - 1];
   // Near the far goal, a ball in the air is worth more than one on the floor.
@@ -91,7 +95,7 @@ export function playFootball(round: Round, mind: Mind): Input {
   const mate = round.players[seat ^ 1];
   const ball = round.ball!;
   const way = forward(seat);
-  const own = way > 0 ? FOOTBALL.goal.depth : WIDTH - FOOTBALL.goal.depth;
+  const own = way > 0 ? FOOTBALL.goal.depth : round.size.width - FOOTBALL.goal.depth;
   const input: Input = { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
   const waiting = round.tick < ball.servedAt;
   const path = waiting ? [{ position: ball.position, velocity: ball.velocity }] : pathOf(round, skill.reaction);
@@ -100,9 +104,10 @@ export function playFootball(round: Round, mind: Mind): Input {
   mind.chasing = !mate || !leaves(round, mind, self, mate, at, way);
   if (waiting) {
     turnTo(mind, sub(ball.position, self.position), skill.turn);
-    return { ...input, move: steer(self, mind.chasing ? WIDTH / 2 - way * 190 : own + way * 260), aim: pointing(mind) };
+    return { ...input, move: steer(self, mind.chasing ? middleOf(round) - way * 190 : own + way * 260), aim: pointing(mind) };
   }
-  const danger = worth(path, way) < -2000;
+  // In the own net, or for the right side also flying at it hard.
+  const danger = worth(round, path, way) < -80 - round.size.width;
   const close = Math.abs(at.x - self.position.x) < 230 && (at.x - self.position.x) * way > 0 && (at.x - own) * way < 520;
   const run = mind.chasing || danger || close && mate.driver.kind !== 'human' ? pursue(round, self, mind, path, way) : guard(self, at, own, way);
   return { ...input, ...run, jump: run.jump && !self.previousJump, ...hands(round, mind, self, path, way, danger) };
@@ -124,7 +129,7 @@ function guard(self: Player, at: Vec2, own: number, way: number): Feet {
   const away = Math.abs(at.x - own);
   const to = own + way * Math.min(620, Math.max(70, away * 0.42));
   // Up on the sill when the ball comes over high.
-  const high = at.y < 780 && away < 700 && self.position.y > at.y + 120;
+  const high = at.y < FOOTBALL.goal.bottom - 84 && away < 700 && self.position.y > at.y + 120;
   return { move: steer(self, to), jump: high && self.grounded };
 }
 
@@ -187,7 +192,8 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
 
   // From beyond the ball, the rope pulls it away from the own net.
   const wrongSide = (self.position.x - now.position.x) * way > 40;
-  const jammed = length(now.velocity) < 60 && (now.position.x - WIDTH / 2) * way > 560;
+  const far = way > 0 ? round.size.width : 0;
+  const jammed = length(now.velocity) < 60 && (now.position.x - far) * way > -400;
   if ((wrongSide || jammed) && gap > REACH + 30 && gap < move.hookLength && round.tick >= Math.max(mind.grabAt, self.haulAgainAt ?? 0) && self.hook.phase === 'idle') {
     if (mind.grabUntil < mind.grabAt) {
       // Not every bot thinks of it every time.
@@ -204,10 +210,10 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
   }
 
   if (self.weapon === 'boomerang' || self.weapon === 'laser') {
-    const before = worth(path.slice(0, AFTER), way);
+    const before = worth(round, path.slice(0, AFTER), way);
     const hit = swat(round, mind, path.map(({ position }) => position), (to, tick, strength) => {
       const ball = path[Math.min(path.length - 1, Math.round(tick))];
-      return worth(foresee(round, { position: ball.position, velocity: swatted(ball, to, strength) }, Math.max(1, AFTER - Math.round(tick))), way) - before > (danger ? 60 : 190);
+      return worth(round, foresee(round, { position: ball.position, velocity: swatted(ball, to, strength) }, Math.max(1, AFTER - Math.round(tick))), way) - before > (danger ? 60 : 190);
     });
     if (hit) return hit;
   }
@@ -267,7 +273,7 @@ function carrier(round: Round, self: Player): Vec2 | undefined {
 /** Where to blast the ball: behind it, or under it to lift it. In its own half a bot takes any clearance. */
 function shotAt(round: Round, self: Player, path: readonly Flying[], way: number, danger: boolean, tricks: number): Vec2 | undefined {
   if (distance(path[0].position, self.position) > 800) return undefined;
-  const before = worth(path.slice(0, AFTER), way);
+  const before = worth(round, path.slice(0, AFTER), way);
   const places = [vec(0, 0), vec(-way * 34, 38), ...(tricks > 0.3 ? [vec(-way * 70, 45), vec(-way * 38, 0)] : [])];
   const { speed } = physicsAt(round, self.position, self.mod).grenade;
   let best: Vec2 | undefined;
@@ -293,7 +299,7 @@ function outcome(round: Round, self: Player, aim: Vec2, path: readonly Flying[],
     const ball = path[tick];
     if (!flyShot(round as State, shot, [{ id: -1, position: ball.position, radius: FOOTBALL.radius }])) continue;
     const { strength, velocity } = blasted(ball, shot.position);
-    return strength ? worth(foresee(round, { position: ball.position, velocity }, AFTER - Math.min(AFTER, tick)), way) : -Infinity;
+    return strength ? worth(round, foresee(round, { position: ball.position, velocity }, AFTER - Math.min(AFTER, tick)), way) : -Infinity;
   }
   return -Infinity;
 }

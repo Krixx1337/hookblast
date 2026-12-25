@@ -6,10 +6,11 @@ import { blastFalloff } from '../combat';
 import { detach, dropBall, dropHook } from '../hooks';
 import { hookPasses, stagger, type Sweep } from '../motion';
 import { physicsAt } from '../physics';
+import { middleOf } from '../sides';
 import { alive, emit, teamOf, type Body, type State } from '../state';
 import { terrainOf } from '../terrain';
 import { BODY_HALF, BODY_RADIUS, COUNTDOWN_TICKS, DT, FOOTBALL, HAUL_REST_TICKS, HIT_LIFT, HOLD_TICKS, TICK_RATE } from '../tuning';
-import { WIDTH, type Ball, type Team, type WeaponId } from '../types';
+import type { Ball, Team, WeaponId } from '../types';
 import { arm } from '../weapons';
 import { finish } from './volley';
 import type { GameEvent, Push } from '.';
@@ -57,8 +58,8 @@ export const football: GameEvent = {
     const ball = round.ball!;
     if (round.tick < ball.servedAt) return;
     play(round);
-    if (ball.position.y > (round.water ?? Infinity)) return drop(round, ball.position.x < WIDTH / 2 ? 0 : 1, round.tick + FOOTBALL.drop);
-    const team = goalFor(ball.position, WIDTH);
+    if (ball.position.y > (round.water ?? Infinity)) return drop(round, ball.position.x < middleOf(round) ? 0 : 1, round.tick + FOOTBALL.drop);
+    const team = goalFor(ball.position, round.size.width);
     if (team !== undefined) return score(round, team);
     if (round.clock) round.clock -= 1;
     else if (!round.rules.practice) pitch.golden += 1;
@@ -66,15 +67,16 @@ export const football: GameEvent = {
     if (distance(pitch.stillAt, ball.position) > ball.radius) {
       pitch.stillAt = { ...ball.position };
       pitch.stillTicks = 0;
-    } else if (++pitch.stillTicks >= FOOTBALL.stuck) drop(round, ball.position.x < WIDTH / 2 ? 0 : 1, round.tick + FOOTBALL.drop);
+    } else if (++pitch.stillTicks >= FOOTBALL.stuck) drop(round, ball.position.x < middleOf(round) ? 0 : 1, round.tick + FOOTBALL.drop);
   },
 };
 
 /** Hang a new ball over the middle. */
 function drop(round: State, team: Team, servedAt: number): void {
   for (const player of round.players) if (player.hauling !== undefined) dropHook(round, player);
-  round.ball = { position: { ...FOOTBALL.serve }, velocity: vec(), radius: FOOTBALL.radius, spin: 0, servedAt };
-  Object.assign(round.pitch!, { touches: [], stillAt: { ...FOOTBALL.serve }, stillTicks: 0 });
+  const serve = vec(middleOf(round), FOOTBALL.serve);
+  round.ball = { position: serve, velocity: vec(), radius: FOOTBALL.radius, spin: 0, servedAt };
+  Object.assign(round.pitch!, { touches: [], stillAt: { ...serve }, stillTicks: 0 });
   emit(round, { type: 'serve', team });
 }
 

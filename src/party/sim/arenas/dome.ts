@@ -6,6 +6,7 @@ export const dome: Arena = {
   id: 'dome',
   name: 'Bounce Box',
   event: 'fuse',
+  size: { cols: 60, rows: 33.75 },
   build: () => ({
     blocks: [
       // Enclosed solid room: floor, ceiling, left wall, right wall (all tile-aligned, non-overlapping).

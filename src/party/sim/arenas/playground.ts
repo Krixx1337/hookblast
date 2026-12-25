@@ -7,7 +7,7 @@ export const playground: Arena = {
   id: 'playground',
   name: 'Playground',
   event: 'playground',
-  size: { width: 180 * TILE, height: 51 * TILE },
+  size: { cols: 180, rows: 51 },
   water: 1590,
   build: () => ({
     blocks: [

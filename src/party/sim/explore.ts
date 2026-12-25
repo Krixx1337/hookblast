@@ -146,7 +146,7 @@ export function cutOff(round: State, tries: number): Ground[] {
 /** Places to stand on a floor. On a lane, only rafts in the picture. */
 export function footholds(round: State, ground: Ground): () => Vec2 {
   const dice = { random: 7 };
-  const tiles = round.blocks.filter(({ id, x }) => ground.ids.has(id) && (!ground.moving || x > 200 && x < 1700));
+  const tiles = round.blocks.filter(({ id, x }) => ground.ids.has(id) && (!ground.moving || x > 200 && x < round.size.width - 220));
   return () => {
     const tile = tiles[Math.floor(random(dice) * tiles.length)];
     const middle = { x: tile.x + tile.width / 2, y: tile.y - 15 };

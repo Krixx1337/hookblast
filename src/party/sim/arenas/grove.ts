@@ -1,5 +1,8 @@
 import type { Arena, Layout } from './arena';
-import { bamboo, both, box, hanging, hold, hung, mass, on, over, pick, slab, standing, tough } from './grid';
+import { box, gridOf, hanging, hold, hung, mass, on, over, slab, standing, tough } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { bamboo, both, pick } = gridOf(SIZE);
 
 /** Canopy and walls all round, so every throw has something to bank off. Only the water is open. */
 const SHELL = [box('solid', 0, 0, 60, 1), ...both([box('solid', 0, 1, 2, 33)])];
@@ -66,6 +69,7 @@ export const grove: Arena = {
   name: 'Bamboo Grove',
   event: 'dry',
   alone: true,
+  size: SIZE,
   water: 1040,
   tideAfter: 40,
   build: roll => pick(GROVES, roll),

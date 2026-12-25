@@ -1,7 +1,10 @@
 import { TILE } from '../tuning';
 import type { Frost } from '../types';
 import type { Arena, Layout } from './arena';
-import { both, hold, mass, on, over, pick, slab } from './grid';
+import { gridOf, hold, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost, 'id'> =>
   ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
@@ -35,6 +38,7 @@ export const icebox: Arena = {
   id: 'icebox',
   name: 'The Icebox',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(SHELVES, roll),

@@ -4,7 +4,7 @@ import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { addShot, alive, emit, type State } from './state';
 import { DT } from './tuning';
-import { WIDTH, type Input, type Shot } from './types';
+import type { Input, Shot } from './types';
 
 const DUCK = { speed: 330, acceleration: 900 };
 
@@ -16,7 +16,7 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     const change = clamp(move, -1, 1) * DUCK.speed - player.velocity.x;
     player.velocity = { x: player.velocity.x + clamp(change, -DUCK.acceleration * DT, DUCK.acceleration * DT), y: 0 };
     // Those who fell in off the side can paddle back in, not further out.
-    const x = clamp(player.position.x + player.velocity.x * DT, Math.min(40, player.position.x), Math.max(WIDTH - 40, player.position.x));
+    const x = clamp(player.position.x + player.velocity.x * DT, Math.min(40, player.position.x), Math.max(round.size.width - 40, player.position.x));
     if (x !== player.position.x + player.velocity.x * DT) player.velocity.x = 0;
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };

@@ -1,5 +1,8 @@
 import type { Arena, Layout } from './arena';
-import { both, box, hold, line, mass, on, over, pick, slab } from './grid';
+import { box, gridOf, hold, line, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 /** What weights hang from. Hooks hold, feet go through. */
 const beam = (col: number, row: number, cols: number) => box('anchor', col, row, cols, 1);
@@ -37,6 +40,7 @@ export const swing: Arena = {
   id: 'swing',
   name: 'Swing Set',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(RIGS, roll),

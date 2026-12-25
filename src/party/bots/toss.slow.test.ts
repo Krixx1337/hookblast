@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, type Place } from '../sim/arenas/arena';
 import { discOf, type Disc } from '../sim/boomerangs';
-import { bamboo, hanging, hung, mass } from '../sim/arenas/grid';
+import { gridOf, hanging, hung, mass } from '../sim/arenas/grid';
 import { FLOOR, idle, only, room, run } from '../sim/fixtures';
 import { rulesOf, type Rules } from '../sim/rules';
 import type { State } from '../sim/state';
@@ -14,6 +14,7 @@ import { mindOf } from './mind';
 import { RANGES } from './temper';
 import { tossOf } from './toss';
 
+const { bamboo } = gridOf({ cols: 60, rows: 33.75 });
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 const MODE = { loadout: ['boomerang'], endless: true, strike: 'out', crates: undefined } satisfies Partial<Rules>;
 const SEEDS = Array.from({ length: 24 }, (_, i) => i);

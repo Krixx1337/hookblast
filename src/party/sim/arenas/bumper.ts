@@ -1,5 +1,8 @@
 import type { Arena, Layout, Place } from './arena';
-import { both, box, hold, mass, on, over, pick, slab } from './grid';
+import { box, gridOf, hold, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const pin = (col: number, row: number, cols = 3, rows = 3): Place => box('bumper', col, row, cols, rows);
 /** Tall bouncy walls with a way out above and below, and pads at the waterline as a second chance. */
@@ -35,6 +38,7 @@ export const bumper: Arena = {
   id: 'bumper',
   name: 'Bumper Pool',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(TABLES, roll),

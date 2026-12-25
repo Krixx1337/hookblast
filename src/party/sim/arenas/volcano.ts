@@ -5,7 +5,10 @@ import { alive, emit, random, type State } from '../state';
 import { blockDistance, damageBlocks, terrainOf } from '../terrain';
 import { METEOR } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { both, hold, mass, on, over, pick, slab } from './grid';
+import { gridOf, hold, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const LAVA = 1008;
 
@@ -55,10 +58,12 @@ export const volcano: Arena = {
   id: 'volcano',
   name: 'Magma Crater',
   event: 'dry',
+  size: SIZE,
   water: LAVA,
   tideAfter: 21,
   build: roll => pick(CALDERAS, roll),
   update(round: State) {
+    const { width } = round.size;
     if (!round.meteors) round.meteors = [];
     if (round.over || round.tick <= round.startsAt + 90) return;
 
@@ -67,8 +72,8 @@ export const volcano: Arena = {
       const survivors = alive(round);
       const target = survivors.length ? survivors[Math.floor(random(round) * survivors.length)] : undefined;
       const x = target
-        ? Math.max(240, Math.min(1680, target.position.x + (random(round) - 0.5) * 260))
-        : 320 + random(round) * 1280;
+        ? Math.max(240, Math.min(width - 240, target.position.x + (random(round) - 0.5) * 260))
+        : 320 + random(round) * (width - 640);
       round.meteors.push({ id: round.nextId++, x: Math.round(x), y: -40, warn: METEOR.warn });
     }
 

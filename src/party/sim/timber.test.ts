@@ -2,7 +2,7 @@ import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
 import { block, mirror, type Place } from './arenas/arena';
-import { bamboo, both, box, hanging, hung, mass, standing, tough } from './arenas/grid';
+import { box, gridOf, hanging, hung, mass, standing, tough } from './arenas/grid';
 import { throwDisc } from './boomerangs';
 import { explode } from './combat';
 import { check, FLOOR, idle, only, room, run, setup } from './fixtures';
@@ -11,6 +11,9 @@ import type { State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
 import { CRUMBLE_TICKS, TIMBER, TILE } from './tuning';
 import type { Block, RoundEvent } from './types';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { bamboo, both } = gridOf(SIZE);
 
 /** A beam under the sky, and a deck of eight hanging from it on two bamboos of four. Its underside is 300 px above the floor. */
 const ROOF = box('solid', 10, 0, 20, 2);
@@ -254,7 +257,7 @@ it('gives the mirrored copy numbers of its own', () => {
   const pair = both(one);
   const numbers = (places: readonly Place[]) => new Set(places.flatMap(({ stem, load }) => [stem, load].filter(n => n !== undefined)));
   expect(numbers(pair).size).toBe(2 * numbers(one).size);
-  expect(numbers(mirror({ blocks: pair, spawns: [] }).blocks).size).toBe(numbers(pair).size);
+  expect(numbers(mirror({ blocks: pair, spawns: [] }, SIZE).blocks).size).toBe(numbers(pair).size);
   const round = room(away, [FLOOR, ROOF, ...pair]);
   cut(round, 14, 4, 0);
   expect(round.blocks.filter(({ creaksUntil }) => creaksUntil).every(({ x }) => x < 960)).toBe(true);

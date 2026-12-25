@@ -33,7 +33,7 @@ export function stepPractice(round: State): void {
   round.shots = [];
   for (const player of round.players) detach(round, player);
   round.players = round.players.map(({ seat, driver, own }) => {
-    const player = createBody(seat, driver, round.spawns[seat]);
+    const player = createBody(round, seat, driver, round.spawns[seat]);
     player.own = own;
     arm(round, player);
     return Object.assign(player, { trigger: 'spent' as const });

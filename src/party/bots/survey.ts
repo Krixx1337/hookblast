@@ -1,6 +1,6 @@
 import { clamp, type Vec2 } from '@hookblast/physics';
 import { BODY_RADIUS } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Block, type Round } from '../sim/types';
+import type { Block, Round } from '../sim/types';
 
 /** A run of floor without gaps. */
 export interface Floor {
@@ -21,13 +21,13 @@ export function floorsOf(round: Round): Floor[] {
   const blocks = round.blocks.filter(({ kind }) => kind !== 'weight' && kind !== 'anchor');
   const floors: Floor[] = [];
   const pieces = blocks
-    .filter(({ kind, y }) => STANDABLE.has(kind) && y > 20 && y < (round.water ?? HEIGHT) - 6)
+    .filter(({ kind, y }) => STANDABLE.has(kind) && y > 20 && y < (round.water ?? round.size.height) - 6)
     .flatMap(top => open(top, blocks))
     .sort((a, b) => a.y - b.y || a.left - b.left);
   for (const piece of pieces) {
     const last = floors.at(-1);
     if (last && last.y === piece.y && piece.left - last.right < 1.5) last.right = Math.max(last.right, piece.right);
-    else if (piece.right > 10 && piece.left < WIDTH - 10) floors.push(piece);
+    else if (piece.right > 10 && piece.left < round.size.width - 10) floors.push(piece);
   }
   surveys.set(round, { tick: round.tick, floors });
   return floors;
@@ -54,9 +54,9 @@ export function floorAt(round: Round, { x, y }: Vec2, reach = 8): Floor | undefi
 }
 
 /** Whether standing here soon means riding out of the picture. */
-export function adrift({ velocity }: Floor, x: number): boolean {
+export function adrift({ size }: Round, { velocity }: Floor, x: number): boolean {
   const soon = x + (velocity?.x ?? 0) * 1.4;
-  return velocity !== undefined && (soon < 70 || soon > WIDTH - 70);
+  return velocity !== undefined && (soon < 70 || soon > size.width - 70);
 }
 
 /** The closest x with both feet on this floor. */

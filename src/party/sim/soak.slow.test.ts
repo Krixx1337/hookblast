@@ -1,28 +1,8 @@
-import { vec } from '@hookblast/physics';
 import { expect, it } from 'vitest';
 import { ARENAS, createRound, step } from '.';
-import { check, setup } from './fixtures';
-import { random, type State } from './state';
+import { check, masher, setup } from './fixtures';
+import type { State } from './state';
 import { SKY } from './tuning';
-import { type Input } from './types';
-
-/** Mashes buttons, holding each choice for a random while. */
-function masher(seed: number): () => Input {
-  const state = { random: seed * 7919 };
-  let left = 0;
-  let input: Input;
-  return () => {
-    if (left-- <= 0) {
-      left = Math.floor(random(state) * 30);
-      const angle = random(state) * Math.PI * 2;
-      input = {
-        move: Math.floor(random(state) * 3) - 1, aim: vec(Math.cos(angle), Math.sin(angle)),
-        jump: random(state) < 0.4, fire: random(state) < 0.4, hook: random(state) < 0.5,
-      };
-    }
-    return input;
-  };
-}
 
 const LONGEST = { dry: 60 * 60, volley: 85 * 60, fuse: 85 * 60, football: 128 * 60, catch: 100 * 60, paint: 60 * 60, playground: 40 * 60 };
 

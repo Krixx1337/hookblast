@@ -1,6 +1,6 @@
 import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
 import { rallyPace } from './queries';
-import { DT, VOLLEY } from './tuning';
+import { DT, TILE, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
 
 /** How the volleyball flies. The round, the bots and the landing marker all use this, so they always agree. */
@@ -34,9 +34,12 @@ export function rebound(round: Round, velocity: Vec2, { normal, point }: Segment
   return sub(velocity, scale(normal, (1 + keep) * dot(normal, velocity)));
 }
 
+/** How high the net is. Where there is none, as high as on the court. */
+export const netTop = ({ blocks }: Pick<Round, 'blocks'>): number => blocks.find(({ kind }) => kind === 'net')?.y ?? 22 * TILE;
+
 /** Speed after a hit that sends it one way. The harder, the less of its own is left. */
-export function swatted({ position, velocity }: Pick<Ball, 'position' | 'velocity'>, way: Vec2, strength: number): Vec2 {
-  const lift = position.y < 640 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
+export function swatted(round: Round, { position, velocity }: Pick<Ball, 'position' | 'velocity'>, way: Vec2, strength: number): Vec2 {
+  const lift = position.y < netTop(round) - 64 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
   return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), VOLLEY.smash * strength));
 }
 

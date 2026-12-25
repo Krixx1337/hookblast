@@ -7,7 +7,6 @@ import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
-import { HEIGHT, WIDTH } from '../types';
 import { equip } from '../weapons';
 import type { GameEvent } from '.';
 
@@ -41,7 +40,7 @@ export const dry: GameEvent = {
     const credits = fallen.map(player => creditFor(round, player));
     fallen.forEach((player, i) => {
       const { x, y } = player.position;
-      const position = { x: clamp(x, -OFFSTAGE, WIDTH + OFFSTAGE), y: Math.min(y, surfaceOf(round)) };
+      const position = { x: clamp(x, -OFFSTAGE, round.size.width + OFFSTAGE), y: Math.min(y, surfaceOf(round)) };
       emit(round, {
         type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'),
         ...(credits[i]?.trick && { trick: credits[i]!.trick }), position,
@@ -63,7 +62,7 @@ export const dry: GameEvent = {
 };
 
 /** The surface. A map without water gets some from below the picture, once the tide comes. */
-const surfaceOf = ({ water = HEIGHT }: State): number => water;
+const surfaceOf = ({ water, size }: State): number => water ?? size.height;
 
 export function tideStart(round: State): number {
   return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 22) * TICK_RATE;
@@ -79,7 +78,7 @@ function rise(round: State): void {
 /** The winner has won: the water holds them from here on, and the current brings them back in view. */
 export function float(round: State, winner: Body): void {
   const { position, velocity } = winner;
-  const home = clamp(position.x, BODY_RADIUS, WIDTH - BODY_RADIUS);
+  const home = clamp(position.x, BODY_RADIUS, round.size.width - BODY_RADIUS);
   if (home !== position.x) {
     velocity.x = 0;
     position.x += clamp(home - position.x, -8, 8);
@@ -100,7 +99,7 @@ function tideTook(round: State, player: Body): boolean {
 function eliminate(round: State, player: Body, place: number): void {
   detach(round, player);
   player.out = { tick: round.tick, place };
-  player.position = { x: clamp(player.position.x, -OFFSTAGE, WIDTH + OFFSTAGE), y: surfaceOf(round) };
+  player.position = { x: clamp(player.position.x, -OFFSTAGE, round.size.width + OFFSTAGE), y: surfaceOf(round) };
   player.velocity = { x: 0, y: 0 };
   player.grounded = false;
   player.tumble = 0;

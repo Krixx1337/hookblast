@@ -1,11 +1,15 @@
 import type { Arena } from './arena';
-import { both, box, on, over } from './grid';
+import { box, gridOf, on, over } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both } = gridOf(SIZE);
 
 /** A closed room, all of it permanent. Its corners are far apart by foot and close by hook. */
 export const canvas: Arena = {
   id: 'canvas',
   name: 'The Canvas',
   event: 'paint',
+  size: SIZE,
   build: () => ({
     blocks: [
       box('solid', 0, 31, 60, 3),
