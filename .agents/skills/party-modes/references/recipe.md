@@ -18,6 +18,14 @@ A recipe on existing maps touches only the shell (`src/party/shell/`):
 - The menu must fit 1280x720. Its two rows hold twelve cards at the size of
   `.modes .card`, and eleven are taken. Past that, ask which mode can go.
 
+## Variety without new code
+
+- **Chance:** a weighted `Pool` for weapons and crates, `"deal":"each"`, a deck of cards, and several
+  layouts for one map, picked with `roll`.
+- **Physics:** `physics` in the rules for the whole round, `spells` for now and then, `areas` in a map
+  layout for one place, a modifier for one weapon. All take the same kind of change, so a preset
+  used twice gets a name in `sim/tuning.ts`, like `LOW_GRAVITY`.
+
 ## A surprise card
 
 One entry in `CARDS` in `variants.ts`, plus its name in the decks of the modes that deal it.

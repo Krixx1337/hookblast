@@ -6,11 +6,24 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 
 **The bar.** Solo against bots has to be fun for many matches in a row. Every choice should fight sameness, waiting and weightless hits.
 
+## Vision: a sandbox of building blocks
+
+Party is a box of pieces that fit together, and a mode is one way to put them together. An AI agent should be able to make a new mini-game, map, weapon, tile, physics preset or rule quickly, mostly out of what is there. The long-term goal is 100 mini-games or more that really play differently, without getting slower to build or harder to look after.
+
+1. **Mix first, build second.** New code is for what no mix can do.
+2. **Build pieces, not features.** What a mode needs and doesn't have becomes a block, weapon, modifier, switch or number that every mode can use. Only how to win belongs to one mode.
+3. **Every new piece makes old modes better too.** It works in all of them from the first day, and goes into the cards, crates or maps where it is fun.
+4. **Variants are settings.** A mode changes from round to round through cards, map layouts, dealt weapons and physics, picked by chance from the round's seed. Never through a copy of its code.
+5. **Different means a different thing to do.** The same fight with other numbers is a card, not a mode. A new mode needs a sentence that fits no other.
+6. **Big box, small hands.** Pieces can keep coming, but the player still only moves, jumps, aims, fires and hooks, and gets a new mode from one line of text.
+
+100 is what the box should be able to hold, not a quota: a mode that isn't fun goes, and its pieces stay. What still stands in the way is in [scaling-modes.md](todo/scaling-modes.md).
+
 ## Agreed with the owner
 
 - Main focus is one human against three bots. Couch play for 1–4 works too, with bots in the empty seats.
 - Many small modes, mixed from the same pieces. It started with Last One Dry and Sky Volley, and new ones begin as a recipe or a prototype that the owner plays and keeps or drops. Prototypes to try go in Quick Play, as that is the button the owner presses, but ask before adding one.
-- Every new block, weapon or rule works in all modes. Mixing them is for whoever builds the game: no custom-game screen for players.
+- Mixing the pieces is for whoever builds the game: no custom-game screen for players.
 - Movement stays familiar to Teeworlds players, and novelty goes elsewhere. Hooks also grab rivals, and have no cooldown or limit.
 - No invisible walls. Going off the side isn't death, only water is, so people can fight their way back.
 - Several weapons, each of which also changes how you move.

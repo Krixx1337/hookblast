@@ -1,12 +1,23 @@
 ---
 name: party-modes
-description: Build, mix or tune Hookblast Party modes, maps, blocks and weapons from what is already there. Use when asked for a new mode or mini-game, to combine modes, maps, weapons or rules, to add a map, block, hazard, crate or weapon to the party game (src/party), or to judge whether a mix works.
+description: Build, mix or tune Hookblast Party modes, maps, blocks and weapons from what is already there. Use when asked for a new mode or mini-game, a random variant or surprise card, to combine modes, maps, weapons or rules, to add a map, block, tile, hazard, crate, weapon, mechanic or physics preset to the party game (src/party), or to judge whether a mix works.
 ---
 
 # Party modes
 
-A mode is a **recipe**: a way to win + a map + switches. Most new modes need no
-new game code. Try the mix with bots first, build second.
+Party is a sandbox of pieces that should grow to 100 modes and more: see **Vision** in
+[party-plan.md](../../../docs/party-plan.md). A mode is a **recipe**: a way to win + a map +
+switches. Most new modes need no new game code. Try the mix with bots first, build second.
+
+## Take the cheapest that does it
+
+1. **A card:** the same mode with one thing changed for a round.
+2. **A recipe:** existing pieces, but players do something different.
+3. **A map or a layout** for it.
+4. **A new piece:** a number, switch, modifier, weapon or block, which every other mode gets too.
+5. **A new way to win.** The only part that may belong to one mode.
+
+Never copy an event, weapon or map to change it a little. Give the original a setting.
 
 ## Load what the task needs
 

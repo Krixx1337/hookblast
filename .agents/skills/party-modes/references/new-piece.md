@@ -4,6 +4,16 @@ It must work in every mode and on every map, not only the one it is for. Shared
 code asks `round.rules`, never which event it is; only `events/`, bot brains and
 mode-specific visuals may.
 
+## Make it a piece
+
+- **Split the idea up.** "A sticky bomb for the heist mode" is a modifier, a thing to carry and
+  a way to win. Each is worth more alone.
+- **Its numbers go in `tuning.ts`,** and those a card or map may want to change also in `Physics` in
+  `sim/physics.ts`. Then every recipe, card, spell and area can turn them.
+- **How it behaves in a mode is a switch in `Rules`,** with a default that leaves the other modes as they are.
+- **Give it to modes that are there already:** a card, a crate pool or a map. If none gets better
+  from it, ask whether it is worth building.
+
 ## Files
 
 Add its id in `src/party/sim/types.ts` and run `npx tsc -b`: for a weapon or event it

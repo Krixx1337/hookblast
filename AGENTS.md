@@ -22,5 +22,5 @@ For modes, maps, blocks, weapons and rules, read the [party-modes skill](.agents
 - The sim is deterministic: chance comes from `random(round)`, never `Math.random`.
 - Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.
 - Shared code asks `round.rules`, not which event it is.
-- Every new block, weapon or rule has to work in all modes.
+- Party is a sandbox of building blocks, meant to grow to 100 modes and more. Mix what is there before you write code, and build what is missing as a piece that works in all modes. Why: **Vision** in [party-plan.md](docs/party-plan.md).
 - Ask before pushing or deploying.
