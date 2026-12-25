@@ -1,6 +1,6 @@
 import { MODS } from '../sim/mods';
 import { over, problemWith, LEGACY_TWISTS, type Changes, type Pool } from '../sim/rules';
-import { CRATE, HITS } from '../sim/tuning';
+import { CRATE, HITS, SPLASHES } from '../sim/tuning';
 import type { EventId, ModId, WeaponId } from '../sim/types';
 import type { Fixture, MatchMode, Turns } from './match';
 import { lineUp, type Random } from './random';
@@ -80,6 +80,12 @@ export const BOOMERANG_RULES: Changes = {
   },
 };
 
+/** One good hit is a splash, and everybody is right back. With hits that only throw, players save themselves too well: 2 or 3 splashes a round, and a tie in four. */
+export const SPLASH_RULES: Changes = {
+  goal: { counts: 'splashes', seconds: SPLASHES.seconds, golden: SPLASHES.golden, hurry: [10, 3, 2, 1] }, deadly: false, regrow: SPLASHES.regrow,
+  strike: 'out', crates: { pool: ['hammer', 'boomerang', 'laser'] },
+};
+
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'ice-crates', 'bounty', 'moon', 'team-up'],
@@ -87,6 +93,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'yank-orbs', 'floor-busters', 'bounty', 'moon'],
   bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'yank-orbs', 'bounty', 'moon', 'heavy'],
   boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'crates', 'bounty', 'moon', 'long-hooks'],
+  splash: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
   volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
   fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],

@@ -29,6 +29,7 @@ The middle round hides the problems. Also look at:
 - **A final instead of a cut.** zCatch frees nobody in its last 15 s. Slow rounds went from 65 to 37 s without ties, where only a shorter clock left them running until it ran out.
 - **Earlier water.** 5 s earlier took 3 to 5 s off a round. Much more and the water starts to decide who wins.
 - **Hurrying whoever waits alone:** 8 times as fast when they are out for good, 3 times when they may be freed any moment, and back to normal on the very step they are.
+- **No waiting at all.** In Splash Count whoever is hit is right back, and only the count goes on. One solid hit has to be enough for it: with hits that throw, bots save themselves so often that a round had 2 to 3 splashes and one in four was a tie. Now about 28, and 1%.
 
 ## What didn't
 

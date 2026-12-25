@@ -65,6 +65,8 @@ With `&map=pitch` or `&map=court` it has the ball of that game, with no clock or
 - **`teams` works in every mode, but not without testing.** The last pair or the
   best pair wins, partner included. Ask `sideOf`, `sidesOf` and `winnersWith` in
   `rules.ts` who belongs together, never the seat or the event.
+- **Nobody goes out for good?** Then `goal` needs `seconds` or `points`, and `regrow` keeps
+  the floor from running out. `golden` seconds settle most ties.
 - **`strike: 'catch'` only does something in zCatch.** Elsewhere nobody judges
   catches, so solid hits do nothing. `'out'` works everywhere.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and

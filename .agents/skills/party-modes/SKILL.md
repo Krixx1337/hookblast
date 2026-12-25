@@ -38,7 +38,8 @@ The code is the list. Read it there, not here:
 
 | Piece | Where (`src/party/sim/`) |
 |---|---|
-| Ways to win | `EventId` in `types.ts`, one file each in `events/` |
+| Ways to win | `Goal` in `rules.ts`: what counts, and when it ends. `referee.ts` reads it |
+| What a mode brings along: tide, bomb, bubbles, paint, balls | `EventId` in `types.ts`, one file each in `events/` |
 | Switches, with what each does | `Rules` in `rules.ts`; what each event turns by default is `MODES` there |
 | Maps | `arenas/`, one file each |
 | Blocks | `BlockKind` and `Block` in `types.ts` |

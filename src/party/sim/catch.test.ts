@@ -4,6 +4,7 @@ import { catchesOf, createRound, finalCatch, step } from '.';
 import { block } from './arenas/arena';
 import { arenaOf } from './arenas';
 import { idle, only, ROOM, room, run, setup, shoot } from './fixtures';
+import { rulesOf } from './rules';
 import type { State } from './state';
 import { CATCH, LASER, TICK_RATE } from './tuning';
 import type { BotId, Difficulty, Driver } from './types';
@@ -139,7 +140,7 @@ describe('zCatch', () => {
     expect(only(run(round, CATCH.final * TICK_RATE), 'hurry')).toEqual([]);
     expect(round.over).toBe(true);
     expect(finalCatch(round)).toBe(true);
-    expect(finalCatch({ ...round, setup: { ...round.setup, event: 'volley' } })).toBe(false);
+    expect(finalCatch({ ...round, rules: rulesOf({ event: 'volley' }) })).toBe(false);
   });
 
   it('pulls a hooked rival out of cover, without wobble', () => {

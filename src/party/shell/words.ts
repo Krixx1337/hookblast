@@ -20,6 +20,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   cake: { name: 'Layer Cake', goal: 'Break the floor out from under them. Stay out of the water.' },
   bonk: { name: 'Bonk & Freeze', goal: 'Bonk to freeze. Bonk again to launch.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
+  splash: { name: 'Splash Count', goal: 'One good hit is a splash. Most splashes wins!' },
 };
 
 export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
@@ -30,6 +31,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'cake', name: 'Layer Cake', line: 'Shoot the floor. Drop your friends.' },
   { mode: 'bonk', name: 'Bonk & Freeze', line: 'Freeze them. Launch them.' },
   { mode: 'boomerang', name: 'Boomerang', line: 'Slash, throw, send it back.' },
+  { mode: 'splash', name: 'Splash Count', line: 'One hit, splash. Get even.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
   { mode: 'football', name: 'Hook Football', line: 'Two on two, two goals.' },
@@ -79,6 +81,7 @@ export const GUMMIES: Readonly<Record<CharacterId, string>> = {
 };
 
 export const YOU_WIN = ['Dry as toast!', 'Still standing!', 'Nice and crispy!', 'Not a drop!', 'Look at you go!'];
+export const SPLASH_WINS = ['Splash machine!', 'Make it rain!', 'Everybody in the pool!'];
 export const PAINT_WINS = ['What a mess!', 'That’ll never wash out!', 'Gallery quality!'];
 export const TEAM_WINS = ['High five!', 'Beach bosses!', 'Sand in their eyes!', 'Told you we had it!'];
 export const NOBODY_WINS = ['Everybody’s soggy!', 'Group bath!', 'Well, that’s awkward.'];

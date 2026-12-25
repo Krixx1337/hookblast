@@ -17,7 +17,7 @@ export interface GameEvent {
   start?(round: State): void;
   /** Runs before anyone moves. */
   prepare?(round: State): void;
-  /** Judges the tick, after everything has moved. */
+  /** Judges what the mode brings along, after everything has moved. Who wins is up to the referee, but for the ball games. */
   judge(round: State): void;
   /** Takes over from `judge` once the round is decided, while the last knockout plays out. */
   epilogue?(round: State): void;

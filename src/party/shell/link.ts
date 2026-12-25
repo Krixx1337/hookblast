@@ -9,8 +9,9 @@ import { createMatch, MODES, type MatchMode } from './match';
 type Fields = Record<string, unknown>;
 /** One of everything, to compare with. */
 const { crates: usual, ...others } = rulesOf({ event: 'dry', twist: 'moon' });
-const EXAMPLE: Fields = { ...others, loadout: [], crates: { ...usual, pool: [], shots: 1, lasts: 1 } };
+const EXAMPLE: Fields = { ...others, regrow: 1, goal: { ...others.goal, seconds: 1, points: 1, golden: 1, hurry: [] }, loadout: [], crates: { ...usual, pool: [], shots: 1, lasts: 1 } };
 const STRIKES: Record<ReturnType<typeof rulesOf>['strike'], true> = { throw: true, catch: true, out: true };
+const COUNTS: Record<ReturnType<typeof rulesOf>['goal']['counts'], true> = { nothing: true, goals: true, splashes: true, held: true, paint: true };
 const DEALS: Record<ReturnType<typeof rulesOf>['deal'], true> = { same: true, each: true };
 /** What rules used to be called, and what to write now. */
 const RENAMED: Record<string, string> = { weapon: '"loadout":["hammer"]', mod: '"loadout":[{"weapon":"hammer","mod":"big"}]' };
@@ -63,7 +64,9 @@ export function parseRules(text: string): Changes {
     const missing = WHOLE[key]?.filter(field => !(field in (value as Fields)));
     if (missing?.length) throw new Error(`${key} also needs: ${missing.join(' ')}`);
   }
-  const { loadout, deal, strike, crates, spells } = rules as Changes;
+  const { goal, loadout, deal, strike, crates, spells } = rules as Changes;
+  if (goal?.counts !== undefined && !Object.hasOwn(COUNTS, goal.counts)) throw new Error(`goal.counts: ${Object.keys(COUNTS).join(' ')}`);
+  if (goal?.hurry?.some(second => typeof second !== 'number')) throw new Error('goal.hurry: a list of seconds');
   if (loadout) checkPool('loadout', loadout);
   if (crates && crates.pool) checkPool('crates.pool', crates.pool);
   if (deal !== undefined && !Object.hasOwn(DEALS, deal)) throw new Error(`deal: ${Object.keys(DEALS).join(' ')}`);

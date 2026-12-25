@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
 import { popBalloon } from './ducks';
 import { FLOOR, only, room, run, setup } from './fixtures';
-import { sharesOf } from './paint';
+import { tallyOf } from './rules';
 import { against } from './queries';
 import type { State } from './state';
 import { addShot } from './state';
@@ -85,7 +85,7 @@ it('paint counts for the pair, and nobody paints over their partner', () => {
     counts[seat] = count;
     for (let i = 0; i < count; i++) edges[next++].owner = seat;
   }
-  expect(sharesOf(round)).toEqual([55, 55, 45, 45]);
+  expect(tallyOf(round)).toEqual([55, 55, 45, 45]);
   const mine = () => edges.filter(({ owner }) => owner === 0).length;
   const before = mine();
   round.players.forEach(player => { player.position = vec(-500, -500); });

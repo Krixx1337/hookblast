@@ -45,7 +45,7 @@ export const catchesOf = (round: Round, seat: Seat): Seat[] => round.players
   .filter(({ caught }) => caught?.by === seat).sort((a, b) => a.caught!.tick - b.caught!.tick).map(player => player.seat);
 
 /** zCatch: time is running out, and nobody is freed any more. */
-export const finalCatch = ({ setup, clock }: Round): boolean => setup.event === 'catch' && clock !== undefined && clock <= CATCH.final * TICK_RATE;
+export const finalCatch = ({ rules, clock }: Round): boolean => rules.goal.counts === 'held' && clock !== undefined && clock <= CATCH.final * TICK_RATE;
 
 export interface ShotTrace {
   /** Where it goes off or the forecast stops, and after how many ticks. */

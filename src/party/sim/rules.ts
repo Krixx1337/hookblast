@@ -1,13 +1,14 @@
 import { MODS } from './mods';
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
-import { CRATE, DRY_GRENADE, DRY_HAMMER, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
+import { CATCH, CRATE, DRY_GRENADE, DRY_HAMMER, FREEZE, LOW_GRAVITY, PAINT, TICK_RATE } from './tuning';
 import type { EventId, Kit, Player, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
  * The switches a mode is made of. Shared code asks these and never which mode it is, so a new mode gets every
- * weapon, block and map for free. What wins a round is the only part that lives in `events`.
+ * weapon, block and map for free. `goal` says what wins, and `events` runs what a mode brings along: a tide, a bomb, a ball.
  */
 export interface Rules {
+  goal: Goal;
   /** What players start with, and get back once a crate kit is used up. */
   loadout: Pool;
   /** One kit out of `loadout` for everybody, or one for each. In teams, each player then has a rival with the same one. */
@@ -40,10 +41,26 @@ export interface Rules {
   deadly: boolean;
   /** Nothing counts and it never ends. People pick their own weapons, and start over whenever they like. */
   practice: boolean;
+  /** Ticks until broken floor grows back. It stays broken without. */
+  regrow?: number;
   freeze: FreezeRules;
   crates?: CrateRules;
   /** Now and then the physics change for a while. */
   spells?: SpellRules;
+}
+
+/** What wins a round. It ends as soon as only one side is left, and earlier if this says so. The most wins, and those who are level share it. */
+export interface Goal {
+  /** What each side collects. `nothing`: whoever is left wins. `splashes` are rivals knocked in, `held` those in bubbles. The ball games keep their own score, `goals`. */
+  counts: 'nothing' | 'goals' | 'splashes' | 'held' | 'paint';
+  /** Time is up after this long. */
+  seconds?: number;
+  /** A side that has this many has won. */
+  points?: number;
+  /** Level when time is up? Play on until they aren't, for this many seconds at most. */
+  golden?: number;
+  /** Seconds before the end that get called out. */
+  hurry: readonly number[];
 }
 
 /** The numbers are explained at `FREEZE`. Frost on a map uses them too. */
@@ -81,13 +98,14 @@ export interface CrateRules {
 const CRATES: CrateRules = { pool: ['hammer', 'boomerang'], most: 2, first: [150, 90], gap: [330, 180], from: -CRATE.radius };
 
 const BASE: Rules = {
+  goal: { counts: 'nothing', hurry: [] },
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
   loadout: ['grenade'], deal: 'same', endless: false, carrierOnly: false, strike: 'throw', deadly: false, practice: false, crates: CRATES,
   freeze: { ...FREEZE, keeps: [] },
 };
 
 /** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. `crates: false` turns them off. */
-export type Changes = Partial<Omit<Rules, 'freeze' | 'crates'>> & { freeze?: Partial<FreezeRules>; crates?: Partial<CrateRules> | false; physics?: PhysicsChange };
+export type Changes = Partial<Omit<Rules, 'freeze' | 'crates' | 'goal'>> & { goal?: Partial<Goal>; freeze?: Partial<FreezeRules>; crates?: Partial<CrateRules> | false; physics?: PhysicsChange };
 
 /** Changes to physics go together number by number, so a card that changes one weapon leaves the mode's others alone. */
 function joined(change: object, more: object): PhysicsChange {
@@ -99,11 +117,12 @@ function joined(change: object, more: object): PhysicsChange {
   return result;
 }
 
-/** Both, with `more` on top. Freezing, crates and physics change field by field. */
+/** Both, with `more` on top. The goal, freezing, crates and physics change field by field. */
 export const over = (rules: Changes = {}, more: Changes = {}): Changes => {
   const crates = more.crates ? { ...rules.crates || undefined, ...more.crates } : more.crates ?? rules.crates;
   return {
     ...rules, ...more,
+    ...((rules.goal || more.goal) && { goal: { ...rules.goal, ...more.goal } }),
     ...((rules.freeze || more.freeze) && { freeze: { ...rules.freeze, ...more.freeze } }),
     ...(crates !== undefined && { crates }),
     ...(rules.physics && more.physics && { physics: joined(rules.physics, more.physics) }),
@@ -113,14 +132,14 @@ export const over = (rules: Changes = {}, more: Changes = {}): Changes => {
 const MODES: Readonly<Record<EventId, Changes>> = {
   dry: { spareJump: true, deadly: true, physics: { hits: { grenade: DRY_GRENADE, hammer: DRY_HAMMER } }, crates: { pool: [...CRATES.pool, { weapon: 'laser', mod: 'freeze', weight: 0.4 }], most: 1, first: [CRATE.calm, 0] } },
   volley: {
-    teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, loadout: ['hammer'], endless: true,
+    goal: { counts: 'goals' }, teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, loadout: ['hammer'], endless: true,
     crates: { pool: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },
   },
   fuse: { loadout: ['hammer'], endless: true, carrierOnly: true, deadly: true, crates: { pool: [{ weapon: 'laser', mod: 'freeze' }], most: 1, first: [150, 60], gap: [240, 120], shots: 1, lasts: 600 } },
-  football: { teams: true, shuffled: false, crates: false },
-  catch: { bowl: false, loadout: ['laser'], endless: true, strike: 'catch', crates: false },
-  paint: { knock: PAINT.knock, crates: false },
-  playground: { shuffled: false, practice: true, endless: true, crates: false },
+  football: { goal: { counts: 'goals' }, teams: true, shuffled: false, crates: false },
+  catch: { goal: { counts: 'held', seconds: CATCH.seconds, hurry: [CATCH.final] }, bowl: false, loadout: ['laser'], endless: true, strike: 'catch', crates: false },
+  paint: { goal: { counts: 'paint', seconds: PAINT.seconds, hurry: [10, 3, 2, 1] }, knock: PAINT.knock, crates: false },
+  playground: { shuffled: false, practice: true, endless: true, crates: false, regrow: 5 * TICK_RATE },
 };
 
 /** Switches behind old twist IDs that can still be replayed. Bounty lives with its event. */
@@ -136,8 +155,8 @@ const layersOf = ({ event, twist, rules }: Mix): Changes[] => [MODES[event], (tw
 export function rulesOf(mix: Mix): Rules {
   // The changes go together first, so that part of `crates` on top of `false` starts from the usual ones of the event.
   const [usual, ...changes] = layersOf(mix);
-  const { physics: _, freeze, crates, ...rules } = over(over(BASE, usual), changes.reduce(over));
-  return { ...BASE, ...rules, freeze: { ...BASE.freeze, ...freeze }, crates: crates ? { ...CRATES, ...crates } : undefined };
+  const { physics: _, freeze, crates, goal, ...rules } = over(over(BASE, usual), changes.reduce(over));
+  return { ...BASE, ...rules, goal: { ...BASE.goal, ...goal }, freeze: { ...BASE.freeze, ...freeze }, crates: crates ? { ...CRATES, ...crates } : undefined };
 }
 
 export const kitOf = (choice: Pool[number]): Kit => typeof choice === 'string' ? { weapon: choice } : { weapon: choice.weapon, ...(choice.mod && { mod: choice.mod }) };
@@ -164,7 +183,13 @@ export function poolProblem(name: string, pool: Pool): string | undefined {
 
 /** Why these switches can't work together once the event's defaults are in place. */
 export function problemWith(event: EventId, rules: Changes): string | undefined {
-  const { carrierOnly, crates, hurt, loadout, practice, strike } = rulesOf({ event, rules });
+  const { carrierOnly, crates, deadly, goal, hurt, loadout, practice, strike } = rulesOf({ event, rules });
+  const { counts, seconds = 0, points = 0 } = goal;
+  if ((counts === 'goals') !== (event === 'football' || event === 'volley')) return 'goals are for the ball games, and nothing else counts there';
+  if (counts === 'paint' && event !== 'paint') return 'only Paint Fight has paint to count';
+  if (counts === 'held' && event !== 'catch') return 'only zCatch has bubbles to count';
+  const getsSmaller = event === 'fuse' || event === 'dry' && deadly;
+  if (!practice && counts !== 'goals' && !getsSmaller && !(seconds > 0) && !(points > 0 && counts !== 'nothing')) return 'nobody goes out for good, so the goal needs seconds or points';
   if (event === 'catch' && (strike !== 'catch' || !hurt)) return 'zCatch needs hits that catch';
   if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
   if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
@@ -203,6 +228,20 @@ export const sideOf = ({ rules }: Pick<Round, 'rules'>, seat: Seat): number => r
 
 /** How many sides these seats belong to. */
 export const sidesOf = (round: Pick<Round, 'rules'>, seats: readonly Seat[]): number => new Set(seats.map(seat => sideOf(round, seat))).size;
+
+/** What each seat has of what the goal counts. Partners have it together. */
+export function tallyOf(round: Pick<Round, 'rules' | 'players' | 'score' | 'splashes' | 'paint'>): number[] {
+  const own = round.players.map(({ seat }) => {
+    switch (round.rules.goal.counts) {
+      case 'nothing': return 0;
+      case 'goals': return seat % 2 ? 0 : round.score[seat >> 1];
+      case 'splashes': return round.splashes[seat];
+      case 'held': return round.players.filter(({ caught }) => caught?.by === seat).length;
+      case 'paint': return round.paint!.counts[seat];
+    }
+  });
+  return own.map((_, seat) => own.reduce((sum, count, other) => sum + (sideOf(round, other) === sideOf(round, seat) ? count : 0), 0));
+}
 
 /** Everybody who wins when these did best. A partner wins along, also from the water. Two teams that are level both get nothing. */
 export function winnersWith(round: Pick<Round, 'rules' | 'players'>, best: readonly Seat[]): Seat[] {

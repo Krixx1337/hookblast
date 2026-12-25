@@ -1,8 +1,8 @@
 import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
-import { isTeamEvent, rulesOf, type Changes } from '../sim/rules';
+import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
-import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, type VariantMode } from './variants';
+import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, SPLASH_RULES, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -19,13 +19,14 @@ const RECIPES = {
   cake: { event: 'dry', arenas: ['cake'], rules: CAKE_RULES },
   bonk: { event: 'dry', rules: BONK_RULES },
   boomerang: { event: 'dry', arenas: ['grove'], rules: BOOMERANG_RULES },
+  splash: { event: 'dry', rules: SPLASH_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;
 export type MatchMode = 'quick' | MixId | EventId;
 
 /** What Quick Play deals. Every one comes up before any comes back. */
-export const MODES: readonly VariantMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'volley', 'football', 'fuse', 'catch', 'paint'];
+export const MODES: readonly VariantMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'splash', 'volley', 'football', 'fuse', 'catch', 'paint'];
 
 /** Maps made for something else that an event is fun on too. */
 const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
@@ -178,9 +179,11 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
 }
 
 export function outcomeOf(round: Round, bounty?: Seat): Outcome {
+  // Where nobody goes out, who did better decides between those who didn't win.
+  const tally = tallyOf(round);
   return {
     winners: round.winners,
-    lasted: round.players.map(({ out, seat }) => (round.winners.includes(seat) ? Infinity : out?.tick ?? round.tick)),
+    lasted: round.players.map(({ out, seat }) => (round.winners.includes(seat) ? Infinity : out?.tick ?? round.tick + tally[seat])),
     ...(bounty !== undefined && { bounty }),
   };
 }

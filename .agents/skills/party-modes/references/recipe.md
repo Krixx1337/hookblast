@@ -16,7 +16,7 @@ A recipe on existing maps touches only the shell (`src/party/shell/`):
 - Many modes already run on `dry`. One more can land next to another in Quick Play, and
   `match.test.ts` may fail over it.
 - The menu must fit 1280x720. Its two rows hold twelve cards at the size of
-  `.modes .card`, and eleven are taken. Past that, ask which mode can go.
+  `.modes .card`, and all are taken. Ask which mode can go, or make room first.
 
 ## Variety without new code
 

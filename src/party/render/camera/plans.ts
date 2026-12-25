@@ -33,7 +33,7 @@ const MODES: Readonly<Record<EventId, Partial<CameraPlan>>> = { dry: {}, volley:
 
 /** Whatever comes later wins: the mode, the map, then what somebody tries out in the console. */
 export const cameraFor = ({ rules, setup }: Pick<Round, 'rules' | 'setup'>, map: Partial<CameraPlan> = {}, tried: Partial<CameraPlan> = {}): CameraPlan =>
-  ({ ...DEFAULTS, sides: rules.deadly, ...MODES[setup.event], ...map, ...tried });
+  ({ ...DEFAULTS, sides: rules.deadly || rules.goal.counts === 'splashes', ...MODES[setup.event], ...map, ...tried });
 
 /** The whole map counts as fitting when it shows at this zoom or closer. */
 const FITS = 0.75;

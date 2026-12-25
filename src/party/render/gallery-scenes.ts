@@ -26,7 +26,7 @@ function blank(event: EventId, arena: ArenaId, players: Player[]): Round {
   return {
     setup: { event, arena, seed: 1, drivers: players.map(p => p.driver), difficulty: 'normal' },
     rules: rulesOf({ event }), size: REACH, physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
-    score: [0, 0], events: [], over: false, winners: [],
+    score: [0, 0], splashes: players.map(() => 0), events: [], over: false, winners: [],
   };
 }
 

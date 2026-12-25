@@ -156,9 +156,14 @@ export class Effects {
         }
         break;
       case 'hurry':
+        if (event.seconds === 0) {
+          this.say(round, 2, 'ALL LEVEL!', this.middle(0.3), 0xffdf3d, 60, 2, 'Whoever gets ahead wins!');
+          break;
+        }
         if (event.seconds <= 3) break;
         if (round.paint) this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4, 'Bigger splashes!');
         // Over any "CAUGHT!" of the same moment.
+        else if (round.rules.goal.counts !== 'held') this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4);
         else this.say(round, 2, 'LAST CATCH!', this.middle(0.3), 0xff5aa5, 60, 2, 'Nobody gets free!');
         break;
       case 'splash': return this.splash(event, round);

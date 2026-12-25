@@ -1,16 +1,12 @@
-import { clamp, distance, vec } from '@hookblast/physics';
-import { creditFor } from '../combat';
+import { distance } from '@hookblast/physics';
 import { isOut } from '../comeback';
-import { detach } from '../hooks';
-import { borrowed, mates, sidesOf, winnersWith } from '../rules';
+import { goOut } from '../out';
+import { borrowed, mates } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
-import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
+import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE } from '../tuning';
 import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
-
-/** Without water, whoever is out waits this far below the map. */
-const BELOW = 220;
 
 /** The bomb comes with their own weapon, whatever they had in hand, and both are locked for a moment. */
 function handOver(round: State, player: Body): void {
@@ -34,27 +30,6 @@ function assignBomb(round: State): void {
   emit(round, { type: 'tag', seat: holder.seat, position: { ...holder.position } });
 }
 
-function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void {
-  const remaining = alive(round).length;
-  const place = remaining - victims.length + 1;
-  for (const player of victims) {
-    detach(round, player);
-    const credit = how === 'water' ? creditFor(round, player) : undefined;
-    const x = clamp(player.position.x, -OFFSTAGE, round.size.width + OFFSTAGE);
-    const at = { x, y: player.position.y };
-    player.out = { tick: round.tick, place };
-    player.velocity = vec();
-    player.wobble = 0;
-    player.position = { x, y: round.water ?? round.size.height + BELOW };
-    emit(round, {
-      type: 'splash', seat: player.seat,
-      by: credit?.by,
-      how: how === 'blast' ? 'blast' : credit?.how ?? 'slip',
-      position: at,
-    });
-  }
-}
-
 /** Bomb Tag: whoever carries the ticking bomb has a weapon to pass it on, a hammer unless the rules say otherwise, everyone else has a hook and their legs. */
 export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
@@ -67,9 +42,9 @@ export const fuse: GameEvent = {
     if (!round.bomb) assignBomb(round);
 
     // 1. Check falls into the water and cuts first.
-    const fallen = alive(round).filter(player => isOut(round, player));
+    const fallen = round.rules.deadly ? alive(round).filter(player => isOut(round, player)) : [];
     if (fallen.length) {
-      eliminate(round, fallen, 'water');
+      goOut(round, fallen);
       if (round.bomb && fallen.some(({ seat }) => seat === round.bomb!.holder)) {
         assignBomb(round);
       }
@@ -108,18 +83,10 @@ export const fuse: GameEvent = {
         if (bomb.fuse <= 0) {
           const victim = round.players[bomb.holder];
           emit(round, { type: 'blast', position: { ...victim.position }, radius: 220, weapon: 'grenade', owner: victim.seat });
-          eliminate(round, [victim], 'blast');
+          goOut(round, [victim], () => 'blast', true);
           assignBomb(round);
         }
       }
-    }
-
-    const left = alive(round);
-    if (sidesOf(round, left.map(({ seat }) => seat)) <= 1) {
-      round.over = true;
-      round.bomb = undefined;
-      round.winners = winnersWith(round, left.map(({ seat }) => seat));
-      emit(round, { type: 'over' });
     }
   },
 };

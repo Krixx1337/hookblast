@@ -21,7 +21,7 @@ export function shuffled<T>(items: readonly T[], next: Random): T[] {
 }
 
 /** Shuffles to try. Plenty for any mix with a good order, and over in a moment where there is none. */
-const TRIES = 1000;
+const TRIES = 10000;
 
 /** Everything once, in any order, to follow `before`. As few neighbours as possible are `alike`: none, unless too many are. A number says how bad it is. */
 export function lineUp<T>(before: readonly T[], all: readonly T[], next: Random, alike: (a: T, b: T) => boolean | number): T[] {

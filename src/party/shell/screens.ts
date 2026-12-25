@@ -145,7 +145,7 @@ export function intro(fixture: Fixture, cast: readonly Contender[], { points, ta
   const { event, arena, seats, decider, twist, mix, variant } = fixture;
   const face = (id: Contestant) => `<span class="mini" style="${tint(cast[id].look)}">${portrait(cast[id].look, 'scheming')}<small>${cast[id].look.name}</small></span>`;
   const versus = '<em>vs</em>';
-  const { teams } = rulesOf(fixture);
+  const { teams, goal: { counts } } = rulesOf(fixture);
   const close = points.flatMap((value, id) => (value === target - 1 ? [id] : []));
   let faces = close.length > 0 ? `<em class="alert">Match point</em>${close.map(face).join('')}` : '';
   if (decider) faces = decider.map(face).join(versus);
@@ -153,7 +153,7 @@ export function intro(fixture: Fixture, cast: readonly Contender[], { points, ta
   const rival = cast[seats.find((id) => cast[id].human === undefined) ?? seats[seats.length - 1]];
   const heroes = teams || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
   const words = mix ? MIXES[mix] : EVENTS[event];
-  const goal = decider ? 'All tied up! Whoever lasts longest takes it all.' : first ? words.goal : '';
+  const goal = decider ? `All tied up! ${counts === 'nothing' ? 'Whoever lasts longest' : 'The best of you'} takes it all.` : first ? words.goal : '';
   const change = variant ?? (twist && TWISTS[twist]);
   const badge = change ? `<div class="variant-badge"><b>★ ${change.name}</b><span>${change.line}</span></div>` : '';
   return `<div class="intro ${decider ? 'showdown' : mix ?? event}"><div class="banner">${heroes}<h2>${decider ? 'Showdown!' : words.name}</h2>

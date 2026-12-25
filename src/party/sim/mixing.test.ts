@@ -21,6 +21,21 @@ const EVENT_IDS = Object.keys(EVENTS) as EventId[];
 const BOTS: readonly BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 const floor = [FLOOR];
 
+it('ends with every goal that fits, in every event, between bots', () => {
+  const goals = (['nothing', 'splashes', 'held', 'paint'] as const).map(counts => ({ goal: { counts, seconds: 4, golden: 1 } }));
+  for (const event of EVENT_IDS) {
+    for (const teams of [false, true]) {
+      for (const goal of goals) {
+        const rules = { ...goal, teams };
+        if (event === 'playground' || problemWith(event, rules)) continue;
+        const round = createRound({ ...setup(event, ARENAS.find(arena => arena.event === event)!.id), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) });
+        while (!round.over && round.tick < round.startsAt + 5 * 60 + 5) step(round, []);
+        expect(round.over, `${event} ${goal.goal.counts} ${teams}`).toBe(true);
+      }
+    }
+  }
+});
+
 describe.each(EVENT_IDS)('%s', event => {
   it('freezes whoever touches frost, and lets them go again', () => {
     const round = room([vec(500, 605), vec(900, 605)], floor, event);

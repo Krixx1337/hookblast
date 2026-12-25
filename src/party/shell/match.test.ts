@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARENAS } from '../sim';
-import { createMatch, MODES, POINTS_TO_WIN, targetFor, type Fixture, type Match, type Turns } from './match';
+import { ARENAS, createRound } from '../sim';
+import { createMatch, MODES, outcomeOf, POINTS_TO_WIN, targetFor, type Fixture, type Match, type Turns } from './match';
 import { lineUp, random } from './random';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
@@ -59,6 +59,7 @@ describe('Quick Play', () => {
       if (!mix) expect(rules).toBeUndefined();
       if (mix === 'boomerang') expect([arena, rules?.strike]).toEqual(['grove', 'out']);
       if (mix === 'cake') expect(arena).toBe('cake');
+      if (mix === 'splash') expect(rules).toMatchObject({ goal: { counts: 'splashes' }, deadly: false });
       if (mix === 'bonk') expect(rules).toMatchObject({ loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
     }
   });
@@ -78,7 +79,7 @@ describe('Quick Play', () => {
 
   it('never repeats a dry arena before seeing the others', () => {
     for (const seed of seeds) {
-      const arenas = play(createMatch('quick', seed), 72).filter(({ event, mix }) => event === 'dry' && !mix).map(({ arena }) => arena);
+      const arenas = play(createMatch('quick', seed), 8 * all).filter(({ event, mix }) => event === 'dry' && !mix).map(({ arena }) => arena);
       arenas.slice(1).forEach((arena, index) => expect(arena).not.toBe(arenas[index]));
       expect(new Set(arenas).size).toBe(8);
     }
@@ -284,4 +285,12 @@ it('has a real map for every mode, also for mixes that name none', () => {
     const match = createMatch(mode, 3);
     for (let i = 0; i < 12; i++) expect(ARENAS.map(({ id }) => id), mode).toContain(match.next().arena);
   }
+});
+
+it('settles a tie in Splash Count by splashes, as nobody goes out', () => {
+  const { rules } = createMatch('splash', 3).next();
+  const round = createRound({ event: 'dry', arena: 'raft', seed: 1, difficulty: 'normal', drivers: Array.from({ length: 4 }, () => ({ kind: 'human' as const })), rules });
+  Object.assign(round, { splashes: [4, 2, 3, 0], winners: [0], over: true });
+  const { lasted } = outcomeOf(round);
+  expect([0, 1, 2, 3].sort((a, b) => lasted[b] - lasted[a])).toEqual([0, 2, 1, 3]);
 });

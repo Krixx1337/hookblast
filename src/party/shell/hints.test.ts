@@ -231,7 +231,7 @@ it('clears weapon tips after a swap, including after the last shot from a crate'
 it('only promises freedom while somebody can still get it', () => {
   const caught = (left: number) => {
     const { round, run } = game('dry');
-    Object.assign(round, { setup: { event: 'catch' }, clock: left * 60, water: undefined });
+    Object.assign(round, { setup: { event: 'catch' }, rules: rulesOf({ event: 'catch' }), clock: left * 60, water: undefined });
     round.players[1].caught = { by: 0, tick: 0 };
     return { round, run };
   };

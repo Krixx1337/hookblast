@@ -233,7 +233,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
     }
     case 'paint': return event.how === 'touch' ? []
       : [cue('splat', (0.16 + 0.24 * share(event.edges.length, 0, 14)) * closeness(event.seat), event.position, { rate: 1.15 - 0.3 * share(event.edges.length, 0, 14) })];
-    case 'hurry': return [event.seconds > 3
+    case 'hurry': return [event.seconds > 3 || event.seconds === 0
       ? cue('horn', 0.5, undefined, { priority: 4 })
       : cue('bop', 0.5, undefined, { priority: 4, rate: 1.6 - event.seconds * 0.15 })];
     case 'beam': return [

@@ -1,8 +1,8 @@
 import { rollOf } from '../bots/temper';
-import { rulesOf } from '../sim/rules';
+import { rulesOf, type Goal } from '../sim/rules';
 import type { Contender } from './cast';
 import type { Contestant, Fixture, Match } from './match';
-import { NOBODY_WINS, PAINT_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
+import { NOBODY_WINS, PAINT_WINS, pick, SPLASH_WINS, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
 
 interface Headline { headline: string; line: string }
 
@@ -13,6 +13,11 @@ const taunt = (contenders: readonly Contender[]): string => {
   return `${talker.look.name}: ${pick([...TAUNTS.any, ...(temper === undefined ? [] : TAUNTS[rollOf(temper).after])])}`;
 };
 
+/** How several came to win. */
+const LEVEL: Readonly<Record<Goal['counts'], string>> = {
+  nothing: 'went down together', goals: 'scored exactly as much', splashes: 'splashed exactly as many', held: 'held out equally well', paint: 'painted exactly as much',
+};
+
 const names = (contenders: readonly Contender[]): string => contenders.map(({ look }) => look.name).join(' & ');
 const lowerYou = ({ look: { name } }: Contender): string => name === 'You' ? 'you' : name;
 
@@ -20,8 +25,7 @@ const lowerYou = ({ look: { name } }: Contender): string => name === 'You' ? 'yo
 export function roundHeadline(
   cast: readonly Contender[], gained: readonly Contestant[], fixture: Fixture, bounty?: { hunter: Contestant; points: number },
 ): Headline {
-  const { event } = fixture;
-  const { teams } = rulesOf(fixture);
+  const { teams, goal: { counts } } = rulesOf(fixture);
   if (bounty) {
     const { hunter, points } = bounty;
     const who = lowerYou(cast[hunter]);
@@ -33,13 +37,13 @@ export function roundHeadline(
   const winners = gained.map((id) => cast[id]);
   const alone = cast.filter(({ human }) => human !== undefined).length === 1;
   if (winners.length === 0) return { headline: pick(NOBODY_WINS), line: 'No points for anyone.' };
-  const cheers = event === 'paint' ? PAINT_WINS : YOU_WIN;
+  const cheers = counts === 'paint' ? PAINT_WINS : counts === 'splashes' ? SPLASH_WINS : YOU_WIN;
   if (alone && gained.includes(0)) {
     const partners = winners.filter(({ human }) => human === undefined);
     if (partners.length === 0) return { headline: pick(cheers), line: 'You take the point.' };
     return teams
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
-      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : event === 'catch' ? 'held out equally well' : 'went down together'}. A point each.` };
+      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${LEVEL[counts]}. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
   if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(teams ? TEAM_WINS : cheers) };

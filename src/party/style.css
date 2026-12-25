@@ -193,7 +193,7 @@ kbd svg { height: 1.2em }
 .modes .card .art { width: 124px }
 .modes .card b { font-size: 23px }
 .modes .card small { font-size: 15px }
-.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.bonk { --fill: #2f9fe0 } .mode.boomerang { --fill: #c42f4b } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
+.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.bonk { --fill: #2f9fe0 } .mode.boomerang { --fill: #c42f4b } .mode.splash { --fill: #1fa8d8 } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
 .ink { stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; fill: none }
 .ink.yellow { fill: var(--yellow) } .ink.white { fill: white } .ink.red { fill: #ff4557 } .ink.blue { fill: #43b7ff } .ink.green { fill: #7ddb2b } .ink.dark { fill: #3b2d63 }
 .spray { fill: none; stroke: white; stroke-width: 6; stroke-linecap: round }
@@ -322,6 +322,13 @@ kbd svg { height: 1.2em }
 .clock.hurry { background: var(--pink) }
 .middle.paint { flex-direction: column; gap: 4px }
 .middle.paint .clock { font-size: 26px; padding: 0 14px }
+/* Who knocked in how many. */
+.middle.splashes { flex-direction: column; gap: 4px }
+.middle.splashes .clock { font-size: 26px; padding: 0 14px; white-space: nowrap }
+.splashes { display: flex; gap: 6px }
+.splashes i { width: 56px; height: 36px; display: grid; place-items: center; border-radius: 14px; border: 4px solid var(--ink); font-style: normal; background: linear-gradient(#ffffff80, transparent 45%) var(--gummy); transition: scale .15s }
+.middle .splashes i b { min-width: 0; font-size: 22px; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none }
+.splashes i.leads { scale: 1.15 }
 .shares { display: flex; width: 312px; height: 34px; overflow: hidden; border-radius: 17px; border: 4px solid var(--ink); background: #ffffffb0 }
 .shares i { width: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#ffffff80, transparent 45%) var(--gummy); transition: width .15s; font-style: normal }
 .middle .shares i b { min-width: 0; font-size: 16px; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none }
@@ -378,7 +385,7 @@ kbd svg { height: 1.2em }
   background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
-.intro.dry { --fill: var(--pink) } .intro.cake { --fill: #a8653c } .intro.bonk { --fill: #2f9fe0 } .intro.boomerang { --fill: #c42f4b } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.catch { --fill: #3f7bff } .intro.paint { --fill: #e0439f } .intro.showdown { --fill: #ee3150 }
+.intro.dry { --fill: var(--pink) } .intro.cake { --fill: #a8653c } .intro.bonk { --fill: #2f9fe0 } .intro.boomerang { --fill: #c42f4b } .intro.splash { --fill: #1fa8d8 } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.catch { --fill: #3f7bff } .intro.paint { --fill: #e0439f } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
 .variant-badge {
   display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 7px 24px 9px;

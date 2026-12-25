@@ -97,11 +97,13 @@ export interface State extends Round {
   timbers?: Timber[];
   /** When each geyser entered its phase, and when it leaves. */
   jets: { from: number; until: number }[];
-  /** Tick a broken block grows back, in the playground. */
+  /** Tick a broken block grows back, where the rules let it. */
   regrow: { block: number; at: number }[];
   /** Volley: this rally, and where players stood before this tick. */
   rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
   pitch?: Pitch;
+  /** Ticks played on because they were level when time was up. */
+  golden?: number;
   /** Practice: everybody starts over in the next step. */
   again?: boolean;
 }

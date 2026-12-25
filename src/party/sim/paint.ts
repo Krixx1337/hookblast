@@ -58,10 +58,6 @@ function edgeAt({ size, paint }: Round, x: number, y: number, side: number): num
   return map.get(keyOf(size, x, y, side));
 }
 
-/** What counts for each seat in the end: their own edges, and in teams their partner's too. */
-export const sharesOf = (round: Round): number[] => round.players.map(({ seat }) =>
-  round.paint!.counts.reduce((sum, count, other) => sum + (sideOf(round, other) === sideOf(round, seat) ? count : 0), 0));
-
 const HAIR = { x: 1.5, y: 1.5 };
 
 /** Edges a splash reaches: near enough, facing it, and with nothing solid in between. */
@@ -82,7 +78,7 @@ export function splashed(round: Round, at: Vec2, radius: number): number[] {
 export const splashRadius = (round: Round): number => (hurried(round) ? PAINT.lateSplash : PAINT.splash);
 
 /** The last seconds, when splashes are bigger. */
-export const hurried = ({ clock }: Round): boolean => clock !== undefined && clock <= PAINT.hurry;
+export const hurried = ({ clock }: Round): boolean => clock !== undefined && clock < PAINT.hurry;
 
 /** What a player touches right now: the tile underfoot, beside them or overhead. */
 function touched(round: Round, { x, y }: Vec2, grounded: boolean): number[] {

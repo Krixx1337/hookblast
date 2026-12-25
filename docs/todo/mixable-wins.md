@@ -1,12 +1,12 @@
 # Ways to win that mix
 
-Plan of 2026-12-25 for the first point of [scaling-modes.md](scaling-modes.md). Step 1 is built. The rest is not agreed with the owner yet.
+Plan of 2026-12-25 for the first point of [scaling-modes.md](scaling-modes.md). Steps 1 and 2 are built. The rest is not agreed with the owner yet.
 
 Temporary file: delete it once every step is done or dropped.
 
 ## What is wrong now
 
-Each file in `src/party/sim/events/` does three jobs at once: it runs a thing (the tide, the bomb, the ball), it decides who is out or scores, and it ends the round. So none of the three can be used without the others.
+Each file in `src/party/sim/events/` runs a thing (the tide, the bomb, the ball), and a round can only have the one of its own event. The ball games also still end the round themselves.
 
 ## The parts
 
@@ -14,7 +14,7 @@ Each file in `src/party/sim/events/` does three jobs at once: it runs a thing (t
 |---|---|---|
 | **Sides** | Who plays together: everyone alone, or two pairs | done: `teams` in the rules, asked through `sideOf` in `sim/rules.ts` |
 | **Things** | Something in the round with its own rules. It says who is out and who scores, never who won | tide, bomb, bubbles, paint, football, volleyball |
-| **Goal** | What counts, and when it ends | spread over all seven files |
+| **Goal** | What counts, and when it ends | done but for the ball games: `goal` in the rules, read by `sim/referee.ts` |
 
 One **referee** reads the goal after everything has moved, and is the only one that ends a round. A goal is settings in `Rules`, so recipes and cards can change it:
 
@@ -35,7 +35,6 @@ All six fit, and the playground has no goal. The numbers stay in `tuning.ts`.
 
 ## What it opens up
 
-- **Splash count, a new mode:** nobody goes out, and knocking rivals in gives points until time is up. No waiting at all, where zCatch players now sit out 35% of the time.
 - **Mixes:** Bomb Tag with rising water, a bomb in Paint Fight.
 - **Cards:** next goal wins, a shorter clock, golden splash.
 
@@ -44,8 +43,7 @@ All six fit, and the playground has no goal. The numbers stay in `tuning.ts`.
 Each one is its own branch, leaves the game working, and ends with something new to play. After step 2 the owner plays, and that decides whether 3 and 4 are worth it.
 
 1. **Sides.** Done: `teams` works in every mode, and the Team Up card deals it in Last One Dry and Paint Fight. Bomb Tag and zCatch can have it too, but nobody has judged them as pairs, and zCatch rounds get very short (6 s in the middle).
-2. **The referee, for the four modes without a ball.** Going out is written twice now, in `dry.ts` and `fuse.ts`, with small differences: make it one. The clock and score on screen show what the goal says, not which mode it is.
-   *To play:* splash count.
+2. **The referee, for the four modes without a ball.** Done, with Splash Count as the first mode on it. It plays differently from the plan: one solid hit is a splash, not only falling in. Why is in [pacing.md](../pacing.md).
 3. **Things as a list.** Tide, bomb and paint can be switched on in any mode. `problemWith` refuses what can't work, such as two balls.
    *To play:* Bomb Tag with rising water.
 4. **The ball games.** Only their score, clock and golden goal move to the referee. How each ball flies stays its own.

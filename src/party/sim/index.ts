@@ -15,6 +15,8 @@ import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
 import { hookRivals } from './hooks';
 import { isFrozen, restrain, stepIce } from './ice';
 import { movePlayers } from './motion';
+import { referee, startClock, stepClock } from './referee';
+import { stepRegrow } from './regrow';
 import { physicsOf, rulesOf } from './rules';
 import { stepPractice } from './practice';
 import { stepShots } from './shots';
@@ -42,7 +44,7 @@ export function createRound(setup: RoundSetup): Round {
   const rules = rulesOf(setup);
   const round: State = {
     setup, rules, size: { width: arena.size.cols * TILE, height: arena.size.rows * TILE }, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
-    water: arena.water, score: [0, 0], events: [], strikes: [], over: false, winners: [],
+    water: arena.water, score: [0, 0], splashes: setup.drivers.map(() => 0), events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], returns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
     rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
@@ -77,6 +79,7 @@ export function createRound(setup: RoundSetup): Round {
   const [first, more] = rules.crates?.first ?? [0, 0];
   round.nextCrate = round.startsAt + first + Math.floor(random(round) * more);
   deal(round);
+  startClock(round);
   eventOf(round).start?.(round);
   return round;
 }
@@ -135,6 +138,11 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   if (!decided) rearm(round);
   const { judge, epilogue } = eventOf(round);
   if (decided) epilogue?.(round);
-  else judge(round);
+  else {
+    stepClock(round);
+    stepRegrow(round);
+    judge(round);
+  }
   if (!round.rules.deadly) bringBack(round);
+  if (!decided) referee(round);
 }

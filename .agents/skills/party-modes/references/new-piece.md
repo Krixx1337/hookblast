@@ -21,7 +21,7 @@ lists most of the files, for a block only the drawing. **It can't see these**, a
 
 - **Block:** what it does is spread over `sim/terrain.ts` (what is solid, what a hook catches), `sim/motion.ts`, `sim/shots.ts`, `sim/queries.ts`, `sim/beachball.ts`, `sim/volleyball.ts`, `sim/boomerangs.ts`, and for bots `bots/survey.ts`, `bots/plans.ts`, `bots/threats.ts`, `bots/spots.ts` and `bots/carve.ts`. If it joins up with floor: `render/floors.ts`.
 - **Weapon:** `sim/crates.ts` to have crates drop it, `shell/hints.ts`, `shell/sound/cues.ts`, `shell/rumble.ts`, and `bots/fight.ts` so that bots can use it, `bots/swat.ts` on a ball. It moves balls through `pushBall`.
-- **Way to win:** a brain in `bots/`, chosen in `bots/index.ts` (without one, bots play it like `dry`). Then `shell/hud.ts`, `shell/headlines.ts`, `shell/hints.ts`, `shell/sound/cues.ts` and `.mode.<id>` and `.intro.<id>` in `style.css`. This is the expensive kind: look for a recipe that gets close first.
+- **Way to win:** try a `goal` in the rules first. Something new to count goes in `Goal`, `tallyOf` and `problemWith` in `sim/rules.ts`. Something new in the round is an event: a brain in `bots/`, chosen in `bots/index.ts` (without one, bots play it like `dry`). Then `shell/hud.ts`, `shell/headlines.ts`, `shell/hints.ts`, `shell/sound/cues.ts` and `.mode.<id>` and `.intro.<id>` in `style.css`. This is the expensive kind: look for a recipe that gets close first.
 
 ## Tests
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Round, Seat } from '../sim/types';
+import { rulesOf } from '../sim/rules';
 import { Clock } from './clock';
 import { absenceOf, Waiting, type Watching } from './waiting';
 
@@ -66,7 +67,7 @@ describe('caught in zCatch', () => {
   const caught: Partial<Watching> = { absence: 'caught', duck: false };
   /** A round where seat 3 holds these seats, with this many seconds to go. */
   const held = (seats: readonly Seat[], left = 30) => ({
-    setup: { event: 'catch' }, clock: left * 60, tick: 1000, startsAt: 90, over: false,
+    setup: { event: 'catch' }, rules: rulesOf({ event: 'catch' }), clock: left * 60, tick: 1000, startsAt: 90, over: false,
     players: [0, 1, 2, 3].map((seat) => ({ seat, ...(seats.includes(seat) && { caught: { by: 3, tick: 900 } }) })),
   }) as unknown as Round;
 

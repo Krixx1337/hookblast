@@ -38,11 +38,11 @@ Party is a box of pieces that fit together, and a mode is one way to put them to
 
 ## Modes
 
-All of them are in Quick Play. Their names and goals are in `src/party/shell/words.ts`, how to win in `src/party/sim/events/`, and the ones mixed from others in `RECIPES` in `src/party/shell/match.ts`. What the owner thinks of each is in [playtest-feedback.md](todo/playtest-feedback.md).
+All of them are in Quick Play. Their names and goals are in `src/party/shell/words.ts`, how to win under `goal` in `src/party/sim/rules.ts`, what each brings along in `src/party/sim/events/`, and the ones mixed from others in `RECIPES` in `src/party/shell/match.ts`. What the owner thinks of each is in [playtest-feedback.md](todo/playtest-feedback.md).
 
 - **Don’t get knocked out or caught:** Last One Dry, Layer Cake, Bonk & Freeze, Boomerang, Bomb Tag, zCatch
 - **Two against two, with a ball:** Sky Volley, Hook Football
-- **For points, and nobody goes out:** Paint Fight
+- **For points, and nobody goes out:** Paint Fight, Splash Count
 
 After the first round of a match, nearly every round has a surprise card that changes one thing. They are in `src/party/shell/variants.ts`.
 

@@ -3,9 +3,8 @@ import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
-import { sharesOf } from '../sim/paint';
 import { finalCatch } from '../sim/queries';
-import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
+import { hasWeapon, rulesOf, sameKit, tallyOf } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
@@ -39,6 +38,9 @@ function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
+/** Time is up, but nobody is ahead. */
+const LEVEL = 'Next one wins!';
+
 /** Everything drawn over the arena during play. It stays along the edges. */
 export class Hud {
   /** The countdown step that appeared this frame. */
@@ -49,6 +51,7 @@ export class Hud {
   private readonly hint: HTMLElement;
   private readonly skip: HTMLElement;
   private readonly pickers: HTMLElement;
+  private versus = false;
   private shownCount = '';
   private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
@@ -69,10 +72,13 @@ export class Hud {
 
   startRound(cast: readonly Contender[], fixture: Fixture, { points, target }: Pick<Match, 'points' | 'target'>): void {
     const { event, seats } = fixture;
-    const { practice, teams } = rulesOf(fixture);
+    const { practice, teams, goal: { counts, seconds } } = rulesOf(fixture);
     this.seats = seats;
     this.looks = cast.map(({ look }) => look);
-    const ballGame = isTeamEvent(event);
+    // Two numbers, one for each team.
+    this.versus = counts === 'goals' || counts === 'splashes' && teams;
+    const clock = '<span class="clock"></span>';
+    const parts = (name: string, whose = seats) => `${clock}<span class="${name}">${whose.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>`;
     // Partners stand together, in volley on their side of the net.
     const order = teams ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
@@ -85,9 +91,9 @@ export class Hud {
         <span class="equipment"><span class="toy"></span><span class="kit"></span></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = practice ? '' : ballGame ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
-      : event === 'paint' ? `<span class="clock"></span><span class="shares ${teams ? 'teams' : ''}">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
-    this.middle.className = `middle ${ballGame ? 'volley' : event}`;
+    this.middle.innerHTML = practice ? '' : this.versus ? `<b>0</b>${clock}<b>0</b>` : counts === 'paint' ? parts(`shares ${teams ? 'teams' : ''}`)
+      : counts === 'splashes' ? parts('splashes', order) : event === 'fuse' || seconds ? clock : '<span class="tide">Water rising</span>';
+    this.middle.className = `middle ${this.versus ? 'volley' : counts === 'splashes' ? 'splashes' : event}`;
     const people = practice ? seats.filter((id) => cast[id].human !== undefined) : [];
     this.pickers.innerHTML = people.map((id) => `<div class="picker" data-id="${id}" style="${tint(cast[id].look)}"></div>`).join('');
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
@@ -97,16 +103,21 @@ export class Hud {
 
   /** Once per simulation step. */
   watch(round: Round, cast: readonly Contender[]): void {
+    const { counts } = round.rules.goal;
     for (const event of round.events) {
       if (event.type === 'tide') this.middle.classList.add('rising');
-      if (event.type !== 'splash' || (round.setup.event !== 'dry' && round.setup.event !== 'fuse')) continue;
+      if (event.type !== 'splash') continue;
+      const { out } = round.players[event.seat];
+      if (!out && counts !== 'splashes') continue;
       const id = this.seats[event.seat];
       const badge = this.badgeOf(id);
-      badge.classList.add('out');
-      badge.querySelector('.face')!.innerHTML = portrait(cast[id].look, 'sulk');
+      if (out) {
+        badge.classList.add('out');
+        badge.querySelector('.face')!.innerHTML = portrait(cast[id].look, 'sulk');
+      }
       if (event.by === undefined || event.by === event.seat) continue;
       const by = this.seats[event.by];
-      badge.querySelector('.taker')!.innerHTML = portrait(cast[by].look, 'smug');
+      if (out) badge.querySelector('.taker')!.innerHTML = portrait(cast[by].look, 'smug');
       const winner = this.badgeOf(by);
       winner.classList.remove('cheer');
       // Restarts the animation for a second knockout in a row.
@@ -120,12 +131,13 @@ export class Hud {
     this.updateCount(round);
     this.stepAside(round, view);
     if (round.rules.practice) this.updatePickers(round);
-    else if (isTeamEvent(round.setup.event)) {
+    else if (this.versus) {
+      const [us, , them] = tallyOf(round);
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
-      setText(left, String(round.score[0]));
-      setText(right, String(round.score[1]));
+      setText(left, String(us));
+      setText(right, String(them));
       const seconds = Math.ceil((round.clock ?? 0) / 60);
-      setText(clock, seconds === 0 ? round.setup.event === 'football' ? 'Golden goal!' : 'Next point wins!' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+      setText(clock, seconds === 0 ? round.setup.event === 'football' ? 'Golden goal!' : round.setup.event === 'volley' ? 'Next point wins!' : LEVEL : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
       clock.classList.toggle('hurry', seconds <= 10);
     } else if (round.setup.event === 'fuse') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
@@ -137,12 +149,14 @@ export class Hud {
         clock.classList.toggle('hurry', !!mine || (left > 0 && left <= 3));
       }
     }
-    if (round.paint) this.updateShares(round);
-    if (round.setup.event === 'catch') {
+    const { goal, practice } = round.rules;
+    if (goal.counts === 'paint') this.updateShares(round);
+    else if (goal.seconds && !practice && !this.versus && round.setup.event !== 'fuse') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       const seconds = Math.ceil((round.clock ?? 0) / 60);
-      setText(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-      clock.classList.toggle('hurry', finalCatch(round));
+      setText(clock, seconds === 0 && !round.over ? LEVEL : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+      clock.classList.toggle('hurry', goal.counts === 'held' ? finalCatch(round) : seconds <= 10);
+      if (goal.counts === 'splashes') this.updateSplashes(round);
     }
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
@@ -202,11 +216,22 @@ export class Hud {
     }
   }
 
+  private updateSplashes(round: Round): void {
+    const most = Math.max(1, ...round.splashes);
+    round.splashes.forEach((count, seat) => {
+      // In the order of the badges, which without teams is by contestant.
+      const part = this.middle.children[1].children[this.seats[seat]] as HTMLElement;
+      setText(part.firstElementChild as HTMLElement, String(count));
+      part.classList.toggle('leads', count === most);
+      this.badgeOf(this.seats[seat]).classList.toggle('leads', count === most);
+    });
+  }
+
   /** Everyone's part of the whole place, and what is still bare. */
   private updateShares(round: Round): void {
     const { paint, clock = 0, rules } = round;
     const { edges, counts } = paint!;
-    const shares = sharesOf(round);
+    const shares = tallyOf(round);
     const seconds = Math.ceil(clock / 60);
     const [timer, bar] = this.middle.children as unknown as HTMLElement[];
     setText(timer, `0:${String(seconds).padStart(2, '0')}`);

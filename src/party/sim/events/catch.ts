@@ -2,9 +2,8 @@ import { add, createCharacterState, distance, normalizeOrZero, scale, sub, vec, 
 import { inSight } from '../beam';
 import { detach } from '../hooks';
 import { catchesOf, finalCatch } from '../queries';
-import { sideOf, sidesOf, winnersWith } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
-import { CATCH, COUNTDOWN_TICKS, TICK_RATE } from '../tuning';
+import { CATCH, COUNTDOWN_TICKS } from '../tuning';
 import type { Seat } from '../types';
 import type { GameEvent } from '.';
 
@@ -56,14 +55,9 @@ function trailBubbles(round: State): void {
 /** zCatch: one solid hit catches, with any weapon. Whoever gets caught lets go of everyone they had, and in the final hands them over. */
 export const catching: GameEvent = {
   countdown: COUNTDOWN_TICKS,
-  start(round) {
-    round.clock = CATCH.seconds * TICK_RATE;
-  },
   epilogue: trailBubbles,
   judge(round) {
     if (round.tick <= round.startsAt) return;
-    round.clock = Math.max(0, round.clock! - 1);
-    if (round.clock === CATCH.final * TICK_RATE) emit(round, { type: 'hurry', seconds: CATCH.final });
     const hits = [...round.strikes];
     // Two who hit each other in the same tick: luck decides, not the seat.
     while (hits.length) {
@@ -71,13 +65,5 @@ export const catching: GameEvent = {
       if (!round.players[by].caught && !round.players[victim].caught) catchPlayer(round, round.players[victim], by);
     }
     trailBubbles(round);
-
-    const left = alive(round);
-    if (sidesOf(round, left.map(({ seat }) => seat)) > 1 && round.clock) return;
-    const catches = left.map(({ seat }) => left.reduce((sum, other) => sum + (sideOf(round, other.seat) === sideOf(round, seat) ? catchesOf(round, other.seat).length : 0), 0));
-    const most = Math.max(1, ...catches);
-    round.over = true;
-    round.winners = winnersWith(round, left.filter((_, i) => catches[i] === most).map(({ seat }) => seat));
-    emit(round, { type: 'over' });
   },
 };

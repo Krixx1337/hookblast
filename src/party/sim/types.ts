@@ -275,7 +275,7 @@ export type RoundEvent =
   | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
   /** The physics are about to change, do, and are about to change back. */
   | { type: 'spell'; phase: 'warning' | 'start' | 'fading' }
-  /** Paint Fight: time is running out. */
+  /** Time is running out. At 0 seconds it is up, but they are level and play on. */
   | { type: 'hurry'; seconds: number }
   /** A laser shot: start, bounce, end. */
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
@@ -321,9 +321,11 @@ export interface Round {
   bomb?: Bomb;
   /** Paint Fight: who owns what. */
   paint?: Paint;
-  /** Volley points. */
+  /** Points in the ball games. */
   score: [number, number];
-  /** Ticks left. In volley, 0 means last rally. */
+  /** By seat: rivals they knocked in. */
+  splashes: number[];
+  /** Ticks left. At 0 with the round still going, whoever gets ahead wins. */
   clock?: number;
   /** Everything from the last step. Replaced every step. */
   events: RoundEvent[];

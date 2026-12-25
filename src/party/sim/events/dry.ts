@@ -1,14 +1,12 @@
 import { clamp } from '@hookblast/physics';
 import { arenaOf } from '../arenas';
-import { creditFor, forgetInfluences } from '../combat';
+import { forgetInfluences } from '../combat';
 import { isOut } from '../comeback';
-import { detach } from '../hooks';
+import { goOut } from '../out';
 import { floorBelow } from '../queries';
-import { sidesOf, winnersWith } from '../rules';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
-import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
-import { equip } from '../weapons';
+import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE } from '../tuning';
 import type { GameEvent } from '.';
 
 const TIDE_WARNING = 3 * TICK_RATE;
@@ -35,26 +33,8 @@ export const dry: GameEvent = {
   judge(round) {
     rise(round);
     forgetInfluences(round);
-    const fallen = alive(round).filter(player => isOut(round, player));
-    const place = alive(round).length - fallen.length + 1;
-    // Credit everyone first: two going down together may be holding each other.
-    const credits = fallen.map(player => creditFor(round, player));
-    fallen.forEach((player, i) => {
-      const { x, y } = player.position;
-      const position = { x: clamp(x, -OFFSTAGE, round.size.width + OFFSTAGE), y: Math.min(y, surfaceOf(round)) };
-      emit(round, {
-        type: 'splash', seat: player.seat, by: credits[i]?.by, how: credits[i]?.how ?? (tideTook(round, player) ? 'tide' : 'slip'),
-        ...(credits[i]?.trick && { trick: credits[i]!.trick }), position,
-      });
-      eliminate(round, player, place);
-    });
+    if (round.rules.deadly) goOut(round, alive(round).filter(player => isOut(round, player)), player => (tideTook(round, player) ? 'tide' : 'slip'));
     for (const player of alive(round)) watchForSave(round, player);
-
-    const left = alive(round);
-    if (sidesOf(round, left.map(({ seat }) => seat)) > 1) return;
-    round.over = true;
-    round.winners = winnersWith(round, (left.length ? left : fallen).map(({ seat }) => seat));
-    emit(round, { type: 'over' });
   },
   epilogue(round) {
     rise(round);
@@ -69,7 +49,9 @@ export function tideStart(round: State): number {
   return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 16) * TICK_RATE;
 }
 
+/** Not where falling in puts you back: nobody could stay out of it. */
 function rise(round: State): void {
+  if (!round.rules.deadly) return;
   const since = round.tick - tideStart(round);
   if (!round.over && since === -TIDE_WARNING) emit(round, { type: 'tide', phase: 'warning' });
   if (!round.over && since === 0) emit(round, { type: 'tide', phase: 'rising' });
@@ -95,19 +77,6 @@ export function float(round: State, winner: Body): void {
 /** Rising water took them, rather than a fall: they were barely dropping. */
 function tideTook(round: State, player: Body): boolean {
   return round.tick > tideStart(round) && player.velocity.y < 400 && player.position.y > surfaceOf(round) - BODY_RADIUS * 2;
-}
-
-function eliminate(round: State, player: Body, place: number): void {
-  detach(round, player);
-  player.out = { tick: round.tick, place };
-  player.position = { x: clamp(player.position.x, -OFFSTAGE, round.size.width + OFFSTAGE), y: surfaceOf(round) };
-  player.velocity = { x: 0, y: 0 };
-  player.grounded = false;
-  player.tumble = 0;
-  player.influences = [];
-  equip(player, 'grenade');
-  // A moment to surface before the first balloon.
-  player.cooldown = player.reload = 45;
 }
 
 function watchForSave(round: State, player: Body): void {

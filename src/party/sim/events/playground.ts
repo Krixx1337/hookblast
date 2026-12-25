@@ -1,21 +1,16 @@
 import { distance, length, type Vec2 } from '@hookblast/physics';
 import { forgetInfluences } from '../combat';
 import { putBack } from '../comeback';
-import { sendHome } from '../hazards/timber';
 import { floorBelow } from '../queries';
 import type { State } from '../state';
-import { mendBlock, refreshTerrain } from '../terrain';
-import { BODY_RADIUS, TICK_RATE } from '../tuning';
+import { TICK_RATE } from '../tuning';
 import type { GameEvent } from '.';
-
-const REGROW_TICKS = 5 * TICK_RATE;
 
 /** No winners: a dunk puts you straight back, and the floor grows back. */
 export const playground: GameEvent = {
   countdown: 0,
   judge(round) {
     forgetInfluences(round);
-    regrow(round);
     fetchDummies(round);
     calmDummies(round);
   },
@@ -57,23 +52,4 @@ function calmDummies(round: State): void {
     if (!grounded || length(velocity) > STILL || heldBy !== undefined || hitAt === round.tick) still[seat] = undefined;
     else if (round.tick - (still[seat] ??= round.tick) >= CALM_TICKS) dummy.wobble = 0;
   }
-}
-
-function regrow(round: State): void {
-  for (const block of round.blocks) {
-    if (block.broken && !round.regrow.some(entry => entry.block === block.id)) {
-      round.regrow.push({ block: block.id, at: round.tick + REGROW_TICKS });
-    }
-  }
-  round.regrow = round.regrow.filter(entry => {
-    if (round.tick < entry.at) return true;
-    const block = round.blocks.find(({ id }) => id === entry.block)!;
-    sendHome(round, block);
-    // Never around somebody.
-    if (round.players.some(({ position: { x, y } }) => x > block.x - BODY_RADIUS && x < block.x + block.width + BODY_RADIUS
-      && y > block.y - BODY_RADIUS && y < block.y + block.height + BODY_RADIUS)) return true;
-    mendBlock(block);
-    refreshTerrain(round);
-    return false;
-  });
 }
