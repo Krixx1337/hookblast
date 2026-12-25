@@ -62,11 +62,14 @@ export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, 
  * Thrown at `speed` after a tap, up to `fast` after winding up for `windUp` ticks. Heavy, so a tap is a short lob and only a long wind-up gets far.
  * Whoever it hits comes along for `carry` ticks, up to `far`, at least `least` and at most `most` px/s fast, and then keeps `keep` of that.
  * A tap hits `weak` as hard as a full throw. Wound up to `pins` or more, a wall met more squarely than `headOn` pins them for `pin` ticks.
+ * It smashes through one layer of breakable tiles from `pins` on, up to `layers` after a full throw, `cut` around where it hits. Each leaves it
+ * `keen` of its speed. Flatter than `graze` it just sticks.
  * A miss sticks for `stick`.
  */
 export const SPEAR = {
   speed: 600, fast: 1700, windUp: 45, gravity: 1200, radius: 8, reload: 48, life: 180, shots: 3, stick: 90,
   carry: 12, far: 30, weak: 0.65, least: 600, most: 1500, keep: 0.8, pins: 0.5, pin: 33, headOn: 0.7,
+  layers: 4, cut: 20, keen: 0.85, graze: 0.35,
 };
 /** A swing adds `lunge` the way it goes, but only up to `lungeCap` sideways and as much up or down, or running and swinging would stack up. */
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 250, lungeCap: 600 };

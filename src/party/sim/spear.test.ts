@@ -156,7 +156,7 @@ describe('whoever a spear hits', () => {
 
   it('comes off the wall with it when it moves, or breaks', () => {
     for (const how of ['move', 'break'] as const) {
-      const round = duel([vec(500, 605), vec(800, 605)], [FLOOR, { ...WALL, kind: 'brittle' }]);
+      const round = duel([vec(500, 605), vec(800, 605)], [FLOOR, { ...WALL, kind: 'brittle', tough: true }]);
       until(round, () => !!spear(round)?.resting);
       const { y } = round.players[1].position;
       const wall = round.blocks[1];
@@ -217,55 +217,140 @@ it('lets go when everybody starts over', () => {
   expect(round.shots).toEqual([]);
 });
 
-describe('what a spear sticks in', () => {
-  /** Eight tiles in a row, with seat 0 above them to throw down. */
-  const floor = (tough = false) => Array.from({ length: 8 }, (_, i) => ({ ...block('brittle', 400 + i * 50, 620, 50, 40), ...(tough && { tough }) }));
-  const above = (charge: number, tough?: boolean, more: Vec2[] = []) => {
-    const round = duel([vec(500, 450), ...more], [...floor(tough), block('solid', 0, 620, 400, 50)]);
+describe('breakable tiles', () => {
+  const SIZE = 32;
+  /** Tiles from `x` to the right and from `y` down. */
+  const tiles = (x: number, y: number, cols: number, rows: number, tough = false) => Array.from({ length: cols * rows }, (_, i) =>
+    ({ ...block('brittle', x + i % cols * SIZE, y + Math.floor(i / cols) * SIZE, SIZE, SIZE), ...(tough && { tough }) }));
+  const gone = (round: State) => round.blocks.filter(({ broken }) => broken);
+  const layers = (round: State, side: 'x' | 'y') => new Set(gone(round).map(tile => tile[side])).size;
+  /** Until it is stuck, or gone. */
+  const land = (round: State, charge: number, aim: Vec2 = vec(1, 0)) => {
     Object.assign(round.players[0], { charge, trigger: 'down' });
-    const events = run(round, 1, [{ ...idle, aim: vec(0.3, 1) }]);
-    for (let i = 0; i < 60 && !spear(round)?.resting; i++) events.push(...run(round, 1));
-    expect(spear(round)?.resting).toBe(true);
-    return { round, events, tile: round.blocks.find(({ id }) => id === spear(round)!.stuckTo!.block)! };
+    const events = run(round, 1, [{ ...idle, aim }]);
+    for (let i = 0; i < 90 && spear(round) && !spear(round)!.resting; i++) {
+      events.push(...run(round, 1));
+      check(round);
+    }
+    return events;
   };
+  const wall = (thick: number, tough = false) => duel([vec(500, 505), vec(300, 605)], [block('solid', 0, 620, 400, 50), block('solid', 400, 520, 130, 40), ...tiles(700, 200, thick, 14, tough)]);
+  /** Straight down onto a floor, with solid ground on the left. */
+  const floor = (rows: number) => duel([vec(560, 400), vec(300, 605)], [block('solid', 0, 620, 400, 50), ...tiles(400, 620, 12, rows)]);
 
-  it('shakes and falls after a hard throw, that one tile alone', () => {
-    const { round, events, tile } = above(1);
-    expect(only(events, 'crumble')).toMatchObject([{ blocks: [tile.id] }]);
+  it('are smashed one layer deep by half a throw and four by a full one, whichever way it flies', () => {
+    for (const [charge, deep] of [[0.1, 0], [0.5, 1], [0.7, 2], [1, 4]]) {
+      const across = wall(8);
+      land(across, charge);
+      expect(layers(across, 'x'), `across ${charge}`).toBe(deep);
+      // High up, or the water ends it first.
+      const down = duel([vec(560, 100), vec(300, 605)], [block('solid', 0, 620, 400, 50), ...tiles(400, 300, 12, 8)]);
+      land(down, charge, vec(0, 1));
+      expect(layers(down, 'y'), `down ${charge}`).toBe(deep);
+    }
+  });
+
+  it('let it fly on behind a thin wall, slower', () => {
+    const round = wall(1);
+    land(round, 1);
+    expect(layers(round, 'x')).toBe(1);
+    const thrown = wall(1);
+    Object.assign(thrown.players[0], { charge: 1, trigger: 'down' });
+    run(thrown, 1, [idle]);
+    const before = thrown.shots[0].velocity.x;
+    while (!thrown.shots[0].smashed) run(thrown, 1);
+    expect(thrown.shots[0].velocity.x).toBeCloseTo(before * SPEAR.keen, 0);
+    run(thrown, 5);
+    expect(thrown.shots[0].position.x).toBeGreaterThan(700 + SIZE);
+  });
+
+  it('leave a hole that somebody falls through, for whoever threw it', () => {
+    const round = floor(1);
+    Object.assign(round.players[1], { position: vec(560 + 42, 605), velocity: vec() });
+    land(round, 1, vec(0, 1));
+    expect(gone(round).length).toBeGreaterThan(1);
+    Object.assign(round.players[1], { position: vec(gone(round)[0].x + SIZE, 605), velocity: vec() });
+    const { y } = round.players[1].position;
+    run(round, 30);
+    expect(round.players[1].position.y).toBeGreaterThan(y + 40);
+  });
+
+  it('shake and fall where it gets stuck, that one tile alone', () => {
+    const round = wall(8);
+    const events = land(round, 0.5);
+    const { block: id } = spear(round)!.stuckTo!;
+    expect(only(events, 'crumble')).toMatchObject([{ blocks: [id] }]);
     expect(only(run(round, CRUMBLE_TICKS - 1), 'break')).toEqual([]);
-    expect(only(run(round, 2), 'break')).toMatchObject([{ blocks: [tile.id], by: 0 }]);
+    expect(only(run(round, 2), 'break')).toMatchObject([{ blocks: [id], by: 0 }]);
     expect(spear(round)).toBeUndefined();
   });
 
-  it('does not mind a tap', () => {
-    const { round, events } = above(0);
+  it('do not mind a tap', () => {
+    const round = floor(1);
+    const events = land(round, 0, vec(0.1, 1));
     expect(only([...events, ...run(round, SPEAR.stick)], 'crumble')).toEqual([]);
     expect(round.blocks.some(({ broken, cracked }) => broken || cracked)).toBe(false);
   });
 
-  it('only cracks first when it is tough', () => {
-    const { round, tile } = above(1, true);
-    run(round, SPEAR.stick);
-    expect(tile).toMatchObject({ cracked: true, broken: false });
-    expect(tile.crumbleAt).toBeUndefined();
+  it('are not dug up along the floor by a flat throw', () => {
+    const round = duel([vec(560, 605), vec(300, 605)], [block('solid', 0, 620, 400, 50), ...tiles(400, 620, 30, 1)]);
+    land(round, 1);
+    expect(gone(round)).toEqual([]);
   });
 
-  it('owes whoever falls through it to the thrower', () => {
-    const { round, tile } = above(1);
-    Object.assign(round.players[1], { position: vec(tile.x + 25, 605), velocity: vec(), influences: [] });
+  it('stop it and crack when they are tough, and give way to the next one', () => {
+    const round = wall(1, true);
+    land(round, 1);
+    expect(spear(round)?.resting).toBe(true);
+    expect(gone(round)).toEqual([]);
+    expect(round.blocks.filter(({ cracked }) => cracked)).toHaveLength(1);
+    run(round, SPEAR.stick);
+    land(round, 1);
+    expect(gone(round).length).toBeGreaterThan(0);
+  });
+
+  it('owe whoever falls through a shaken one to the thrower', () => {
+    const round = wall(8);
+    land(round, 0.5);
+    const tile = round.blocks.find(({ id }) => id === spear(round)!.stuckTo!.block)!;
+    // Nothing else but water below.
+    for (const other of round.blocks) if (other.kind === 'brittle' && other !== tile) other.y -= 2000;
+    Object.assign(round.players[1], { position: vec(tile.x + 16, tile.y - 15), velocity: vec(), influences: [] });
     const events = [];
     for (let i = 0; i < 200 && !round.players[1].out; i++) events.push(...run(round, 1));
     expect(only(events, 'splash').filter(({ seat }) => seat === 1)).toMatchObject([{ by: 0, how: 'floor' }]);
   });
 
-  it('holds whoever is pinned to it until the pin ends', () => {
-    const round = duel([vec(500, 605), vec(800, 605)], [FLOOR, { ...WALL, kind: 'brittle' }]);
-    until(round, () => !!spear(round)?.resting);
-    const wall = round.blocks[1];
-    expect(wall.crumbleAt).toBeDefined();
-    while (spear(round)) run(round, 1);
-    expect(wall.broken).toBe(false);
-    run(round, CRUMBLE_TICKS);
-    expect(wall.broken).toBe(true);
+  describe('with somebody on it', () => {
+    const pushed = (thick: number, charge: number, more: readonly Place[] = []) => {
+      const round = duel([vec(500, 605), vec(620, 605)], [block('solid', 0, 620, 1600, 50), ...tiles(700, 300, thick, 10), ...more]);
+      const events = land(round, charge);
+      return { round, events, victim: round.players[1] };
+    };
+
+    it('are smashed too, and they come out on the other side', () => {
+      const { round, victim } = pushed(2, 1);
+      expect(layers(round, 'x')).toBe(2);
+      expect(victim.position.x).toBeGreaterThan(700 + 2 * SIZE + 14);
+    });
+
+    it('pin them once it has no more force, and hold until the pin ends', () => {
+      const { round, events, victim } = pushed(6, 0.5);
+      expect(layers(round, 'x')).toBe(1);
+      expect(only(events, 'lodge')).toMatchObject([{ victim: 1 }]);
+      const tile = round.blocks.find(({ id }) => id === spear(round)!.stuckTo!.block)!;
+      const { x } = victim.position;
+      while (spear(round)) run(round, 1);
+      expect(tile.broken).toBe(false);
+      expect(victim.position.x).toBeCloseTo(x, 0);
+      run(round, CRUMBLE_TICKS);
+      expect(tile.broken).toBe(true);
+    });
+
+    it('pin them to solid ground behind it', () => {
+      const { round, events } = pushed(1, 1, [block('solid', 700 + SIZE, 300, 64, 320)]);
+      expect(layers(round, 'x')).toBe(1);
+      expect(only(events, 'lodge')).toMatchObject([{ victim: 1 }]);
+    });
   });
 });

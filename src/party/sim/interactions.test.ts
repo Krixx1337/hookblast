@@ -23,7 +23,7 @@ const DOES: Record<WeaponId, Does> = {
   boomerang: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
   laser: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
   yank: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
-  spear: { rival: true, beachBall: true, football: true, tile: false, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
+  spear: { rival: true, beachBall: true, football: true, tile: true, weight: false, shot: false, freezes: false, paints: true, passesBomb: true, catches: true, takesOut: true },
 };
 
 interface Trial {

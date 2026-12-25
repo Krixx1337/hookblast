@@ -155,6 +155,8 @@ export interface Shot {
   resting?: boolean;
   /** Spears: whoever is on it, and since when. */
   carrying?: { seat: Seat; since: number };
+  /** Spears: how many layers of tiles it went through. */
+  smashed?: number;
   /** Spears: which way it points, once it hit something. */
   pointing?: Vec2;
   /** Orbs and spears: which way the wall or floor it hit faces. */
