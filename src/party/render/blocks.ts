@@ -1,10 +1,10 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { REGROW_TICKS } from '../sim/tuning';
+import { REGROW_TICKS, TILE } from '../sim/tuning';
 import type { Block, Round, Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog } from './bamboo';
-import { driftFade, Floors } from './floors';
+import { driftFade, Floors, ROUND } from './floors';
 import type { History } from './history';
 import { gloss, vinyl } from './solids';
 import { Spring } from './spring';
@@ -22,19 +22,29 @@ function cell(g: Graphics, w: number, h: number, r: number, look: Vinyl) {
 /** Floors and walls that stay where they are are one drawing. */
 const isFixed = ({ kind, velocity, load }: Block): boolean => kind === 'solid' && !velocity && load === undefined;
 
-/** Hot pink with white targets, on every bumper in the park and nothing else. */
+/** Bumpers are the same in every arena, and nothing else is this pink with arrows. */
+const BUMPER: Vinyl = { light: 0xff8cca, main: 0xff2f93, dark: 0xc90f68, edge: 0x6e0a45 };
+/** One arrow for about this much of a side. */
+const ARROW_EVERY = TILE * 3;
+
+/** Arrows point out of every side, as every side throws you back. */
 function bumper(g: Graphics, w: number, h: number) {
-  const r = Math.min(w, h) * 0.5;
-  g.roundRect(0, 0, w, h, r).fill(gradient(0xff7cc0, 0xff2f93, 0xd3126f)).stroke({ color: INK, width: 3, alignment: 1 });
-  g.roundRect(4, 4, w - 8, h - 8, r - 4).stroke({ color: WHITE, width: 3.5 });
-  const long = Math.max(w, h);
-  const ring = Math.min(r * 0.62, 26);
-  const count = Math.max(1, Math.floor(long / (ring * 3.4)));
-  for (let i = 0; i < count; i++) {
-    const at = long * (i + 0.5) / count;
-    const [x, y] = w >= h ? [at, h / 2] : [w / 2, at];
-    g.circle(x, y, ring).fill(WHITE).circle(x, y, ring * 0.66).fill(0xff2f93).circle(x, y, ring * 0.32).fill(WHITE);
-  }
+  g.roundRect(0, 0, w, h, ROUND).fill(gradient(BUMPER.light, BUMPER.main, BUMPER.main, BUMPER.dark));
+  const thin = Math.min(w, h);
+  const slim = thin < TILE * 1.5;
+  // How far the tip is from the edge, how far the arms go back and out, and how thick they are.
+  const [tip, back, out, width] = slim ? [7.5, 4, 9, 3.5] : thin < TILE * 2.5 ? [11, 6, 7, 4.5] : [15, 9, 12, 6];
+  const arrow = (x: number, y: number, dx: number, dy: number) => g
+    .moveTo(x - dx * back - dy * out, y - dy * back - dx * out).lineTo(x, y).lineTo(x - dx * back + dy * out, y - dy * back + dx * out);
+  const along = (length: number, draw: (at: number) => void) => {
+    const count = Math.max(1, Math.round(length / ARROW_EVERY));
+    for (let i = 0; i < count; i++) draw(length * (i + 0.5) / count);
+  };
+  // The ends of a slim one have no room for any.
+  if (!slim || w >= h) along(w, x => { arrow(x, tip, 0, -1); arrow(x, h - tip, 0, 1); });
+  if (!slim || h > w) along(h, y => { arrow(tip, y, -1, 0); arrow(w - tip, y, 1, 0); });
+  g.stroke({ color: WHITE, width, cap: 'round', join: 'round' });
+  g.roundRect(0, 0, w, h, ROUND).stroke({ color: BUMPER.edge, width: 4, alignment: 1 });
 }
 
 function raft(g: Graphics, w: number, h: number, look: Vinyl) {
