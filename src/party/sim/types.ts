@@ -275,7 +275,7 @@ export type RoundEvent =
   /** The football blew up after a goal, for the `team` that scored. The harder the shot, the more `force`, 0 to 1. */
   | { type: 'bang'; team: Team; position: Vec2; force: number; thrown: readonly { seat: Seat; power: number }[] }
   /** Edges that changed colour, by index, and how many of them were somebody else's. */
-  | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' }
+  | { type: 'paint'; seat: Seat; edges: readonly number[]; stolen: number; position: Vec2; how: 'blast' | 'touch' | 'drop' | 'burst' }
   /** The physics are about to change, do, and are about to change back. */
   | { type: 'spell'; phase: 'warning' | 'start' | 'fading' }
   /** Time is running out. At 0 seconds it is up, but they are level and play on. */

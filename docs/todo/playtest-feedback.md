@@ -22,7 +22,7 @@ Small and sure things first, one at a time, each played before the next:
 
 1. ~~Bomb Tag: make a pass clear~~ done
 2. Last One Dry: stronger hits, built, waits for the owner to play it
-3. Paint Fight: hits that matter, built, waits for the owner to play it
+3. Paint Fight: harder hits were still boring, so now one good hit pops a rival, built, waits for the owner to play it
 4. Layer Cake: no solid floor, built, waits for the owner to play it
 5. Sky Volley: hook the ball like a player, done
 6. Layer Cake: second map
@@ -114,7 +114,17 @@ Small and sure things first, one at a time, each played before the next:
 - [x] `knock` 1.3, and wobble builds up, to 1 at most (`PAINT.wobble`), as the room has no water to reset it.
 - [x] A hard hit makes the victim burst in your colour where they land ("SPLAT!"). That paints more than a shot at a wall.
 - [x] Heavy Hits is no surprise round here any more, as it is the standard now.
-- [ ] If that isn't enough: freezing. Freeze Grenades and Ice Crates are surprise rounds here already, so try those cards first to see if it's fun.
+
+**The owner on 2026-12-25: still boring with knockback only.** They left the pick among three versions to Claude, which chose popping as the standard: hitting somebody is painting there, so you get both at once.
+
+- [x] One good hit pops a rival. They burst in your colour and are back after a second.
+- [x] **Ice** is a card: every grenade freezes, for 2 s here instead of 3. Smashing the ice makes a big splat. Hits throw in it, as a pop would come before any freezing.
+- [x] **Ice Rain** is a card: normal grenades, and nonstop crates with freeze grenades, hammers and lasers, two shots each.
+- [x] Quick Grenades, Power Crates, Moon Bounce, Long Hooks and Team Up are back on top. Out: Hammer Time, as hammers paint no walls, and Yank Orbs.
+- [ ] Does it feel too much like Splash Count? Then try Ice as the standard.
+- [ ] Is being frozen annoying in Ice?
+
+**What bots showed:** 13 pops a round, and 2% ties in 160 rounds. Ice has 14 freezes and 9 smashes, and everybody spends about 5 of the 30 s frozen. Ice Rain has about 18 crates, but only 5 freezes, as bots miss a lot with those weapons.
 
 **Good when** you go after the leader on purpose, because it wins you the round.
 

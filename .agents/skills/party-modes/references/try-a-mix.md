@@ -40,7 +40,7 @@ What it can't tell you by itself:
 - **Length of `<event>@<arena>`.** It is judged by its event, so ignore a `look` for
   length there. With `"strike":"out"`, 16–32 s in the middle is right.
 - **`playground`** never ends on purpose. Compare its 150 s reports by play code.
-- In the `a round` line, `hook` counts every throw, also ones at the ceiling, and
+- In the `a round` line, `crate` counts dropping and landing, so halve it, `hook` counts every throw, also ones at the ceiling, and
   `hit` counts hitting yourself. `out by blast` is a hit by any weapon.
 
 Bad numbers after a round or two of changes: drop the mix and say so. Most mixes
@@ -74,7 +74,7 @@ With `&map=pitch` or `&map=court` it has the ball of that game, with no clock or
   breaking floor still work.
 - **Football, zCatch and Paint Fight start with `crates: false`.** A mix that
   sets any crate field turns them on.
-- **Only grenades, bomb boomerangs and orbs paint**, so other weapons in Paint Fight
-  cost ground.
+- **Only grenades, bomb boomerangs and orbs paint by themselves**, so other weapons in Paint Fight
+  cost ground unless they pop somebody, smash ice or throw hard.
 - **Ball events need their own kind of court.** On the raft, volley ends in
   seconds or in a tie when the clock runs out.

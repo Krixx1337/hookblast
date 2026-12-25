@@ -3,7 +3,7 @@ import { isGone } from '../sim/queries';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
-import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, SPLASH_RULES, type VariantMode } from './variants';
+import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, PAINT_RULES, SPLASH_RULES, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -21,6 +21,7 @@ const RECIPES = {
   bonk: { event: 'dry', rules: BONK_RULES },
   boomerang: { event: 'dry', arenas: ['grove'], rules: BOOMERANG_RULES },
   splash: { event: 'dry', rules: SPLASH_RULES },
+  paint: { event: 'paint', rules: PAINT_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;

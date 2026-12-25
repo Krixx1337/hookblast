@@ -5,6 +5,7 @@ import { sideOf } from '../sim/rules';
 import { FACING, hurried, splashed, splashRadius } from '../sim/paint';
 import type { Input, PaintEdge, Player, Round, Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
+import { preyOf } from './ice';
 import { roll, wander, type Mind } from './mind';
 import type { Floor } from './survey';
 
@@ -49,7 +50,9 @@ export function chooseRival(round: Round, mind: Mind): Seat {
   const self = round.players[mind.seat];
   const leader = leaderOf(round, mind.seat);
   const score = ({ seat, position }: Player) => (seat === leader ? 0.4 + mind.style.drive * 0.2 : 0) + Math.max(0, 1 - distance(position, self.position) / 700) + mind.grudge[seat] * 0.4;
-  return against(round, mind.seat).reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
+  const rivals = against(round, mind.seat);
+  const here = rivals.filter(({ out }) => !out);
+  return (here.length ? here : rivals).reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
 }
 
 /** Whether an arc from here meets this edge from its open side. A shot that is already coming down paints no ceiling. */
@@ -76,7 +79,7 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
     if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10 || !lands(round, position, edges[edge])) continue;
     let value = coveredFrom(round, edge).reduce((sum, near) => sum + gain(round, mind, near, leader), 0);
     // Two birds: a rival standing there gets knocked away as well.
-    if (against(round, mind.seat).some(({ position: at }) => distance(at, edges[edge]) < 80)) value += mind.style.drive;
+    if (against(round, mind.seat).some(({ position: at, out }) => !out && distance(at, edges[edge]) < 80)) value += mind.style.drive * (pays(round, round.players[mind.seat]) ? 4 : 1);
     ideas.push({ edge, value: value * (1.15 - reach / RANGE * 0.3) });
   }
   ideas.sort((a, b) => b.value - a.value);
@@ -88,7 +91,10 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
 }
 
 /** Whether this bot is after a player for now, and not after ground. */
-export const hunting = (round: Round, mind: Mind): boolean => round.tick < mind.huntUntil;
+export const hunting = (round: Round, mind: Mind): boolean => round.tick < mind.huntUntil || preyOf(round, mind) !== undefined;
+
+/** Whether a good hit does more here than throw: it pops them, or makes ice to smash. */
+const pays = ({ rules }: Round, { mod }: Player): boolean => rules.strike === 'out' || mod === 'freeze';
 
 /** Aim and trigger for painting. */
 export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | 'hook'> {
@@ -111,7 +117,7 @@ export function splash(round: Round, mind: Mind): Pick<Input, 'aim' | 'fire' | '
   mind.miss = wander(mind) * skill.error;
   mind.fireAt = round.tick + physicsAt(round, self.position, self.mod).grenade.reload + skill.rest * style.rest * roll(mind);
   // Now and then somebody is worth more trouble than a wall.
-  if (roll(mind) < 0.1 * style.drive) mind.huntUntil = round.tick + 100;
+  if (roll(mind) < (pays(round, self) ? 0.3 : 0.1) * style.drive) mind.huntUntil = round.tick + 100;
   return { aim, fire: true, hook: false };
 }
 

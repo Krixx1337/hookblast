@@ -37,6 +37,7 @@ const CARDS = {
     'big-hammer': { name: 'Big Hammers', line: 'Reach farther on every swing!', rules: { loadout: [{ weapon: 'hammer', mod: 'big' }], endless: true } },
     'strong-hammer': { name: 'Strong Hammers', line: 'Lunge farther and hit harder!', rules: { loadout: [{ weapon: 'hammer', mod: 'strong' }], endless: true } },
     'freeze-hammers': { name: 'Freeze Hammers', line: 'Every hammer freezes who it hits!', rules: { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true } },
+    ice: { name: 'Ice', line: 'Freeze them, then smash the ice for a big splat!', rules: { strike: 'throw', loadout: [{ weapon: 'grenade', mod: 'freeze' }] } },
     'quick-bonks': { name: 'Quick Bonks', line: 'Your hammer swings faster!', rules: { physics: { hammer: { reload: 20 } } } },
     'quick-laser': { name: 'Quick Lasers', line: 'Your laser reloads faster!', rules: { loadout: [{ weapon: 'laser', mod: 'quick' }] } },
     'triple-boomerang': { name: 'Triple Boomerangs', line: 'Every throw sends three!', rules: { loadout: [{ weapon: 'boomerang', mod: 'triple' }], endless: true, crates: false } },
@@ -50,6 +51,10 @@ const CARDS = {
     'ice-crates': {
       name: 'Ice Crates', line: 'Each crate gives one freeze grenade!',
       rules: { crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1, most: 1, first: [150, 60], gap: [240, 90], from: -CRATE.radius } },
+    },
+    'ice-rain': {
+      name: 'Ice Rain', line: 'Nonstop crates full of freeze weapons!',
+      rules: { strike: 'throw', crates: { pool: [{ weapon: 'grenade', mod: 'freeze' }, { weapon: 'hammer', mod: 'freeze' }, { weapon: 'laser', mod: 'freeze' }], shots: 2, most: 5, first: [30, 0], gap: [40, 20] } },
     },
     'yank-orbs': { name: 'Yank Orbs', line: 'Crates hold orbs that pull rivals in!', rules: { crates: { pool: ['yank'], shots: 3, most: 2, first: [120, 60], gap: [210, 90] } } },
   },
@@ -87,6 +92,9 @@ export const SPLASH_RULES: Changes = {
   strike: 'out', crates: { pool: ['hammer', 'boomerang', 'laser'] },
 };
 
+/** One good hit pops a rival in the attacker's colour. Pushing people about was boring: painting a wall paid better. */
+export const PAINT_RULES: Changes = { strike: 'out', away: SPLASHES.away };
+
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'ice-crates', 'bounty', 'moon', 'team-up'],
@@ -99,7 +107,8 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
   fuse: ['freeze-hammers', 'strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
-  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
+  // With ice, hits throw instead of popping, or nobody would ever freeze.
+  paint: ['ice', 'quick-grenades', 'ice-rain', 'power-crates', 'moon', 'long-hooks', 'team-up'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */

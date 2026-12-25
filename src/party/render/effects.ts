@@ -148,11 +148,13 @@ export class Effects {
       }
       case 'paint':
         if (event.how === 'blast') this.pop(event.position, looks[event.seat].color, Math.min(12, 3 + event.edges.length), 420);
-        if (event.how === 'drop') {
+        if (event.how === 'drop' || event.how === 'burst') {
           const { color, tag } = looks[event.seat];
-          this.pop(event.position, color, 24, 640);
-          this.sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 40, end: PAINT.drop * 2, color });
-          this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ART }, color, tag ? 40 : 28, 0.8);
+          const big = event.how === 'burst';
+          this.pop(event.position, color, big ? 34 : 24, big ? 800 : 640);
+          this.sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 40, end: PAINT[event.how] * 2, color });
+          // A burst comes with words of its own.
+          if (!big) this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ART }, color, tag ? 40 : 28, 0.8);
         }
         break;
       case 'hurry':

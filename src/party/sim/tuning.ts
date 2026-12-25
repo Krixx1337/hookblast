@@ -193,7 +193,7 @@ export const FUSE = {
  * hits, and nobody gets wobblier than `wobble`, as falling in can't reset it here. A hit of at least `soak` makes the
  * victim burst in the attacker's colour where they land, as far as `drop`: more than a shot at a wall paints.
  */
-export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160 };
+export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160, burst: 220, ice: 120 };
 /** Nothing hits whoever just came back for this long, or until they attack. */
 export const SAFE_TICKS = 60;
 /** Splash Count: play on for `golden` seconds at most when level, whoever is hit is gone for `away` ticks, and broken floor is back after `regrow` ticks, or there would be none left to stand on. */

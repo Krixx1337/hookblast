@@ -21,6 +21,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   bonk: { name: 'Bonk & Freeze', goal: 'Bonk to freeze. Bonk again to launch.' },
   boomerang: { name: 'Boomerang', goal: 'One hit and you’re out. Tap to slash, hold to throw!' },
   splash: { name: 'Splash Count', goal: 'One good hit is a splash. Most splashes wins!' },
+  paint: { name: 'Paint Fight', goal: 'Hits splat in your colour. Most paint wins!' },
 };
 
 export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
@@ -36,7 +37,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'fuse', name: 'Bomb Tag', line: 'Everyone has a hammer. One has a bomb.' },
   { mode: 'football', name: 'Hook Football', line: 'Two on two, two goals.' },
   { mode: 'catch', name: 'zCatch', line: 'One clean hit and you’re caught.' },
-  { mode: 'paint', name: 'Paint Fight', line: 'Cover the place in your colour.' },
+  { mode: 'paint', name: 'Paint Fight', line: 'Pop them all over the place.' },
   { mode: 'playground', name: 'Playground', line: 'Learn to fly.' },
 ];
 
