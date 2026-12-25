@@ -31,7 +31,7 @@ Small and sure things first, one at a time, each played before the next:
 
 ## Shorter rounds and breaks (built, waits for the owner to play it)
 
-**Why:** every break cost 8.3 s, and some rounds went on after they were decided. Rather a bit too short than too long.
+**Why, and what was tried:** [pacing.md](../pacing.md). Once this is played, put the verdict there.
 
 - [x] First to 4 points instead of 5. Somebody's very first match alone goes to 3, so they see a podium and a rematch soon. Both numbers are at `POINTS_TO_WIN` in `shell/match.ts`.
 - [x] Breaks of 6 to 7 s (`shell/pace.ts`): the card before a round is long only for a mode that is new in this match, the countdown takes 1.5 s, the score 1.8 s. The score that decides the match keeps its 2.6 s.

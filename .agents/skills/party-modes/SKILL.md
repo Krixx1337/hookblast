@@ -59,7 +59,10 @@ once at the end, before you trust ties or seats:
 - Middle length 20–45 s, or 16–32 s with `"strike":"out"`. Under 15 s nobody gets to play.
   `<event>@<arena>` is judged by its event, so with that ignore a "look" for
   length.
-- Ties under 8%, wins spread over all four seats.
+- Hardly any round over 60 s, and no long `wait`. A good middle length hides
+  slow rounds: see [pacing.md](../../../docs/pacing.md) before changing how long anything takes.
+- Ties under 8%, wins spread over all four seats. Few rounds say little about
+  ties: 19% of 16 turned out to be 5% of 128.
 - Splashes come mostly from what the mode is about. A boomerang mode where
   most people just fall in is really another mode.
 - `temper even` with `--full`; 32 rounds only show the worst. Otherwise some rolls are too strong or too weak here: `--help` says how to read it.
@@ -116,6 +119,8 @@ lists the files the compiler won't tell you about.
 
 - **`dry` is better with water.** On a map without it (`dome`, `pitch`, `court`, …)
   nobody can fall in until the tide comes up from below, and that ends the round.
+- **Only cutting a clock makes ties.** Lower the points to win, speed play up or
+  add a final as well.
 - **`teams` is not a free switch.** Partners stop hurting each other, but who
   wins, the seating and the score display still go by the event. `dry` with
   `teams` ends with one player left, not one pair.

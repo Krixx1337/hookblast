@@ -2,7 +2,7 @@
 
 Two games in one repo. Know which one you are in:
 
-- **Party** (`/`): `src/party`, on top of `packages/physics`. This is what we work on. Plan: [docs/party-plan.md](docs/party-plan.md), open work: [docs/todo/](docs/todo/). What the game should feel like, and how to judge an idea: [docs/DESIGN.md](docs/DESIGN.md).
+- **Party** (`/`): `src/party`, on top of `packages/physics`. This is what we work on. Plan: [docs/party-plan.md](docs/party-plan.md), open work: [docs/todo/](docs/todo/). What the game should feel like, and how to judge an idea: [docs/DESIGN.md](docs/DESIGN.md). How long rounds, waits and breaks should be, and why: [docs/pacing.md](docs/pacing.md).
 - **Classic** (`/classic.html`): `src/game`, `src/net` and most of `packages/`. Leave it alone unless asked.
 
 For modes, maps, blocks, weapons and rules, read the [party-modes skill](.agents/skills/party-modes/SKILL.md) first.
