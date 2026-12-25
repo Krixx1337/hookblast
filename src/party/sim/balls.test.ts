@@ -1,6 +1,7 @@
 import { vec, type Vec2 } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block } from './arenas/arena';
+import { traceBeam } from './beam';
 import { throwDisc } from './boomerangs';
 import { idle, only, ROOM, room, run, shoot } from './fixtures';
 import type { State } from './state';
@@ -87,6 +88,34 @@ it('leaves a beach ball on the other half alone', () => {
     const events = [...run(round, 1, [shoot]), ...run(round, 10)];
     expect(only(events, 'touch'), weapon).toEqual([]);
   }
+});
+
+describe('a laser where everyone keeps to their half', () => {
+  const middle = ROOM.width / 2;
+
+  it('ends at the middle, from either side and after a bounce', () => {
+    const round = court('volley', 'laser', vec(500, 400));
+    round.players[2].position = vec(middle + 200, 300);
+    expect(traceBeam(round, 0, vec(1, 0)).points).toEqual([vec(350, 400), vec(middle, 400)]);
+    expect(traceBeam(round, 2, vec(-1, 0)).points).toEqual([vec(middle + 200, 300), vec(middle, 300)]);
+    const { points } = traceBeam(round, 0, vec(0.8, 0.6));
+    expect(points).toHaveLength(3);
+    expect(points[1].y).toBeCloseTo(639.5);
+    expect(points[2].x).toBeCloseTo(middle);
+  });
+
+  it('does not reach a rival over there, even where hits count', () => {
+    const round = court('volley', 'laser', vec(500, 100));
+    Object.assign(round, { rules: { ...round.rules, hurt: true } });
+    round.players[0].position = vec(500, 400);
+    round.players[2].position = vec(middle + 200, 400);
+    expect(only(run(round, 1, [shoot]), 'hit')).toEqual([]);
+  });
+
+  it('crosses the middle in a mode without halves', () => {
+    const round = court('football', 'laser', vec(500, 400));
+    expect(traceBeam(round, 0, vec(1, 0)).points[1].x).toBeGreaterThan(middle);
+  });
 });
 
 it('credits a football to whoever hit it, on either half, and not while a goal is celebrated', () => {

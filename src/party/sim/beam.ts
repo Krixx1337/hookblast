@@ -1,6 +1,7 @@
 import { add, distance, dot, nearestOn, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from './physics';
 import { canHurt } from './rules';
+import { middleOf, outOfHalf } from './sides';
 import { alive, type State } from './state';
 import { terrainOf } from './terrain';
 import { HURT_RADIUS } from './tuning';
@@ -27,7 +28,7 @@ export function crossing({ points }: Beam, spot: Vec2, radius: number): Vec2 | u
   return undefined;
 }
 
-/** Where a laser fired this way goes. `aim` has length 1. It passes through whoever is protected, and never hits its owner. */
+/** Where a laser fired this way goes. `aim` has length 1. It passes through whoever is protected, and never hits its owner. With halves it ends at the middle. */
 export function traceBeam(round: Round, seat: Seat, aim: Vec2): Beam {
   const { bodies } = terrainOf(round);
   const rivals = alive(round as State).filter(rival => canHurt(round, seat, rival.seat) && !isSafe(round, rival.seat));
@@ -38,8 +39,12 @@ export function traceBeam(round: Round, seat: Seat, aim: Vec2): Beam {
   let left = reach;
   for (let leg = 0; leg <= bounces && left > 1; leg++) {
     const from = points[leg];
-    const wall = bodies.castSegment(from, add(from, scale(direction, left)));
-    const length = wall?.distance ?? left;
+    let wall = bodies.castSegment(from, add(from, scale(direction, left)));
+    let length = wall?.distance ?? left;
+    if (outOfHalf(round, from.x + direction.x * length, seat)) {
+      wall = undefined;
+      length = Math.max(0, (middleOf(round) - from.x) / direction.x);
+    }
     const to = add(from, scale(direction, length));
     let first = Infinity;
     let hit: Seat | undefined;
