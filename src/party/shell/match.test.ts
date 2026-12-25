@@ -141,7 +141,7 @@ describe('seating', () => {
 });
 
 describe('winning', () => {
-  it('ends at five points', () => {
+  it('ends at four points', () => {
     const match = createMatch('dry', 1);
     for (let round = 1; round <= POINTS_TO_WIN; round += 1) {
       expect(match.champion).toBeUndefined();
@@ -153,7 +153,7 @@ describe('winning', () => {
 
   it('pays both volley partners, and lets the one ahead win', () => {
     const match = createMatch('volley', 1);
-    for (let round = 0; round < 4; round += 1) award(match, match.next(), [0]);
+    for (let round = 1; round < POINTS_TO_WIN; round += 1) award(match, match.next(), [0]);
     const fixture = match.next();
     const partner = fixture.seats[fixture.seats.indexOf(0) ^ 1];
     award(match, fixture, [0, partner]);
@@ -183,7 +183,7 @@ describe('winning', () => {
     expect(fixture.twist).toBeUndefined();
     const lasted = fixture.seats.map((id) => ({ 0: Infinity, 1: 300, 2: 900, 3: 500 })[id]!);
     expect(match.finish({ winners: [fixture.seats.indexOf(0)], lasted })).toEqual([3]);
-    expect(match.points).toEqual([0, 5, 0, 6]);
+    expect(match.points).toEqual([0, 4, 0, 5]);
     expect(match.champion).toBe(3);
   });
 

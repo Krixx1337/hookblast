@@ -36,7 +36,7 @@ export type Turns = Partial<Record<MatchMode | `variant:${VariantMode}`, string[
 const isMix = (mode: MatchMode): mode is MixId => mode in RECIPES;
 const recipeOf = (mode: MatchMode): Recipe | undefined => (isMix(mode) ? RECIPES[mode] : undefined);
 
-export const POINTS_TO_WIN = 5;
+export const POINTS_TO_WIN = 4;
 
 export interface Fixture {
   event: EventId;

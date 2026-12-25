@@ -25,7 +25,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
 export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
 
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
-  { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
+  { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to four.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'cake', name: 'Layer Cake', line: 'Shoot the floor. Drop your friends.' },
   { mode: 'bonk', name: 'Bonk & Freeze', line: 'Freeze them. Launch them.' },

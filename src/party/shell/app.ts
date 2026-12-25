@@ -18,7 +18,7 @@ import { Hud } from './hud';
 import { PAD_PRESSES, picked, pressOf, type Press } from './kits';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
-import { createMatch, outcomeOf, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
+import { createMatch, outcomeOf, POINTS_TO_WIN, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
 import { Excitement } from './mood';
 import { Notes } from './notes';
 import { FINALE, introSeconds, resultSeconds } from './pace';
@@ -360,7 +360,7 @@ export class App {
     this.deaf = 0.25;
     this.show('card', practice ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;
-    const close = fixture.decider || Math.max(...match.points) === 4;
+    const close = fixture.decider || Math.max(...match.points) === POINTS_TO_WIN - 1;
     this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
     this.audio.ui('stroke', 0.5);
   }
