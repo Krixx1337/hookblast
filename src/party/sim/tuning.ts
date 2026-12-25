@@ -161,7 +161,7 @@ export const VOLLEY = {
 
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts and hits up towards the raised goals. `swat` is the speed of a hammer's hit. */
 export const FOOTBALL = {
-  seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
+  seconds: 45, golden: 15, goals: 2, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300,
   /** How far above the floor a new ball hangs, over the middle. Lower where the roof is in the way. */
   serve: 692,

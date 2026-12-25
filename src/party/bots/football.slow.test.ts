@@ -9,13 +9,13 @@ async function matches(count: number, who: Fixture['who']): Promise<Played[]> {
   return rounds;
 }
 
-it('scores a few goals a match, for either side', async () => {
+it('scores a goal or two a match, for either side', async () => {
   const rounds = await matches(12, 'bots');
   const goals = rounds.reduce((sum, { score }) => sum + score[0] + score[1], 0) / rounds.length;
-  expect(goals).toBeGreaterThan(2);
-  expect(goals).toBeLessThan(5);
+  expect(goals).toBeGreaterThan(1.4);
+  expect(goals).toBeLessThan(2.8);
   expect(rounds.filter(({ winners }) => winners.length === 0).length).toBeLessThan(3);
-  for (const side of [0, 1]) expect(rounds.reduce((sum, { score }) => sum + score[side], 0)).toBeGreaterThan(8);
+  for (const side of [0, 1]) expect(rounds.reduce((sum, { score }) => sum + score[side], 0)).toBeGreaterThan(5);
 }, 30_000);
 
 it('beats a team with somebody who does nothing, mostly', async () => {

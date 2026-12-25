@@ -23,7 +23,7 @@ const SMASH = 1050;
 /** How long a shot still counts for whoever took it when a defender gets a toe on it. */
 const CREDIT_TICKS = 4 * TICK_RATE;
 
-/** Hook Football: get the ball into the other net. First to three, or whoever leads when time is up. */
+/** Hook Football: get the ball into the other net. First to two, or whoever leads when time is up. */
 export const football: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
