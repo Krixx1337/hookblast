@@ -21,7 +21,7 @@ const TUCK = 9;
 const BAND = 5;
 
 /** About to fall. The same in every arena, so it only has to be learned once. */
-const HOT: Vinyl = { light: 0xffd36b, main: 0xff7a1a, dark: 0xdc3c10, edge: 0x6e1608 };
+export const HOT: Vinyl = { light: 0xffd36b, main: 0xff7a1a, dark: 0xdc3c10, edge: 0x6e1608 };
 
 /** One breakable cell, and what it touches while everything is whole. */
 export interface Cell {
@@ -215,7 +215,7 @@ export function driftFade({ drift }: Pick<Block, 'drift'>, x: number, end: numbe
 }
 
 /** Calls back with the stretches of neighbouring cells that have a flag. */
-export function stretches(cells: readonly Cell[], flag: number, draw: (from: number, to: number) => void): void {
+function stretches(cells: readonly Cell[], flag: number, draw: (from: number, to: number) => void): void {
   for (let i = 0; i < cells.length; i++) {
     if (!(cells[i].state & flag)) continue;
     const from = i;

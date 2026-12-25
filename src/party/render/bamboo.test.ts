@@ -1,7 +1,9 @@
+import type { Graphics, GraphicsContext } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../sim/types';
 import { Bamboo, Cuttings, endOf, stalksOf } from './bamboo';
 import { fakeCanvas } from './fakeCanvas';
+import { HOT } from './floors';
 import { History } from './history';
 import { isBamboo } from './materials';
 import { hungBy, undersides } from './timber';
@@ -60,6 +62,21 @@ describe('bamboo', () => {
     bamboo.update(new History(), 1, 0);
     expect(bamboo.view.children.map(({ visible }) => visible)).toEqual([true, false, true, true, true, true]);
     expect(drawings().map((art, i) => art !== before[i])).toEqual([true, false, true, false, false, false]);
+  });
+
+  it('turns hot while it is about to fall, and back when it is mended', () => {
+    const tiles = [false, true].map(tough => block('brittle', tough ? 64 : 0, 0, 32, 32, { tough }));
+    const bamboo = new Bamboo(tiles, 1920, 'bamboo');
+    const drawn = (crumbleAt?: number) => {
+      for (const tile of tiles) tile.crumbleAt = crumbleAt;
+      bamboo.update(new History(), 1, 0);
+      return bamboo.view.children.map(child => (child as Graphics).context);
+    };
+    const colors = ({ instructions }: GraphicsContext) => instructions.map(({ data }) => (data as { style: { color?: number } }).style?.color);
+    const cold = drawn();
+    for (const art of cold) expect(colors(art)).not.toContain(HOT.main);
+    for (const art of drawn(90)) expect(colors(art)).toContain(HOT.main);
+    expect(drawn()).toEqual(cold);
   });
 
   it('drops cuttings that go away, and never too many', () => {

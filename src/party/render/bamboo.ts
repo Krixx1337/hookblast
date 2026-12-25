@@ -2,13 +2,10 @@ import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
 import type { BrittleSkin, Vinyl } from './arenas/look';
-import { driftFade } from './floors';
+import { driftFade, HOT } from './floors';
 import type { History } from './history';
-import { isBamboo, THICK, THIN } from './materials';
+import { isBamboo, PITH, THICK, THIN } from './materials';
 import { INK } from './style';
-
-/** The inside, wherever it was cut. */
-const PITH = 0xfff6d6;
 
 /** How a piece ends: grown on into the next, against something solid, tied to its load, sliced off, or in the open. */
 export type End = 'joined' | 'butt' | 'tied' | 'cut' | 'open';
@@ -91,24 +88,25 @@ function rope(g: GraphicsContext, y: number, w: number): void {
 }
 
 /** Upright, from its top left corner. */
-export function bambooArt(w: number, long: number, thick: boolean, before: End, after: End, cracked = false): GraphicsContext {
-  const key = [w, long, thick, before, after, cracked].join();
+export function bambooArt(w: number, long: number, thick: boolean, before: End, after: End, cracked = false, hot = false): GraphicsContext {
+  const key = [w, long, thick, before, after, cracked, hot].join();
   let g = drawings.get(key);
   if (g) return g;
   drawings.set(key, g = new GraphicsContext());
+  const { edge } = hot ? HOT : THICK;
   if (thick) {
-    cane(g, 1.5, w - 3, long, before, after, THICK);
+    cane(g, 1.5, w - 3, long, before, after, hot ? HOT : THICK);
     // Fat double rings: this one takes two.
-    for (let y = TILE * 0.62; y < long - 4; y += TILE) g.moveTo(0, y - 7).lineTo(w, y - 7).stroke({ color: THICK.edge, width: 4.5, cap: 'round' });
+    for (let y = TILE * 0.62; y < long - 4; y += TILE) g.moveTo(0, y - 7).lineTo(w, y - 7).stroke({ color: edge, width: 4.5, cap: 'round' });
   } else {
     const each = w / 3;
-    [0, 1, 2].forEach(i => cane(g!, i * each + 1.5, each - 3, long, before, after, THIN, [0, -9, 5][i]));
+    [0, 1, 2].forEach(i => cane(g!, i * each + 1.5, each - 3, long, before, after, hot ? HOT : THIN, [0, -9, 5][i]));
   }
   if (cracked) {
     // Half way through already: a wedge out of one side.
     const y = long / 2;
-    g.poly([-2, y - 14, w * 0.72, y + 5, -2, y + 12]).fill(PITH).stroke({ color: THICK.edge, width: 3, join: 'round' });
-    g.moveTo(w * 0.7, y + 5).lineTo(w * 0.92, y + 8).stroke({ color: THICK.edge, width: 2.5, cap: 'round' });
+    g.poly([-2, y - 14, w * 0.72, y + 5, -2, y + 12]).fill(PITH).stroke({ color: edge, width: 3, join: 'round' });
+    g.moveTo(w * 0.7, y + 5).lineTo(w * 0.92, y + 8).stroke({ color: edge, width: 2.5, cap: 'round' });
   }
   if (before === 'tied') rope(g, 9, w);
   if (after === 'tied') rope(g, long - 9, w);
@@ -142,11 +140,12 @@ export class Bamboo {
       art.visible = !block.broken;
       if (block.broken) continue;
       const [before, after] = [endOf(piece, piece.before, this.skin), endOf(piece, piece.after, this.skin)];
-      const state = ENDS.indexOf(before) + ENDS.indexOf(after) * 5 + (block.cracked ? 25 : 0) + (block.tough ? 50 : 0);
+      const hot = block.crumbleAt !== undefined;
+      const state = ENDS.indexOf(before) + ENDS.indexOf(after) * 5 + (block.cracked ? 25 : 0) + (block.tough ? 50 : 0) + (hot ? 100 : 0);
       if (state !== piece.state) {
         piece.state = state;
         const [w, long] = upright ? [block.width, block.height] : [block.height, block.width];
-        art.context = bambooArt(w, long, !!block.tough, before, after, block.cracked);
+        art.context = bambooArt(w, long, !!block.tough, before, after, block.cracked, hot);
         art.rotation = upright ? 0 : -Math.PI / 2;
       }
       const { spot } = this;
@@ -156,7 +155,7 @@ export class Bamboo {
         art.alpha = driftFade(block, spot.x, this.end);
       } else [spot.x, spot.y] = [block.x, block.y];
       const creaks = !block.falling && block.creaksUntil !== undefined && block.creaksUntil > tick;
-      const shake = block.crumbleAt !== undefined || creaks ? 2 : 0;
+      const shake = hot || creaks ? 2 : 0;
       art.position.set(spot.x + Math.sin(this.time * 61 + piece.phase) * shake, spot.y + (upright ? 0 : block.height) + Math.sin(this.time * 47 + piece.phase) * shake);
     }
   }

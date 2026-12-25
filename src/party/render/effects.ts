@@ -544,9 +544,9 @@ export class Effects {
     });
   }
 
-  private splinter(x: number, y: number, speed: number, { colors: [, { light, main }], debris }: Made): void {
+  private splinter(x: number, y: number, speed: number, { colors: [, { light, main }] }: Made): void {
     this.sparks.add({
-      look: debris, x, y, vx: spread(speed * 0.7), vy: -speed * (0.4 + Math.random() * 0.6), gravity: 1400, life: 0.5 + Math.random() * 0.2,
+      look: 'shard', x, y, vx: spread(speed * 0.7), vy: -speed * (0.4 + Math.random() * 0.6), gravity: 1400, life: 0.5 + Math.random() * 0.2,
       size: 20, end: 9, color: Math.random() < 0.5 ? light : main, angle: Math.random() * 6, spin: spread(15),
     });
   }
@@ -716,10 +716,10 @@ export class Effects {
       const b = round.blocks.find(block => block.id === id);
       if (!b) continue;
       const [x, y] = [b.x + b.width / 2, b.y + 4];
-      const { colors: [, { main, light }], split, debris } = madeOf(b, this.cast.arena);
+      const { colors: [, { main, light }], split } = madeOf(b, this.cast.arena);
       for (let i = 0; i < each; i++) {
         this.sparks.add({
-          look: debris, x: x + spread(b.width / 2), y, vx: spread(170), vy: -120 - Math.random() * 190, gravity: 1300,
+          look: 'shard', x: x + spread(b.width / 2), y, vx: spread(170), vy: -120 - Math.random() * 190, gravity: 1300,
           life: 0.4 + Math.random() * 0.2, size: 19, end: 9, color: i % 2 ? light : main, angle: Math.random() * 6, spin: spread(14),
         });
       }
@@ -747,7 +747,7 @@ export class Effects {
       const b = round.blocks.find(block => block.id === id);
       if (!b) continue;
       const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-      const { colors, debris } = madeOf(b, this.cast.arena);
+      const { colors } = madeOf(b, this.cast.arena);
       const upright = this.cast.blocks.upright(id);
       if (upright !== undefined) this.cuttings.add(b, upright, x < at.x || x === at.x && id % 2 ? -1 : 1);
       if (upright !== undefined) {
@@ -766,7 +766,7 @@ export class Effects {
         // Nobody hit it: it just drops, in a few big pieces.
         for (const side of [-1, 1]) {
           this.sparks.add({
-            look: debris, x: x + side * b.width / 4, y, vx: side * 30 + spread(30), vy: 40, gravity: 1500,
+            look: 'shard', x: x + side * b.width / 4, y, vx: side * 30 + spread(30), vy: 40, gravity: 1500,
             life: 0.75, size: 42, end: 26, color: colors[1].main, angle: Math.random() * 6, spin: side * 4,
           });
         }
@@ -778,7 +778,7 @@ export class Effects {
         const a = away + spread(0.9);
         const speed = 160 + Math.random() * 380;
         this.sparks.add({
-          look: debris, x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
+          look: 'shard', x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
           gravity: 1500, life: 0.5 + Math.random() * 0.3, size: 34, end: 14, color: colors[i % 2].main, angle: Math.random() * 6, spin: spread(16),
         });
       }
