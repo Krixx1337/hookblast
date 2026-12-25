@@ -3,67 +3,38 @@ import type { Frost } from '../types';
 import type { Arena, Layout } from './arena';
 import { gridOf, on, over, slab } from './grid';
 
-const SIZE = { cols: 60, rows: 33.75 };
+const SIZE = { cols: 72, rows: 38 };
 const { both, pick } = gridOf(SIZE);
 
 const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost, 'id'> =>
   ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
 
+/** How far the side pits go on past the picture. Nobody gets knocked further, and a wall out there makes sure. */
+const PAST = 60;
+const BOTTOM = [slab(-PAST, 36, SIZE.cols + PAST * 2), slab(-PAST - 1, -16, 1, 54), slab(SIZE.cols + PAST, -16, 1, 54)];
+/** One bed for all the pits, so that it can rise as one. Its top is far enough down to hook out before touching it. */
+const BED = frost(-PAST, 31, SIZE.cols + PAST * 2, 5);
+/** It goes up past the sky, or its top would be the one place that frost never reaches. */
+const roof = (col: number, cols: number) => slab(col, -16, cols, 19);
+
 /**
- * DDNet Blocker-inspired layouts built for hammer + hook blocking:
- * sunken freeze basins trap rivals stuck in frost, ceiling freeze strips punish upward hits/hooks
- * with a quick drop-freeze, and open drop chutes and outer edges drop to water.
+ * DDNet Blocker-inspired maps for hammer + hook blocking. There is no water: every gap in the floor is a deep pit with
+ * frost at the bottom, the sides are open with a long one each, and whoever lands in one is stuck.
  */
 const COURTS: (() => Layout)[] = [
-  // Blossom Courtyard: high top ceiling with ceiling freeze only, big open central room, side terraces, twin sunken freeze pits, and a 4-tile central drop chute.
+  // Blossom Courtyard: four pillars, with two wide pits and a narrow one in the middle.
   () => ({
-    blocks: [
-      slab(14, 0, 32, 3),
-      slab(5, 13, 12, 2),
-      slab(43, 13, 12, 2),
-      slab(4, 23, 10, 2),
-      slab(12, 25, 2, 4),
-      slab(14, 27, 8, 2),
-      slab(22, 25, 2, 4),
-      slab(22, 23, 6, 2),
-      slab(32, 23, 6, 2),
-      slab(36, 25, 2, 4),
-      slab(38, 27, 8, 2),
-      slab(46, 25, 2, 4),
-      slab(46, 23, 10, 2),
-    ],
-    frost: [
-      // Quick-freeze strip on the high top ceiling only.
-      frost(16, 3, 28, 1),
-      // Sunken freeze pits (trap rivals stuck frozen).
-      frost(14, 25, 8, 2),
-      frost(38, 25, 8, 2),
-    ],
-    spawns: [on(8, 23), on(25, 23), on(10, 13), on(34, 23), on(51, 23), on(49, 13)],
-    crates: over(9, 25, 34, 50),
+    blocks: [...BOTTOM, roof(20, 32), ...both([slab(11, 13, 12), slab(10, 23, 10, 13), slab(28, 23, 6, 13)])],
+    frost: [frost(22, 3, 28, 2), BED],
+    spawns: [on(14, 23), on(31, 23), on(16, 13), on(40, 23), on(57, 23), on(55, 13)],
+    crates: over(15, 31, 40, 56),
   }),
-  // Freeze Wells: high top ceiling with ceiling freeze only, huge open central hall, twin side galleries, deep sunken freeze wells, and a 6-tile central drop shaft.
+  // Freeze Wells: the same idea around one big pit in the middle.
   () => ({
-    blocks: [
-      slab(12, 0, 36, 3),
-      ...both([
-        slab(3, 13, 11, 2),
-        slab(3, 23, 9, 2),
-        slab(10, 25, 2, 4),
-        slab(12, 27, 8, 2),
-        slab(20, 25, 2, 4),
-        slab(20, 23, 7, 2),
-      ]),
-    ],
-    frost: [
-      // Quick-freeze strip on the high top ceiling only.
-      frost(14, 3, 32, 1),
-      // Deep sunken freeze wells.
-      frost(12, 24, 8, 3),
-      frost(40, 24, 8, 3),
-    ],
-    spawns: [on(7, 23), on(23, 23), on(8, 13), on(52, 23), on(36, 23), on(51, 13)],
-    crates: over(8, 24, 35, 51),
+    blocks: [...BOTTOM, roof(18, 36), ...both([slab(9, 13, 11), slab(10, 23, 8, 13), slab(24, 23, 7, 13)])],
+    frost: [frost(20, 3, 32, 2), BED],
+    spawns: [on(13, 23), on(27, 23), on(14, 13), on(58, 23), on(44, 23), on(57, 13)],
+    crates: over(14, 27, 44, 57),
   }),
 ];
 
@@ -74,7 +45,5 @@ export const blocker: Arena = {
   event: 'dry',
   alone: true,
   size: SIZE,
-  water: 1030,
-  tideAfter: 18,
   build: roll => pick(COURTS, roll),
 };

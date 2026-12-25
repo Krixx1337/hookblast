@@ -185,7 +185,7 @@ export class Effects {
         break;
       case 'tide':
         if (event.phase !== 'warning') break;
-        this.say(round, 1, this.callouts.pick('rising'), { x: this.middle().x, y: (round.water ?? round.size.height) - 70 * ART }, 0x8fe9ff, 46, NEWS);
+        this.say(round, 1, this.callouts.pick(event.frost ? 'frost' : 'rising'), { x: this.middle().x, y: (round.water ?? round.size.height) - 70 * ART }, 0x8fe9ff, 46, NEWS);
         camera.shake(0.35);
         break;
       case 'spell': {

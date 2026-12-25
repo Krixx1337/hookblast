@@ -95,6 +95,20 @@ describe('caught in zCatch', () => {
     expect(absenceOf(held([0]), [])).toBeUndefined();
   });
 
+  it('counts somebody stuck in frost that holds as caught, and not in any other', () => {
+    const stuck = (hold: boolean) => {
+      const round = held([]);
+      Object.assign(round, { rules: { ...round.rules, freeze: { ...round.rules.freeze, hold } } });
+      const [x, y] = [500, 500];
+      Object.assign(round.players[0], { position: { x, y } });
+      round.frost = [{ id: 99, x: x - 50, y: y - 50, width: 100, height: 100 }];
+      round.players[0].ice = { from: round.tick - 60, until: round.tick + 60 };
+      return absenceOf(round, [0]);
+    };
+    expect(stuck(true)).toBe('caught');
+    expect(stuck(false)).toBeUndefined();
+  });
+
   it('is at full speed right after the last chance to get free is gone', () => {
     const waiting = new Waiting();
     pass(waiting, 5, caught);

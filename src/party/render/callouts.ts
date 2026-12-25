@@ -28,6 +28,7 @@ export const words = {
   hit: ['BONK!', 'POW!', 'WHAM!', 'BOING!'],
   caught: ['CAUGHT!', 'GOTCHA!', 'BAGGED!', 'NABBED!'],
   rising: ['WATER RISING!'],
+  frost: ['FROST RISING!'],
 };
 
 /** Never the same word twice in a row for the same thing. */

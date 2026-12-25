@@ -197,6 +197,19 @@ describe('frost', () => {
     expect(round.players[0].ice).toBeUndefined();
   });
 
+  it('raises only the lowest frost, after saying so, until it covers the map', () => {
+    const round = icy({ freeze: { rises: 5 } });
+    const [high, low] = [{ id: 98, x: 0, y: 100, width: 64, height: 32 }, { id: 99, x: 0, y: 900, width: 64, height: 96 }];
+    round.frost = [{ ...high }, { ...low }];
+    const before = run(round, round.startsAt + 5 * 60 - round.tick);
+    expect(only(before, 'tide')).toMatchObject([{ phase: 'warning', frost: true }, { phase: 'rising', frost: true }]);
+    expect(round.frost).toEqual([high, low]);
+    run(round, 60);
+    expect(round.frost[0]).toEqual(high);
+    expect(round.frost[1].y).toBeCloseTo(low.y - 30);
+    expect(round.frost[1].y + round.frost[1].height).toBeCloseTo(996);
+  });
+
   it('ends the round once every rival is stuck in frost when freeze.hold is on', () => {
     const round = icy({ freeze: { hold: true } }, 'dry', [{ x: 300, y: 605 }, { x: 960, y: 605 }]);
     round.frost = [{ ...zone, y: 560 }];

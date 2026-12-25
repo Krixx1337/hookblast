@@ -2,7 +2,7 @@ import { dropHook } from './hooks';
 import { effectOf } from './mods';
 import { carried } from './spear';
 import { alive, emit, type Body, type State } from './state';
-import { BODY_RADIUS } from './tuning';
+import { BODY_RADIUS, DT, RISING_FROST, STUCK, TICK_RATE } from './tuning';
 import type { Input, ModId, Player, Round, Seat } from './types';
 
 /**
@@ -49,8 +49,30 @@ function thaw(round: State, player: Body): void {
   emit(round, { type: 'thaw', seat: player.seat, position: { ...player.position } });
 }
 
+/** Stuck in frost that holds. Only a hit gets them out. */
+export const isStuck = (round: Pick<Round, 'rules' | 'frost' | 'tick'>, player: Pick<Player, 'ice' | 'out' | 'position'>): boolean =>
+  !!round.rules.freeze.hold && isFrozen(player) && !player.ice!.smashed && round.tick - player.ice!.from >= STUCK && inFrost(round, player.position);
+
+/** The lowest frost grows upwards, until nobody can stay out of it. */
+function raise(round: State): void {
+  const { rises } = round.rules.freeze;
+  if (!rises || round.over || !round.frost.length) return;
+  const since = round.tick - round.startsAt - rises * TICK_RATE;
+  if (since === -RISING_FROST.warning) emit(round, { type: 'tide', phase: 'warning', frost: true });
+  if (since === 0) emit(round, { type: 'tide', phase: 'rising', frost: true });
+  if (since <= 0) return;
+  const bottom = Math.max(...round.frost.map(({ y, height }) => y + height));
+  for (const zone of round.frost) {
+    if (zone.y + zone.height < bottom) continue;
+    const step = Math.min(Math.max(0, zone.y), RISING_FROST.speed * DT);
+    zone.y -= step;
+    zone.height += step;
+  }
+}
+
 /** Once a tick, before anybody acts: ice melts, and frost catches whoever is in it. */
 export function stepIce(round: State): void {
+  raise(round);
   for (const player of round.players) {
     if (!player.ice) continue;
     if (player.out || player.caught) player.ice = undefined;

@@ -13,6 +13,8 @@ export const blocker: ArenaLook = {
   ],
   raft: { light: 0x7ab0ff, main: 0x3b6ee8, dark: 0x224299, edge: 0x152866 },
   water: { top: 0x3d3478, deep: 0x2a2458, foam: 0xffc7e6, far: 0x625396 },
+  // No water to fall in, but people do go off the sides.
+  camera: { sides: true },
   motes: { color: 0xff8ec8, rise: -12 },
   scenery() {
     const clouds = drift([[320, 210, 1.15, 3.2], [960, 165, 1.35, -2.4], [640, 310, 0.9, 2.0]], 0x7d6bb3, 0.34);

@@ -239,6 +239,11 @@ export const CATCH = { seconds: 45, final: 15, safeTicks: 70, rope: 58 };
  */
 export const FREEZE = { ticks: 180, safe: 120, push: 0.2, smash: 1.3, left: 20, slide: 0.97, glide: 0.98 };
 
+/** Frost that rises, in px/s, and how many ticks before that it says so. */
+export const RISING_FROST = { speed: 30, warning: 180 };
+/** Ticks in frost that holds before somebody counts as stuck, so that falling through some doesn't. */
+export const STUCK = 45;
+
 /** `calm` is how long Last One Dry waits for its first crate. `lasts` is how long its weapon stays where the usual one is endless, unless the mode says. */
 export const CRATE = { calm: 720, lasts: 480, fallSpeed: 210, reelSpeed: 900, radius: 20, reach: 36 };
 

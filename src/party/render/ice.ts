@@ -55,17 +55,25 @@ for (let i = 0; i < 3; i++) {
 export class FrostView {
   readonly view = new Container();
   private readonly flakes: Graphics[];
+  private readonly area = new Graphics();
+  private drawn = 0;
 
   constructor({ width, height }: Frost) {
-    const area = new Graphics().roundRect(0, 0, width, height, 10).fill({ color: COLD, alpha: 0.34 })
-      .roundRect(0, 0, width, height, 10).stroke({ color: 0x3f9fd8, width: 5, alpha: 0.8, alignment: 1 })
-      .roundRect(0, 0, width, height, 10).stroke({ color: WHITE, width: 2.5, alpha: 0.95, alignment: 1 });
-    this.view.addChild(area);
+    this.draw(width, height);
+    this.view.addChild(this.area);
     const count = Math.max(3, Math.round(width * height / 2600));
     this.flakes = Array.from({ length: count }, () => this.view.addChild(new Graphics(flake)));
   }
 
+  private draw(width: number, height: number): void {
+    this.drawn = height;
+    this.area.clear().roundRect(0, 0, width, height, 10).fill({ color: COLD, alpha: 0.34 })
+      .roundRect(0, 0, width, height, 10).stroke({ color: 0x3f9fd8, width: 5, alpha: 0.8, alignment: 1 })
+      .roundRect(0, 0, width, height, 10).stroke({ color: WHITE, width: 2.5, alpha: 0.95, alignment: 1 });
+  }
+
   update({ x, y, width, height }: Frost, time: number): void {
+    if (height !== this.drawn) this.draw(width, height);
     this.view.position.set(x, y);
     this.flakes.forEach((one, i) => {
       const fall = (time * (0.16 + (i % 4) * 0.035) + i * 0.618) % 1;

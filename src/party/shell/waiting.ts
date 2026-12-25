@@ -1,3 +1,4 @@
+import { isStuck } from '../sim/ice';
 import { finalCatch, isGone } from '../sim/queries';
 import type { Round, Seat } from '../sim/types';
 
@@ -10,7 +11,7 @@ const FAST = 8;
 /** Whoever is caught may be back in any moment, so they have to be able to follow it. */
 const BRISK = 3;
 
-/** Why no person is playing right now: they are `out` for good, or `caught` and may still be freed. */
+/** Why no person is playing right now: they are `out` for good, or `caught` (in a bubble or in frost) and may still be freed. */
 export type Absence = 'out' | 'caught';
 
 export interface Watching {
@@ -26,7 +27,7 @@ export interface Watching {
 
 export function absenceOf(round: Round, people: readonly Seat[]): Absence | undefined {
   const players = people.map((seat) => round.players[seat]);
-  if (players.length === 0 || players.some((player) => !isGone(player) && !player.caught)) return undefined;
+  if (players.length === 0 || players.some((player) => !isGone(player) && !player.caught && !isStuck(round, player))) return undefined;
   return players.some((player) => !isGone(player)) && !finalCatch(round) ? 'caught' : 'out';
 }
 

@@ -1,9 +1,8 @@
-import { inFrost, isFrozen } from './ice';
+import { isStuck } from './ice';
 import { isGone } from './queries';
 import { mates, sidesOf, tallyOf, winnersWith } from './rules';
 import { emit, type State } from './state';
 import { TICK_RATE } from './tuning';
-import type { Player } from './types';
 
 /**
  * Says when a round is over and who won, by `rules.goal`. The events only run their things: the tide, the bomb, the bubbles, the
@@ -34,11 +33,7 @@ export function referee(round: State): void {
   const tally = tallyOf(round);
   const most = Math.max(...tally);
   const best = round.players.map(({ seat }) => seat).filter(seat => tally[seat] === most);
-  /** Stuck inside a frost pit with `freeze.hold` long enough that gravity isn't pulling them out. */
-  const trapped = (player: Player): boolean =>
-    !!round.rules.freeze.hold && isFrozen(player) && !player.ice!.smashed
-    && inFrost(round, player.position) && round.tick - player.ice!.from >= 45;
-  const left = round.players.filter(player => !player.caught && !isGone(player) && !trapped(player)).map(({ seat }) => seat);
+  const left = round.players.filter(player => !player.caught && !isGone(player) && !isStuck(round, player)).map(({ seat }) => seat);
   if (sidesOf(round, left) > 1 && most < points) {
     if (round.clock !== 0) return;
     if (golden && sidesOf(round, best) > 1) {

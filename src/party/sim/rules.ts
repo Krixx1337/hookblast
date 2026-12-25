@@ -71,6 +71,8 @@ export interface FreezeRules extends Readonly<typeof FREEZE> {
   keeps: readonly ('move' | 'jump' | 'hook' | 'fire')[];
   /** Ice doesn't melt inside a frost zone: the full time only starts once out of it. A hit still smashes it. */
   hold?: boolean;
+  /** Seconds of play before the lowest frost on the map starts to rise, for maps where no tide ends a round. Never at 0. */
+  rises?: number;
 }
 
 export interface SpellRules {
@@ -105,7 +107,7 @@ const BASE: Rules = {
   goal: { counts: 'nothing', hurry: [] },
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
   loadout: ['grenade'], deal: 'same', endless: false, carrierOnly: false, strike: 'throw', deadly: false, practice: false, crates: CRATES,
-  freeze: { ...FREEZE, keeps: [], hold: false },
+  freeze: { ...FREEZE, keeps: [], hold: false, rises: 0 },
 };
 
 /** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. `crates: false` turns them off. */

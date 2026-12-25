@@ -176,9 +176,10 @@ export const VORTEX_RULES: Changes = {
   crates: { pool: [{ weapon: 'hammer', mod: 'pull' }, { weapon: 'laser', mod: 'pull' }, { weapon: 'boomerang', mod: 'pull' }], most: 2, first: [240, 90], gap: [300, 120] },
 };
 
+/** Frost puts people out here, not water. So it rises in place of the tide, and time is up once it has reached every floor. */
 export const BLOCKER_RULES: Changes = {
-  loadout: ['hammer'], endless: true, crates: false,
-  freeze: { hold: true, ticks: 180, safe: 60 },
+  loadout: ['hammer'], endless: true, crates: false, deadly: false, goal: { seconds: 45 },
+  freeze: { hold: true, ticks: 180, safe: 60, rises: 23 },
 };
 
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */

@@ -303,7 +303,7 @@ export type RoundEvent =
   | { type: 'splash'; seat: Seat; by?: Seat; how: 'blast' | 'hook' | 'floor' | 'slip' | 'tide' | 'cut' | 'burst' | 'crush'; trick?: Trick; position: Vec2 }
   /** Fell towards the water after a hit and got back to safety. */
   | { type: 'save'; seat: Seat }
-  | { type: 'tide'; phase: 'warning' | 'rising' }
+  | { type: 'tide'; phase: 'warning' | 'rising'; frost?: true }
   /** Somebody touched the ball, with a weapon or their body or hook. `heat` is how hot a rally had made it, 0 to 1. */
   | { type: 'touch'; seat: Seat; position: Vec2; power: number; smash: boolean; weapon?: WeaponId; heat?: number }
   /** Bomb Tag: `seat` has the bomb now. `by` is who passed it on; nobody for a new one. */
