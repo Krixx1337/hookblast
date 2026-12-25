@@ -3,7 +3,7 @@ import { isGone } from '../sim/queries';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
-import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, SPLASH_RULES, type VariantMode } from './variants';
+import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, NEVER_PLAIN, SPLASH_RULES, type VariantMode } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -136,7 +136,7 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
       const played = isDecider && !isMix(mode) ? 'dry' : deal();
       const recipe = recipeOf(played);
       const event = recipe?.event ?? played as EventId;
-      const dealt = vary && !isDecider && fixtures.length > 0 && played !== 'playground'
+      const dealt = vary && !isDecider && played !== 'playground' && (fixtures.length > 0 || NEVER_PLAIN.includes(played))
         ? dealVariant(played, event, recipe?.rules, turns, nextVariant)
         : undefined;
       const arena = arenaFor(played);

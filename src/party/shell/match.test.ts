@@ -68,7 +68,9 @@ describe('Quick Play', () => {
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 24);
       expect(rounds[0].twist).toBeUndefined();
-      expect(rounds[0].variant).toBeUndefined();
+      // Paint Fight is never plain.
+      if (rounds[0].event === 'paint') expect(rounds[0].variant).toBeDefined();
+      else expect(rounds[0].variant).toBeUndefined();
       for (const { event, rules, twist, variant } of rounds.slice(1)) {
         expect(variant).toEqual({ name: expect.any(String), line: expect.any(String) });
         if (twist) expect([event, twist, variant?.name]).toEqual(['dry', 'bounty', 'Bounty']);

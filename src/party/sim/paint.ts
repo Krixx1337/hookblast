@@ -106,6 +106,9 @@ function cover(round: State, seat: Seat, edges: readonly number[], position: Vec
   emit(round, { type: 'paint', seat, edges: fresh, stolen, position: { ...position }, how });
 }
 
+/** Somebody popped, or the ice around them did: far enough to reach a floor or a wall from the air. */
+const burst = (round: State, by: Seat, position: Vec2): void => cover(round, by, splashed(round, position, PAINT.burst), position, 'burst');
+
 /** Everything that left a mark this tick. */
 export function spread(round: State): void {
   const paint = round.paint!;
@@ -117,9 +120,16 @@ export function spread(round: State): void {
       const hooked = FACING.map((way, side) => edgeAt(round, x - way.x * 2, y - way.y * 2, side)).filter(edge => edge !== undefined);
       cover(round, event.seat, hooked.slice(0, 1), event.position, 'touch');
     }
+    if (event.type === 'smash') burst(round, event.by, event.position);
     if (event.type === 'hit' && event.by !== event.seat && event.power >= PAINT.soak) paint.soaked[event.seat] = { by: event.by, tick: round.tick };
   }
-  for (const { seat, position, grounded } of round.players) {
+  for (const { seat, position, grounded, out, taken } of round.players) {
+    // Whoever is gone touches nothing, and starts again clean.
+    if (out || taken) {
+      paint.soaked[seat] = undefined;
+      if (taken && !out) burst(round, taken.by, position);
+      continue;
+    }
     const soaked = paint.soaked[seat];
     // The hit itself comes after moving, so right then a victim still looks grounded.
     if (soaked && grounded && round.tick > soaked.tick + 1) {

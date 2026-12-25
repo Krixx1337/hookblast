@@ -85,6 +85,44 @@ describe('Paint Fight', () => {
     expect(round.players[1].wobble).toBe(PAINT.wobble);
   });
 
+  it('pops a rival in the attacker’s colour where one hit is enough, also from the air', () => {
+    const round = studio();
+    Object.assign(round.rules, { strike: 'out', away: 60 });
+    const spot = vec(1000, 500);
+    round.players[1].position = spot;
+    round.shots.push({ id: round.nextId++, kind: 'grenade', owner: 0, position: vec(960, 500), velocity: vec(1200, 0), age: 10 });
+    const events = run(round, 10);
+    expect(only(events, 'splash')).toMatchObject([{ seat: 1, by: 0 }]);
+    const bursts = only(events, 'paint').filter(({ how }) => how === 'burst');
+    expect(bursts).toHaveLength(1);
+    expect(bursts[0].seat).toBe(0);
+    // Gone means gone: no paint until they are back, and then only underfoot.
+    const mine = tally(round)[1];
+    run(round, 40);
+    expect(round.players[1].out).toBeDefined();
+    expect(tally(round)[1]).toBe(mine);
+    const back = only(run(round, 40), 'paint');
+    expect(round.players[1].out).toBeUndefined();
+    expect(back.every(({ how }) => how === 'touch')).toBe(true);
+    expect(round.paint!.counts).toEqual(tally(round));
+  });
+
+  it('bursts out of smashed ice, but not when it freezes or melts', () => {
+    const round = studio();
+    round.players[1].position = vec(1000, 626);
+    run(round, 5);
+    const shoot = (mod?: 'freeze') => {
+      round.shots.push({ id: round.nextId++, kind: 'grenade', owner: 0, position: vec(960, 600), velocity: vec(600, 600), age: 10, ...(mod && { mod }) });
+      return run(round, 10);
+    };
+    const first = shoot('freeze');
+    expect(only(first, 'freeze')).toHaveLength(1);
+    expect(only(first, 'paint').some(({ how }) => how === 'burst')).toBe(false);
+    const second = shoot();
+    expect(only(second, 'smash')).toHaveLength(1);
+    expect(only(second, 'paint').filter(({ how }) => how === 'burst')).toMatchObject([{ seat: 0 }]);
+  });
+
   it('splashes further in the last seconds', () => {
     const [early, late] = [PAINT.hurry + 100, PAINT.hurry - 100].map(clock => {
       const round = studio();

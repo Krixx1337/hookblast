@@ -140,7 +140,7 @@ const MODES: Readonly<Record<EventId, Changes>> = {
   fuse: { loadout: ['hammer'], endless: true, deadly: true, crates: { pool: [{ weapon: 'hammer', mod: 'freeze' }, { weapon: 'laser', mod: 'freeze' }], most: 1, first: [150, 60], gap: [240, 120], shots: 2, lasts: 600 } },
   football: { goal: { counts: 'goals' }, teams: true, shuffled: false, crates: false },
   catch: { goal: { counts: 'held', seconds: CATCH.seconds, hurry: [CATCH.final] }, bowl: false, loadout: ['laser'], endless: true, strike: 'catch', crates: false },
-  paint: { goal: { counts: 'paint', seconds: PAINT.seconds, hurry: [10, 3, 2, 1] }, knock: PAINT.knock, crates: false },
+  paint: { goal: { counts: 'paint', seconds: PAINT.seconds, hurry: [10, 3, 2, 1] }, knock: PAINT.knock, freeze: { ticks: PAINT.ice }, crates: false },
   playground: { shuffled: false, practice: true, endless: true, crates: false, regrow: 5 * TICK_RATE },
 };
 

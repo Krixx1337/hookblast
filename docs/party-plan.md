@@ -44,7 +44,7 @@ All of them are in Quick Play. Their names and goals are in `src/party/shell/wor
 - **Two against two, with a ball:** Sky Volley, Hook Football
 - **For points, and nobody goes out:** Paint Fight, Splash Count
 
-After the first round of a match, nearly every round has a surprise card that changes one thing. They are in `src/party/shell/variants.ts`.
+After the first round of a match, nearly every round has a surprise card that changes one thing. Paint Fight has one in the first round too, as it is dull without. They are in `src/party/shell/variants.ts`.
 
 ### Last One Dry
 

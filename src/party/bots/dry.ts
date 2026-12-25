@@ -25,7 +25,7 @@ export function stayDry(round: Round, mind: Mind): Input {
   // Ducks may throw balloons, but only people do: those still in have enough to dodge.
   if (self.out) return { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
   chooseTarget(round, mind);
-  if (!round.bomb && !round.paint) pounce(round, mind);
+  if (!round.bomb) pounce(round, mind);
   if (self.weapon === 'boomerang') restless(round, mind);
   // Still taking in the hit: fingers stay where they were.
   if (round.tick < mind.startledUntil) return { ...mind.last, jump: false, fire: false, hook: mind.last.hook && self.holding === undefined };

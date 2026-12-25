@@ -6,14 +6,14 @@ import type { State } from '../sim/state';
 import { DRY_HAMMER, HITS } from '../sim/tuning';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
-import { AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, VARIANTS, type CardId } from './variants';
+import { AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, NEVER_PLAIN, VARIANTS, type CardId } from './variants';
 
 describe('round variants', () => {
   it.each(MODES)('deals every %s card before any repeat, and never the same kind twice in a row', (mode) => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const turns: Turns = {};
       const match = createMatch(mode, seed, undefined, turns);
-      expect(match.next().variant).toBeUndefined();
+      if (!NEVER_PLAIN.includes(mode)) expect(match.next().variant).toBeUndefined();
       const dealt: CardId[] = [];
       for (let deck = 0; deck < 3; deck += 1) {
         const seen = VARIANTS[mode].map(() => {
