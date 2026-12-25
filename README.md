@@ -8,7 +8,7 @@ A party brawler in your browser. Four gummies, one grappling hook each, and a po
 
 ## What is this?
 
-Swing, blast, and yeet your friends into the water. Rounds are short, floors break, and first to five points wins the match.
+Swing, blast, and yeet your friends into the water. Rounds are short, floors break, and first to four points wins the match.
 
 Hit **Play** and every round brings another game, another map, and often a surprise: hammers for everyone, low gravity, raining crates.
 
@@ -79,7 +79,7 @@ Code is [MIT](LICENSE). Bundled assets keep their own licenses:
 
 ## For tinkerers
 
-Working on the code, with or without AI: start at [`AGENTS.md`](AGENTS.md).
+Working on the code, with or without AI: start at [`AGENTS.md`](AGENTS.md). The docs start at [`docs/README.md`](docs/README.md).
 
 Stack: TypeScript, Vite, PixiJS, and Colyseus for Classic. Party lives in [`src/party`](src/party). The simulation of Classic lives in [`@hookblast/game-core`](packages/game-core/README.md); movement in [`@hookblast/physics`](packages/physics/README.md). Design notes: [`docs/DESIGN.md`](docs/DESIGN.md).
 

@@ -36,7 +36,7 @@ export const HURT_RADIUS = 28;
 export const TILE = 32;
 
 /** The 3-2-1 before a round. */
-export const COUNTDOWN_TICKS = 120;
+export const COUNTDOWN_TICKS = 90;
 
 /** Grenades leave the hand this far ahead of the middle of the body, so a rival right in front doesn't set them off inside the shooter. */
 export const MUZZLE = 21;
@@ -149,11 +149,11 @@ export const HOOK_GRAB_RADIUS = 30;
  * A smash falls `dip` times as hard, like topspin. No touch sends the ball up faster than `rise`, or it would live on the ceiling.
  */
 export const VOLLEY = {
-  seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
+  seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
   /** How far above the net a serve hangs, over the middle. Lower where the roof is in the way. */
   serve: 374,
   /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
-  calm: 3, heat: 0.1, hottest: 1.8,
+  calm: 2, heat: 0.2, hottest: 1.8,
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
   bounce: { side: 0.85, ceiling: 0.5, net: 0.35, top: 0.8 },
   /** A bump sends the ball up at `lift`, and a ball coming in faster than `usual` adds `live` of the rest. A slower one takes some off. */
@@ -166,7 +166,7 @@ export const VOLLEY = {
 
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts and hits up towards the raised goals. `swat` is the speed of a hammer's hit. */
 export const FOOTBALL = {
-  seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
+  seconds: 45, golden: 15, goals: 2, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300,
   /** How far above the floor a new ball hangs, over the middle. Lower where the roof is in the way. */
   serve: 692,
@@ -181,10 +181,11 @@ export const FOOTBALL = {
 
 /**
  * For `lock` ticks a new carrier can neither pass the bomb on nor attack, so the last one gets away and no hit is for
- * nothing. After a pass there are at least `mercy` ticks left on it.
+ * nothing. After a pass there are at least `mercy` ticks left on it. Every player gone takes `hurry` ticks off the next
+ * fuse, down to `minNextFuse`.
  */
 export const FUSE = {
-  minFuse: 450, maxFuse: 630, minNextFuse: 300, lock: 45, mercy: 105, holderBoost: 14,
+  minFuse: 450, maxFuse: 630, minNextFuse: 240, hurry: 150, lock: 45, mercy: 105, holderBoost: 14,
 };
 
 /**
@@ -194,7 +195,8 @@ export const FUSE = {
  */
 export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160 };
 export const LASER = { reload: 48, reach: 1500, bounces: 1 };
-export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
+/** For the last `final` seconds nobody is freed any more: whoever catches a catcher takes over everyone they had. */
+export const CATCH = { seconds: 45, final: 15, safeTicks: 70, rope: 58 };
 
 /**
  * Being frozen, in ticks and shares. The hit that freezes throws at `push` of its strength, the next one at `smash`,

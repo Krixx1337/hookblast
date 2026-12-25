@@ -1,5 +1,6 @@
 import { effectOf } from '../sim/mods';
 import { physicsAt } from '../sim/physics';
+import { finalCatch } from '../sim/queries';
 import { hasWeapon } from '../sim/rules';
 import { middleOf } from '../sim/sides';
 import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
@@ -84,6 +85,7 @@ const HINTS: readonly Hint[] = [
   {
     id: 'caught', text: 'You’re free when your captor gets caught',
     when: ({ round, people }) => people.some((seat) => round.players[seat].caught),
+    available: ({ round }) => !finalCatch(round),
   },
   {
     id: 'laser', text: 'Lasers bounce off walls',

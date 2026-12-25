@@ -18,9 +18,10 @@ import { Hud } from './hud';
 import { PAD_PRESSES, picked, pressOf, type Press } from './kits';
 import { connectedPads, mergePads, PlayerInputs, type Prompts } from './input';
 import { spritz, Tide } from './juice';
-import { createMatch, outcomeOf, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
+import { createMatch, outcomeOf, targetFor, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
 import { Excitement } from './mood';
 import { Notes } from './notes';
+import { FINALE, introSeconds, resultSeconds } from './pace';
 import { PadPresses } from './padPresses';
 import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
 import { fillPrompts } from './prompts';
@@ -31,18 +32,13 @@ import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAc
 import { PartyAudio } from './sound/audio';
 import { BEACH_SONG, POOLSIDE_SONG, SHOWDOWN_SONG, SPLASH_SONG } from './sound/songs';
 import { MatchTally } from './tally';
-import { Waiting } from './waiting';
+import { absenceOf, Waiting } from './waiting';
 import { TWISTS } from './words';
 
 const SETTINGS_KEY = 'hookblast-party-settings';
 const PROFILE_KEY = 'hookblast-party-profile';
 
-/** Seconds. */
-const INTRO = 1.3;
-const INTRO_FIRST = 2.2;
-const FINALE = 1.2;
-const RESULT = 2.6;
-/** Presses this soon after a screen appears were meant for the fight. */
+/** Seconds. Presses this soon after a screen appears were meant for the fight. */
 const MASHING = 0.7;
 const DEMO_PAUSE = 2.5;
 const TWIST_IDS = Object.keys(TWISTS) as TwistId[];
@@ -188,11 +184,9 @@ export class App {
     }
   }
 
-  private runSteps(seconds: number, run: () => void, speed = 1): void {
-    this.alpha = this.clock.advance(seconds, this.renderer.timeScale() * speed, () => {
-      run();
-      return !this.round.over;
-    });
+  /** `run` returns whether this frame may go on. */
+  private runSteps(seconds: number, run: () => boolean | void, speed = 1): void {
+    this.alpha = this.clock.advance(seconds, this.renderer.timeScale() * speed, () => run() !== false && !this.round.over);
   }
 
   private runEpilogue(seconds: number): void {
@@ -209,11 +203,16 @@ export class App {
       this.pause();
       return;
     }
+    const people = this.peopleSeats();
     const speed = this.wait.update(seconds, {
-      out: this.everyoneIsOut(), alone: this.peopleSeats().length === 1, duck: this.round.water !== undefined,
+      absence: absenceOf(this.round, people), alone: people.length === 1,
+      duck: this.round.water !== undefined && people.some((seat) => this.round.players[seat].out),
       jump: this.inputs.holding('jump'), fire: this.inputs.holding('fire'),
     });
-    this.runSteps(seconds, () => this.stepGame(), speed);
+    this.runSteps(seconds, () => {
+      this.stepGame();
+      return this.wait.carriesOn(absenceOf(this.round, people));
+    }, speed);
     this.hud.update(this.round, this.hints.current, this.wait.offer, this.renderer.view);
     if (this.hud.counted) this.audio.ui(this.hud.counted === 'go' ? 'go' : 'count', 0.36);
     if (this.round.over) this.finishRound();
@@ -274,11 +273,6 @@ export class App {
     return this.round.players.flatMap(({ seat }) => (cast[fixture.seats[seat]]?.human === undefined ? [] : [seat]));
   }
 
-  private everyoneIsOut(): boolean {
-    const people = this.peopleSeats();
-    return people.length > 0 && people.every((seat) => this.round.players[seat].out);
-  }
-
   // ---- Practice ----
 
   private get practising(): boolean { return this.playing && this.round.rules.practice; }
@@ -325,7 +319,7 @@ export class App {
     this.yard = (Object.keys(YARDS) as Yard[]).find((id) => YARDS[id].arena === this.forced?.arena) ?? 'playground';
     const opening = this.profile.stats.matches === 0 && mode !== 'playground' ? 'raft' : undefined;
     const vary = this.forced === undefined && this.twist === undefined;
-    const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), opening, vary ? this.profile.turns : {}, vary);
+    const match = createMatch(mode, Math.floor(Math.random() * 0x7fffffff), opening, vary ? this.profile.turns : {}, vary, targetFor(this.humans.length, this.profile.stats.matches));
     this.game = { match, cast: castOf(this.humans), tally: new MatchTally(), fixture: undefined as unknown as Fixture };
     this.inputs.assign(this.humans.map(({ device }) => device));
     this.nextRound();
@@ -358,16 +352,15 @@ export class App {
     game.tally.startRound();
     this.hints.startRound();
     this.excitement.startRound();
-    this.hud.startRound(cast, fixture, match.points);
+    this.hud.startRound(cast, fixture, match);
     this.wait.reset();
     this.phase = 'intro';
     const first = !seen.includes(fixture.mix ?? event);
-    const longer = first || fixture.decider || fixture.variant || fixture.twist;
-    this.timer = practice ? 0.6 : longer ? INTRO_FIRST : INTRO;
+    this.timer = practice ? 0.6 : introSeconds(fixture, first);
     this.deaf = 0.25;
-    this.show('card', practice ? '' : screens.intro(fixture, cast, match.points, first));
+    this.show('card', practice ? '' : screens.intro(fixture, cast, match, first));
     this.layer('hud').hidden = true;
-    const close = fixture.decider || Math.max(...match.points) === 4;
+    const close = fixture.decider || Math.max(...match.points) === match.target - 1;
     this.audio.playSong(close ? SHOWDOWN_SONG : event === 'volley' ? BEACH_SONG : SPLASH_SONG);
     this.audio.ui('stroke', 0.5);
   }
@@ -436,10 +429,10 @@ export class App {
     const bounty = hunter === undefined ? undefined : { hunter, points: match.points[hunter] - this.finished.before[hunter] };
     const { headline, line } = roundHeadline(cast, this.finished.gained, fixture, bounty);
     this.phase = 'result';
-    this.timer = RESULT;
+    this.timer = resultSeconds(match.champion !== undefined);
     // Not before the points are in.
     this.deaf = MASHING + 0.3;
-    this.show('card', ringStack(headline, line, cast, this.finished.before, match.points));
+    this.show('card', ringStack(headline, line, cast, this.finished.before, match.points, match.target));
     this.audio.ui('stroke', 0.55);
     this.cues = resultCues(this.finished.before, match.points);
   }
@@ -470,7 +463,7 @@ export class App {
     const harder = alone && won ? DIFFICULTIES[DIFFICULTIES.indexOf(difficulty) + 1] : undefined;
     this.podium = screens.podium({
       cast, champion, points: match.points, awards: pickAwards(tally.players), harder,
-      ...matchHeadline(cast, champion, match.points, alone ? stats.streak : 0),
+      ...matchHeadline(cast, champion, match, alone ? stats.streak : 0),
     });
     this.open('podium');
     this.deaf = MASHING + 0.3;

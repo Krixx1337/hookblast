@@ -65,7 +65,7 @@ export const dry: GameEvent = {
 const surfaceOf = ({ water, size }: State): number => water ?? size.height;
 
 export function tideStart(round: State): number {
-  return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 22) * TICK_RATE;
+  return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 16) * TICK_RATE;
 }
 
 function rise(round: State): void {

@@ -62,7 +62,7 @@ const LAYOUTS: Partial<Record<EventId, (size: Tiles) => Layout>> = { dry: size =
 /** The map for this event at this size. Returns its id. */
 function sized(event: EventId, size: Tiles): ArenaId {
   return addArena({
-    event, size, ...(event === 'dry' && { water: (size.rows - 2) * TILE, tideAfter: 21 }), build: () => (LAYOUTS[event] ?? room)(size),
+    event, size, ...(event === 'dry' && { water: (size.rows - 2) * TILE, tideAfter: 16 }), build: () => (LAYOUTS[event] ?? room)(size),
   }, `${event} ${size.cols}x${size.rows}`);
 }
 

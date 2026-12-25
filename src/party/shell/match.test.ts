@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '../sim';
-import { createMatch, MODES, POINTS_TO_WIN, type Fixture, type Match, type Turns } from './match';
+import { createMatch, MODES, POINTS_TO_WIN, targetFor, type Fixture, type Match, type Turns } from './match';
 import { lineUp, random } from './random';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
@@ -141,7 +141,7 @@ describe('seating', () => {
 });
 
 describe('winning', () => {
-  it('ends at five points', () => {
+  it('ends at four points', () => {
     const match = createMatch('dry', 1);
     for (let round = 1; round <= POINTS_TO_WIN; round += 1) {
       expect(match.champion).toBeUndefined();
@@ -151,9 +151,28 @@ describe('winning', () => {
     expect(match.champion).toBe(2);
   });
 
+  it('is shorter the first time somebody plays alone', () => {
+    expect(targetFor(1, 0)).toBe(3);
+    expect(targetFor(1, 1)).toBe(4);
+    for (const people of [2, 3, 4]) expect(targetFor(people, 0)).toBe(4);
+    const match = createMatch('dry', 1, undefined, {}, true, targetFor(1, 0));
+    for (let round = 0; round < 3; round += 1) {
+      expect(match.champion).toBeUndefined();
+      award(match, match.next(), [2]);
+    }
+    expect(match.champion).toBe(2);
+  });
+
+  it('goes to a decider from a tie at three in that first match', () => {
+    const match = createMatch('volley', 9, undefined, {}, true, targetFor(1, 0));
+    for (let round = 0; round < 3; round += 1) award(match, match.next(), [1, 3]);
+    expect(match.champion).toBeUndefined();
+    expect(match.next()).toMatchObject({ event: 'dry', decider: [1, 3] });
+  });
+
   it('pays both volley partners, and lets the one ahead win', () => {
     const match = createMatch('volley', 1);
-    for (let round = 0; round < 4; round += 1) award(match, match.next(), [0]);
+    for (let round = 1; round < POINTS_TO_WIN; round += 1) award(match, match.next(), [0]);
     const fixture = match.next();
     const partner = fixture.seats[fixture.seats.indexOf(0) ^ 1];
     award(match, fixture, [0, partner]);
@@ -183,7 +202,7 @@ describe('winning', () => {
     expect(fixture.twist).toBeUndefined();
     const lasted = fixture.seats.map((id) => ({ 0: Infinity, 1: 300, 2: 900, 3: 500 })[id]!);
     expect(match.finish({ winners: [fixture.seats.indexOf(0)], lasted })).toEqual([3]);
-    expect(match.points).toEqual([0, 5, 0, 6]);
+    expect(match.points).toEqual([0, 4, 0, 5]);
     expect(match.champion).toBe(3);
   });
 

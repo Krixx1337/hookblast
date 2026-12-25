@@ -1,6 +1,6 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
-import { catchesOf, createRound, step } from '.';
+import { catchesOf, createRound, finalCatch, step } from '.';
 import { block } from './arenas/arena';
 import { arenaOf } from './arenas';
 import { idle, only, ROOM, room, run, setup, shoot } from './fixtures';
@@ -93,6 +93,53 @@ describe('zCatch', () => {
     late.clock = 2;
     run(late, 3);
     expect(late).toMatchObject({ over: true, winners: [0, 3] });
+  });
+
+  it('frees nobody in the final: whoever catches a catcher takes over everyone they had', () => {
+    // The clock before the tick of the shot. The final starts with the tick that brings it to `final` seconds.
+    for (const [clock, final] of [[CATCH.final * TICK_RATE + 2, false], [CATCH.final * TICK_RATE + 1, true], [200, true]] as const) {
+      const round = hall(700, 100, 400, 1500);
+      round.players[1].caught = { by: 0, tick: 0 };
+      round.clock = clock;
+      const events = run(round, 1, [idle, idle, shoot]);
+      expect(finalCatch(round), `${clock}`).toBe(final);
+      expect(only(events, 'freed'), `${clock}`).toHaveLength(final ? 0 : 1);
+      expect(catchesOf(round, 0)).toEqual([]);
+      expect(catchesOf(round, 2).sort(), `${clock}`).toEqual(final ? [0, 1] : [0]);
+      expect(round.over).toBe(false);
+    }
+  });
+
+  it('is won in the final by whoever took over the most, on time or by holding everyone', () => {
+    const take = (clock: number) => {
+      const round = hall(700, 100, 400, 1500);
+      round.players[1].caught = { by: 0, tick: 0 };
+      round.clock = clock;
+      run(round, 1, [idle, idle, shoot]);
+      return round;
+    };
+    const late = take(3);
+    run(late, 2);
+    expect(late).toMatchObject({ over: true, winners: [2] });
+
+    const full = take(300);
+    full.players[3].position = floor(700);
+    run(full, LASER.reload + 1, [idle, idle, shoot]);
+    expect(full).toMatchObject({ over: true, winners: [2] });
+    expect(full.clock).toBeGreaterThan(0);
+  });
+
+  it('says once when the final begins', () => {
+    const round = hall(100, 1500);
+    round.clock = CATCH.final * TICK_RATE + 5;
+    expect(only(run(round, 4), 'hurry')).toEqual([]);
+    expect(finalCatch(round)).toBe(false);
+    expect(only(run(round, 1), 'hurry')).toEqual([{ type: 'hurry', seconds: CATCH.final }]);
+    expect(finalCatch(round)).toBe(true);
+    expect(only(run(round, CATCH.final * TICK_RATE), 'hurry')).toEqual([]);
+    expect(round.over).toBe(true);
+    expect(finalCatch(round)).toBe(true);
+    expect(finalCatch({ ...round, setup: { ...round.setup, event: 'volley' } })).toBe(false);
   });
 
   it('pulls a hooked rival out of cover, without wobble', () => {

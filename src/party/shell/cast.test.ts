@@ -46,7 +46,7 @@ it('a winning bot says something that fits whoever it goes after', () => {
   for (let match = 0; match < 40; match++) {
     const cast = castOf([], random(match));
     const { after } = rollOf(tempers(cast)[0] as number);
-    const line = matchHeadline(cast, 0, [5, 0, 0, 0], 0).line.replace(/^.*?: /, '');
+    const line = matchHeadline(cast, 0, { points: [4, 0, 0, 0], target: 4 }, 0).line.replace(/^.*?: /, '');
     expect([...TAUNTS.any, ...TAUNTS[after]]).toContain(line);
   }
 });

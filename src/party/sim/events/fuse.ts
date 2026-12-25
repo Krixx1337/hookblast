@@ -19,14 +19,15 @@ function handOver(round: State, player: Body): void {
   player.reload = Math.max(player.reload, FUSE.lock);
 }
 
-function assignBomb(round: State, shrink = 0): void {
+function assignBomb(round: State): void {
   const candidates = alive(round);
+  const gone = round.players.length - candidates.length;
   if (candidates.length <= 1) {
     round.bomb = undefined;
     return;
   }
   const holder = candidates[Math.floor(random(round) * candidates.length)];
-  const span = Math.max(FUSE.minNextFuse, FUSE.minFuse - shrink);
+  const span = Math.max(FUSE.minNextFuse, FUSE.minFuse - gone * FUSE.hurry);
   const fuseMax = span + Math.floor(random(round) * Math.max(60, FUSE.maxFuse - FUSE.minFuse));
   round.bomb = { holder: holder.seat, fuse: fuseMax, fuseMax, cooldown: FUSE.lock };
   handOver(round, holder);
@@ -63,15 +64,14 @@ export const fuse: GameEvent = {
   },
   judge(round) {
     if (round.tick <= round.startsAt) return;
-    if (!round.bomb) assignBomb(round, 0);
+    if (!round.bomb) assignBomb(round);
 
     // 1. Check falls into the water and cuts first.
     const fallen = alive(round).filter(player => isOut(round, player));
     if (fallen.length) {
       eliminate(round, fallen, 'water');
       if (round.bomb && fallen.some(({ seat }) => seat === round.bomb!.holder)) {
-        const gone = round.players.length - alive(round).length;
-        assignBomb(round, gone * 60);
+        assignBomb(round);
       }
     }
 
@@ -80,8 +80,7 @@ export const fuse: GameEvent = {
     if (bomb) {
       const holder = round.players[bomb.holder];
       if (!holder || holder.out) {
-        const gone = round.players.length - alive(round).length;
-        assignBomb(round, gone * 60);
+        assignBomb(round);
       } else {
         if (bomb.cooldown > 0) bomb.cooldown -= 1;
         // Slight speed boost for the bomb carrier so chasing feels great.
@@ -110,8 +109,7 @@ export const fuse: GameEvent = {
           const victim = round.players[bomb.holder];
           emit(round, { type: 'blast', position: { ...victim.position }, radius: 220, weapon: 'grenade', owner: victim.seat });
           eliminate(round, [victim], 'blast');
-          const gone = round.players.length - alive(round).length;
-          assignBomb(round, gone * 75);
+          assignBomb(round);
         }
       }
     }

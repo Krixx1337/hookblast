@@ -53,7 +53,7 @@ export const river: Arena = {
   event: 'dry',
   size: SIZE,
   water: 1008,
-  tideAfter: 21,
+  tideAfter: 16,
   build: roll => pick(STREAMS, roll),
   update(round) {
     // The stream picks up as the round goes on, never in jumps.

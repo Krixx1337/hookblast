@@ -1,7 +1,7 @@
 import { rollOf } from '../bots/temper';
 import { isTeamEvent } from '../sim/rules';
 import type { Contender } from './cast';
-import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
+import type { Contestant, Fixture, Match } from './match';
 import { NOBODY_WINS, PAINT_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
 
 interface Headline { headline: string; line: string }
@@ -37,7 +37,7 @@ export function roundHeadline(
     if (partners.length === 0) return { headline: pick(cheers), line: 'You take the point.' };
     return isTeamEvent(event)
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
-      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : 'went down together'}. A point each.` };
+      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : event === 'catch' ? 'held out equally well' : 'went down together'}. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
   if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(isTeamEvent(event) ? TEAM_WINS : cheers) };
@@ -45,12 +45,12 @@ export function roundHeadline(
 }
 
 /** `streak` is matches won in a row, or 0 when nobody counts. */
-export function matchHeadline(cast: readonly Contender[], champion: Contestant, points: readonly number[], streak: number): Headline {
+export function matchHeadline(cast: readonly Contender[], champion: Contestant, { points, target }: Pick<Match, 'points' | 'target'>, streak: number): Headline {
   const winner = cast[champion];
   const runnerUp = Math.max(...points.filter((_, id) => id !== champion));
   if (winner.human === undefined) {
     const mine = points[0];
-    return { headline: `${winner.look.name} rules the pool`, line: mine === POINTS_TO_WIN - 1 ? 'One point short. You know what to do.' : taunt([winner]) };
+    return { headline: `${winner.look.name} rules the pool`, line: mine === target - 1 ? 'One point short. You know what to do.' : taunt([winner]) };
   }
   const score = runnerUp === 0 ? 'Not one point for the rest. Ouch.' : streak > 1 ? `That’s ${streak} in a row!` : `${points[champion]} to ${runnerUp}. Somebody get a towel.`;
   return { headline: winner.look.name === 'You' ? 'You rule the pool!' : `${winner.look.name} rules the pool!`, line: score };

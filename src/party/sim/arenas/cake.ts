@@ -58,7 +58,7 @@ export const cake: Arena = {
   alone: true,
   size: SIZE,
   water: 1040,
-  tideAfter: 35,
+  tideAfter: 30,
   build: roll => pick(CAKES, roll),
   update: crumbleTop,
 };

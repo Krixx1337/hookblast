@@ -1,7 +1,7 @@
 import { add, createCharacterState, distance, normalizeOrZero, scale, sub, vec, type Vec2 } from '@hookblast/physics';
 import { inSight } from '../beam';
 import { detach } from '../hooks';
-import { catchesOf } from '../queries';
+import { catchesOf, finalCatch } from '../queries';
 import { alive, emit, random, type Body, type State } from '../state';
 import { CATCH, COUNTDOWN_TICKS, TICK_RATE } from '../tuning';
 import type { Seat } from '../types';
@@ -26,11 +26,15 @@ function free(round: State, player: Body): void {
 function catchPlayer(round: State, victim: Body, by: Seat): void {
   detach(round, victim);
   emit(round, { type: 'caught', seat: victim.seat, by, position: { ...victim.position } });
-  victim.caught = { by, tick: round.tick };
   victim.hook.phase = 'idle';
   victim.velocity = vec();
   victim.safeUntil = victim.ice = undefined;
-  for (const seat of catchesOf(round, victim.seat)) free(round, round.players[seat]);
+  const held = catchesOf(round, victim.seat).map(seat => round.players[seat]);
+  victim.caught = { by, tick: round.tick };
+  for (const player of held) {
+    if (finalCatch(round)) player.caught = { by, tick: round.tick };
+    else free(round, player);
+  }
 }
 
 /** Bubbles hang behind their catcher in a string, oldest first. */
@@ -48,7 +52,7 @@ function trailBubbles(round: State): void {
   }
 }
 
-/** zCatch: one solid hit catches, with any weapon. Whoever gets caught lets go of everyone they had. */
+/** zCatch: one solid hit catches, with any weapon. Whoever gets caught lets go of everyone they had, and in the final hands them over. */
 export const catching: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   start(round) {
@@ -58,6 +62,7 @@ export const catching: GameEvent = {
   judge(round) {
     if (round.tick <= round.startsAt) return;
     round.clock = Math.max(0, round.clock! - 1);
+    if (round.clock === CATCH.final * TICK_RATE) emit(round, { type: 'hurry', seconds: CATCH.final });
     const hits = [...round.strikes];
     // Two who hit each other in the same tick: luck decides, not the seat.
     while (hits.length) {

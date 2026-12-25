@@ -29,7 +29,7 @@ Before adding, removing or changing anything:
 
 > Does this make moving, fighting, or mastering momentum more fun?
 
-If not, it probably doesn't belong. Growth means players getting better with a few expressive mechanics, not an ever longer list of abilities.
+If not, it probably doesn't belong. Growth means players getting better with a few expressive mechanics, not an ever longer list of abilities to learn. Party does grow without end in modes, maps and pieces, but all of them use the same few controls: see its [vision](party-plan.md).
 
 ## Pillars
 

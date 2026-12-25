@@ -19,3 +19,9 @@ it('credits two points when the Bounty hunter also wins the round', () => {
     line: 'Two points for you, including the bounty.',
   });
 });
+
+it('says nobody went down when the zCatch clock runs out on a tie', () => {
+  const tie = (event: Fixture['event']) => roundHeadline(cast, [0, 1], { event, arena: 'range', seed: 7, seats: [0, 1, 2, 3] }).line;
+  expect(tie('catch')).toBe(`You and ${cast[1].look.name} held out equally well. A point each.`);
+  expect(tie('dry')).toContain('went down together');
+});

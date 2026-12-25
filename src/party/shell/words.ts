@@ -9,7 +9,7 @@ export const EVENTS: Readonly<Record<EventId, { name: string; goal: string }>> =
   dry: { name: 'Last One Dry', goal: 'Knock everyone in. Stay out.' },
   volley: { name: 'Sky Volley', goal: 'Ball on their floor. First to three.' },
   fuse: { name: 'Bomb Tag', goal: 'Got the bomb? Hit someone! No bomb? Run!' },
-  football: { name: 'Hook Football', goal: 'Hook it, hit it, score. First to three.' },
+  football: { name: 'Hook Football', goal: 'Hook it, hit it, score. First to two.' },
   catch: { name: 'zCatch', goal: 'One clean hit catches. Hold everyone at once.' },
   paint: { name: 'Paint Fight', goal: 'Most paint when time runs out wins.' },
   playground: { name: 'Playground', goal: 'No rules. Go nuts.' },
@@ -25,7 +25,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
 export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
 
 export const MODES: readonly { mode: MatchMode; name: string; line: string }[] = [
-  { mode: 'quick', name: 'Quick Play', line: 'A bit of everything. First to five.' },
+  { mode: 'quick', name: 'Quick Play', line: 'A little bit of everything.' },
   { mode: 'dry', name: 'Last One Dry', line: 'Blast, hook, splash.' },
   { mode: 'cake', name: 'Layer Cake', line: 'Shoot the floor. Drop your friends.' },
   { mode: 'bonk', name: 'Bonk & Freeze', line: 'Freeze them. Launch them.' },

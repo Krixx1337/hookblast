@@ -3,11 +3,13 @@ import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
+import { finalCatch } from '../sim/queries';
 import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
+import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
 import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
-import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
+import type { Contestant, Fixture, Match } from './match';
 import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
@@ -64,7 +66,7 @@ export class Hud {
     this.pickers = find('pickers');
   }
 
-  startRound(cast: readonly Contender[], fixture: Fixture, points: readonly number[]): void {
+  startRound(cast: readonly Contender[], fixture: Fixture, { points, target }: Pick<Match, 'points' | 'target'>): void {
     const { event, seats } = fixture;
     const { practice } = rulesOf(fixture);
     this.seats = seats;
@@ -73,8 +75,8 @@ export class Hud {
     const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
-      const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
-      const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
+      const pips = Array.from({ length: target }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
+      const matchPoint = points[id] === target - 1 ? 'match-point' : '';
       const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
@@ -139,7 +141,7 @@ export class Hud {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       const seconds = Math.ceil((round.clock ?? 0) / 60);
       setText(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-      clock.classList.toggle('hurry', seconds <= 10);
+      clock.classList.toggle('hurry', finalCatch(round));
     }
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
@@ -246,6 +248,7 @@ export class Hud {
     this.count.className = 'count';
     if (!text) return;
     this.counted = text === 'Go!' ? 'go' : 'number';
+    this.count.style.setProperty('--beat', `${startsAt / 3 / TICK_RATE}s`);
     void this.count.offsetWidth;
     this.count.className = `count on ${this.counted}`;
   }

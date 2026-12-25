@@ -60,7 +60,7 @@ export const volcano: Arena = {
   event: 'dry',
   size: SIZE,
   water: LAVA,
-  tideAfter: 21,
+  tideAfter: 16,
   build: roll => pick(CALDERAS, roll),
   update(round: State) {
     const { width } = round.size;
