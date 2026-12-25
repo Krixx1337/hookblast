@@ -61,6 +61,21 @@ describe('Bomb Tag (fuse)', () => {
     expect(round.bomb!.holder).not.toBe(0);
   });
 
+  it('makes every next fuse shorter, down to a limit', () => {
+    const longest = (gone: number) => Math.max(...Array.from({ length: 40 }, (_, seed) => {
+      const round = room([0, 1, 2, 3].map(i => vec(300 + i * 250, 606)), undefined, 'fuse');
+      round.random = seed * 7919;
+      for (const player of round.players.slice(0, gone)) player.out = { tick: 0, place: 4 };
+      run(round, 1);
+      return round.bomb!.fuseMax;
+    }));
+    const spread = FUSE.maxFuse - FUSE.minFuse;
+    for (const [gone, least] of [FUSE.minFuse, FUSE.minFuse - FUSE.hurry, FUSE.minNextFuse].entries()) {
+      expect(longest(gone), `${gone} gone`).toBeLessThan(least + spread);
+      expect(longest(gone), `${gone} gone`).toBeGreaterThan(least + spread - 40);
+    }
+  });
+
   it('plays deterministically with bots in the enclosed Bounce Box and crowns one survivor', () => {
     const setup: RoundSetup = {
       event: 'fuse', arena: 'dome', seed: 7, difficulty: 'normal',

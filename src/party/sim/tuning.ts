@@ -176,10 +176,11 @@ export const FOOTBALL = {
 
 /**
  * For `lock` ticks a new carrier can neither pass the bomb on nor attack, so the last one gets away and no hit is for
- * nothing. After a pass there are at least `mercy` ticks left on it.
+ * nothing. After a pass there are at least `mercy` ticks left on it. Every player gone takes `hurry` ticks off the next
+ * fuse, down to `minNextFuse`.
  */
 export const FUSE = {
-  minFuse: 450, maxFuse: 630, minNextFuse: 300, lock: 45, mercy: 105, holderBoost: 14,
+  minFuse: 450, maxFuse: 630, minNextFuse: 240, hurry: 150, lock: 45, mercy: 105, holderBoost: 14,
 };
 
 /**
