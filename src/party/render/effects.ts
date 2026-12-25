@@ -5,14 +5,12 @@ import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
 import { WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { BALL_COLORS, type BallView } from './ball';
-import { ART, BODY, frameFor } from './frame';
+import { ART, BODY } from './frame';
 import type { View } from './camera/view';
 import { Blasts } from './blasts';
 import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
-import { Camera } from './camera';
-import type { Crowd } from './framing';
 import { LIGHT } from './floaty';
 import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
@@ -42,6 +40,8 @@ export interface Cast {
   goals: Goals;
   water: Water;
   arena: ArenaLook;
+  /** All it can ask of the camera. */
+  camera: { shake(amount: number): void; look(at: Vec2 | undefined): void };
   screen: View;
 }
 
@@ -54,7 +54,6 @@ export class Effects {
   readonly halves = new Halves();
   readonly cuttings = new Cuttings();
   readonly callouts;
-  readonly camera = new Camera();
   readonly warp = new TimeWarp();
   /** Whose colour each player's trail wears: whoever sent them flying. */
   private readonly sender: number[];
@@ -63,7 +62,7 @@ export class Effects {
   private readonly crumbling = new Set<number>();
 
   constructor(
-    textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean; zoom?: number },
+    textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { flashes: boolean },
   ) {
     this.callouts = new Callouts(cast.screen.sight);
     this.sparks = new Particles(textures);
@@ -72,7 +71,7 @@ export class Effects {
   }
 
   react(event: RoundEvent, round: Round): void {
-    const { cast, sparks, camera } = this;
+    const { cast, cast: { camera }, sparks } = this;
     const { gummies, looks } = cast;
     const where = (seat: Seat) => round.players[seat].position;
     switch (event.type) {
@@ -212,7 +211,7 @@ export class Effects {
       case 'over': {
         if (round.setup.event === 'playground') break;
         const last = round.events.find(e => e.type === 'splash' || e.type === 'point' || e.type === 'caught');
-        camera.look(last?.position ?? { x: round.size.width / 2, y: round.size.height / 2 });
+        camera.look(last?.position);
         this.warp.finish();
         break;
       }
@@ -302,15 +301,6 @@ export class Effects {
     }
   }
 
-  /** Before anything is drawn, so that all of it is for where the view is now. */
-  aim(dt: number, { size }: Round, follow?: Vec2, players?: readonly Vec2[], crowd?: Crowd): void {
-    const { camera, cast: { screen }, warp } = this;
-    warp.advance(dt);
-    camera.close = this.options.zoom ?? 1;
-    camera.advance(dt, warp.drama, this.options.shake, frameFor(screen.pane.width, screen.pane.height), follow, players, crowd && { crowd, size });
-    screen.show(camera.focus, camera.zoom, camera.offset);
-  }
-
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
   advance(dt: number, world: number, round: Round): void {
     this.sparks.advance(world);
@@ -390,7 +380,7 @@ export class Effects {
       });
     }
     if (weapon !== 'hammer') return;
-    this.camera.shake(0.38);
+    this.cast.camera.shake(0.38);
     for (let i = 0; i < 11; i++) {
       const a = angle + (i / 10 - 0.5) * 2.0;
       const speed = 520 + Math.random() * 280;
@@ -417,7 +407,7 @@ export class Effects {
     }
     if (charge < 0.6) return;
     this.sparks.add({ look: 'ring', x: from.x + aim.x * 40, y: from.y + aim.y * 40, life: 0.24, size: 26, end: 60 + 60 * charge, color: WHITE });
-    this.camera.shake(0.2 * charge);
+    this.cast.camera.shake(0.2 * charge);
   }
 
   /** Only a few flecks off the tips: the crescent itself says where it cuts. */
@@ -451,7 +441,7 @@ export class Effects {
     }
     const rivals = round.shots.find(({ kind, sentBy, position }) => kind === 'boomerang' && sentBy === seat && Math.hypot(position.x - at.x, position.y - at.y) < 140)?.owner;
     const mine = this.human(seat, rivals ?? seat);
-    this.camera.shake(mine ? 0.4 : 0.2);
+    this.cast.camera.shake(mine ? 0.4 : 0.2);
     this.warp.hit(mine ? 900 : 600, mine ? 0.9 : 0.35);
     this.say(round, tag ? 1 : 0, 'PARRY!', { x: at.x, y: at.y - 66 }, color, mine ? 40 : 28, 0.75);
   }
@@ -463,11 +453,11 @@ export class Effects {
     const parts = phase === 'land' ? all.filter(({ y, height }) => y + height > lowest - 2) : all;
     const heavy = all.some(isLog);
     if (phase === 'creak') {
-      this.camera.shake(0.16);
+      this.cast.camera.shake(0.16);
       this.say(round, 0, 'CREAK...', { x: position.x, y: position.y - 60 }, 0xffc27a, 28, 0.8);
     }
     if (phase === 'land') {
-      this.camera.shake(heavy ? 0.7 : 0.2);
+      this.cast.camera.shake(heavy ? 0.7 : 0.2);
       if (heavy) this.warp.hit(700, 0.55);
     }
     const every = Math.max(1, Math.ceil(parts.length / 10));
@@ -565,7 +555,7 @@ export class Effects {
         life: 0.34, size: 13, end: 3, long: 2.4, color: i % 3 ? 0xffe45c : WHITE, follow: true,
       });
     }
-    this.camera.shake(0.28);
+    this.cast.camera.shake(0.28);
     this.warp.hit(500, 0.6);
     this.say(round, 0, 'CLANG!', { x: at.x, y: at.y - 60 }, 0xffe45c, 30, 0.7);
   }
@@ -578,7 +568,7 @@ export class Effects {
     }
     if (weapon === 'yank') {
       // Everything goes inwards, from as far out as it pulls.
-      this.camera.shake(0.24);
+      this.cast.camera.shake(0.24);
       for (const [size, life, tint] of [[1, 0.3, color], [0.75, 0.24, YANKY], [0.5, 0.18, WHITE]] as const) this.sparks.add({ look: 'ring', x: at.x, y: at.y, life, size: radius * 2 * size, end: 16, color: tint });
       for (let i = 0; i < 22; i++) {
         const a = i / 22 * Math.PI * 2 + Math.random() * 0.2;
@@ -589,7 +579,7 @@ export class Effects {
       return;
     }
     this.blasts.add('blast', at, radius, 0xffb01f, 0.36, this.glare);
-    this.camera.shake(0.36);
+    this.cast.camera.shake(0.36);
     // Fireballs roll out, then hang as smoke in the shooter's colour.
     const hot = [0xfff08a, 0xffa51f, 0xff5a26];
     for (let i = 0; i < 12; i++) {
@@ -623,7 +613,7 @@ export class Effects {
     const mine = this.human(seat, by);
     this.sender[seat] = looks[by].color;
     this.warp.hit(power, mine ? 1 : 0.35);
-    this.camera.shake(Math.min(0.75, power / 1700) * (mine ? 1 : 0.6));
+    this.cast.camera.shake(Math.min(0.75, power / 1700) * (mine ? 1 : 0.6));
     this.blasts.add('impact', { x, y }, Math.min(125, 48 + power / 12), looks[by].color, 0.12 + Math.min(0.16, power / 6000), this.glare);
     const count = Math.min(14, 5 + power / 110);
     for (let i = 0; i < count; i++) {
@@ -648,7 +638,7 @@ export class Effects {
     this.sparks.add({ look: 'ring', x, y, life: 0.26, size: 150, end: 50, color: COLD });
     this.pop({ x, y }, WHITE, 8, 260);
     this.shards({ x, y }, 5, 220);
-    if (mine) this.camera.shake(0.2);
+    if (mine) this.cast.camera.shake(0.2);
     this.say(round, this.cast.looks[seat].tag ? 1 : 0, 'FROZEN!', this.above(seat, round), COLD, mine ? 34 : 24, 0.8);
   }
 
@@ -778,7 +768,7 @@ export class Effects {
     else if (how === 'crush') this.crush(event);
     else if (round.water !== undefined) this.plunge(x, round, 1.15);
     else this.confetti(position, 22, [loser.color, 0xffdf3d, 0xff5a26]);
-    this.camera.shake(0.7);
+    this.cast.camera.shake(0.7);
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
     if (!high && round.water === undefined) {
@@ -855,7 +845,7 @@ export class Effects {
     gummies[seat].hit(900);
     this.blasts.add('impact', position, 95, looks[by].color, 0.22, this.glare);
     this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
-    this.camera.shake(mine ? 0.5 : 0.25);
+    this.cast.camera.shake(mine ? 0.5 : 0.25);
     this.warp.hit(1000, mine ? 0.8 : 0.35);
     this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ART }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
   }
@@ -864,7 +854,7 @@ export class Effects {
     const named = (who: Seat) => this.cast.looks[who].tag ?? this.cast.looks[who].name;
     const line = seat !== undefined ? `${named(seat)} scored!` : own !== undefined ? `Own goal by ${named(own)}` : undefined;
     this.say(round, 2, 'GOAL!', this.middle(0.36), TEAMS[team], 110, 1.5, line);
-    this.camera.shake(0.35);
+    this.cast.camera.shake(0.35);
   }
 
   /** The football bursts into its own colours. A soft one only coughs. */
@@ -874,7 +864,7 @@ export class Effects {
     const { reach } = FOOTBALL.bang;
     this.blasts.add('blast', position, reach[0] + (reach[1] - reach[0]) * force, color, 0.35 + 0.2 * force, this.glare);
     this.cast.goals.bulge(position, force);
-    this.camera.shake(0.3 + 0.7 * force);
+    this.cast.camera.shake(0.3 + 0.7 * force);
     if (force > 0.5) this.warp.hit(1200 * force, 0.8);
     this.dust(position, 6 + 8 * force, 160 + 260 * force);
     this.confetti(position, 14 + Math.round(40 * force), [color, WHITE, color, 0xffe23d]);
@@ -909,14 +899,14 @@ export class Effects {
       if (this.human(by)) {
         this.pop(from, looks[by].color, 12, 380);
         this.say(round, 2, 'PASSED!', { x: from.x, y: from.y - 70 * ART }, 0x5dff8f, 54, 1, 'Now run!');
-        if (!mine) this.camera.shake(0.4);
+        if (!mine) this.cast.camera.shake(0.4);
       }
     }
     this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
     if (mine) {
       this.sparks.add({ look: 'ring', x, y, life: 0.32, size: 20, end: 170, color: 0xffdf3d });
       this.pop({ x, y }, 0xff3b30, 14, 440);
-      this.camera.shake(0.55);
+      this.cast.camera.shake(0.55);
       this.warp.hit(950, 0.75);
       this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ART }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
     } else {
@@ -933,7 +923,7 @@ export class Effects {
     this.ballTrail = smash ? color : undefined;
     if (!smash) return;
     this.pop({ x, y }, color, 9, 420);
-    this.camera.shake(0.45);
+    this.cast.camera.shake(0.45);
     this.warp.hit(power, 0.7);
     this.say(round, 1, this.callouts.pick('smash'), { x, y: y - 50 * ART }, color, 36, 0.8);
   }

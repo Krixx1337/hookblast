@@ -1,16 +1,21 @@
 import type { Vec2 } from '@hookblast/physics';
 import { expect, it } from 'vitest';
-import { Camera } from '../camera';
-import { frameFor } from '../frame';
+import { DEFAULTS } from './plans';
+import { Rig, type ShotId } from './rig';
+import type { Scene } from './shots';
+import { REACH, View } from './view';
 
 /** How the view moves in the three shots, written down so that nobody changes it by accident. Every tenth frame: x, y, zoom. */
-const wide = frameFor(2560, 1080);
+type Take = Partial<Scene> & { drama?: number };
 
-function film(frames: number, advance: (camera: Camera, frame: number) => void): string {
-  const camera = new Camera();
+function film(width: number, id: ShotId, frames: number, take: (frame: number, rig: Rig) => Take): string {
+  const view = new View();
+  view.resize(width, 1080);
+  const rig = new Rig(view);
   return Array.from({ length: frames }, (_, i) => {
-    advance(camera, i);
-    const { focus: { x, y }, zoom } = camera;
+    const { drama, ...what } = take(i, rig);
+    rig.advance(1 / 60, id, { size: REACH, pane: view.pane, plan: DEFAULTS, close: 1, crowd: [], loose: [], ...what }, drama);
+    const { focus: { x, y }, zoom } = view;
     return [x, y, zoom].map(value => Math.round(value * 1000) / 1000).join(' ');
   }).filter((_, i) => i % 10 === 0).join('\n');
 }
@@ -18,7 +23,7 @@ function film(frames: number, advance: (camera: Camera, frame: number) => void):
 const at = (x: number, y: number): Vec2 => ({ x, y });
 
 it('follow: right on the player, every frame', () => {
-  expect(film(41, (camera, i) => camera.advance(1 / 60, 0, 1, wide, at(300 + i * 12, 500 + i * i / 4)))).toMatchInlineSnapshot(`
+  expect(film(2560, 'follow', 41, i => ({ you: at(300 + i * 12, 500 + i * i / 4) }))).toMatchInlineSnapshot(`
     "300 500 1
     420 525 1
     540 600 1
@@ -29,9 +34,9 @@ it('follow: right on the player, every frame', () => {
 
 it('group: out when they part, slowly back in, and still in between', () => {
   const size = { width: 5760, height: 1620 };
-  expect(film(201, (camera, i) => {
+  expect(film(2560, 'group', 201, i => {
     const apart = i < 20 ? i * 3 : i < 100 ? 60 + (i - 20) * 25 : 200;
-    camera.advance(1 / 60, 0, 1, wide, undefined, [], { crowd: [at(2600 - apart, 1300), undefined, at(2900 + apart, 900)], size });
+    return { crowd: [at(2600 - apart, 1300), undefined, at(2900 + apart, 900)], size };
   })).toMatchInlineSnapshot(`
     "2750 1080 1
     2750 1080 1
@@ -58,10 +63,9 @@ it('group: out when they part, slowly back in, and still in between', () => {
 });
 
 it('map: still, open to the side for whoever is out there, and closer on the last knockout', () => {
-  const frame = frameFor(1920, 1080);
-  expect(film(181, (camera, i) => {
-    if (i === 90) camera.look(at(1700, 1000));
-    camera.advance(1 / 60, i < 90 ? 0 : i < 150 ? 1 : 0, 1, frame, undefined, [at(900, 500), at(i > 10 && i < 60 ? -300 : 400, 700)]);
+  expect(film(1920, 'map', 181, (i, rig) => {
+    if (i === 90) rig.look(at(1700, 1000));
+    return { drama: i < 90 || i >= 150 ? 0 : 1, loose: [at(900, 500), at(i > 10 && i < 60 ? -300 : 400, 700)] };
   })).toMatchInlineSnapshot(`
     "960 540 1
     960 540 1

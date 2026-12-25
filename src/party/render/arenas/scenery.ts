@@ -1,9 +1,9 @@
 import { BlurFilter, Container, Graphics, Rectangle, Texture } from 'pixi.js';
-import { BEYOND, ART } from '../frame';
+import { ART } from '../frame';
 import { gradient, INK, mix, WHITE } from '../style';
 
-/** Backdrops are drawn on a 1280 × 720 card and blown up to the size of the arena, and go on past its edges. */
-export const PAST = Math.ceil(BEYOND / ART);
+/** Backdrops are drawn on a 1280 × 720 card and blown up to the size of the arena, and go on past its edges: enough for any window from upright to 32:9, with the little they sway. */
+export const PAST = 934;
 const FULL = 1280 + PAST * 2;
 
 export function sky(...colors: number[]): Graphics {

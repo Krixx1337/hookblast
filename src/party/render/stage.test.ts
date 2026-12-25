@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
 import { HEIGHT, ONE_SCREEN, WIDTH, type RoundEvent, type Size } from '../sim/types';
 import { castOf, dummyOf, type Contender } from '../shell/cast';
+import { PAST } from './arenas/scenery';
 import { View } from './camera/view';
 import { Stage } from './stage';
 import type { Speck } from './textures';
@@ -114,7 +115,59 @@ it('the mouse points at what is under it, in every shot', () => {
   }
 });
 
+it('sea and backdrop reach as far as the view does, in any window and on any map', () => {
+  for (const size of [ONE_SCREEN, { width: 1280, height: 720 }, { width: WIDTH * 6, height: HEIGHT * 2 }, { width: 1200, height: 2400 }]) {
+    for (const window of [[3840, 1080], [2560, 1080], [1920, 1080], [600, 900]]) {
+      for (const x of [-420, 200, size.width + 420]) {
+        for (const y of [-300, size.height]) {
+          const { place, draw, stage } = shoot(crewOf(), { zoom: 0.7, window, size });
+          place(0, x, y);
+          const { left, right, top, bottom } = draw(2);
+          const what = `${size.width} × ${size.height} in ${window}, at ${x} ${y}`;
+          // A shake moves the picture a bit on top.
+          const shake = 17 / 0.7;
+          const [{ position, scale }] = stage.view.children;
+          expect(position.x - PAST * scale.x, what).toBeLessThan(left - shake);
+          expect(position.x + (1280 + PAST) * scale.x, what).toBeGreaterThan(right + shake);
+          expect(position.y - PAST * scale.y, what).toBeLessThan(top - shake);
+          expect(position.y + (720 + PAST) * scale.y, what).toBeGreaterThan(bottom + shake);
+          const sea = stage.sea.front.getLocalBounds();
+          expect(sea.minX, what).toBeLessThan(left - shake);
+          expect(sea.maxX, what).toBeGreaterThan(right + shake);
+          expect(sea.maxY, what).toBeGreaterThan(bottom + shake);
+        }
+      }
+    }
+  }
+});
+
 describe('what used to go wrong', () => {
+  it('a knockout glides to the whole map instead of cutting', () => {
+    const { round, place, draw } = shoot(crewOf());
+    place(0, 250);
+    let last = draw(5);
+    expect(last.x).toBeCloseTo(250);
+    round.players[0].out = { tick: 400, place: 4 };
+    for (let i = 0; i < 30; i++) {
+      const next = draw();
+      expect(Math.abs(next.x - last.x), `frame ${i}`).toBeLessThan(710 * 0.1);
+      last = next;
+    }
+    expect(last.x).toBeCloseTo(960);
+  });
+
+  it('the last knockout is in view, wherever you are', () => {
+    for (const x of [250, 1750]) {
+      const { place, draw } = shoot(crewOf());
+      place(0, 2000 - x);
+      draw(5);
+      const { left, right, zoom } = draw(40, { type: 'splash', seat: 1, how: 'slip', position: { x, y: 1000 } }, { type: 'over' });
+      expect(x).toBeGreaterThan(left + 50);
+      expect(x).toBeLessThan(right - 50);
+      expect(zoom).toBeGreaterThan(1.1);
+    }
+  });
+
   it('big words are on screen', () => {
     const { place, draw, stage } = shoot(crewOf(), { event: 'football', zoom: 1.6 });
     place(0, 200);

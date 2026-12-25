@@ -6,7 +6,10 @@ import { COLUMN, Surface } from './surface';
 import { INK, WHITE } from './style';
 import { teardown } from './teardown';
 
-const LEFT = -BEYOND;
+/** The surface has waves of its own up to this far past the map. From there on it only swells, on columns further apart. */
+const LIVELY = 800;
+const LEFT = -LIVELY;
+const FAR = 40;
 /** The colour is fully deep at the bottom of the arena, and stays that way below it. */
 const SHALLOWS = HEIGHT * 0.07;
 const DEEP = (BEYOND + SHALLOWS) / (SHALLOWS + 30);
@@ -48,7 +51,8 @@ export class Water {
   readonly behind = new Container();
   readonly front = new Container();
   readonly surface: Surface;
-  private readonly columns: number;
+  /** Where the columns are, from the left. */
+  private readonly xs: number[];
   private readonly bottom: number;
   private readonly texture: Texture;
   private readonly far;
@@ -59,9 +63,16 @@ export class Water {
   private time = 0;
 
   constructor(look: WaterLook, private readonly size: Size) {
-    const columns = this.columns = Math.ceil((size.width + BEYOND * 2) / COLUMN) + 1;
+    const lively = Math.ceil((size.width + LIVELY * 2) / COLUMN) + 1;
+    const far = Math.ceil((BEYOND - LIVELY) / FAR);
+    const last = LEFT + (lively - 1) * COLUMN;
+    this.xs = [
+      ...Array.from({ length: far }, (_, i) => LEFT - (far - i) * FAR), ...Array.from({ length: lively }, (_, i) => LEFT + i * COLUMN),
+      ...Array.from({ length: far }, (_, i) => last + (i + 1) * FAR),
+    ];
+    const columns = this.xs.length;
     this.bottom = size.height + BEYOND;
-    this.surface = new Surface(columns);
+    this.surface = new Surface(lively);
     this.buoys = [0, size.width].map(x => {
       const mark = this.behind.addChild(buoy());
       mark.x = x;
@@ -87,7 +98,7 @@ export class Water {
   }
 
   heightAt(x: number): number {
-    return this.surface.at(x - LEFT) + this.swell(x, 0);
+    return this.wave(x) + this.swell(x, 0);
   }
 
   update(level: number | undefined, dt: number, agitated: boolean): void {
@@ -105,9 +116,9 @@ export class Water {
     ] as const;
     for (const [mesh, drop, thick, phase] of layers) {
       const { positions } = mesh.geometry;
-      for (let i = 0; i < this.columns; i++) {
-        const x = LEFT + i * COLUMN;
-        const y = level + drop - this.surface.heights[i] * (phase ? 0.6 : 1) - this.swell(x, phase);
+      for (let i = 0; i < this.xs.length; i++) {
+        const x = this.xs[i];
+        const y = level + drop - this.wave(x) * (phase ? 0.6 : 1) - this.swell(x, phase);
         const width = thick && thick + Math.sin(x * 0.031 + this.time * 1.7 + phase * 9) * thick * 0.6;
         positions[i * 4] = positions[i * 4 + 2] = x;
         positions[i * 4 + 1] = y;
@@ -125,6 +136,12 @@ export class Water {
 
   private disturb(x: number, speed: number, width: number): void {
     this.surface.disturb(x - LEFT, speed, width);
+  }
+
+  /** Dies down towards the end of the lively part. */
+  private wave(x: number): number {
+    const inside = Math.min(x - LEFT, this.size.width + LIVELY - x);
+    return inside > 0 ? this.surface.at(x - LEFT) * Math.min(1, inside / 200) : 0;
   }
 
   private swell(x: number, phase: number): number {

@@ -10,11 +10,14 @@ import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
+import { DEFAULTS } from './camera/plans';
+import { Rig } from './camera/rig';
+import { ASTRAY, clamp } from './camera/shots';
 import { REACH, type View } from './camera/view';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
 import { Floaty } from './floaty';
-import { ART, isBig } from './frame';
+import { ART } from './frame';
 import { Goals } from './goals';
 import { Grid } from './grid';
 import { Gummy } from './gummy';
@@ -42,20 +45,22 @@ function layer(views: Container[]): Container {
   return group;
 }
 
-/** How much a backdrop moves along with a big map. */
-const DRIFT = 0.15;
+/** How much a backdrop drifts by while the view moves, and the most it ever does, in world pixels. */
+const DRIFT = 0.2;
+const SWAY = { x: 400, y: 200 };
 
 /** Everything on screen for one round. A new round gets a new stage. */
 export class Stage {
   readonly view = new Container();
   readonly effects: Effects;
+  private readonly camera: Rig;
   private readonly look;
   private readonly shade = new Sprite(vignette());
   private readonly scenery;
   private readonly landmarks;
   private readonly blocks;
   private readonly paint;
-  private readonly water;
+  readonly sea;
   private readonly areas = new Roster((_: PhysicsArea) => new AreaView());
   private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
@@ -87,12 +92,12 @@ export class Stage {
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
     this.look = arenaLook(round.setup.arena);
-    this.big = isBig(round.size);
+    this.big = round.size.width > REACH.width || round.size.height > REACH.height;
     this.scenery = this.look.scenery();
     this.landmarks = this.big ? this.look.landmarks?.(round) : undefined;
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
-    this.water = new Water(this.look.water, round.size);
+    this.sea = new Water(this.look.water, round.size);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);
@@ -100,8 +105,9 @@ export class Stage {
       look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
+    this.camera = new Rig(screen);
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, screen,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.sea, arena: this.look, screen, camera: this.camera,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -113,13 +119,16 @@ export class Stage {
     // Humans go on top of bots, and the first human on top of everyone.
     const order = [...this.actors].reverse().sort((a, b) => Number(!!a.look.tag) - Number(!!b.look.tag));
     this.view.addChild(
-      this.scenery.view, this.shade, ...(this.landmarks ? [this.landmarks.view] : []), this.floaty.view, this.water.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [this.goals.view] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
+      this.scenery.view, this.shade, ...(this.landmarks ? [this.landmarks.view] : []), this.floaty.view, this.sea.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [this.goals.view] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
-      this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.water.front, this.effects.sparks.view,
+      this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.sea.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
     );
     this.history.start(round);
+    // Already in place, for whatever happens before the first picture.
+    this.place(round, 1, 0);
+    this.shoot(round, 0);
   }
 
   /** By seat: name tags, and the arrows for whoever is out of view. */
@@ -147,8 +156,9 @@ export class Stage {
     const world = dt * warp.scale;
     this.time += world;
 
-    this.water.update(simulated.water, world, this.rising);
+    this.sea.update(simulated.water, world, this.rising);
     this.place(simulated, alpha, world);
+    warp.advance(dt);
     this.shoot(simulated, dt);
     // The mouse points through where the view is now.
     const aims = aim?.();
@@ -192,25 +202,24 @@ export class Stage {
     for (const player of round.players) {
       const { at } = this.actors[player.seat];
       this.history.at('p' + player.seat, player.position, alpha, at);
-      if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
+      if (player.out && round.water !== undefined) at.y = round.water - this.sea.heightAt(at.x);
     }
     this.spread(round, world);
   }
 
   /** Moves the view. */
   private shoot(round: Round, dt: number): void {
-    const { effects, screen: { focus, offset }, view } = this;
+    const { camera, effects, options, screen, screen: { focus, offset }, view } = this;
     const humans = round.players.filter(({ driver }) => driver.kind === 'human');
-    const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
+    const solo = options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
     // Last One Dry has open sides, and whoever is out there should see their way back.
     const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
-    effects.aim(dt, round, solo, loose, this.big ? this.crowd(round) : undefined);
+    camera.advance(dt, solo ? 'follow' : this.big ? 'group' : 'map', {
+      size: round.size, pane: screen.pane, plan: DEFAULTS, you: solo, close: options.zoom ?? 1, crowd: this.crowd(round), loose,
+    }, effects.warp.drama, options.shake);
     view.pivot.set(focus.x, focus.y);
     view.position.set(offset.x, offset.y);
-    view.scale.set(this.screen.zoom);
-    // Keep the distant sky seamless when the view moves out or away from the middle.
-    this.scenery.view.position.set((focus.x - REACH.width / 2) * 0.8, (focus.y - REACH.height / 2) * 0.8);
-    if (this.big) this.settle(round);
+    view.scale.set(screen.zoom);
   }
 
   /** The people, bots only when there is nobody else. A dummy never counts: it gets knocked far away. */
@@ -219,15 +228,6 @@ export class Stage {
     const those = players.map(player => player.driver.kind === kind);
     const playing = players.some(({ out, seat }) => those[seat] && !out);
     return players.map(({ seat, out }) => (those[seat] && !(playing && out) ? this.actors[seat].at : undefined));
-  }
-
-  /** A backdrop is as big as one screen, so on a big map it drifts by slowly, and stays that big when the camera moves out. */
-  private settle({ size }: Round): void {
-    const { focus, zoom } = this.screen;
-    const grown = Math.max(1, 1 / zoom);
-    const middle = { x: focus.x - (focus.x - size.width / 2) * DRIFT * grown, y: focus.y - (focus.y - size.height / 2) * DRIFT * grown };
-    this.scenery.view.scale.set(ART * grown);
-    this.scenery.view.position.set(middle.x - REACH.width / 2 * grown, middle.y - REACH.height / 2 * grown);
   }
 
   destroy(): void {
@@ -239,18 +239,27 @@ export class Stage {
       aim.destroy();
     }
     this.paint.destroy();
-    this.water.destroy();
+    this.sea.destroy();
     this.hazards.destroy();
     teardown(this.view);
   }
 
+  /**
+   * The backdrop is as big as one screen, and stays that big when the view moves out. It drifts by slowly as the view
+   * crosses the map, on a large one slower still, so that it never runs out.
+   */
   private backdrop(round: Round): void {
-    const { left, top, right } = this.screen.sight;
-    const { x: atX, y: atY } = this.scenery.view.position;
-    const size = this.scenery.view.scale.x;
+    const { scenery, screen: { focus, sight: { left, top, right }, zoom } } = this;
+    const grown = Math.max(1, 1 / zoom);
+    const drift = (at: number, end: number, most: number) => clamp((at - end / 2) * Math.min(DRIFT, most / (end / 2 + ASTRAY)), -most, most) * grown;
+    const { width, height } = round.size;
+    const [atX, atY] = [focus.x - drift(focus.x, width, SWAY.x) - REACH.width / 2 * grown, focus.y - drift(focus.y, height, SWAY.y) - REACH.height / 2 * grown];
+    const size = ART * grown;
+    scenery.view.position.set(atX, atY);
+    scenery.view.scale.set(size);
     const dry = round.players.filter(({ out }) => !out);
-    const { x, y } = dry.length ? scale(dry.reduce((sum, { position }) => add(sum, position), { x: 0, y: 0 }), 1 / dry.length) : this.screen.focus;
-    this.scenery.update?.(this.time, { left: (left - atX) / size, top: (top - atY) / size, right: (right - atX) / size }, { x: (x - atX) / size, y: (y - atY) / size });
+    const { x, y } = dry.length ? scale(dry.reduce((sum, { position }) => add(sum, position), { x: 0, y: 0 }), 1 / dry.length) : focus;
+    scenery.update?.(this.time, { left: (left - atX) / size, top: (top - atY) / size, right: (right - atX) / size }, { x: (x - atX) / size, y: (y - atY) / size });
   }
 
   /** Gummies on top of each other are drawn a little apart, so both faces show. */
