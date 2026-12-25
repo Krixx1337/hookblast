@@ -2,7 +2,8 @@ import { normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
 import type { Crosshair } from '.';
 import { Container, Graphics } from 'pixi.js';
 import type { Player, Round } from '../sim/types';
-import { ZOOM, type Frame } from './frame';
+import { ART } from './frame';
+import type { Frame } from './camera/view';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 import { emptyHanded } from './weapons';
@@ -68,7 +69,7 @@ export class AimGuide {
       : { x: at.x + aim.x * ORBIT, y: at.y + aim.y * ORBIT };
 
     const reloading = emptyHanded(round, player) ? 1 : player.cooldown > 0 && player.reload > 0 ? clamp01(player.cooldown / player.reload) : 0;
-    const scale = ZOOM * (1 - reloading * 0.14);
+    const scale = ART * (1 - reloading * 0.14);
     this.reticle.position.set(x, y);
     this.reticle.scale.set(scale);
     this.reticle.alpha = 0.96 - reloading * 0.28;

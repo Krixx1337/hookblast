@@ -1,6 +1,7 @@
 import { Sprite, Texture } from 'pixi.js';
 import type { Round } from '../sim/types';
-import { ZOOM, type Frame } from './frame';
+import { ART } from './frame';
+import type { Frame } from './camera/view';
 import type { Particles } from './particles';
 import { mix, WHITE } from './style';
 
@@ -36,7 +37,7 @@ export class Floaty {
       sparks.add({
         look: Math.random() < 0.6 ? 'ring' : 'dot', x: left + Math.random() * (right - left), y: top + (0.15 + Math.random() * 0.85) * (bottom - top),
         vx: Math.random() * 40 - 20, vy: way * (70 + Math.random() * 110), life: fading ? 1.1 : 2.4,
-        size: (4 + Math.random() * 5) * ZOOM, end: (7 + Math.random() * 7) * ZOOM, color: mix(LIGHT, WHITE, 0.55 + Math.random() * 0.35), alpha: 0.75,
+        size: (4 + Math.random() * 5) * ART, end: (7 + Math.random() * 7) * ART, color: mix(LIGHT, WHITE, 0.55 + Math.random() * 0.35), alpha: 0.75,
       });
     }
   }

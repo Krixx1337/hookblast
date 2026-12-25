@@ -1,15 +1,16 @@
 import '@fontsource/fredoka/latin-700.css';
 import type { Vec2 } from '@hookblast/physics';
 import { Application, Container, Text } from 'pixi.js';
-import { HEIGHT, WIDTH, type Round } from '../sim/types';
+import type { Round } from '../sim/types';
 import { FONT } from './callouts';
-import { frameFor } from './frame';
+import { View } from './camera/view';
 import { Stage } from './stage';
 import type { SeatLook } from './style';
 import { createTextures } from './textures';
 
 export { CHARACTERS, SEAT_LOOKS } from './style';
 export type { CharacterId, SeatLook } from './style';
+export type { View } from './camera/view';
 
 /** A picture bigger than this costs more than it shows. */
 const MOST_PIXELS = 6e6;
@@ -17,7 +18,8 @@ const MOST_PIXELS = 6e6;
 /** In the world, or measured from the player it belongs to. */
 export interface Crosshair extends Vec2 { fromPlayer?: boolean }
 
-export interface CameraView { focus: Readonly<Vec2>; offset: Readonly<Vec2>; zoom: number }
+/** Where everybody on a mouse aims. Asked for once the camera has moved, so that it is right under the cursor. */
+export type Aims = () => readonly (Crosshair | undefined)[] | undefined;
 
 export interface PartyRenderer {
   /** Resets all effects for a new round. */
@@ -25,11 +27,11 @@ export interface PartyRenderer {
   /** Call once per simulation step, after it, so no event is missed. */
   observe(round: Round): void;
   /** Draw. `alpha` 0–1 interpolates between the previous and current step. `dt` is real seconds. */
-  draw(round: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void;
+  draw(round: Round, alpha: number, dt: number, aims?: Aims): void;
   /** How fast the simulation should run right now, 0–1: hit-stop and the final-knockout slow motion. */
   timeScale(): number;
-  /** Current camera transform for screen-to-world mouse aiming. */
-  camera(): CameraView;
+  /** What is on screen: for the mouse, the sound and the panels on top. */
+  readonly view: View;
   /** `zoom` is for the follow camera, 1 showing as much as the whole arena. `grid` shows the tile lines, for building maps. */
   options: { shake: number; flashes: boolean; followCamera: boolean; zoom: number; grid: boolean };
   destroy(): void;
@@ -52,9 +54,9 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
   const options = { shake: 1, flashes: true, followCamera: false, zoom: 1, grid: false };
   let stage: Stage | undefined;
 
-  // The screen is measured in world pixels, so it grows past the arena when the window has another shape.
+  // Measured in world pixels at 100% zoom, from the middle, where the camera looks.
   const world = app.stage.addChild(new Container());
-  const frame = frameFor(canvas.clientWidth, canvas.clientHeight);
+  const view = new View();
   let fitted = '';
   const fit = () => {
     const { clientWidth, clientHeight } = canvas;
@@ -63,9 +65,10 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
     const wanted = [clientWidth, clientHeight, sharp].join();
     if (wanted === fitted) return;
     fitted = wanted;
-    Object.assign(frame, frameFor(clientWidth, clientHeight));
-    world.position.set(-frame.left, -frame.top);
-    app.renderer.resize(frame.right - frame.left, frame.bottom - frame.top, frame.scale * sharp);
+    view.resize(clientWidth, clientHeight);
+    const { width, height, scale } = view.pane;
+    world.position.set(width / 2, height / 2);
+    app.renderer.resize(width, height, scale * sharp);
     // Resizing wipes the canvas, and a paused game would stay black.
     app.render();
   };
@@ -77,9 +80,10 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
 
   return {
     options,
+    view,
     start(round, looks) {
       stage?.destroy();
-      stage = new Stage(round, looks, textures, options, frame);
+      stage = new Stage(round, looks, textures, options, view);
       world.addChild(stage.view);
     },
     observe(round) {
@@ -90,7 +94,6 @@ export async function createPartyRenderer(canvas: HTMLCanvasElement): Promise<Pa
       app.render();
     },
     timeScale: () => stage?.effects.warp.scale ?? 1,
-    camera: () => stage?.effects.camera ?? { focus: { x: WIDTH / 2, y: HEIGHT / 2 }, offset: { x: 0, y: 0 }, zoom: 1 },
     destroy() {
       watcher.disconnect();
       canvas.removeEventListener('webglcontextrestored', restored);

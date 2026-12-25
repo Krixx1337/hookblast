@@ -1,4 +1,5 @@
-import { frameFor } from '../render/frame';
+import type { Vec2 } from '@hookblast/physics';
+import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
@@ -19,6 +20,16 @@ export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color
 const NEAR = 22;
 /** Below this there are no panels. */
 const LOWEST = 160;
+
+/** Everything that moves up where the panels are, in interface pixels. The interface is `across` of them wide. */
+export function behindPanels({ players, crates, blocks, ball }: Pick<Round, 'players' | 'crates' | 'blocks' | 'ball'>, view: View, across: number): Vec2[] {
+  const size = across / (view.pane.width * view.pane.scale);
+  return [
+    ...players.filter(({ out }) => !out).map(({ position }) => position), ...crates.map(({ position }) => position), ...(ball ? [ball.position] : []),
+    // Weights, but not what they hang from: that never moves, so the score would never come back.
+    ...blocks.flatMap(({ pivot, x, y, width, height }) => (pivot ? [{ x: x + width / 2, y: y + height / 2 }] : [])),
+  ].map(at => view.toScreen(at)).map(({ x, y }) => ({ x: x * size, y: y * size })).filter(({ y }) => y < LOWEST && y > -NEAR);
+}
 
 /** Writes only real changes, as this runs every frame. */
 function setText(element: HTMLElement, text: string): void {
@@ -102,9 +113,9 @@ export class Hud {
   }
 
   /** Once per frame. `offer` is for people who are out. */
-  update(round: Round, hint: { id: string; text: string } | undefined, offer: Offer | undefined): void {
+  update(round: Round, hint: { id: string; text: string } | undefined, offer: Offer | undefined, view: View): void {
     this.updateCount(round);
-    this.stepAside(round);
+    this.stepAside(round, view);
     if (round.rules.practice) this.updatePickers(round);
     else if (isTeamEvent(round.setup.event)) {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
@@ -210,14 +221,8 @@ export class Hud {
   }
 
   /** Panels turn see-through while something is going on behind them. */
-  private stepAside({ players, crates, blocks, ball }: Round): void {
-    const { offsetWidth, offsetHeight } = this.root;
-    const frame = frameFor(offsetWidth, offsetHeight);
-    const things = [
-      ...players.filter(({ out }) => !out).map(({ position }) => position), ...crates.map(({ position }) => position), ...(ball ? [ball.position] : []),
-      // Weights, but not what they hang from: that never moves, so the score would never come back.
-      ...blocks.flatMap(({ pivot, x, y, width, height }) => (pivot ? [{ x: x + width / 2, y: y + height / 2 }] : [])),
-    ].map(({ x, y }) => ({ x: (x - frame.left) * frame.scale, y: (y - frame.top) * frame.scale })).filter(({ y }) => y < LOWEST && y > -NEAR);
+  private stepAside(round: Round, view: View): void {
+    const things = behindPanels(round, view, this.root.offsetWidth);
     for (const panel of this.panels) {
       const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = panel;
       // The middle ones hang from their own centre.

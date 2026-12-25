@@ -1,9 +1,9 @@
 import { BlurFilter, Container, Graphics, Rectangle, Texture } from 'pixi.js';
-import { BEYOND, ZOOM } from '../frame';
+import { BEYOND, ART } from '../frame';
 import { gradient, INK, mix, WHITE } from '../style';
 
 /** Backdrops are drawn on a 1280 × 720 card and blown up to the size of the arena, and go on past its edges. */
-export const PAST = Math.ceil(BEYOND / ZOOM);
+export const PAST = Math.ceil(BEYOND / ART);
 const FULL = 1280 + PAST * 2;
 
 export function sky(...colors: number[]): Graphics {
@@ -16,8 +16,8 @@ export function sky(...colors: number[]): Graphics {
 export function distant(views: readonly Container[], blur = 2.6): Container {
   const view = new Container();
   view.addChild(...views);
-  view.scale.set(ZOOM);
-  view.filters = [new BlurFilter({ strength: blur * ZOOM, quality: 2, resolution: 0.6 / ZOOM })];
+  view.scale.set(ART);
+  view.filters = [new BlurFilter({ strength: blur * ART, quality: 2, resolution: 0.6 / ART })];
   view.filterArea = new Rectangle(-PAST, -PAST, FULL, 720 + PAST * 2);
   return view;
 }

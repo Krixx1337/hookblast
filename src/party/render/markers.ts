@@ -4,11 +4,12 @@ import type { Player, Round } from '../sim/types';
 import { FONT } from './callouts';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
-import { BODY, ZOOM, type Frame } from './frame';
+import { BODY, ART } from './frame';
+import type { Frame } from './camera/view';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
-const INSET = 34 * ZOOM;
+const INSET = 34 * ART;
 
 /** Where to point for something outside the window, or nothing when it is in view. */
 export function edgeArrow(at: Vec2, { left, top, right, bottom }: Frame): { x: number; y: number; angle: number; distance: number } | undefined {
@@ -30,7 +31,7 @@ export class Marker {
 
   constructor(private readonly look: SeatLook) {
     const { color, shade, tag, name, character } = look;
-    this.lift = (character === 'bunny' ? 98 : 74) * BODY + 14 * ZOOM;
+    this.lift = (character === 'bunny' ? 98 : 74) * BODY + 14 * ART;
     const text = new Text({ text: tag ?? name, style: { fontFamily: FONT, fontWeight: '700', fontSize: 40, fill: WHITE } });
     text.anchor.set(0.5);
     text.scale.set(tag ? 0.46 : 0.38);
@@ -71,7 +72,7 @@ export class Marker {
     bubble.visible = !!away;
     if (away) {
       bubble.position.set(away.x, away.y);
-      bubble.scale.set(ZOOM * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
+      bubble.scale.set(ART * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
       this.arrow.rotation = away.angle;
     }
     tag.visible = !away;
@@ -79,10 +80,10 @@ export class Marker {
     const spinning = round.shots.some(({ orbiting, owner }) => orbiting && owner === player.seat);
     tag.alpha = spinning ? 0.3 : look.tag ? 1 : 0.85;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
-    const lift = player.out ? 104 * BODY + 14 * ZOOM : this.lift;
+    const lift = player.out ? 104 * BODY + 14 * ART : this.lift;
     const { left, top, right } = frame;
-    tag.scale.set(ZOOM * 0.86);
-    tag.position.set(Math.max(left + INSET, Math.min(right - INSET, at.x)), Math.max(top + 20 * ZOOM, at.y - lift + Math.sin(time * 4) * 2));
+    tag.scale.set(ART * 0.86);
+    tag.position.set(Math.max(left + INSET, Math.min(right - INSET, at.x)), Math.max(top + 20 * ART, at.y - lift + Math.sin(time * 4) * 2));
     ping.visible = round.tick < round.startsAt && !!look.tag;
     if (ping.visible) {
       const t = (time * 1.4) % 1;

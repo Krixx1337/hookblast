@@ -1,6 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Text } from 'pixi.js';
-import { ZOOM, type Frame } from './frame';
+import { ART } from './frame';
+import type { Frame } from './camera/view';
 import { INK, WHITE } from './style';
 
 export const FONT = 'Fredoka';
@@ -57,7 +58,7 @@ export interface Callout {
   color: number;
   size: number;
   life: number;
-  /** 0 may be dropped when the place is busy, 2 always shows and clears lesser ones out of its way. */
+  /** 0 may be dropped when the place is busy or out of view, 2 always shows and clears lesser ones out of its way. */
   rank: 0 | 1 | 2;
 }
 
@@ -73,7 +74,7 @@ const SPOTS = [[0, 0], [0, -1], [-0.7, -0.5], [0.7, -0.5], [0, -2], [-1.1, 0], [
  * The nearest place for a word of this size that covers nobody and no other word. `clear` says whether
  * it found one; otherwise it is the least bad place.
  */
-export function findSpot(want: Box, busy: readonly Box[], edges: { left: number; top: number; right: number; bottom: number }): { x: number; y: number; clear: boolean } {
+export function findSpot(want: Box, busy: readonly Box[], edges: Frame): { x: number; y: number; clear: boolean } {
   let best = { x: want.x, y: want.y, covered: Infinity };
   for (const [stepX, stepY] of SPOTS) {
     const x = Math.max(edges.left, Math.min(edges.right - want.w, want.x + stepX * want.w));
@@ -85,12 +86,12 @@ export function findSpot(want: Box, busy: readonly Box[], edges: { left: number;
   return { x: best.x, y: best.y, clear: best.covered < want.w * want.h * 0.04 };
 }
 
-interface Live { word: Text; line?: Text; box: Box; x: number; y: number; age: number; life: number; size: number; tilt: number; rank: number }
+interface Live { word: Text; line?: Text; box: Box; age: number; life: number; size: number; tilt: number; rank: number }
 
 const LIMIT = 4;
-const LINE = 16 * ZOOM;
+const LINE = 16 * ART;
 /** Words start below the score. */
-const SCORES = 84 * ZOOM;
+const SCORES = 84 * ART;
 /** A gummy with its ears and name tag, around its position. */
 const GUMMY = { x: -32, y: -56, w: 64, h: 72 };
 
@@ -101,11 +102,12 @@ export class Callouts {
   /** Text is slow to rasterise, so each phrase keeps its picture for reuse. */
   private readonly spare = new Map<string, Text[]>();
 
-  constructor(private readonly frame: Frame) {}
+  /** Words stay inside `sight`, also while it moves. */
+  constructor(private readonly sight: Readonly<Frame>) {}
 
   /** `around` is everyone it must not cover. */
   show({ word: message, line: small, at, color, size, life, rank }: Callout, around: readonly Vec2[]): void {
-    const tall = size * ZOOM * 0.58;
+    const tall = size * ART * 0.58;
     const word = this.take(message);
     const line = small === undefined ? undefined : this.take(small);
     const width = (text: Text, high: number) => text.width / text.scale.x * high / 64;
@@ -113,9 +115,10 @@ export class Callouts {
     const h = tall * 1.25 + (line ? LINE * 1.3 : 0);
     const people = around.map(({ x, y }) => ({ ...GUMMY, x: x + GUMMY.x, y: y + GUMMY.y }));
     const others = this.live.filter(other => other.rank >= rank).map(({ box }) => box);
-    const { left, top, right, bottom } = this.frame;
-    const spot = findSpot({ x: at.x - w / 2, y: at.y - h / 2, w, h }, [...people, ...others], { left: left + 12, top: top + SCORES, right: right - 12, bottom });
-    if (rank === 0 && (!spot.clear || this.live.length >= LIMIT)) {
+    const spot = findSpot({ x: at.x - w / 2, y: at.y - h / 2, w, h }, [...people, ...others], this.edges);
+    const { left, top, right, bottom } = this.sight;
+    const unseen = at.x < left || at.x > right || at.y < top || at.y > bottom;
+    if (rank === 0 && (unseen || !spot.clear || this.live.length >= LIMIT)) {
       for (const text of [word, line]) if (text) this.store(text);
       return;
     }
@@ -129,7 +132,7 @@ export class Callouts {
     if (line) line.tint = WHITE;
     for (const text of [word, line]) if (text) this.view.addChild(text).visible = true;
     const callout: Live = {
-      word, line, box, x: box.x + w / 2, y: box.y + tall * 0.62, age: 0, life, size: tall, rank, tilt: line ? 0 : Math.random() * 0.16 - 0.08,
+      word, line, box, age: 0, life, size: tall, rank, tilt: line ? 0 : Math.random() * 0.16 - 0.08,
     };
     this.live.push(callout);
     this.place(callout);
@@ -147,8 +150,17 @@ export class Callouts {
     });
   }
 
-  private place({ word, line, x, y, age, life, size, tilt }: Live): void {
+  /** Clear of the score, and of the sides of the window. */
+  private get edges(): Frame {
+    const { left, top, right, bottom } = this.sight;
+    return { left: left + 12, top: top + SCORES, right: right - 12, bottom };
+  }
+
+  private place({ word, line, box, age, life, size, tilt }: Live): void {
     const pose = calloutPose(age / life);
+    const { left, top, right, bottom } = this.edges;
+    const x = Math.max(left, Math.min(right - box.w, box.x)) + box.w / 2;
+    const y = Math.max(top, Math.min(bottom - box.h, box.y)) + size * 0.62;
     word.position.set(x, y - pose.rise);
     word.scale.set(Math.max(0.01, pose.scale * size / 64));
     word.rotation = tilt;

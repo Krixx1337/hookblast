@@ -1,7 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
-import type { CameraView, Crosshair } from '../render';
-import { frameFor } from '../render/frame';
-import { HEIGHT, WIDTH, type Input } from '../sim/types';
+import type { Crosshair, View } from '../render';
+import type { Input } from '../sim/types';
 import { padStyle, type PadStyle } from './controls/bindings';
 import { bindKeyboardMouse, readPads } from './controls/devices';
 import { InputHub, type ConnectedPad } from './controls/hub';
@@ -94,20 +93,13 @@ export class PlayerInputs {
   }
 
   /** Once per simulation step. */
-  read(human: number, player: Readonly<Vec2>, camera?: CameraView): Input {
+  read(human: number, player: Readonly<Vec2>, view: View): Input {
     const hub = this.hubs[human];
     if (hub === this.main) {
-      const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
-      const frame = frameFor(width, height);
-      const zoom = camera?.zoom ?? 1;
-      const fx = camera?.focus.x ?? WIDTH / 2;
-      const fy = camera?.focus.y ?? HEIGHT / 2;
-      const ox = camera?.offset.x ?? 0;
-      const oy = camera?.offset.y ?? 0;
-      const sx = WIDTH / 2 + ox + (player.x - fx) * zoom;
-      const sy = HEIGHT / 2 + oy + (player.y - fy) * zoom;
-      this.screen.x = left + (sx - frame.left) * frame.scale;
-      this.screen.y = top + (sy - frame.top) * frame.scale;
+      const { left, top } = this.options.canvas.getBoundingClientRect();
+      const { x, y } = view.toScreen(player);
+      this.screen.x = left + x;
+      this.screen.y = top + y;
       const { cursor, locked, crosshair } = this.lock;
       if (locked) {
         hub.keyboard.clearCursor();
@@ -115,8 +107,7 @@ export class PlayerInputs {
       } else if (cursor) {
         hub.keyboard.setCursor(cursor.x, cursor.y);
         hub.keyboard.followCursor(this.screen);
-        const size = frame.scale * zoom;
-        this.lock.aimAt((cursor.x - this.screen.x) / size, (cursor.y - this.screen.y) / size);
+        this.lock.aimAt((cursor.x - this.screen.x) / view.scale, (cursor.y - this.screen.y) / view.scale);
       }
     }
     return hub.nextTick();
@@ -131,25 +122,13 @@ export class PlayerInputs {
   }
 
   /** Where to draw a keyboard+mouse player's crosshair, or undefined for gamepad players. */
-  crosshair(human: number, camera?: CameraView): Crosshair | undefined {
+  crosshair(human: number, view: View): Crosshair | undefined {
     const hub = this.hubs[human];
     if (!hub || hub !== this.main || hub.active.kind !== 'keyboard') return undefined;
     if (this.lock.locked) return { ...this.lock.crosshair, fromPlayer: true };
     if (!this.lock.cursor) return undefined;
-    const { left, top, width, height } = this.options.canvas.getBoundingClientRect();
-    if (!width || !height) return undefined;
-    const frame = frameFor(width, height);
-    const sx = frame.left + (this.lock.cursor.x - left) / frame.scale;
-    const sy = frame.top + (this.lock.cursor.y - top) / frame.scale;
-    const zoom = camera?.zoom ?? 1;
-    const fx = camera?.focus.x ?? WIDTH / 2;
-    const fy = camera?.focus.y ?? HEIGHT / 2;
-    const ox = camera?.offset.x ?? 0;
-    const oy = camera?.offset.y ?? 0;
-    return {
-      x: fx + (sx - WIDTH / 2 - ox) / zoom,
-      y: fy + (sy - HEIGHT / 2 - oy) / zoom,
-    };
+    const { left, top } = this.options.canvas.getBoundingClientRect();
+    return view.toWorld({ x: this.lock.cursor.x - left, y: this.lock.cursor.y - top });
   }
 
   rumble(human: number, strong: number, weak: number, milliseconds: number): void {

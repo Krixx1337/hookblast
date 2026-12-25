@@ -1,8 +1,8 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { isTeamEvent } from '../sim/rules';
-import { HEIGHT, WIDTH, type Frost, type PhysicsArea, type Player, type Round, type Shot } from '../sim/types';
-import type { Crosshair } from '.';
+import type { Frost, PhysicsArea, Player, Round, Shot } from '../sim/types';
+import type { Aims, Crosshair } from '.';
 import { Veil } from './veil';
 import { aimedNow, AimGuide } from './aim';
 import { AreaView } from './areas';
@@ -10,10 +10,11 @@ import { arenaLook } from './arenas';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
+import { REACH, type View } from './camera/view';
 import { Effects } from './effects';
 import { Feelings } from './feelings';
 import { Floaty } from './floaty';
-import { isBig, ZOOM, type Frame } from './frame';
+import { ART, isBig } from './frame';
 import { Goals } from './goals';
 import { Grid } from './grid';
 import { Gummy } from './gummy';
@@ -78,13 +79,11 @@ export class Stage {
   private sinceMote = 0;
   private rising = false;
   private readonly big: boolean;
-  /** What the camera shows. The window itself on a map of one screen. */
-  private readonly shown: Frame;
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
     private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; grid?: boolean },
-    private readonly frame: Frame,
+    private readonly screen: View,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
     this.look = arenaLook(round.setup.arena);
@@ -94,7 +93,6 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
     this.water = new Water(this.look.water, round.size);
-    this.shown = this.big ? { ...frame } : frame;
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);
@@ -103,7 +101,7 @@ export class Stage {
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, frame, sight: this.shown,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.water, arena: this.look, screen,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -124,6 +122,9 @@ export class Stage {
     this.history.start(round);
   }
 
+  /** By seat: name tags, and the arrows for whoever is out of view. */
+  get markers(): readonly Marker[] { return this.actors.map(({ marker }) => marker); }
+
   observe(round: Round): void {
     this.history.observe(round);
     for (const event of round.events) {
@@ -140,28 +141,25 @@ export class Stage {
     this.veil.observe(round);
   }
 
-  draw(simulated: Round, alpha: number, dt: number, aims?: readonly (Crosshair | undefined)[]): void {
-    const round = aimedNow(simulated, aims);
-    const { effects, history, actors } = this;
-    const { warp, camera, sparks } = effects;
+  draw(simulated: Round, alpha: number, dt: number, aim?: Aims): void {
+    const { effects, history, actors, screen } = this;
+    const { warp, sparks } = effects;
     const world = dt * warp.scale;
     this.time += world;
 
+    this.water.update(simulated.water, world, this.rising);
+    this.place(simulated, alpha, world);
+    this.shoot(simulated, dt);
+    // The mouse points through where the view is now.
+    const aims = aim?.();
+    const round = aimedNow(simulated, aims);
     this.backdrop(round);
-    this.landmarks?.update?.(this.time, this.shown, camera.focus);
-    this.water.update(round.water, world, this.rising);
+    this.landmarks?.update?.(this.time, screen.sight, screen.focus);
     this.areas.update(round.areas, (view, area) => view.update(area, this.time));
     this.frost.update(round.frost, (view, zone) => view.update(zone, this.time));
     this.blocks.update(round, history, alpha, world);
     this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
-    // Everyone's position first, since a hook may end on somebody drawn later.
-    for (const player of round.players) {
-      const { at } = actors[player.seat];
-      history.at('p' + player.seat, player.position, alpha, at);
-      if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
-    }
-    this.spread(round, world);
     for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
     this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
@@ -180,26 +178,39 @@ export class Stage {
     this.goals.advance(world);
     this.grid.update(round, !!this.options.grid);
     this.ambience(round, world);
+    effects.advance(dt, world, round);
+    const pad = 60 / screen.zoom;
+    const { left, top, right, bottom } = screen.sight;
+    const around = { left: left - pad, top: top - pad, right: right + pad, bottom: bottom + pad };
+    this.shade.position.set(around.left, around.top);
+    this.shade.setSize(around.right - around.left, around.bottom - around.top);
+    this.floaty.update(round, this.fading, around, this.time, world, sparks);
+  }
+
+  /** Everyone's position first: the view goes along with them, and a hook may end on somebody drawn later. */
+  private place(round: Round, alpha: number, world: number): void {
+    for (const player of round.players) {
+      const { at } = this.actors[player.seat];
+      this.history.at('p' + player.seat, player.position, alpha, at);
+      if (player.out && round.water !== undefined) at.y = round.water - this.water.heightAt(at.x);
+    }
+    this.spread(round, world);
+  }
+
+  /** Moves the view. */
+  private shoot(round: Round, dt: number): void {
+    const { effects, screen: { focus, offset }, view } = this;
     const humans = round.players.filter(({ driver }) => driver.kind === 'human');
     const solo = this.options.followCamera && humans.length === 1 && !humans[0].out ? this.actors[humans[0].seat].at : undefined;
     // Last One Dry has open sides, and whoever is out there should see their way back.
     const loose = round.setup.event === 'dry' ? round.players.filter(({ out }) => !out).map(({ seat }) => this.actors[seat].at) : [];
-    effects.advance(dt, world, round, solo, loose, this.big ? this.crowd(round) : undefined);
-    if (this.big) Object.assign(this.shown, this.sight());
-
-    this.view.pivot.set(camera.focus.x, camera.focus.y);
-    this.view.position.set(WIDTH / 2 + camera.offset.x, HEIGHT / 2 + camera.offset.y);
-    this.view.scale.set(camera.zoom);
-    // Keep the distant sky and vignette seamless when follow camera zooms out and centers on the player.
-    this.scenery.view.position.set((camera.focus.x - WIDTH / 2) * 0.8, (camera.focus.y - HEIGHT / 2) * 0.8);
+    effects.aim(dt, round, solo, loose, this.big ? this.crowd(round) : undefined);
+    view.pivot.set(focus.x, focus.y);
+    view.position.set(offset.x, offset.y);
+    view.scale.set(this.screen.zoom);
+    // Keep the distant sky seamless when the view moves out or away from the middle.
+    this.scenery.view.position.set((focus.x - REACH.width / 2) * 0.8, (focus.y - REACH.height / 2) * 0.8);
     if (this.big) this.settle(round);
-    const pad = 60 / camera.zoom;
-    const spanX = (this.frame.right - this.frame.left) / camera.zoom + pad * 2;
-    const spanY = (this.frame.bottom - this.frame.top) / camera.zoom + pad * 2;
-    this.shade.position.set(camera.focus.x - spanX / 2, camera.focus.y - spanY / 2);
-    this.shade.setSize(spanX, spanY);
-    const { left, top, right, bottom, scale: sharp } = this.sight();
-    this.floaty.update(round, this.fading, { left: left - pad, top: top - pad, right: right + pad, bottom: bottom + pad, scale: sharp }, this.time, world, sparks);
   }
 
   /** The people, bots only when there is nobody else. A dummy never counts: it gets knocked far away. */
@@ -212,11 +223,11 @@ export class Stage {
 
   /** A backdrop is as big as one screen, so on a big map it drifts by slowly, and stays that big when the camera moves out. */
   private settle({ size }: Round): void {
-    const { focus, zoom } = this.effects.camera;
+    const { focus, zoom } = this.screen;
     const grown = Math.max(1, 1 / zoom);
     const middle = { x: focus.x - (focus.x - size.width / 2) * DRIFT * grown, y: focus.y - (focus.y - size.height / 2) * DRIFT * grown };
-    this.scenery.view.scale.set(ZOOM * grown);
-    this.scenery.view.position.set(middle.x - WIDTH / 2 * grown, middle.y - HEIGHT / 2 * grown);
+    this.scenery.view.scale.set(ART * grown);
+    this.scenery.view.position.set(middle.x - REACH.width / 2 * grown, middle.y - REACH.height / 2 * grown);
   }
 
   destroy(): void {
@@ -234,13 +245,12 @@ export class Stage {
   }
 
   private backdrop(round: Round): void {
-    const { left, top, right, bottom } = this.frame;
-    // Shakes and pushes move the picture a little, never past this.
-    this.shade.position.set(left - 30, top - 30);
-    this.shade.setSize(right - left + 60, bottom - top + 60);
+    const { left, top, right } = this.screen.sight;
+    const { x: atX, y: atY } = this.scenery.view.position;
+    const size = this.scenery.view.scale.x;
     const dry = round.players.filter(({ out }) => !out);
-    const { x, y } = dry.length ? scale(dry.reduce((sum, { position }) => add(sum, position), { x: 0, y: 0 }), 1 / dry.length) : { x: WIDTH / 2, y: HEIGHT / 2 };
-    this.scenery.update?.(this.time, { left: left / ZOOM, top: top / ZOOM, right: right / ZOOM }, { x: x / ZOOM, y: y / ZOOM });
+    const { x, y } = dry.length ? scale(dry.reduce((sum, { position }) => add(sum, position), { x: 0, y: 0 }), 1 / dry.length) : this.screen.focus;
+    this.scenery.update?.(this.time, { left: (left - atX) / size, top: (top - atY) / size, right: (right - atX) / size }, { x: (x - atX) / size, y: (y - atY) / size });
   }
 
   /** Gummies on top of each other are drawn a little apart, so both faces show. */
@@ -278,15 +288,8 @@ export class Stage {
     if (player.caught) gummy.view.scale.set(0.68);
     gummy.view.visible = marker.view.visible = !this.effects.halves.has(player.seat);
     rope.update(player, at, hook, this.time);
-    marker.update(player, round, at, dt, this.sight());
-    aim.update(player, round, at, this.sight(), crosshair);
-  }
-
-  /** The part of the world on screen, as the camera last stood. */
-  private sight(): Frame {
-    const { frame: { left, top, right, bottom, scale }, effects: { camera: { focus, zoom } } } = this;
-    const [halfX, halfY] = [(right - left) / 2 / zoom, (bottom - top) / 2 / zoom];
-    return { left: focus.x - halfX, right: focus.x + halfX, top: focus.y - halfY, bottom: focus.y + halfY, scale };
+    marker.update(player, round, at, dt, this.screen.sight);
+    aim.update(player, round, at, this.screen.sight, crosshair);
   }
 
   private ambience(round: Round, world: number): void {
@@ -302,11 +305,10 @@ export class Stage {
     this.sinceMote += world;
     if (look.motes && this.sinceMote > 0.3) {
       this.sinceMote = 0;
-      const { left, top, right, bottom } = this.shown;
-      const { x, y, width, height } = this.big ? { x: left, y: top, width: right - left, height: bottom - top } : { x: 0, y: 0, width: WIDTH, height: HEIGHT };
+      const { left, top, right, bottom } = this.screen.sight;
       effects.sparks.add({
-        look: 'dot', x: x + Math.random() * width, y: y + height * (0.28 + Math.random() * 0.6), vx: Math.random() * 30 - 15, vy: -look.motes.rise * ZOOM,
-        life: 3.5, size: 3 * ZOOM, end: 7 * ZOOM, color: look.motes.color, alpha: 0.7,
+        look: 'dot', x: left + Math.random() * (right - left), y: top + (bottom - top) * (0.28 + Math.random() * 0.6), vx: Math.random() * 30 - 15, vy: -look.motes.rise * ART,
+        life: 3.5, size: 3 * ART, end: 7 * ART, color: look.motes.color, alpha: 0.7,
       });
     }
   }

@@ -1,9 +1,9 @@
 import { BrowserAdapter, DOMAdapter, Texture } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
-import { HEIGHT, ONE_SCREEN, WIDTH, type Size } from '../sim/types';
+import { HEIGHT, ONE_SCREEN, WIDTH, type RoundEvent, type Size } from '../sim/types';
 import { castOf, dummyOf, type Contender } from '../shell/cast';
-import { frameFor } from './frame';
+import { View } from './camera/view';
 import { Stage } from './stage';
 import type { Speck } from './textures';
 
@@ -29,13 +29,14 @@ const [one, two] = castOf([{ device: 'keyboard', gummy: 'cat' }, { device: { pad
 function focusOf(crew: readonly Contender[], followCamera = true, size: Size = ONE_SCREEN) {
   const round = createRound({ event: 'playground', arena: 'playground', seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
   Object.assign(round, { size });
-  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera }, frameFor(WIDTH, HEIGHT));
+  const view = new View();
+  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera }, view);
   for (let i = 0; i < 5; i++) {
     step(round, []);
     stage.observe(round);
     stage.draw(round, 1, 1 / 60);
   }
-  return { focus: { ...stage.effects.camera.focus }, you: { ...round.players[0].position }, others: round.players.slice(1).map(({ position }) => position) };
+  return { focus: { ...view.focus }, you: { ...round.players[0].position }, others: round.players.slice(1).map(({ position }) => position) };
 }
 
 it('follows the only person, with a dummy or a bot beside them', () => {
@@ -67,5 +68,75 @@ describe('on a map of three screens', () => {
     expect(both.focus.x).toBeCloseTo(Math.max(WIDTH / 2, (both.you.x + both.others[0].x) / 2), 0);
     expect(both.focus.y).toBeGreaterThan(HEIGHT / 2);
     expect(focusOf([you, dummyOf(bot)], false, size).focus).not.toEqual({ x: WIDTH / 2, y: HEIGHT / 2 });
+  });
+});
+
+/** A round that is only drawn: the test moves people and says what happens. */
+function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], size = ONE_SCREEN }: {
+  event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; size?: Size;
+} = {}) {
+  const arena = { dry: 'raft', fuse: 'dome', football: 'pitch', playground: 'playground', catch: 'range' } as const;
+  const round = createRound({ event, arena: arena[event], seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
+  Object.assign(round, { size, tick: 400, startsAt: 0, events: [] });
+  round.players.forEach((player, seat) => { player.position = { x: 700 + seat * 150, y: 500 }; });
+  const view = new View();
+  view.resize(window[0], window[1]);
+  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera, zoom }, view);
+  const { width: wide, height: high } = view.pane;
+  const shot = {
+    round, stage, view,
+    place: (seat: number, x: number, y = 500) => { round.players[seat].position = { x, y }; },
+    draw(frames = 1, ...events: RoundEvent[]) {
+      for (let i = 0; i < frames; i++) {
+        round.events = i ? [] : events;
+        stage.observe(round);
+        stage.draw(round, 1, 1 / 60);
+      }
+      return shot.seen();
+    },
+    /** What is really on screen, from what Pixi is told. */
+    seen() {
+      const { pivot: { x, y }, scale: { x: scale } } = stage.view;
+      return { x, y, zoom: scale, left: x - wide / 2 / scale, right: x + wide / 2 / scale, top: y - high / 2 / scale, bottom: y + high / 2 / scale };
+    },
+  };
+  return shot;
+}
+const crewOf = () => [you, ...castOf([]).slice(1)];
+
+it('the mouse points at what is under it, in every shot', () => {
+  const shots = [shoot(crewOf()), shoot(crewOf(), { followCamera: false }), shoot(crewOf(), { followCamera: false, size: { width: WIDTH * 3, height: 1620 } })];
+  for (const { draw, view, place } of shots) {
+    place(0, 1200, 700);
+    const { left, top, right, bottom } = draw(3);
+    const [corner, middle] = [view.toWorld({ x: 0, y: 0 }), view.toWorld({ x: WIDTH / 2, y: HEIGHT / 2 })];
+    for (const [got, wanted] of [[corner.x, left], [corner.y, top], [middle.x, (left + right) / 2], [middle.y, (top + bottom) / 2]]) expect(got).toBeCloseTo(wanted);
+  }
+});
+
+describe('what used to go wrong', () => {
+  it('big words are on screen', () => {
+    const { place, draw, stage } = shoot(crewOf(), { event: 'football', zoom: 1.6 });
+    place(0, 200);
+    draw(60);
+    const { left, right } = draw(1, { type: 'point', team: 0, position: { x: 1800, y: 700 } });
+    const [word] = stage.effects.callouts.view.children;
+    expect(word.x).toBeGreaterThan(left);
+    expect(word.x).toBeLessThan(right);
+  });
+
+  it('arrows at the edge go along with the view in the same frame', () => {
+    const { place, draw, stage } = shoot(crewOf());
+    place(1, 1800);
+    const gap = () => {
+      const { right } = draw();
+      const [marker] = stage.markers.slice(1);
+      return right - marker.view.children[2].x;
+    };
+    place(0, 300);
+    gap();
+    const still = gap();
+    place(0, 320);
+    expect(gap()).toBeCloseTo(still);
   });
 });

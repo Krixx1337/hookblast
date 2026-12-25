@@ -1,5 +1,5 @@
 import type { Vec2 } from '@hookblast/physics';
-import { WIDTH, type Round, type RoundEvent, type Seat } from '../../sim/types';
+import type { Round, RoundEvent, Seat } from '../../sim/types';
 import type { Sound } from './synth';
 
 /** Recordings in `/audio/`, and how many takes there are. Layered under the synths for weight. */
@@ -25,26 +25,24 @@ export interface Listeners {
   human: readonly boolean[];
   /** By seat: how high each gummy squeaks. */
   voice: readonly number[];
+  /** From where to where the screen goes, in the world: what you see on the left is heard on the left. */
+  sight: { left: number; right: number };
 }
 
 const share = (value: number, low: number, high: number): number => Math.max(0, Math.min(1, (value - low) / (high - low)));
 
-/** From left to right, −0.65 to 0.65. On a map wider than the window that counts from the middle of the people. */
-function panOf(x: number, { size, players }: Round, human: readonly boolean[]): number {
-  const people = size.width > WIDTH ? players.filter(({ seat }) => human[seat]) : [];
-  const middle = people.length ? people.reduce((sum, { position }) => sum + position.x, 0) / people.length : size.width / 2;
-  return share(x, middle - WIDTH / 2, middle + WIDTH / 2) * 1.3 - 0.65;
-}
+/** From one side of the screen to the other, −0.65 to 0.65. */
+const panOf = (x: number, { left, right }: Listeners['sight']): number => share(x, left, right) * 1.3 - 0.65;
 
 type Loose = Partial<Omit<Cue, 'sound'>>;
 
 /** What one event sounds like. */
-export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Listeners): Cue[] {
+export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }: Listeners): Cue[] {
   /** 1 with a person involved, less for bots among themselves. */
   const closeness = (...seats: (Seat | undefined)[]): number => (seats.some((seat) => seat !== undefined && human[seat]) ? 1 : 0.55);
   const place = (seat: Seat): Vec2 => round.players[seat].position;
   const cue = (sound: Cue['sound'], volume: number, at: Vec2 | undefined, more: Loose = {}): Cue => ({
-    sound, volume, rate: 1, pan: at ? panOf(at.x, round, human) : 0, priority: 1, delay: 0, gap: 0.04, ...more,
+    sound, volume, rate: 1, pan: at ? panOf(at.x, sight) : 0, priority: 1, delay: 0, gap: 0.04, ...more,
   });
   const say = (sound: Sound, seat: Seat, volume: number, more: Loose = {}): Cue =>
     cue(sound, volume * closeness(seat), place(seat), { rate: voice[seat], priority: 2, ...more });
@@ -264,7 +262,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice }: Liste
 const EARSHOT = 230;
 
 /** Once per step: the flutter of a boomerang that comes near a person. */
-export function passing(round: Round, { human }: Listeners): Cue[] {
+export function passing(round: Round, { human, sight }: Listeners): Cue[] {
   const { players, shots } = round;
   let nearest = EARSHOT;
   let at: Vec2 | undefined;
@@ -278,7 +276,7 @@ export function passing(round: Round, { human }: Listeners): Cue[] {
   }
   if (!at) return [];
   const close = 1 - nearest / EARSHOT;
-  return [{ sound: 'flutter', volume: 0.12 + 0.34 * close, rate: 0.9 + 0.4 * close, pan: panOf(at.x, round, human), priority: 1, delay: 0, gap: 0.11 }];
+  return [{ sound: 'flutter', volume: 0.12 + 0.34 * close, rate: 0.9 + 0.4 * close, pan: panOf(at.x, sight), priority: 1, delay: 0, gap: 0.11 }];
 }
 
 /** Ticks between two turns of a circling boomerang, and until it sounds its highest. */
@@ -291,7 +289,7 @@ export class Whirrs {
   private readonly spinning = new Map<number, number>();
 
   /** Once per step. */
-  listen(round: Round, { human }: Listeners): Cue[] {
+  listen(round: Round, { human, sight }: Listeners): Cue[] {
     const { shots } = round;
     const cues: Cue[] = [];
     for (const id of this.spinning.keys()) if (!shots.some((shot) => shot.id === id && shot.orbiting)) this.spinning.delete(id);
@@ -301,7 +299,7 @@ export class Whirrs {
       this.spinning.set(id, ticks + 1);
       if (ticks % TURN) continue;
       const speed = Math.min(1, ticks / FULL_SPEED);
-      cues.push({ sound: 'whirr', volume: (0.16 + 0.12 * speed) * (human[owner] ? 1 : 0.6), rate: 0.8 + 0.8 * speed, pan: panOf(position.x, round, human), priority: 1, delay: 0, gap: 0.05 });
+      cues.push({ sound: 'whirr', volume: (0.16 + 0.12 * speed) * (human[owner] ? 1 : 0.6), rate: 0.8 + 0.8 * speed, pan: panOf(position.x, sight), priority: 1, delay: 0, gap: 0.05 });
     }
     return cues;
   }

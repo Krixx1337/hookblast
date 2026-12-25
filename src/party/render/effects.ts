@@ -2,10 +2,11 @@ import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
 import { effectOf, MODS } from '../sim/mods';
 import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
+import { WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { BALL_COLORS, type BallView } from './ball';
-import { BODY, ZOOM, type Frame } from './frame';
+import { ART, BODY, frameFor } from './frame';
+import type { View } from './camera/view';
 import { Blasts } from './blasts';
 import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
 import type { Blocks } from './blocks';
@@ -41,9 +42,7 @@ export interface Cast {
   goals: Goals;
   water: Water;
   arena: ArenaLook;
-  frame: Frame;
-  /** What the camera shows of the world. The same as `frame` on a map of one screen. */
-  sight: Frame;
+  screen: View;
 }
 
 /** Turns what happened in a step into everything loud: sparks, blasts, shakes, freezes and words. */
@@ -66,7 +65,7 @@ export class Effects {
   constructor(
     textures: Record<Speck, Texture>, private readonly cast: Cast, private readonly options: { shake: number; flashes: boolean; zoom?: number },
   ) {
-    this.callouts = new Callouts(cast.sight);
+    this.callouts = new Callouts(cast.screen.sight);
     this.sparks = new Particles(textures);
     this.trails = new Particles(textures);
     this.sender = cast.looks.map(l => l.color);
@@ -147,11 +146,11 @@ export class Effects {
           const { color, tag } = looks[event.seat];
           this.pop(event.position, color, 24, 640);
           this.sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 40, end: PAINT.drop * 2, color });
-          this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ZOOM }, color, tag ? 40 : 28, 0.8);
+          this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ART }, color, tag ? 40 : 28, 0.8);
         }
         break;
       case 'hurry':
-        if (event.seconds > 3) this.say(round, 1, 'Last ten!', { x: WIDTH / 2, y: HEIGHT * 0.3 }, 0xff5aa5, 50, 1.4, 'Bigger splashes!');
+        if (event.seconds > 3) this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4, 'Bigger splashes!');
         break;
       case 'splash': return this.splash(event, round);
       case 'save':
@@ -159,11 +158,11 @@ export class Effects {
         break;
       case 'tide':
         if (event.phase !== 'warning') break;
-        this.say(round, 1, this.callouts.pick('rising'), { x: WIDTH / 2, y: (round.water ?? HEIGHT) - 70 * ZOOM }, 0x8fe9ff, 46, 1.9);
+        this.say(round, 1, this.callouts.pick('rising'), { x: this.middle().x, y: (round.water ?? round.size.height) - 70 * ART }, 0x8fe9ff, 46, 1.9);
         camera.shake(0.35);
         break;
       case 'spell': {
-        const middle = { x: WIDTH / 2, y: HEIGHT * 0.3 };
+        const middle = this.middle(0.3);
         if (event.phase === 'warning') this.say(round, 1, 'Getting lighter...', middle, LIGHT, 44, 1.6);
         if (event.phase === 'start') this.say(round, 1, 'LOW GRAVITY!', middle, LIGHT, 54, 1.4);
         if (event.phase === 'fading') this.say(round, 1, 'Heavy again...', middle, LIGHT, 40, 1.1);
@@ -213,7 +212,7 @@ export class Effects {
       case 'over': {
         if (round.setup.event === 'playground') break;
         const last = round.events.find(e => e.type === 'splash' || e.type === 'point' || e.type === 'caught');
-        camera.look(last?.position ?? { x: WIDTH / 2, y: HEIGHT / 2 });
+        camera.look(last?.position ?? { x: round.size.width / 2, y: round.size.height / 2 });
         this.warp.finish();
         break;
       }
@@ -303,17 +302,23 @@ export class Effects {
     }
   }
 
+  /** Before anything is drawn, so that all of it is for where the view is now. */
+  aim(dt: number, { size }: Round, follow?: Vec2, players?: readonly Vec2[], crowd?: Crowd): void {
+    const { camera, cast: { screen }, warp } = this;
+    warp.advance(dt);
+    camera.close = this.options.zoom ?? 1;
+    camera.advance(dt, warp.drama, this.options.shake, frameFor(screen.pane.width, screen.pane.height), follow, players, crowd && { crowd, size });
+    screen.show(camera.focus, camera.zoom, camera.offset);
+  }
+
   /** `dt` is real time; `world` is the same slowed to match the simulation. */
-  advance(dt: number, world: number, round: Round, follow?: Vec2, players?: readonly Vec2[], crowd?: Crowd): void {
+  advance(dt: number, world: number, round: Round): void {
     this.sparks.advance(world);
     this.trails.advance(world);
     this.blasts.advance(world);
     this.halves.advance(world, round.water, x => this.plunge(x, round, 0.55));
     this.cuttings.advance(world);
     this.callouts.advance(dt);
-    this.warp.advance(dt);
-    this.camera.close = this.options.zoom ?? 1;
-    this.camera.advance(dt, this.warp.drama, this.options.shake, this.cast.frame, follow, players, crowd && { crowd, size: round.size });
   }
 
   private get glare(): number {
@@ -324,9 +329,15 @@ export class Effects {
     return seats.some(seat => !!this.cast.looks[seat].tag);
   }
 
+  /** Halfway across the screen, and this far down it. */
+  private middle(down = 0.5): Vec2 {
+    const { left, top, right, bottom } = this.cast.screen.sight;
+    return { x: (left + right) / 2, y: top + (bottom - top) * down };
+  }
+
   private above(seat: Seat, round: Round): Vec2 {
     const { x, y } = round.players[seat].position;
-    return { x, y: y - 34 - 44 * ZOOM };
+    return { x, y: y - 34 - 44 * ART };
   }
 
   private say(round: Round, rank: Callout['rank'], word: string, at: Vec2, color: number, size: number, life: number, line?: string): void {
@@ -754,12 +765,10 @@ export class Effects {
   }
 
   private splash(event: Of<'splash'>, round: Round): void {
-    const { seat, by, how, trick, position } = event;
+    const { seat, by, how, trick, position, position: { x } } = event;
     /** Out where they stood, and not in the water. */
     const high = how === 'cut' || how === 'burst' || how === 'crush';
     const { looks } = this.cast;
-    const { left, right } = this.cast.frame;
-    const x = Math.max(left + 24, Math.min(right - 24, position.x));
     const credited = by !== undefined && by !== seat;
     const loser = looks[seat];
     const winner = credited ? looks[by] : loser;
@@ -780,7 +789,7 @@ export class Effects {
     const sea = round.water ?? round.size.height;
     const back = how === 'cut' && this.thrown(by, position, round)?.returning;
     const list: keyof typeof words = how === 'cut' ? trick ?? (back ? 'back' : 'cut') : how;
-    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 118 * ZOOM : sea - 170 * ZOOM }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
+    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 118 * ART : sea - 170 * ART }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
     if (bounty) this.confetti({ x, y: sea - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
   }
 
@@ -848,13 +857,13 @@ export class Effects {
     this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
     this.camera.shake(mine ? 0.5 : 0.25);
     this.warp.hit(1000, mine ? 0.8 : 0.35);
-    this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ZOOM }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
+    this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ART }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
   }
 
   private goal({ team, seat, own }: Of<'point'>, round: Round): void {
     const named = (who: Seat) => this.cast.looks[who].tag ?? this.cast.looks[who].name;
     const line = seat !== undefined ? `${named(seat)} scored!` : own !== undefined ? `Own goal by ${named(own)}` : undefined;
-    this.say(round, 2, 'GOAL!', { x: WIDTH / 2, y: HEIGHT * 0.36 }, TEAMS[team], 110, 1.5, line);
+    this.say(round, 2, 'GOAL!', this.middle(0.36), TEAMS[team], 110, 1.5, line);
     this.camera.shake(0.35);
   }
 
@@ -899,7 +908,7 @@ export class Effects {
       }
       if (this.human(by)) {
         this.pop(from, looks[by].color, 12, 380);
-        this.say(round, 2, 'PASSED!', { x: from.x, y: from.y - 70 * ZOOM }, 0x5dff8f, 54, 1, 'Now run!');
+        this.say(round, 2, 'PASSED!', { x: from.x, y: from.y - 70 * ART }, 0x5dff8f, 54, 1, 'Now run!');
         if (!mine) this.camera.shake(0.4);
       }
     }
@@ -909,10 +918,10 @@ export class Effects {
       this.pop({ x, y }, 0xff3b30, 14, 440);
       this.camera.shake(0.55);
       this.warp.hit(950, 0.75);
-      this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ZOOM }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
+      this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ART }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
     } else {
       this.pop({ x, y }, 0xff5a26, 7, 300);
-      this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ZOOM }, this.cast.looks[seat].color, 30, 0.75);
+      this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ART }, this.cast.looks[seat].color, 30, 0.75);
     }
   }
 
@@ -926,6 +935,6 @@ export class Effects {
     this.pop({ x, y }, color, 9, 420);
     this.camera.shake(0.45);
     this.warp.hit(power, 0.7);
-    this.say(round, 1, this.callouts.pick('smash'), { x, y: y - 50 * ZOOM }, color, 36, 0.8);
+    this.say(round, 1, this.callouts.pick('smash'), { x, y: y - 50 * ART }, color, 36, 0.8);
   }
 }

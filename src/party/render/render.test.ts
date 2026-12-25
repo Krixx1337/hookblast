@@ -2,12 +2,12 @@ import { createCharacterState } from '@hookblast/physics';
 import { describe, expect, it, vi } from 'vitest';
 import { physicsOf, rulesOf } from '../sim/rules';
 import { BOOMERANG } from '../sim/tuning';
-import { HEIGHT, ONE_SCREEN, WIDTH, type Player, type Round, type Shot } from '../sim/types';
+import { ONE_SCREEN, type Player, type Round, type Shot } from '../sim/types';
 import { calloutPose, createPicker, findSpot, words } from './callouts';
+import { View } from './camera/view';
 import { createBody } from './characters';
 import { fakeCanvas } from './fakeCanvas';
 import { Feelings } from './feelings';
-import { frameFor } from './frame';
 import { Halves } from './halves';
 import { History } from './history';
 import { edgeArrow } from './markers';
@@ -67,19 +67,6 @@ describe('time', () => {
       last = warp.scale;
     }
     expect(last).toBe(1);
-  });
-});
-
-describe('the window', () => {
-  it.each([[1280, 720], [1280, 800], [1024, 768], [2520, 1080], [2000, 1024], [600, 900]])('shows the whole arena in the middle of %i by %i', (width, height) => {
-    const { left, top, right, bottom, scale } = frameFor(width, height);
-    expect(left).toBeLessThanOrEqual(0);
-    expect(top).toBeLessThanOrEqual(0);
-    expect(left + right).toBeCloseTo(WIDTH);
-    expect(top + bottom).toBeCloseTo(HEIGHT);
-    // No bars: what it shows is exactly as big as the window.
-    expect((right - left) * scale).toBeCloseTo(width);
-    expect((bottom - top) * scale).toBeCloseTo(height);
   });
 });
 
@@ -225,12 +212,14 @@ describe('small motions', () => {
   });
 
   it('points at players outside the window only', () => {
-    const same = frameFor(WIDTH, HEIGHT);
+    const { sight: same } = new View();
     expect(edgeArrow({ x: 640, y: 5 }, same)).toBeUndefined();
     const up = edgeArrow({ x: 640, y: -200 }, same)!;
     // A wide window shows more of the sea to the sides.
+    const wide = new View();
+    wide.resize(3840, 1080);
     expect(edgeArrow({ x: -100, y: 300 }, same)).toBeDefined();
-    expect(edgeArrow({ x: -100, y: 300 }, frameFor(WIDTH * 2, HEIGHT))).toBeUndefined();
+    expect(edgeArrow({ x: -100, y: 300 }, wide.sight)).toBeUndefined();
     expect(up.x).toBe(640);
     expect(up.y).toBeGreaterThan(0);
     expect(up.angle).toBeCloseTo(-Math.PI / 2);

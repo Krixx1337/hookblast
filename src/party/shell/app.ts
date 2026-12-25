@@ -155,7 +155,7 @@ export class App {
     const paused = this.screen !== undefined && this.phase !== 'demo' && this.phase !== 'over';
     if (!paused) this.advance(seconds);
     this.listenAgain(seconds);
-    this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds, this.aimPoints());
+    this.renderer.draw(this.round, this.alpha, paused ? 0 : seconds, this.aimPoints);
     if (this.game) this.audio.setMood(this.excitement.mood(this.round, paused));
     this.audio.update();
     fillPrompts(this.root, this.playing ? this.inputs.prompts(0) : this.device, this.settings);
@@ -214,7 +214,7 @@ export class App {
       jump: this.inputs.holding('jump'), fire: this.inputs.holding('fire'),
     });
     this.runSteps(seconds, () => this.stepGame(), speed);
-    this.hud.update(this.round, this.hints.current, this.wait.offer);
+    this.hud.update(this.round, this.hints.current, this.wait.offer, this.renderer.view);
     if (this.hud.counted) this.audio.ui(this.hud.counted === 'go' ? 'go' : 'count', 0.36);
     if (this.round.over) this.finishRound();
   }
@@ -240,22 +240,20 @@ export class App {
 
   private readInputs(): (Input | undefined)[] {
     const { cast, fixture } = this.game!;
-    const camera = this.renderer.camera();
     return this.round.players.map(({ position, seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.read(human, position, camera);
+      return human === undefined ? undefined : this.inputs.read(human, position, this.renderer.view);
     });
   }
 
-  private aimPoints(): (Crosshair | undefined)[] | undefined {
+  private readonly aimPoints = (): (Crosshair | undefined)[] | undefined => {
     if (!this.game || !this.playing) return undefined;
     const { cast, fixture } = this.game;
-    const camera = this.renderer.camera();
     return this.round.players.map(({ seat }) => {
       const human = cast[fixture.seats[seat]]?.human;
-      return human === undefined ? undefined : this.inputs.crosshair(human, camera);
+      return human === undefined ? undefined : this.inputs.crosshair(human, this.renderer.view);
     });
-  }
+  };
 
   /** What the last step sounds and feels like. */
   private hear(): void {
@@ -263,7 +261,7 @@ export class App {
     const { cast, fixture } = this.game!;
     const people = round.players.map(({ seat }) => cast[fixture.seats[seat]]?.human);
     this.audio.hear(round, {
-      human: people.map((human) => human !== undefined),
+      human: people.map((human) => human !== undefined), sight: this.renderer.view.sight,
       voice: round.players.map(({ seat }) => VOICES[(cast[fixture.seats[seat]] ?? cast[cast.length - 1]).look.character]),
     });
     for (const { seat, strong, weak, milliseconds } of rumblesFor(round.events)) {

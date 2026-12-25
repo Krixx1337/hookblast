@@ -1,9 +1,9 @@
 import type { Vec2 } from '@hookblast/physics';
 import { HEIGHT, WIDTH, type Size } from '../sim/types';
-import { ZOOM, type Frame } from './frame';
+import { ART, type Frame } from './frame';
 import { Framing, type Crowd } from './framing';
 
-const MAX_SHIFT = 11 * ZOOM;
+const MAX_SHIFT = 11 * ART;
 
 /** How far past each side of the window the view reaches for a player out there. */
 const REACH = 420;

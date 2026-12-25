@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ONE_SCREEN, WIDTH, type Round, type RoundEvent } from '../../sim/types';
+import { ONE_SCREEN, type Round, type RoundEvent } from '../../sim/types';
 import { cuesFor, makeRoom, passing, Whirrs } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
   events, size: ONE_SCREEN, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
 }) as unknown as Round;
-const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1] };
+const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1], sight: { left: 0, right: 1920 } };
 const cues = (event: RoundEvent) => cuesFor(event, round(), listeners);
 
 const at = { x: 640, y: 300 };
@@ -40,20 +40,19 @@ describe('cues', () => {
     expect(fallen.volume).toBeLessThan(broken.volume);
   });
 
-  it('pans from the middle of the people on a big map', () => {
-    const big = { ...round(), size: { width: WIDTH * 3, height: 1620 } } as Round;
-    Object.assign(big.players[0].position, { x: 5000 });
-    const pan = (x: number) => cuesFor({ type: 'splash', seat: 1, how: 'slip', position: { x, y: 650 } }, big, listeners)[0].pan;
-    expect(pan(5000)).toBeCloseTo(0);
-    expect(pan(4600)).toBeLessThan(-0.2);
-    expect(pan(5400)).toBeGreaterThan(0.2);
+  it('puts you in the middle while the screen follows you, wherever you are', () => {
+    const jump = (sight: { left: number; right: number }) => cuesFor({ type: 'jump', seat: 0, air: false }, round(), { ...listeners, sight })[0].pan;
+    // The person stands at 100.
+    expect(jump({ left: -860, right: 1060 })).toBeCloseTo(0);
+    expect(jump({ left: 0, right: 1920 })).toBeLessThan(-0.5);
+    expect(jump({ left: 1000, right: 2920 })).toBe(-0.65);
   });
 
   it('pans by place', () => {
     const splash = (x: number) => cues({ type: 'splash', seat: 1, how: 'slip', position: { x, y: 650 } })[0].pan;
     expect(splash(60)).toBeLessThan(-0.4);
-    expect(splash(WIDTH / 2)).toBeCloseTo(0);
-    expect(splash(WIDTH * 0.95)).toBeGreaterThan(0.4);
+    expect(splash(960)).toBeCloseTo(0);
+    expect(splash(1824)).toBeGreaterThan(0.4);
   });
 
   it('ranks a splash above blasts, and blasts above jumps', () => {
