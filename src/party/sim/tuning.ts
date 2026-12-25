@@ -185,7 +185,7 @@ export const FOOTBALL = {
  * fuse, down to `minNextFuse`.
  */
 export const FUSE = {
-  minFuse: 450, maxFuse: 630, minNextFuse: 240, hurry: 150, lock: 45, mercy: 105, holderBoost: 14,
+  minFuse: 450, maxFuse: 630, minNextFuse: 240, hurry: 150, lock: 45, mercy: 105,
 };
 
 /**

@@ -26,7 +26,7 @@ Small and sure things first, one at a time, each played before the next:
 4. Layer Cake: no solid floor, built, waits for the owner to play it
 5. Sky Volley: hook the ball like a player, done
 6. Layer Cake: second map
-7. Bomb Tag: something to do without the bomb
+7. Bomb Tag: something to do without the bomb, built, waits for the owner to play it
 8. Shorter rounds and breaks, built, waits for the owner to play it
 
 ## Shorter rounds and breaks (built, waits for the owner to play it)
@@ -95,14 +95,17 @@ Small and sure things first, one at a time, each played before the next:
 - [x] Both locks are 45 ticks now (`FUSE.lock`), so every hit with the bomb's own weapon passes it. No need for a dull "clonk".
 - [x] A big "PASSED!", a sound and a rumble for whoever got rid of it.
 - [x] The bomb flies from one to the other, is out while it is locked, and sits above the head instead of on the face.
+- [x] Only a hit passes it, never a touch, and the carrier moves like everybody else. The old speed boost had no limit and also threw a new carrier 28% further.
 
-### Little to do without the bomb
+### Something to do without the bomb (built, the owner has to play it)
 
-They can only run and hook. Pick one to try:
+**Tried and dropped:** a glove for a weak shove. It was just a worse hammer.
 
-- **A shove (recommended):** everybody has a hammer that pushes but passes nothing. You can knock others towards the carrier or into the water. The carrier's hammer has to look different, or passes get unclear again. So do the part above first.
-- **More crates:** simple, but it depends on luck.
-- **Points for being close to the carrier:** rewards risk, but needs explaining.
+- [x] Everybody has the hammer, but only the carrier's hits pass the bomb.
+- [x] Nothing knocks the carrier around, only hooks still hold them. With bots, runners batted them away about six times a round, and passes went from 11 to 8.
+- [x] Crates hold a freeze hammer or a freeze laser, two shots each, for runners only.
+- [x] A Freeze Hammers card. As the usual weapon it froze somebody 12 times a round, up to 3 s each.
+- [ ] Is it clear who is dangerous, now that everybody has the same hammer? If not, make the carrier's glow red.
 
 ## 9. Paint Fight: let players mess with each other
 

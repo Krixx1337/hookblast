@@ -89,8 +89,8 @@ describe('a dealt kit', () => {
     }
   });
 
-  it('comes with the bomb, and only a crate arms the others, even with a kit just like their own', () => {
-    const round = bag('fuse', { crates: { pool: ['laser'] } }, ['hammer', 'laser', 'grenade', 'grenade']);
+  it('can come with the bomb, and then only a crate arms the others, even with a kit just like their own', () => {
+    const round = bag('fuse', { carrierOnly: true, crates: { pool: ['laser'], shots: 1 } }, ['hammer', 'laser', 'grenade', 'grenade']);
     round.bomb = { holder: 0, fuse: 900, fuseMax: 900, cooldown: 0 };
     const fired = () => only(run(round, 1, [undefined, shoot]), 'fire').map(({ seat }) => seat);
     expect(fired()).toEqual([]);
@@ -100,8 +100,8 @@ describe('a dealt kit', () => {
     expect(fired()).toEqual([1]);
     run(round, 60);
     expect(fired()).toEqual([]);
-    round.players[2].position = vec(520, 605);
-    run(round, 1);
+    round.players[2].position = vec(round.players[0].position.x + 85, 605);
+    run(round, 1, [shoot]);
     expect(round.bomb).toMatchObject({ holder: 2 });
     expect(round.players[2]).toMatchObject({ weapon: 'grenade', ammo: Infinity });
   });

@@ -141,7 +141,7 @@ describe('switches', () => {
   };
 
   it('come from the event, then the twist, then the setup', () => {
-    expect(rulesOf({ event: 'fuse' })).toMatchObject({ loadout: ['hammer'], carrierOnly: true, hook: true });
+    expect(rulesOf({ event: 'fuse' })).toMatchObject({ loadout: ['hammer'], carrierOnly: false, hook: true });
     expect(rulesOf({ event: 'dry', twist: 'hammers' })).toMatchObject({ loadout: ['hammer'], endless: true, spareJump: true });
     expect(rulesOf({ event: 'dry', twist: 'hammers', rules: { loadout: ['boomerang'] } }).loadout).toEqual(['boomerang']);
     expect(createRound({ ...setup('dry', 'raft'), rules: { loadout: ['laser'] } }).players.every(({ weapon }) => weapon === 'laser')).toBe(true);
@@ -318,6 +318,7 @@ describe('mix checks', () => {
     expect(problemWith('catch', { strike: 'out' })).toMatch(/needs hits that catch/);
     expect(problemWith('catch', { hurt: false })).toMatch(/needs hits that catch/);
     expect(problemWith('dry', { carrierOnly: true })).toMatch(/only Bomb Tag/);
+    expect(problemWith('fuse', { hurt: false })).toMatch(/needs hits to pass/);
   });
 
   it('checks every kit in both pools, and their weights', () => {

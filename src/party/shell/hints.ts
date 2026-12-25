@@ -54,7 +54,7 @@ const fellAFloor = ({ players, blocks }: Round, seat: Seat): boolean => {
 /** Hits with what somebody playing holds freeze. */
 const icy = ({ round, people }: Moment): boolean => {
   const { hurt, strike } = round.rules;
-  return hurt && strike === 'throw' && people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'freeze');
+  return hurt && strike === 'throw' && people.some((seat) => armed(round, seat) && round.bomb?.holder !== seat && effectOf(round.players[seat].mod) === 'freeze');
 };
 
 const HINTS: readonly Hint[] = [
@@ -94,6 +94,12 @@ const HINTS: readonly Hint[] = [
       const { weapon, position, mod } = round.players[seat];
       return weapon === 'laser' && armed(round, seat) && physicsAt(round, position, mod).laser.bounces > 0;
     }),
+  },
+  {
+    id: 'slow-runner', text: 'Hit other runners with <k fire>, never the bomb carrier',
+    when: settled(0.5),
+    available: ({ round, people }) => round.bomb !== undefined && round.rules.hurt && people.some((seat) => armed(round, seat) && seat !== round.bomb!.holder),
+    done: (event, people) => event.type === 'hit' && event.by !== event.seat && people.includes(event.by),
   },
   {
     id: 'yank-now', text: 'Press <k fire> to yank right now',

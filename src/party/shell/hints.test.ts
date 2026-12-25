@@ -108,6 +108,9 @@ it('tells the bomb carrier to bonk and everyone else to run', () => {
   const chased = game('fuse');
   chased.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
   expect(chased.run(40)).toBe('run');
+  chased.learned.push('run');
+  expect(chased.run(300)).toBe('slow-runner');
+  expect(chased.run(1, { type: 'hit', seat: 2, by: 1, power: 600, wobble: 0, weapon: 'hammer' })).toBeUndefined();
 
   const carrier = game('fuse');
   carrier.round.bomb = { holder: 1, fuse: 500, fuseMax: 500, cooldown: 0 };
@@ -206,7 +209,7 @@ it('teaches the laser for the weapon in hand and skips freezing when hits are of
   expect(harmless.run(40)).toBe('laser');
   expect(harmless.learned).not.toContain('freeze');
 
-  const tag = game('fuse', [1], { loadout: ['laser'] });
+  const tag = game('fuse', [1], { loadout: ['laser'], carrierOnly: true });
   tag.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
   expect(tag.run(40)).toBe('run');
   tag.run(300);
@@ -216,7 +219,7 @@ it('teaches the laser for the weapon in hand and skips freezing when hits are of
 it('clears weapon tips after a swap, including after the last shot from a crate', () => {
   const tag = game('fuse');
   tag.round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
-  tag.learned.push('freeze', 'run');
+  tag.learned.push('freeze', 'run', 'slow-runner');
   tag.round.players[1].weapon = 'laser';
   expect(tag.run(40)).toBe('laser');
   tag.round.players[1].weapon = 'hammer';

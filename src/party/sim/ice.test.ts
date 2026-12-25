@@ -170,15 +170,29 @@ describe('the ice crate in Bomb Tag', () => {
     return round;
   }
 
-  it('is for runners only, holds one shot, and then the hammer is back', () => {
+  it('is for runners only, holds two shots, and then the hammer is back', () => {
     const round = tag();
     round.crates = [{ id: 70, weapon: 'laser', mod: 'freeze', position: { x: 300, y: 600 }, falling: false }];
     expect(only(run(round, 5), 'pickup')).toEqual([]);
     round.crates[0].position.x = 900;
     expect(only(run(round, 1), 'pickup')).toMatchObject([{ seat: 1, weapon: 'laser', mod: 'freeze' }]);
-    expect(round.players[1].ammo).toBe(1);
+    expect(round.players[1].ammo).toBe(2);
+    round.players[1].ammo = 1;
     expect(only(run(round, 1, [idle, shoot]), 'freeze')).toMatchObject([{ seat: 2, by: 1 }]);
     expect(round.players[1].weapon).toBe('hammer');
+  });
+
+  it('can hold a freeze hammer, which freezes runners but not the carrier', () => {
+    expect(rulesOf({ event: 'fuse' }).crates!.pool).toContainEqual({ weapon: 'hammer', mod: 'freeze' });
+    for (const holder of [0, 3]) {
+      const round = tag();
+      round.bomb!.holder = holder;
+      round.players[0].position = vec(985, 605);
+      Object.assign(round.players[1], { weapon: 'hammer', mod: 'freeze', ammo: 2, kitUntil: 5000 });
+      const events = run(round, 1, [idle, shoot]);
+      expect(only(events, 'freeze').map(({ seat }) => seat)).toEqual(holder === 0 ? [] : [0]);
+      expect(only(events, 'hit')).toHaveLength(holder === 0 ? 0 : 1);
+    }
   });
 
   it('is gone the moment they get the bomb, as passing it on takes a hammer', () => {

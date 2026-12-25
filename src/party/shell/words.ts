@@ -33,7 +33,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'boomerang', name: 'Boomerang', line: 'Slash, throw, send it back.' },
   { mode: 'splash', name: 'Splash Count', line: 'One hit, splash. Get even.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
-  { mode: 'fuse', name: 'Bomb Tag', line: 'Whoever has the bomb has the hammer. Run!' },
+  { mode: 'fuse', name: 'Bomb Tag', line: 'Everyone has a hammer. One has a bomb.' },
   { mode: 'football', name: 'Hook Football', line: 'Two on two, two goals.' },
   { mode: 'catch', name: 'zCatch', line: 'One clean hit and you’re caught.' },
   { mode: 'paint', name: 'Paint Fight', line: 'Cover the place in your colour.' },

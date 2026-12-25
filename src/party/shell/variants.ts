@@ -36,6 +36,7 @@ const CARDS = {
     'freeze-grenades': { name: 'Freeze Grenades', line: 'Every grenade freezes who it hits!', rules: { loadout: [{ weapon: 'grenade', mod: 'freeze' }] } },
     'big-hammer': { name: 'Big Hammers', line: 'Reach farther on every swing!', rules: { loadout: [{ weapon: 'hammer', mod: 'big' }], endless: true } },
     'strong-hammer': { name: 'Strong Hammers', line: 'Lunge farther and hit harder!', rules: { loadout: [{ weapon: 'hammer', mod: 'strong' }], endless: true } },
+    'freeze-hammers': { name: 'Freeze Hammers', line: 'Every hammer freezes who it hits!', rules: { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true } },
     'quick-bonks': { name: 'Quick Bonks', line: 'Your hammer swings faster!', rules: { physics: { hammer: { reload: 20 } } } },
     'quick-laser': { name: 'Quick Lasers', line: 'Your laser reloads faster!', rules: { loadout: [{ weapon: 'laser', mod: 'quick' }] } },
     'triple-boomerang': { name: 'Triple Boomerangs', line: 'Every throw sends three!', rules: { loadout: [{ weapon: 'boomerang', mod: 'triple' }], endless: true, crates: false } },
@@ -96,7 +97,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   splash: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
   volley: ['volley-grenades', 'big-hammer', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
-  fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
+  fuse: ['freeze-hammers', 'strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
   paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
 };
