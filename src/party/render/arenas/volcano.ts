@@ -5,6 +5,7 @@ import { cloud, distant, drift, hills, pool, sky } from './scenery';
 
 /** Second World — Volcano: fiery twilight sky, jagged obsidian peaks, glowing lava caldera, and rising embers. */
 export const volcano: ArenaLook = {
+  solidSkin: 'basalt',
   solid: { light: 0x766987, main: 0x41384f, dark: 0x261f31, edge: 0x161120 },
   brittle: [
     { light: 0x997c94, main: 0x5c475f, dark: 0x3b2c40, edge: 0x1e1526 },

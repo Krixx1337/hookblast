@@ -2,7 +2,7 @@ import { random, type State } from '../state';
 import { crumbleBlocks } from '../terrain';
 import { TICK_RATE, TILE } from '../tuning';
 import type { Arena, Layout, Place } from './arena';
-import { gridOf, hold, mass, on, over, tough } from './grid';
+import { gridOf, mass, on, over, tough } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
@@ -15,15 +15,13 @@ const mixed = (col: number, row: number, cols: number): Place[] =>
 const TOP_ROWS = [5 * TILE, 13 * TILE];
 
 const STANDS: (() => Layout)[] = [
-  // Cupcakes: three separate three-tier brittle stacks over water, linked by sparse mid-height anchors in the gaps and outer edges.
+  // Cupcakes: three separate three-tier brittle stacks over water.
   () => ({
     blocks: [
       ...both([
         ...mass(7, 13, 10),
         ...mixed(6, 20, 12),
         ...tough(mass(5, 27, 14)),
-        hold(3, 20),
-        hold(20, 17),
       ]),
       ...mass(24, 13, 12),
       ...mixed(23, 20, 14),
@@ -32,7 +30,7 @@ const STANDS: (() => Layout)[] = [
     spawns: [on(11, 13), on(26, 13), on(33, 13), on(48, 13)],
     crates: over(11, 26, 33, 48),
   }),
-  // Wedding Tower: a tall, narrow five-tier spire in the center with mid-height flank anchors and small brittle ledges.
+  // Wedding Tower: a tall, narrow five-tier spire in the center with small brittle flank ledges.
   () => ({
     blocks: [
       ...mass(24, 5, 12),
@@ -43,7 +41,6 @@ const STANDS: (() => Layout)[] = [
       ...both([
         ...mass(6, 17, 6),
         ...tough(mass(4, 25, 6)),
-        hold(14, 14), hold(11, 21),
       ]),
     ],
     spawns: [on(26, 5), on(33, 5), on(22, 11), on(37, 11)],

@@ -9,7 +9,7 @@ const LAGOONS: (() => Layout)[] = [
   // Twin Domes: elevated outer launch decks stepping down to a brittle central basin, with twin low-gravity domes centered over the side chasms.
   () => ({
     blocks: [
-      ...both([slab(4, 15, 9), slab(6, 22, 9), hold(2, 19), hold(18, 17)]),
+      ...both([slab(4, 15, 9), slab(6, 22, 9)]),
       ...tough(mass(23, 26, 14, 2)),
       hold(29, 15),
     ],
@@ -23,10 +23,9 @@ const LAGOONS: (() => Layout)[] = [
   // Moon Core: one huge central low-gravity sphere holding a contested high brittle perch above lower solid side decks.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 16), slab(6, 16, 10), hold(2, 20), hold(22, 10)]),
+      ...both([slab(4, 25, 16), slab(6, 16, 10)]),
       slab(26, 26, 8),
       ...tough(mass(23, 14, 14, 2)),
-      hold(29, 6),
     ],
     areas: [
       { x: line(30), y: line(16), radius: 340, change: LOW_GRAVITY },

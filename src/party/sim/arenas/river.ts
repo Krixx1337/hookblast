@@ -1,5 +1,5 @@
 import type { Arena, Layout } from './arena';
-import { gridOf, hold, mass, on, over, slab } from './grid';
+import { gridOf, mass, on, over, slab } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, lane, pick } = gridOf(SIZE);
@@ -12,7 +12,7 @@ const STREAMS: (() => Layout)[] = [
   () => ({
     blocks: [
       ...lane(27, 10, 60, RUSH), ...lane(19, 3, -70, RUSH),
-      ...mass(25, 10, 10, 1), ...both([slab(19, 10, 6), slab(4, 12, 9), hold(15, 5), hold(24, 4)]),
+      ...mass(25, 10, 10, 1), ...both([slab(19, 10, 6), slab(4, 12, 9)]),
     ],
     spawns: [on(14, 27), on(29, 27), on(22, 19), on(37, 19), on(22, 10), on(37, 10)],
     crates: over(8, 16, 22, 37, 43, 51),
@@ -21,7 +21,7 @@ const STREAMS: (() => Layout)[] = [
   () => ({
     blocks: [
       ...lane(27, 7, 65, RUSH), ...lane(11, 10, -65, RUSH),
-      slab(25, 19, 10, 3), ...both([...mass(22, 19, 3, 1), slab(4, 19, 6), hold(15, 5), hold(24, 4)]),
+      slab(25, 19, 10, 3), ...both([...mass(22, 19, 3, 1), slab(4, 19, 6)]),
     ],
     spawns: [on(27, 19), on(32, 19), on(26, 27), on(41, 27), on(7, 19), on(52, 19)],
     crates: over(7, 17, 27, 32, 42, 52),

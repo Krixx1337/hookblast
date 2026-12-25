@@ -8,7 +8,7 @@ const HULLS: (() => Layout)[] = [
   // The galleon: one long deck with a rotten hatch in the middle, a castle at each end and a yard above.
   () => ({
     blocks: [
-      ...both([slab(7, 24, 17), slab(5, 16, 10), slab(22, 14, 5), hold(18, 8), hold(3, 22)]),
+      ...both([slab(7, 24, 17), slab(5, 16, 10), slab(22, 14, 5)]),
       ...mass(24, 24, 12, 2), ...mass(27, 14, 6, 2), hold(29, 6),
     ],
     spawns: [on(12, 24), on(20, 24), on(39, 24), on(47, 24), on(9, 16), on(50, 16)],
@@ -17,7 +17,7 @@ const HULLS: (() => Layout)[] = [
   // The wreck: a hull snapped in two, with the mast lying across the gap.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 15, 3), ...mass(19, 25, 3, 3), slab(9, 15, 12), hold(4, 11), hold(22, 9)]),
+      ...both([slab(4, 25, 15, 3), ...mass(19, 25, 3, 3), slab(9, 15, 12)]),
       ...mass(24, 20, 12, 2), slab(26, 10, 8),
     ],
     spawns: [on(8, 25), on(15, 25), on(44, 25), on(51, 25), on(14, 15), on(45, 15)],

@@ -1,7 +1,7 @@
 import { TILE } from '../tuning';
 import type { Frost } from '../types';
 import type { Arena, Layout } from './arena';
-import { gridOf, hold, mass, on, over, slab, tough } from './grid';
+import { gridOf, mass, on, over, slab, tough } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
@@ -14,7 +14,7 @@ const SHELVES: (() => Layout)[] = [
   // Suspended Frost: three-tier vertical arena with elevated mid-air frost clouds in the central and lower gaps.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 11), slab(14, 18, 9), hold(1, 20), hold(9, 13), hold(20, 10)]),
+      ...both([slab(4, 25, 11), slab(14, 18, 9)]),
       ...mass(24, 25, 12, 2),
       slab(24, 11, 12),
     ],
@@ -25,7 +25,7 @@ const SHELVES: (() => Layout)[] = [
   // Frozen Bowl: raised outer ledges stepping down to inner ledges around a frosted chasm under a tough brittle bridge.
   () => ({
     blocks: [
-      ...both([slab(3, 19, 10), slab(13, 24, 10), hold(1, 15), hold(16, 14), hold(26, 8)]),
+      ...both([slab(3, 19, 10), slab(13, 24, 10)]),
       ...tough(mass(21, 13, 18, 2)),
     ],
     frost: [frost(25, 22, 4, 2), frost(31, 22, 4, 2)],

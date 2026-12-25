@@ -1,25 +1,36 @@
 import type { ArenaId } from '../../sim/types';
+import { atoll } from './atoll';
 import { bumper } from './bumper';
 import { cake } from './cake';
 import { canvas } from './canvas';
 import { court } from './court';
+import { cupcakes } from './cupcakes';
+import { factory } from './factory';
+import { gallery } from './gallery';
 import { geyser } from './geyser';
 import { grove } from './grove';
 import { icebox } from './icebox';
 import type { ArenaLook } from './look';
+import { moonpool } from './moonpool';
+import { pagoda } from './pagoda';
+import { pinpitch } from './pinpitch';
 import { pitch } from './pitch';
 import { playground } from './playground';
+import { prism } from './prism';
 import { raft } from './raft';
+import { range } from './range';
+import { ratrace } from './ratrace';
 import { river } from './river';
 import { swing } from './swing';
+import { towers } from './towers';
 import { volcano } from './volcano';
 
 /** A new arena is one file and one line here. */
 const looks: Partial<Record<ArenaId, ArenaLook>> = {
-  raft, bumper, river, geyser, swing, volcano, icebox, towers: river,
-  moonpool: geyser, factory: bumper,
-  cake, cupcakes: cake, grove, pagoda: swing,
-  court, atoll: raft, ratrace: swing, pitch, pinpitch: bumper, range: canvas, prism: icebox, canvas, gallery: icebox,
+  raft, bumper, river, geyser, swing, volcano, icebox, towers,
+  moonpool, factory,
+  cake, cupcakes, grove, pagoda,
+  court, atoll, ratrace, pitch, pinpitch, range, prism, canvas, gallery,
   playground,
 };
 

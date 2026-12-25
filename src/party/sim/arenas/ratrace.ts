@@ -1,11 +1,11 @@
 import { TILE } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { belt, box, gridOf, hold, line, on, over, spring } from './grid';
+import { belt, box, gridOf, line, on, over } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
 
-/** Enclosed waterless box: nobody can fall off, and belts, jets and bumpers keep chases moving. */
+/** Enclosed waterless box: nobody can fall off, keeping chases fast and continuous. */
 const SHELL = [
   box('solid', 0, 31, 60, 3),
   box('solid', 0, 0, 60, 1),
@@ -18,35 +18,25 @@ const FLOOR_Y = 31 * TILE;
 const lift = (col: number, top: number, tiles = 3) => ({ x: line(col), y: FLOOR_Y, height: FLOOR_Y - top * TILE, width: tiles * TILE });
 
 const TRACKS: (() => Layout)[] = [
-  // Conveyor Loop: opposing horizontal belt decks, outer-wall geyser elevators, corner bumpers, and 4 central anchors.
+  // Conveyor Loop: opposing horizontal belt decks and outer-wall geyser elevators under a hookable roof.
   () => ({
     blocks: [
       ...SHELL,
       belt(10, 13, 40, 280),
       belt(10, 22, 40, -280),
-      ...both([
-        box('bumper', 1, 28, 2, 3),
-        box('bumper', 1, 1, 2, 3),
-        hold(20, 7),
-        hold(24, 17),
-      ]),
     ],
     geysers: [lift(5, 9), lift(55, 9)],
     spawns: [on(14, 31), on(24, 31), on(35, 31), on(45, 31)],
     crates: over(16, 25, 34, 43),
   }),
-  // Spring Circuit: central outward-pushing belt bridge, 2 outward-angled floor springs, upper side walkways, corner bumpers, and 4 anchors.
+  // Chase Circuit: pure solid figure-8 chase geometry with staggered 2-tile decks, 5-tile vertical gaps, and open side lanes.
   () => ({
     blocks: [
       ...SHELL,
+      box('solid', 19, 17, 22, 2),
       ...both([
-        belt(20, 21, 10, -280),
-        box('solid', 5, 13, 12, 1),
-        spring(18, 30, 2, 1, { x: -0.45, y: -1 }),
-        box('bumper', 1, 28, 3, 3),
-        box('bumper', 1, 1, 2, 3),
-        hold(22, 8),
-        hold(11, 23),
+        box('solid', 7, 10, 16, 2),
+        box('solid', 7, 24, 16, 2),
       ]),
     ],
     spawns: [on(10, 31), on(26, 31), on(33, 31), on(49, 31)],
@@ -54,7 +44,7 @@ const TRACKS: (() => Layout)[] = [
   }),
 ];
 
-/** High-tempo Bomb Tag box with conveyor loops, spring circuits, and zero camping spots. */
+/** High-tempo Bomb Tag box: a focused conveyor-and-geyser loop, or a pure solid figure-8 chase circuit. */
 export const ratrace: Arena = {
   id: 'ratrace',
   name: 'Conveyor Box',

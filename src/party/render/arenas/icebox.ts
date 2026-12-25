@@ -10,6 +10,8 @@ function berg(points: readonly (readonly [number, number])[], shade: readonly (r
 
 /** The park's freezer, late in the day. The door has been open for a while. */
 export const icebox: ArenaLook = {
+  solidSkin: 'ice',
+  brittleSkin: 'crystal',
   solid: { light: 0x9d8bff, main: 0x6a55e0, dark: 0x4c39b8, edge: 0x2f2280 },
   brittle: [
     { light: 0xffffff, main: 0xfff0f6, dark: 0xf5bcd6, edge: 0xa8447c },

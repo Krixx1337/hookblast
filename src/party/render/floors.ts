@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { DRIFT_FADE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import type { Vinyl } from './arenas/look';
+import type { BrittleSkin, Vinyl } from './arenas/look';
 import type { History } from './history';
 import { Spring } from './spring';
 import { clamp01, gradient, mix, WHITE } from './style';
@@ -121,7 +121,7 @@ export class Floors {
   private readonly spot = { x: 0, y: 0 };
 
   /** `end` is how wide the map is. */
-  constructor(blocks: readonly Block[], private readonly look: readonly [Vinyl, Vinyl], private readonly end: number) {
+  constructor(blocks: readonly Block[], private readonly look: readonly [Vinyl, Vinyl], private readonly end: number, private readonly skinType: BrittleSkin = 'foam') {
     this.rows = rowsOf(blocks).map(cells => ({
       cells: cells.map((cell, i) => ({ ...cell, pale: i % BAND === (cells.length < 4 ? 1 : 2), state: -1 })), floats: [] as Float[],
     })).sort((a, b) => b.cells[0].block.y - a.cells[0].block.y);
@@ -182,7 +182,7 @@ export class Floors {
       const skin = root.addChild(new Graphics());
       root.position.set(first.x, first.y);
       rim.position.set(first.x, first.y);
-      draw(skin, rim, cells, ends, this.look);
+      draw(skin, rim, cells, ends, this.look, this.skinType);
       const bounce = new Spring(420, 11);
       const shaking = cells[0].state & SHAKING ? 0 : undefined;
       if (again && shaking === undefined) bounce.kick(7);
@@ -233,7 +233,7 @@ export function rounded(g: Graphics, x: number, y: number, w: number, h: number,
     .lineTo(x, y + a).quadraticCurveTo(x, y, x + a, y).closePath();
 }
 
-function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]: readonly [End, End], [pale, foam]: readonly [Vinyl, Vinyl]): void {
+function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]: readonly [End, End], [pale, foam]: readonly [Vinyl, Vinyl], skinType: BrittleSkin): void {
   const { height: h, width: w } = cells[0].block;
   const heavy = !!(cells[0].state & HEAVY);
   const main = cells[0].state & SHAKING ? HOT : heavy ? TOUGH : foam;
@@ -265,7 +265,10 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]:
   });
 
   if (heavy) chunks(g, cells, main, [x0, x1]);
-  else skin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
+  else if (skinType === 'pastry') pastrySkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
+  else if (skinType === 'crate') crateSkin(g, cells, [x0, x1], main);
+  else if (skinType === 'crystal') crystalSkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
+  else foamSkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
   cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, h, block.id, main); });
 
   if (left === 'torn') tatter(g, rim, 0, h, -1, main);
@@ -308,7 +311,7 @@ function crack(g: Graphics, x: number, w: number, h: number, id: number, look: V
 }
 
 /** Foam: welded cells with a pale band now and then, wet on top. */
-function skin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+function foamSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
   const { height: h, width: w } = cells[0].block;
   const at = (i: number) => i * w;
   cells.forEach((cell, i) => {
@@ -346,6 +349,160 @@ function skin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number,
       if (next < cells.length && end - x > 8) g.circle(end + 5, 9, 2.3).fill({ color: WHITE, alpha: 0.85 });
       i = next;
     }
+  });
+}
+
+/** Pastry: scalloped cream frosting drip along bare top edges and subtle sponge crumb layers underneath. */
+function pastrySkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+  const { height: h, width: w } = cells[0].block;
+  const at = (i: number) => i * w;
+  const shaking = !!(cells[0].state & SHAKING);
+  const frosting = shaking ? main : pale;
+
+  // Sponge cream layer through the middle of the cake.
+  const layerY = h * 0.56;
+  const layerH = Math.max(3, h * 0.14);
+  const insetL = tuckLeft ? 0 : Math.max(0, r * 0.5);
+  const insetR = tuckRight ? 0 : Math.max(0, r * 0.5);
+  if (to - from > insetL + insetR + 4) {
+    g.rect(from + insetL, layerY, to - from - insetL - insetR, layerH).fill({ color: frosting.main, alpha: shaking ? 0.45 : 0.72 });
+  }
+
+  // Subtle sponge crumb dots and cell seams.
+  cells.forEach(({ block, state }, i) => {
+    const cx = at(i);
+    const seed = block.id * 17.3 + i * 5.7;
+    const top = state & BARE ? Math.min(h * 0.52, 16) : 5;
+    const bottom = state & HANGING ? h - RIM - 3 : h - 3;
+    if (bottom > top + 4) {
+      for (let d = 0; d < 3; d++) {
+        const u = Math.abs(Math.sin(seed + d * 3.1));
+        const v = Math.abs(Math.sin(seed * 1.7 + d * 7.3));
+        const dx = cx + 6 + u * Math.max(2, w - 12);
+        const dy = top + v * (bottom - top);
+        if (dx > from + 3 && dx < to - 3) g.circle(dx, dy, 1.4 + (d % 2) * 0.5).fill({ color: main.dark, alpha: 0.36 });
+      }
+    }
+    if (i > 0) g.moveTo(cx, state & BARE ? 10 : 1).lineTo(cx, state & HANGING ? h - RIM : h).stroke({ color: main.edge, width: 1.5, alpha: 0.25 });
+  });
+
+  // Scalloped cream frosting drip along bare top stretches.
+  stretches(cells, BARE, (a, b) => {
+    const startX = a === 0 ? from : at(a);
+    const endX = b === cells.length ? to : at(b);
+    const topL = a === 0 && !tuckLeft ? Math.max(0, r - RIM) : 0;
+    const topR = b === cells.length && !tuckRight ? Math.max(0, r - RIM) : 0;
+    const dripBase = Math.min(h - RIM - 4, RIM + 7.5);
+    if (endX - startX < 6 || dripBase <= RIM + 2) return;
+    g.moveTo(startX + topL, RIM).lineTo(endX - topR, RIM);
+    if (topR > 0) g.quadraticCurveTo(endX, RIM, endX, Math.min(dripBase, RIM + topR));
+    g.lineTo(endX, dripBase);
+    // Scallops from right to left across each cell.
+    const scallops = Math.max(1, Math.round((endX - startX) / (w * 0.5)));
+    const step = (endX - startX) / scallops;
+    for (let s = 0; s < scallops; s++) {
+      const sx1 = endX - s * step;
+      const sx0 = endX - (s + 1) * step;
+      const depth = 3 + ((s + cells[a].block.id) % 3) * 1.8;
+      const midY = Math.min(h - RIM - 2, dripBase + depth);
+      g.quadraticCurveTo((sx0 + sx1) * 0.5, midY, sx0, dripBase);
+    }
+    if (topL > 0) g.lineTo(startX, Math.min(dripBase, RIM + topL)).quadraticCurveTo(startX, RIM, startX + topL, RIM);
+    g.closePath().fill(gradient(WHITE, frosting.light, frosting.main));
+    g.stroke({ color: frosting.dark, width: 1.6, alpha: 0.55, join: 'round' });
+    const shineL = startX + Math.max(6, topL + 2);
+    const shineR = endX - Math.max(6, topR + 2);
+    if (shineR - shineL > 8) g.roundRect(shineL, RIM + 2, shineR - shineL, 3.2, 1.6).fill({ color: WHITE, alpha: 0.85 });
+  });
+
+  stretches(cells, HANGING, (a, b) => {
+    const [x, end] = [at(a) + r, at(b) - r];
+    if (end - x > 6) g.roundRect(x, h - 9, end - x, 2.8, 1.4).fill({ color: main.light, alpha: 0.45 });
+  });
+}
+
+/** Crate: slatted breakable wooden planks with diagonal cross-braces per cell. */
+function crateSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], main: Vinyl): void {
+  const { height: h, width: w } = cells[0].block;
+  const at = (i: number) => i * w;
+  cells.forEach(({ state, block }, i) => {
+    const [x, end] = [i ? at(i) : Math.max(0, from), i < cells.length - 1 ? at(i + 1) : Math.min(at(cells.length), to)];
+    const [top, bottom] = [state & BARE ? RIM : 0, state & HANGING ? h - RIM : h];
+    const [wide, tall] = [end - x, bottom - top];
+    if (wide < 8 || tall < 8) return;
+    // Horizontal wooden slats inside the cell.
+    for (const frac of [0.34, 0.67]) {
+      const sy = top + tall * frac;
+      g.moveTo(x + 2, sy).lineTo(end - 2, sy).stroke({ color: main.edge, width: 1.5, alpha: 0.45 });
+    }
+    // Diagonal cross-brace bar (alternating lean by cell id for crisp smashable look).
+    const pad = 4;
+    const flip = (block.id + i) % 2 === 1;
+    const [bx0, by0, bx1, by1] = flip
+      ? [end - pad, top + pad, x + pad, bottom - pad]
+      : [x + pad, top + pad, end - pad, bottom - pad];
+    g.moveTo(bx0, by0).lineTo(bx1, by1).stroke({ color: main.edge, width: 5.5, alpha: 0.55, cap: 'round' });
+    g.moveTo(bx0, by0).lineTo(bx1, by1).stroke({ color: mix(main.light, main.main, 0.4), width: 3.2, cap: 'round' });
+    // Top rail highlight and corner nails.
+    g.moveTo(x + 3, top + 2).lineTo(end - 3, top + 2).stroke({ color: main.light, width: 2, alpha: 0.65, cap: 'round' });
+    if (wide >= 18 && tall >= 16) {
+      for (const nx of [x + 5, end - 5]) {
+        for (const ny of [top + 5, bottom - 5]) g.circle(nx, ny, 1.5).fill({ color: main.edge, alpha: 0.72 });
+      }
+    }
+    if (i > 0) g.moveTo(x, top + 1).lineTo(x, bottom - 1).stroke({ color: main.edge, width: 2, alpha: 0.6 });
+  });
+}
+
+/** Crystal: faceted translucent ice/glass segments with crisp internal fracture seams per cell. */
+function crystalSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+  const { height: h, width: w } = cells[0].block;
+  const at = (i: number) => i * w;
+  // Alternating pale crystal tint on band cells (unless shaking hot).
+  cells.forEach((cell, i) => {
+    if (!cell.pale || cell.state & SHAKING) return;
+    const [bare, hanging] = [cell.state & BARE, cell.state & HANGING];
+    const [top, low] = [bare ? RIM : 0, hanging ? h - RIM : h];
+    const [x, end] = [i ? at(i) : from, i < cells.length - 1 ? at(i + 1) : to];
+    const [a, b] = [i || tuckLeft ? 0 : Math.max(0, r - RIM), i < cells.length - 1 || tuckRight ? 0 : Math.max(0, r - RIM)];
+    rounded(g, x, top, end - x, low - top, [bare ? a : 0, bare ? b : 0, hanging ? b : 0, hanging ? a : 0])
+      .fill(gradient(bare ? pale.light : pale.main, pale.main, pale.main, hanging ? pale.dark : pale.main));
+  });
+
+  // Faceted planes and crisp internal fracture seams per cell.
+  cells.forEach(({ state, block }, i) => {
+    const [x, end] = [i ? at(i) : Math.max(0, from), i < cells.length - 1 ? at(i + 1) : Math.min(at(cells.length), to)];
+    const [top, bottom] = [state & BARE ? RIM : 0, state & HANGING ? h - RIM : h];
+    const [wide, tall] = [end - x, bottom - top];
+    if (wide < 8 || tall < 8) return;
+    const padX = i === 0 && !tuckLeft ? Math.min(6, r * 0.45) : 1.5;
+    const padR = i === cells.length - 1 && !tuckRight ? Math.min(6, r * 0.45) : 1.5;
+    const [fx0, fx1] = [x + padX, end - padR];
+    if (fx1 - fx0 < 6) return;
+    const tilt = (block.id + i) % 2 === 0 ? 0.34 : 0.66;
+    const splitTop = fx0 + (fx1 - fx0) * tilt;
+    const splitBot = fx0 + (fx1 - fx0) * (1 - tilt);
+    // Upper specular facet and lower shaded facet.
+    g.poly([fx0, top + 1, splitTop, top + 1, splitBot, bottom - 1, fx0, bottom - 1]).fill({ color: WHITE, alpha: 0.28 });
+    g.poly([splitTop, top + 1, fx1, top + 1, fx1, bottom - 1, splitBot, bottom - 1]).fill({ color: main.dark, alpha: 0.22 });
+    // Crisp internal fracture seam.
+    g.moveTo(splitTop, top + 2).lineTo(splitBot, bottom - 2).stroke({ color: WHITE, width: 1.8, alpha: 0.78, cap: 'round' });
+    g.moveTo(splitTop + 1.4, top + 2).lineTo(splitBot + 1.4, bottom - 2).stroke({ color: main.edge, width: 1.1, alpha: 0.32, cap: 'round' });
+    if (i > 0) {
+      g.moveTo(x, top + 1).lineTo(x, bottom - 1).stroke({ color: main.edge, width: 1.8, alpha: 0.42 });
+      g.moveTo(x + 1.5, top + 2).lineTo(x + 1.5, bottom - 2).stroke({ color: WHITE, width: 1.2, alpha: 0.55 });
+    }
+  });
+
+  // Bright frosted top edge and icy underside gleam.
+  stretches(cells, BARE, (a, b) => {
+    const startX = at(a) + (a === 0 ? Math.max(6, r * 0.75) : 3);
+    const endX = at(b) - (b === cells.length ? Math.max(6, r * 0.75) : 3);
+    if (endX - startX > 6) g.roundRect(startX, RIM + 1.5, endX - startX, 3.5, 1.75).fill({ color: WHITE, alpha: 0.88 });
+  });
+  stretches(cells, HANGING, (a, b) => {
+    const [x, end] = [at(a) + r, at(b) - r];
+    if (end - x > 6) g.roundRect(x, h - 8.5, end - x, 2.5, 1.25).fill({ color: WHITE, alpha: 0.48 });
   });
 }
 

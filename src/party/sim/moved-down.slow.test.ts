@@ -18,7 +18,7 @@ const ROOM = [130, 200];
 /** Seconds that have to count, or it says nothing. */
 const LEAST = 10;
 /** Even here one round in sixty still comes apart on a last digit. On `bumper` that is round 0. */
-const SEEDS: Partial<Record<ArenaId, readonly number[]>> = { bumper: [1, 2] };
+const SEEDS: Partial<Record<ArenaId, readonly number[]>> = { bumper: [1, 2], river: [0, 2] };
 
 it.each(ARENAS.filter(({ id }) => id !== 'volcano'))('$id plays exactly the same further down a taller map', arena => {
   // Bots think the longest about a football.

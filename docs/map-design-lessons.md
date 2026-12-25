@@ -18,20 +18,24 @@ Timeless guidelines for Hookblast arenas. Distilled while building semantic Kenn
 - If a vertical pillar passes through a hole between horizontals, widen the hole so each side still has a ≥3-tile gap once they overlap in Y.
 - Changing one solid’s length often forces neighbors to move to keep gaps legal. Adjust the band (roof → top → bridges → mid → floor) as a set.
 
-## Movement and fight space
+## Movement, geometry, and fight space
 
-- Bias toward **continuous runways** so players can keep speed (nade boosts, hook swings, landing and running on).
-- Prefer open traversals over fiddly ledges that kill momentum.
-- Symmetry (mirror across the arena center) keeps spawns and routes fair in multiplayer.
-- Density should feel comparable to sibling maps: enough layered routes for vertical play, not a sparse obstacle course.
-- A hook is 380 long, twelve tiles. Hang lamps where one jump is enough to hook them, and one near each open side: that is what brings people back who went off it.
-- A center hole or shortened pillar that stops above a lower band gives intentional vertical travel without sealing the lane.
+- **Geometry before gimmicks.** A map's identity should come from intentional silhouette, sightlines, elevation, and vertical routes—not from piling on bumpers, belts, springs, or hook rings. Use at most one focused signature mechanic per layout, and never bolt extra gimmicks onto geometry that already carries the fight.
+- **Bias toward continuous runways** so players can keep speed (nade boosts, hook swings, landing and running on). Prefer open traversals over fiddly ledges that kill momentum.
+- **Avoid flat-deck clones and sealed side-caves.** Wide flat floors at the same height with a flat awning above turn fights into monotonous trading; roofed outer walls create unpunishable camping tunnels with no upward exit or edge-KO risk. Leave outer edges open or cut vertical shafts through upper decks.
+- **Respect mechanic synergy.** Never put solid roofs over brittle floors on sky-hazard maps, never place low frost pits where early tide immediately drowns them, and never put giant permanent camping highways above dynamic moving lanes.
+- **Trace every launch arc.** Whenever a directional launcher (`spring`) or jet points upward or angled, verify open airspace along its entire arc so players and balls never bonk an overhead slab.
+- **Hook rings (`anchor`) are a last resort, not wallpaper.** A hook is 380 px long (~12 tiles). Never place rings under a hookable roof, right beside solid edges, or inside a map's signature hazard/movement channel where they bypass the toy. Fewer indestructible anchors keep knockouts tense.
+- **Shield spawns in one-hit modes.** Break unobstructed tick-1 cross-map sightlines between spawn pairs with solid cover.
+- **Symmetry** (mirror across the arena center) keeps spawns and routes fair in multiplayer.
+- **A center hole or shortened pillar** that stops above a lower band gives intentional vertical travel without sealing the lane.
 
-## Theme and materials
+## Theme, materials, and visual identity
 
-- Pick materials that match the fantasy (dungeon → stone; sky islands → cooler tones). Don’t default to grass on floating sky pads.
+- **Every arena earns its own visual identity.** Pick a palette and themed tile skin (`solidSkin` / `brittleSkin` in Party) that match the fantasy instead of borrowing an unrelated look.
+- **Protect solid-vs-brittle readability.** Permanent solids merge into one continuous mass with heavy edges; breakable tiles keep per-tile rhythm, clear damage states, and distinct value/hue contrast against solids and scenery.
 - One dominant material plus at most one accent reads cleaner than many competing terrains.
-- Shell pieces (side walls, floor, optional roof) should feel like one structure when they meet.
+- Shell pieces (side walls, floor, optional roof) should feel like one structure when they meet. Don't glue short bumper stubs onto solid walls that already bank shots cleanly.
 
 ## Roof vs closed room
 
@@ -53,10 +57,10 @@ Timeless guidelines for Hookblast arenas. Distilled while building semantic Kenn
 
 ## Authoring checklist
 
-1. Silhouette: only long H / long V solids?
-2. Gaps: every aligned pair ≥3 tiles or touching?
-3. Joins: every intended L/T has orthogonal shared edges and matching material?
-4. Routes: can you hold speed across the main runways and still change height on purpose?
-5. Symmetry: mirror check on solids, spawns, and props?
-6. Props: thematic, sparse, full-span hangers, non-solid?
-7. Compile (`npm run compile:maps`) and fix assert failures before tuning art.
+1. Silhouette: only long H / long V solids, distinct from sibling maps, no sealed side-cave bunkers?
+2. Geometry first: at most one focused signature mechanic per layout, no gratuitous bumpers/belts/springs or redundant hook rings?
+3. Gaps & arcs: every aligned pair ≥3 tiles or touching, and every spring/jet launch arc 100% clear overhead?
+4. Joins: every intended L/T has orthogonal shared edges and matching material?
+5. Routes & spawns: can you hold speed across main runways, change height on purpose, and spawn safe from tick-1 cross-map snipes?
+6. Symmetry & visual identity: mirrored solids/spawns/props, dedicated theme/tile skin, crisp solid-vs-brittle contrast?
+7. Verify: run `npm run compile:maps` (Classic) or `npx tsc -b` + `arenas.slow.test.ts` + `blocks.test.ts` + `npm run bots` (Party).

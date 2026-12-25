@@ -7,6 +7,8 @@ import { distant, drift, hills, PAST, pool, sky, sun } from './scenery';
 export const grove: ArenaLook = {
   // Cold grey stone is what lasts, warm green bamboo is what can be cut.
   garden: true,
+  solidSkin: 'stone',
+  brittleSkin: 'bamboo',
   solid: { light: 0xc3cbdc, main: 0x8791aa, dark: 0x565f7d, edge: 0x232a45 },
   brittle: [
     { light: 0xffffff, main: 0xfff4df, dark: 0xeed3a6, edge: 0x8d5a3c },

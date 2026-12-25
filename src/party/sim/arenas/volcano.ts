@@ -16,8 +16,9 @@ const CALDERAS: (() => Layout)[] = [
   // Caldera Bowl: high outer obsidian rims stepping down to a wide, unroofed brittle slag floor in the center.
   () => ({
     blocks: [
-      ...both([slab(3, 15, 9), slab(10, 24, 12), hold(2, 20), hold(6, 10), hold(24, 17)]),
+      ...both([slab(3, 15, 9), slab(10, 24, 12)]),
       ...mass(22, 24, 16, 2),
+      hold(29, 16),
     ],
     spawns: [on(5, 15), on(9, 15), on(50, 15), on(54, 15), on(15, 24), on(44, 24)],
     crates: over(7, 16, 43, 52),
@@ -28,7 +29,7 @@ const CALDERAS: (() => Layout)[] = [
       ...both([
         slab(4, 21, 6, 5), slab(19, 17, 6, 4), slab(19, 21, 6, 5),
         ...mass(10, 24, 9, 2),
-        hold(1, 17), hold(14, 15), hold(27, 12),
+        hold(1, 17),
       ]),
       ...mass(25, 24, 10, 2),
     ],
