@@ -154,3 +154,36 @@ it.each(ARENAS.map(({ id }) => id))('shows what is solid on %s, and nothing that
     }
   }
 }, 20_000);
+
+it.each(LOADS)('draws a load of %s again only for what broke next to it or held it', loadSkin => {
+  const round = createRound({ event: 'dry', arena: 'cake', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
+  const tile = (id: number, x: number, y: number, extra: Partial<Block>): Block => ({ id, kind: 'brittle', x: 320 + x * 32, y: 320 + y * 32, width: 32, height: 32, broken: false, ...extra });
+  // Five in a row on two stems, another load on its own stem, and some floor.
+  round.blocks = [
+    ...[0, 1, 2, 3, 4].map(x => tile(x, x, 0, { load: 1 })), tile(5, 0, 1, { stem: 1 }), tile(6, 4, 1, { stem: 1 }),
+    tile(7, 10, 0, { load: 2 }), tile(8, 10, 1, { stem: 2 }), tile(9, 15, 0, {}),
+  ];
+  const blocks = new Blocks(round, { ...arenaLook('cake'), loadSkin });
+  const history = new History();
+  history.start(round);
+  const roots = () => [0, 1, 2, 3, 4, 7].map(id => blocks['views'].get(id)?.root);
+  /** Which loads are drawn again once this is so. */
+  const redrawn = (change: () => void) => {
+    const before = roots();
+    change();
+    blocks.update(round, history, 1, 1 / 60);
+    return [0, 1, 2, 3, 4, 7].filter((_, i) => roots()[i] !== before[i]);
+  };
+  redrawn(() => {});
+  expect(redrawn(() => { round.blocks[9].broken = true; })).toEqual([]);
+  expect(redrawn(() => { round.blocks[5].broken = true; })).toEqual([0]);
+  expect(redrawn(() => { round.blocks[2].broken = true; })).toEqual([1, 3]);
+  expect(blocks['views'].get(2)!.root.visible).toBe(false);
+  // One goes as another comes back.
+  expect(redrawn(() => { round.blocks[5].broken = false; round.blocks[6].broken = true; })).toEqual([0, 4]);
+  expect(redrawn(() => { round.blocks[4].cracked = true; })).toEqual([4]);
+  expect(redrawn(() => { round.blocks[8].broken = true; })).toEqual([7]);
+  expect(redrawn(() => { round.blocks[7].falling = true; })).toEqual([]);
+  expect(redrawn(() => { round.blocks[2].broken = false; })).toEqual([1, 3]);
+  expect(blocks['views'].get(2)!.root.visible).toBe(true);
+});

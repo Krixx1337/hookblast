@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ARENAS } from '../sim/arenas';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import { bell } from './bell';
+import { bell, openSides } from './bell';
 import { outlines, wood, type Loop } from './solids';
 import { turf } from './turf';
 
@@ -84,7 +84,7 @@ it('leaves the rest of a bell as it was when a tile breaks and the others fall',
   const tiles = Array.from({ length: 30 }, (_, i): Block => ({ id: i, kind: 'brittle', load: 1, tough: true, broken: false, ...box(4 + i % 10, 4 + Math.floor(i / 10), 1, 1) }));
   const drawn = (tile: Block) => {
     const g = new Graphics();
-    bell(g, tile, tiles, LOOK);
+    bell(g, tile, tiles, openSides(tile, tiles), LOOK);
     return JSON.stringify(g.context.instructions.map(({ data }) => (data as { path: { instructions: unknown } }).path.instructions));
   };
   const before = drawn(tiles[25]);

@@ -59,11 +59,16 @@ function outline(w: number, h: number, inset: number): Shape {
 /** Half as wide as this, from 0 at the crown to 1 at the lip: round shoulders, straight sides, and out again at the mouth. */
 const girth = (t: number) => t < 0.24 ? 0.42 + 0.34 * Math.sqrt(1 - (1 - t / 0.24) ** 2) : 0.76 + 0.24 * Math.max(0, (t - 0.55) / 0.45) ** 2;
 
+/** Which of its sides are open, as nothing of the same load is there: left, right, above, below. */
+export const openSides = ({ x, y, width, height, load }: Block, blocks: readonly Block[]): boolean[] =>
+  [[-width, 0], [width, 0], [0, -height], [0, height]].map(([dx, dy]) => !blocks.some(other => !other.broken && other.load === load && isLoad(other)
+    && Math.abs(other.x - x - dx) < 1.5 && Math.abs(other.y - y - dy) < 1.5));
+
 /**
  * One tile of a row of bronze temple bells under one beam, from its top left corner. Loads are wide and flat, and one
  * bell of that shape is a chest. All of it is laid out as one and each tile cuts out its own part, so a hole in it is just a hole.
  */
-export function bell(g: Graphics, block: Block, blocks: readonly Block[], look: Vinyl): void {
+export function bell(g: Graphics, block: Block, blocks: readonly Block[], open: readonly boolean[], look: Vinyl): void {
   const { x, y, width: w, height: h } = placeOf(block, blocks);
   const [right, bottom] = [x + block.width, y + block.height];
   // A little into the next tile, or the sky shows through between them.
@@ -101,13 +106,12 @@ export function bell(g: Graphics, block: Block, blocks: readonly Block[], look: 
   }
 
   // Bare where its neighbour is gone.
-  const gone = (dx: number, dy: number) => !blocks.some(other => !other.broken && other.load === block.load && isLoad(other)
-    && Math.abs(other.x - block.x - dx) < 1.5 && Math.abs(other.y - block.y - dy) < 1.5);
+  const [onLeft, onRight, above, below] = open;
   const { width, height } = block;
-  if (x && gone(-width, 0)) put(box(x - 1, y, LINE + 1, height), look.edge);
-  if (right < w - 1 && gone(width, 0)) put(box(right - LINE, y, LINE + 1, height), look.edge);
-  if (y && gone(0, -height)) put(box(x, y - 1, width, LINE + 1), look.edge);
-  if (bottom < h - 1 && gone(0, height)) put(box(x, bottom - LINE, width, LINE + 1), look.edge);
+  if (x && onLeft) put(box(x - 1, y, LINE + 1, height), look.edge);
+  if (right < w - 1 && onRight) put(box(right - LINE, y, LINE + 1, height), look.edge);
+  if (y && above) put(box(x, y - 1, width, LINE + 1), look.edge);
+  if (bottom < h - 1 && below) put(box(x, bottom - LINE, width, LINE + 1), look.edge);
 
   /** One bell, hung at `cx`, from `top` down. `r` is half its mouth. */
   function ring(cx: number, top: number, r: number, tall: number): void {

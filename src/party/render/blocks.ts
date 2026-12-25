@@ -4,7 +4,7 @@ import { BELT, DT, REGROW_TICKS, TILE } from '../sim/tuning';
 import type { Block, Round, Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo } from './bamboo';
-import { bell } from './bell';
+import { bell, openSides } from './bell';
 import { driftFade, Floors, ROUND } from './floors';
 import type { History } from './history';
 import { isBamboo, isLoad, madeOf } from './materials';
@@ -13,7 +13,7 @@ import { Spring } from './spring';
 import { basalt, stone } from './stone';
 import { clamp01, gradient, HOOKABLE, INK, mix, WHITE } from './style';
 import { teardown } from './teardown';
-import { hungBy, lash, timber } from './timber';
+import { hungBy, lash, timber, type Hung } from './timber';
 import { turf } from './turf';
 
 /** One fat, shiny, air-filled cell. */
@@ -196,12 +196,21 @@ function drawSolid(g: Graphics, boxes: readonly Box[], { solid: look, solidSkin,
   }
 }
 
-function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Block[], size: Size): void {
+/** What the drawing of a load takes from the blocks around it, and all of that as text. */
+interface Held { hung: Hung; open: readonly boolean[]; key: string }
+
+function heldBy(block: Block, blocks: readonly Block[], look: ArenaLook): Held {
+  const hung = hungBy(block, blocks);
+  const open = isLoad(block) && look.loadSkin === 'bell' ? openSides(block, blocks) : [];
+  return { hung, open, key: [hung.left, hung.right, hung.ties, hung.straps, open].join() };
+}
+
+function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Block[], size: Size, held?: Held): void {
   const { width: w, height: h } = block;
-  if (isLoad(block)) {
+  if (held && isLoad(block)) {
     const { skin, colors: [, main], split } = madeOf(block, look);
-    if (skin === 'bell') bell(g, block, blocks, main);
-    else timber(g, w, h, hungBy(block, blocks), main, block.tough);
+    if (skin === 'bell') bell(g, block, blocks, held.open, main);
+    else timber(g, w, h, held.hung, main, block.tough);
     if (block.cracked) g.poly([w * 0.4, 0, w * 0.6, 0, w * 0.5, h * 0.5, w * 0.62, h, w * 0.44, h, w * 0.36, h * 0.5]).fill(split).stroke({ color: INK, width: 2.5, join: 'round' });
     return;
   }
@@ -234,6 +243,9 @@ export class Blocks {
   /** Where broken floor is about to be back. */
   private readonly ghosts = this.view.addChild(new Graphics({ zIndex: 3 }));
   private readonly views = new Map<number, View>();
+  private readonly held = new Map<number, Held>();
+  /** Of everything that hangs or holds: whether it was broken or falling. */
+  private readonly states = new Map<number, number>();
   private readonly spot = { x: 0, y: 0 };
 
   private readonly floors: Floors;
@@ -264,19 +276,26 @@ export class Blocks {
     this.floors.update(history, alpha, dt);
     this.bamboo.update(history, alpha, dt, round.tick);
     this.time += dt;
-    // Loads are drawn again when something broke, as it may have been holding one.
-    let broken = 0;
-    for (const block of round.blocks) if (block.broken) broken++;
+    const stirred = this.stirred(round.blocks);
     for (const block of round.blocks) {
       const { load } = block;
       if (block.kind === 'brittle' && !isLoad(block) || isFixed(block)) continue;
       let view = this.views.get(block.id);
+      let held: Held | undefined;
+      if (load !== undefined) {
+        if (block.broken) {
+          if (view) view.root.visible = false;
+          continue;
+        }
+        held = this.held.get(block.id);
+        if (!held || stirred.has(load)) this.held.set(block.id, held = heldBy(block, round.blocks, this.look));
+      }
       const key = block.kind + block.width + 'x' + block.height
         + (block.springDir ? `@${block.springDir.x.toFixed(2)},${block.springDir.y.toFixed(2)}` : '')
-        + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
+        + (held ? (block.cracked ? 'c' : '') + (block.tough ? 't' : '') + held.key : '');
       if (!view || view.key !== key) {
         if (view) teardown(view.root);
-        view = this.create(block, round, key);
+        view = this.create(block, round, key, held);
         this.views.set(block.id, view);
       }
       history.at('b' + block.id, block, alpha, spot);
@@ -297,6 +316,20 @@ export class Blocks {
     this.grow(round, history, alpha);
   }
 
+  /** Loads that something broke off, came back to or fell with since the last frame, or off a stem of theirs. Only those can look different. */
+  private stirred(blocks: readonly Block[]): Set<number> {
+    const stirred = new Set<number>();
+    for (const { id, load, stem, broken, falling } of blocks) {
+      if (load === undefined && stem === undefined) continue;
+      const state = broken ? 1 : falling ? 2 : 0;
+      if (this.states.get(id) === state) continue;
+      this.states.set(id, state);
+      if (load !== undefined) stirred.add(load);
+      if (stem !== undefined) stirred.add(stem);
+    }
+    return stirred;
+  }
+
   /** An outline that fills up until the floor is solid again. Nothing to stand on yet. */
   private grow({ blocks, size, tick }: Round, history: History, alpha: number): void {
     const { ghosts, spot } = this;
@@ -313,9 +346,9 @@ export class Blocks {
   }
 
   /** Trembles more and more while it creaks, and sags a little into what is left. */
-  private hang({ broken, creaksUntil = 0, falling, id }: Block, view: View, tick: number, dt: number): void {
+  private hang({ creaksUntil = 0, falling, id }: Block, view: View, tick: number, dt: number): void {
     const { root } = view;
-    root.visible = !broken;
+    root.visible = true;
     if (falling || creaksUntil <= tick) {
       view.creaking = 0;
       root.rotation = 0;
@@ -328,13 +361,13 @@ export class Blocks {
     root.rotation = Math.sin(this.time * 41 + id) * 0.0035 * wild;
   }
 
-  private create(block: Block, round: Round, key: string): View {
+  private create(block: Block, round: Round, key: string, held?: Held): View {
     // In front of the floats tied to it.
     const root = this.view.addChild(new Container({ zIndex: 1 + block.y / round.size.height }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
-    paint(art, block, this.look, round.blocks, round.size);
-    if (block.load !== undefined) lash(art, block.height, hungBy(block, round.blocks));
+    paint(art, block, this.look, round.blocks, round.size, held);
+    if (held) lash(art, block.height, held.hung);
     const tread = block.kind === 'belt' ? root.addChild(new Graphics()) : undefined;
     if (tread) tread.position.set(-block.width / 2, -block.height / 2);
     return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0, tread };
