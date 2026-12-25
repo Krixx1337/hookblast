@@ -47,7 +47,7 @@ Crates float down with a clear warning, somewhere worth fighting over.
 
 ## Sky Volley
 
-2v2 with a beach ball, first to three, about a minute. Land the ball on their floor. Bodies bump it, blasts smash it, players stay on their half. Your teammate covers for you but leaves you the reachable balls. An idle player should almost never win.
+2v2 with a beach ball, first to three, 45 seconds. Rallies get faster the longer they go. Land the ball on their floor. Bodies bump it, blasts smash it, players stay on their half. Your teammate covers for you but leaves you the reachable balls. An idle player should almost never win.
 
 ## Bots
 
@@ -68,7 +68,7 @@ They fight each other as much as you, and make mistakes a human would.
 
 ## Match
 
-Quick Play mixes events, never the same arena twice in a row, about two Last One Dry rounds to one Sky Volley. A round win is one point (volley pays both teammates). First to five wins; a tie at five goes to a Last One Dry decider. Rematch is instant. Each event can also be played alone, plus a free Playground: any weapon with any modifier (`1`–`5` or the D-pad), `R` to start over, and in the pause menu the real football pitch and volleyball court without a clock or score.
+Quick Play mixes events, never the same arena twice in a row, about two Last One Dry rounds to one Sky Volley. A round win is one point (volley pays both teammates). First to four wins; a tie at four goes to a Last One Dry decider. The very first match of somebody playing alone goes to three. Couch matches always go to four. Between two fights there are 6 to 7 seconds, countdown included. Rematch is instant. Each event can also be played alone, plus a free Playground: any weapon with any modifier (`1`–`5` or the D-pad), `R` to start over, and in the pause menu the real football pitch and volleyball court without a clock or score.
 
 ## Done when
 
