@@ -40,11 +40,14 @@ export const volley: GameEvent = {
 /** To this team, or to the other one when nobody plays for it, as in practice. */
 function serve(round: State, wanted: Team, at: number): void {
   const team = round.players.some(({ seat }) => teamOf(seat) === wanted) ? wanted : wanted ? 0 : 1;
-  const [x, y] = [middleOf(round), Math.max(roofOf(round) + VOLLEY.radius * 2, netTop(round) - VOLLEY.serve)];
+  const { gap, gravity, radius, toss } = VOLLEY;
+  // Low enough that the highest toss stays off the roof.
+  const room = radius + gap + (toss.least + toss.more) ** 2 / 2 / gravity;
+  const [x, y] = [middleOf(round), Math.max(roofOf(round) + room, netTop(round) - VOLLEY.serve)];
   letGo(round);
   round.ball = {
-    position: { x, y }, radius: VOLLEY.radius, spin: 0, servedAt: at,
-    velocity: vec(-forward(team) * (200 + random(round) * 130), -300 - random(round) * 80),
+    position: { x, y }, radius, spin: 0, servedAt: at,
+    velocity: vec(-forward(team) * (200 + random(round) * 130), -toss.least - random(round) * toss.more),
   };
   round.rally = { ...round.rally, touches: 0, last: undefined, stillAt: { x, y }, stillTicks: 0 };
   round.shots = [];

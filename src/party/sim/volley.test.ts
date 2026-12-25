@@ -8,6 +8,8 @@ import { forecast, launch } from './volleyball';
 
 const { width: WIDTH } = sizeOf('court');
 const MIDDLE = WIDTH / 2;
+/** The underside of the roof. */
+const ROOF = 320;
 /** Where the ball's middle is when it touches the floor, and a player's when standing. */
 const LANDED = 960 - VOLLEY.radius;
 const STANDING = 946;
@@ -60,7 +62,7 @@ describe('Sky Volley', () => {
     const round = rally();
     round.players[0].position = vec(880, 400);
     round.players[0].velocity = vec(1200, 0);
-    round.ball!.position = vec(880, 200);
+    round.ball!.position = vec(880, 500);
     round.ball!.velocity = vec(900, 0);
     const events = run(round, 12, [{ ...idle, move: 1 }]);
     const net = round.blocks.find(({ kind }) => kind === 'net')!;
@@ -125,11 +127,18 @@ describe('Sky Volley', () => {
     const round = rally();
     round.clock = 0;
     for (let tick = 0; tick < VOLLEY.overtime * 60; tick++) {
-      round.ball!.position = vec(MIDDLE + tick % 300, 200);
+      round.ball!.position = vec(MIDDLE + tick % 300, 400);
       round.ball!.velocity = vec();
       step(round, []);
     }
     expect(round).toMatchObject({ over: true, winners: [] });
+  });
+
+  it('never serves into the roof', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const round = rally(seed);
+      expect(Math.min(...forecast(round, round.ball!).map(({ y }) => y))).toBeGreaterThan(ROOF + VOLLEY.radius);
+    }
   });
 
   it('serves again when the ball gets stuck on the net', () => {
@@ -182,7 +191,7 @@ describe('Sky Volley', () => {
 
   it('stops shots at the net and never pushes other players', () => {
     const round = rally();
-    round.ball!.position = vec(1700, 200);
+    round.ball!.position = vec(1700, 400);
     round.ball!.velocity = vec();
     round.players[2].position = vec(1010, 800);
     round.players[0].position = vec(860, 800);
@@ -250,7 +259,7 @@ describe('how the ball flies', () => {
     const side = free(60, 400, { x: -800, y: 0 });
     run(side, 5);
     expect(side.ball!.velocity.x).toBeCloseTo(800 * VOLLEY.bounce.side);
-    const ceiling = free(500, 50, { x: 0, y: -1000 });
+    const ceiling = free(500, ROOF + 50, { x: 0, y: -1000 });
     run(ceiling, 2);
     expect(ceiling.ball!.velocity.y).toBeGreaterThan(400);
     expect(ceiling.ball!.velocity.y).toBeLessThan(1000 * VOLLEY.bounce.ceiling + 50);
@@ -258,6 +267,8 @@ describe('how the ball flies', () => {
 
   it('never leaves a hammer faster upwards than it may rise', () => {
     const round = rally();
+    // Under the roof of the court it would be slower still.
+    round.blocks = round.blocks.filter(({ y }) => y >= 0);
     round.players[0].position = vec(500, STANDING);
     round.ball!.position = vec(500, STANDING - 70);
     round.ball!.velocity = vec();
@@ -286,11 +297,11 @@ describe('how the ball flies', () => {
     expect(down.y / down.x).toBeCloseTo(0.5);
   });
 
-  it.each([850, 500, 200, 60])('stays off the roof when smashed straight up from %i', y => {
+  it.each([850, 600, 400, ROOF + 40])('stays off the roof when smashed straight up from %i', y => {
     const round = free(500, y, { x: 0, y: 0 });
     Object.assign(round.ball!, launch(round, round.ball!, vec(0, -5000), true));
     const top = Math.min(...forecast(round, round.ball!).map(spot => spot.y));
-    expect(top).toBeGreaterThanOrEqual(VOLLEY.radius);
+    expect(top).toBeGreaterThanOrEqual(ROOF + VOLLEY.radius);
     expect(top).toBeLessThanOrEqual(y);
   });
 

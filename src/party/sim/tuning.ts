@@ -154,6 +154,8 @@ export const VOLLEY = {
   seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1500, fade: 1.5, dip: 1.3, sweep: 1.35, rise: 1350, gap: 8, sting: 1250, smash: 1750, pause: 55,
   /** How far above the net a serve hangs, over the middle. Lower where the roof is in the way. */
   serve: 374,
+  /** A serve is thrown up at least this fast, and up to `more` faster. */
+  toss: { least: 300, more: 80 },
   /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. Its fall gets heavier by the square of that. */
   calm: 2, heat: 0.1, hottest: 1.4,
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
