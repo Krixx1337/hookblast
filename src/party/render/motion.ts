@@ -19,7 +19,7 @@ export interface MotionPlan {
 
 export const MOTION: MotionPlan = {
   stretch: { from: 550, full: 1500, most: 0.35, launched: 0.45 },
-  splat: { from: 650, full: 1500, most: 0.42 },
+  splat: { from: 620, full: 1500, most: 0.42 },
   trail: { from: 800, full: 1600, width: 20, launched: 46, life: 0.42 },
   ball: { from: 800, full: 2200, most: 0.2, thin: 0.7 },
 };

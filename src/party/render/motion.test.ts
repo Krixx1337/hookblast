@@ -1,10 +1,9 @@
 import { createCharacterState, type Vec2 } from '@hookblast/physics';
-import type { Container } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { room } from '../sim/fixtures';
 import type { Ball, Player } from '../sim/types';
 import { BallView } from './ball';
-import { fakeCanvas } from './fakeCanvas';
+import { apart, fakeCanvas, shapeOf } from './fakeCanvas';
 import { Feelings } from './feelings';
 import { Gummy } from './gummy';
 import { HEART, MOTION, motionFor, Stretch } from './motion';
@@ -12,17 +11,6 @@ import { SEAT_LOOKS } from './style';
 
 const DT = 1 / 60;
 const towards = (degrees: number, speed: number): Vec2 => ({ x: Math.cos(degrees * Math.PI / 180) * speed, y: Math.sin(degrees * Math.PI / 180) * speed });
-/** Between two axes, 0 to 90 degrees. */
-const apart = (a: number, b: number) => Math.abs(((a - b) % 180 + 270) % 180 - 90);
-
-/** The long axis of a round thing drawn in here, in degrees, and how long and thin it gets. */
-function shapeOf(view: Container, scale = 1) {
-  const { a, b, c, d } = view.getGlobalTransform(undefined, false);
-  const angle = Math.atan2(2 * (a * b + c * d), a * a + c * c - b * b - d * d) / 2;
-  const mean = (a * a + b * b + c * c + d * d) / 2;
-  const off = Math.hypot((a * a + c * c - b * b - d * d) / 2, a * b + c * d);
-  return { axis: angle * 180 / Math.PI, long: Math.sqrt(mean + off) / scale, thin: Math.sqrt(Math.max(0, mean - off)) / scale };
-}
 
 describe('a body that stretches', () => {
   const settle = (stretch: Stretch, way: Vec2, much: number, steps = 60, dt = DT) => {

@@ -180,13 +180,17 @@ export class Gummy {
   }
 
   jump(): void { this.squash.kick(5); }
-  land(speed: number): void { this.squash.kick(-Math.min(9, speed / 95)); }
+  /** `along` is how fast it goes on sideways: a flat landing is a landing too. */
+  land(speed: number, along = 0): void { this.squash.kick(-Math.min(9, (speed + 0.3 * Math.max(0, Math.abs(along) - 500)) / 95)); }
+  /** Flat against something on that side. */
+  splat(way: Vec2, much: number): void { this.stretch.press(way, much); }
   recoil(kick: number): void { this.bump.kick(-kick); }
   catchBomb(from: Vec2): void {
     this.bombFrom = from;
     this.bombFlight = 0;
   }
-  hit(power: number): void { this.squash.kick(Math.min(9, power / 110) * (Math.random() < 0.5 ? -1 : 1)); }
+  /** Squashed along the blow, or from above when it has no direction. */
+  hit(power: number, { x, y }: Vec2 = { x: 0, y: 1 }): void { this.stretch.press(x || y ? { x, y } : { x: 0, y: 1 }, Math.min(0.36, power / 2400)); }
 
   /** `dt` runs with the world, so freezes and slow motion hold the jelly still too. `at` is the drawn position. */
   update(player: Player, round: Round, feelings: Feelings, at: Vec2, dt: number, frozen: boolean, motion: MotionPlan): void {

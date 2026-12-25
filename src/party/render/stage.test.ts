@@ -1,3 +1,4 @@
+import type { Vec2 } from '@hookblast/physics';
 import { BrowserAdapter, DOMAdapter, Graphics, Texture, type Mesh } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
@@ -10,6 +11,7 @@ import { castOf, dummyOf, type Contender } from '../shell/cast';
 import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
+import { apart, shapeOf } from './fakeCanvas';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
@@ -355,4 +357,58 @@ describe('what used to go wrong', () => {
     place(0, 320);
     expect(gap()).toBeCloseTo(still);
   });
+});
+
+describe('blows and walls', () => {
+  /** The first player's body right after a step that left them at this speed. */
+  const after = (was: Vec2, now: Vec2, ...events: RoundEvent[]) => {
+    const { round, draw, stage } = shoot(crewOf());
+    round.players[0].velocity = was;
+    draw(40);
+    round.players[0].velocity = now;
+    draw(1, ...events);
+    return shapeOf(stage['actors'][0].gummy['body'], 0.68 * 1.5);
+  };
+
+  it('a blow squashes along its way, whatever they were doing', () => {
+    for (const [change, degrees] of [[{ x: 1000, y: 0 }, 0], [{ x: 0, y: -1000 }, 90], [{ x: 700, y: 700 }, 45]] as const) for (const was of [{ x: 0, y: 0 }, { x: -300, y: 200 }]) {
+      const { axis, long, thin } = after(was, { x: was.x + change.x, y: was.y + change.y }, { type: 'hit', seat: 0, by: 1, power: 900, wobble: 0.3, weapon: 'grenade' });
+      expect(apart(axis, degrees + 90), `${degrees}`).toBeLessThan(8);
+      expect(long / thin).toBeGreaterThan(1.4);
+    }
+  });
+
+  it('a hard wall flattens, and running into one does not', () => {
+    const at = (speed: number) => {
+      const round = createRound(setup('playground', 'playground', 1, 1));
+      round.blocks.push({ id: 999, kind: 'solid', x: 714, y: 0, width: 40, height: 600, broken: false });
+      const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 0, flashes: true }, new View());
+      Object.assign(round.players[0], { position: { x: 699.9, y: 300 }, velocity: { x: speed, y: 0 } });
+      // As if they had been flying for a while.
+      stage['impacts']['keep'](round);
+      step(round, []);
+      stage.observe(round);
+      stage.draw(round, 1, 1 / 240);
+      expect(round.players[0].velocity.x).toBe(0);
+      return shapeOf(stage['actors'][0].gummy['body'], 0.68 * 1.5);
+    };
+    const { axis, long, thin } = at(1500);
+    expect(apart(axis, 90)).toBeLessThan(5);
+    expect(long / thin).toBeGreaterThan(1.6);
+    const soft = at(500);
+    expect(soft.long / soft.thin).toBeLessThan(1.06);
+  });
+});
+
+it('drawing changes nothing about the round', () => {
+  const round = createRound(setup('dry', 'grove', 3, 4));
+  const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 1, flashes: true, followCamera: false }, new View());
+  const hands = [0, 1, 2, 3].map(seat => masher(seat + 5));
+  for (let i = 0; i < 300; i++) {
+    step(round, hands.map(hand => hand()));
+    const before = JSON.stringify(round);
+    stage.observe(round);
+    stage.draw(round, 0.5, 1 / 60);
+    if (i % 5 === 0) expect(JSON.stringify(round) === before, `tick ${i}`).toBe(true);
+  }
 });

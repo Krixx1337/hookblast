@@ -26,6 +26,7 @@ import { Gummy } from './gummy';
 import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
+import { Impacts } from './impacts';
 import { Lasers } from './lasers';
 import { motionFor, type MotionChanges, type MotionPlan } from './motion';
 import { Marker } from './markers';
@@ -72,6 +73,7 @@ export class Stage {
   private readonly shots;
   private readonly actors: Actor[];
   private readonly history = new History();
+  private readonly impacts: Impacts;
   private readonly lasers;
   private readonly windup: Windup;
   private readonly slashes: Slashes;
@@ -108,8 +110,9 @@ export class Stage {
       rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.camera = new Rig(screen);
+    this.impacts = new Impacts(round);
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.sea, arena: this.look, screen, camera: this.camera,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.sea, arena: this.look, screen, camera: this.camera, impacts: this.impacts,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -138,6 +141,7 @@ export class Stage {
 
   observe(round: Round): void {
     this.history.observe(round);
+    this.impacts.observe(round);
     for (const event of round.events) {
       for (const { feelings } of this.actors) feelings.react(event);
       if (event.type === 'tide') this.rising = true;
@@ -147,6 +151,7 @@ export class Stage {
     }
     for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
     this.effects.trail(round);
+    this.effects.splat(round, motionFor(this.options.motion));
     if (round.setup.event === 'volley') this.ball.observe(round);
     this.lasers.observe(round);
     this.veil.observe(round);

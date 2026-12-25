@@ -2,7 +2,7 @@ import type { Vec2 } from '@hookblast/physics';
 import type { Round } from '../sim/types';
 
 /** Further than anything moves in a step, so it was a respawn or a wrap-around, not movement. */
-const TELEPORT = 90;
+export const TELEPORT = 90;
 
 type Snapshot = Map<string, Vec2>;
 
