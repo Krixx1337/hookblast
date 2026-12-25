@@ -9,7 +9,7 @@ const { both, pick } = gridOf(SIZE);
 /** Tiles from one raft to the next: ten of raft and five of water. */
 const SPACING = 15;
 /** Enough to fill the map, and one that is off to the side. */
-const RAFTS = SIZE.cols / SPACING + 1;
+const RAFTS = Math.ceil(SIZE.cols / SPACING) + 1;
 /** A lap from off screen to off screen. */
 const LAP = RAFTS * SPACING * TILE;
 /** Added to every lane's own speed as the round goes on. */
