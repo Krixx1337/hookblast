@@ -40,6 +40,6 @@ export const bumper: Arena = {
   event: 'dry',
   size: SIZE,
   water: 1008,
-  tideAfter: 21,
+  tideAfter: 16,
   build: roll => pick(TABLES, roll),
 };

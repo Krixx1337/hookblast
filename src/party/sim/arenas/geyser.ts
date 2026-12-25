@@ -41,6 +41,6 @@ export const geyser: Arena = {
   event: 'dry',
   size: SIZE,
   water: WATER,
-  tideAfter: 21,
+  tideAfter: 16,
   build: roll => pick(FIELDS, roll),
 };
