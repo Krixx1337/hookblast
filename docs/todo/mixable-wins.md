@@ -1,6 +1,6 @@
 # Ways to win that mix
 
-Plan of 2026-12-25 for the first point of [scaling-modes.md](scaling-modes.md). Not built, and not agreed with the owner yet.
+Plan of 2026-12-25 for the first point of [scaling-modes.md](scaling-modes.md). Step 1 is built. The rest is not agreed with the owner yet.
 
 Temporary file: delete it once every step is done or dropped.
 
@@ -8,13 +8,11 @@ Temporary file: delete it once every step is done or dropped.
 
 Each file in `src/party/sim/events/` does three jobs at once: it runs a thing (the tide, the bomb, the ball), it decides who is out or scores, and it ends the round. So none of the three can be used without the others.
 
-`teams` shows it best. Weapons and hooks know partners, but the end of a round doesn't. With `--rules '{"teams":true}'`, 32 rounds each: Last One Dry on the raft ends without one winning pair in 97%, Bomb Tag in 100%, Paint Fight in 94%.
-
 ## The parts
 
 | Part | What it does | Today |
 |---|---|---|
-| **Sides** | Who plays together: everyone alone, or two pairs | `teams`, but the ends of rounds, the screen and seating go by event |
+| **Sides** | Who plays together: everyone alone, or two pairs | done: `teams` in the rules, asked through `sideOf` in `sim/rules.ts` |
 | **Things** | Something in the round with its own rules. It says who is out and who scores, never who won | tide, bomb, bubbles, paint, football, volleyball |
 | **Goal** | What counts, and when it ends | spread over all seven files |
 
@@ -37,7 +35,6 @@ All six fit, and the playground has no goal. The numbers stay in `tuning.ts`.
 
 ## What it opens up
 
-- **In teams:** Last One Dry, Bomb Tag, zCatch, Paint Fight.
 - **Splash count, a new mode:** nobody goes out, and knocking rivals in gives points until time is up. No waiting at all, where zCatch players now sit out 35% of the time.
 - **Mixes:** Bomb Tag with rising water, a bomb in Paint Fight.
 - **Cards:** next goal wins, a shorter clock, golden splash.
@@ -46,8 +43,7 @@ All six fit, and the playground has no goal. The numbers stay in `tuning.ts`.
 
 Each one is its own branch, leaves the game working, and ends with something new to play. After step 2 the owner plays, and that decides whether 3 and 4 are worth it.
 
-1. **Sides.** One place says who is on which side. "One left" becomes "one side left", and winners are whole sides. The screen, seating and headlines ask the rules for teams, not the event (`isTeamEvent`). Bots need a look: with a partner alive they should still go for rivals only, and use the bomb on them.
-   *To play:* Last One Dry and Paint Fight two against two.
+1. **Sides.** Done: `teams` works in every mode, and the Team Up card deals it in Last One Dry and Paint Fight. Bomb Tag and zCatch can have it too, but nobody has judged them as pairs, and zCatch rounds get very short (6 s in the middle).
 2. **The referee, for the four modes without a ball.** Going out is written twice now, in `dry.ts` and `fuse.ts`, with small differences: make it one. The clock and score on screen show what the goal says, not which mode it is.
    *To play:* splash count.
 3. **Things as a list.** Tide, bomb and paint can be switched on in any mode. `problemWith` refuses what can't work, such as two balls.

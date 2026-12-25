@@ -2,7 +2,7 @@ import { clamp, distance, vec } from '@hookblast/physics';
 import { creditFor } from '../combat';
 import { isOut } from '../comeback';
 import { detach } from '../hooks';
-import { borrowed } from '../rules';
+import { borrowed, mates, sidesOf, winnersWith } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
 import { arm } from '../weapons';
@@ -95,7 +95,7 @@ export const fuse: GameEvent = {
           const hardest = bonks.filter(({ power }) => power === Math.max(...bonks.map(bonk => bonk.power)));
           const bonked = hardest[hardest.length > 1 ? Math.floor(random(round) * hardest.length) : 0];
           const tagged = bonked ? round.players[bonked.seat]
-            : alive(round).find(other => other.seat !== bomb.holder && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
+            : alive(round).find(other => other.seat !== bomb.holder && !mates(round, bomb.holder, other.seat) && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
           if (tagged) {
             bomb.holder = tagged.seat;
             handOver(round, tagged);
@@ -115,10 +115,10 @@ export const fuse: GameEvent = {
     }
 
     const left = alive(round);
-    if (left.length <= 1) {
+    if (sidesOf(round, left.map(({ seat }) => seat)) <= 1) {
       round.over = true;
       round.bomb = undefined;
-      round.winners = left.map(({ seat }) => seat);
+      round.winners = winnersWith(round, left.map(({ seat }) => seat));
       emit(round, { type: 'over' });
     }
   },

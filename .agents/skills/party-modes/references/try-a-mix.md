@@ -62,9 +62,9 @@ With `&map=pitch` or `&map=court` it has the ball of that game, with no clock or
   nobody can fall in until the tide comes up from below, and that ends the round.
 - **Only cutting a clock makes ties.** Lower the points to win, speed play up or
   add a final as well.
-- **`teams` is not a free switch.** Partners stop hurting each other, but who
-  wins, the seating and the score display still go by the event. `dry` with
-  `teams` ends with one player left, not one pair.
+- **`teams` works in every mode, but not without testing.** The last pair or the
+  best pair wins, partner included. Ask `sideOf`, `sidesOf` and `winnersWith` in
+  `rules.ts` who belongs together, never the seat or the event.
 - **`strike: 'catch'` only does something in zCatch.** Elsewhere nobody judges
   catches, so solid hits do nothing. `'out'` works everywhere.
 - **`hurt: false` only stops hits.** Hooks, blasting yourself and

@@ -1,5 +1,5 @@
 import { distance, sub, vec } from '@hookblast/physics';
-import { aimAt, floorBelow } from '../sim/queries';
+import { against, aimAt, floorBelow } from '../sim/queries';
 import { middleOf } from '../sim/sides';
 import type { Input, Round, Seat } from '../sim/types';
 import { think } from '.';
@@ -52,7 +52,7 @@ function weak(round: Round, seat: Seat): Input {
       aim: hold ? sub(vec(hold.x + hold.width / 2 + noise * 300, hold.y + hold.height / 2), self.position) : vec(0, -1),
     };
   }
-  const target = nearest(round.players.filter(player => player !== self && !player.out && !player.caught), player => distance(player.position, self.position));
+  const target = nearest(against(round, seat).filter(({ out, caught }) => !out && !caught), player => distance(player.position, self.position));
   const aim = target ? (self.weapon !== 'laser' && aimAt(round, self.position, target.position)) || sub(target.position, self.position) : vec(1, 0);
   const angle = Math.atan2(aim.y, aim.x) + noise;
   const beat = (round.tick + round.setup.seed * 37) % 220;

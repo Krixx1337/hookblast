@@ -1,6 +1,6 @@
 import { clamp, distance, sub, type Vec2 } from '@hookblast/physics';
 import { inSight, isSafe, traceBeam } from '../sim/beam';
-import { catchesOf } from '../sim/queries';
+import { against, catchesOf } from '../sim/queries';
 import { physicsAt } from '../sim/physics';
 import { TICK_RATE } from '../sim/tuning';
 import type { Input, Round } from '../sim/types';
@@ -35,8 +35,8 @@ export function choosePrey(round: Round, mind: Mind): void {
   const self = round.players[seat];
   let best = -Infinity;
   mind.target = undefined;
-  for (const rival of round.players) {
-    if (rival === self || !free(rival.seat)) continue;
+  for (const rival of against(round, seat)) {
+    if (!free(rival.seat)) continue;
     const score = catchesOf(round, rival.seat).length * 0.5 + (inSight(round, self.position, rival.position) ? 0.4 : 0)
       + Math.max(0, 1 - distance(self.position, rival.position) / 1200) * 0.5 + style.prey(round, self, rival) * 0.2
       - (isSafe(round, rival.seat) ? 0.6 : 0) + roll(mind) * 0.6;
@@ -100,8 +100,8 @@ export function vantage(round: Round, mind: Mind, spot: Vec2): number {
   // Two left, or time running out: hiding wins nothing.
   const bold = round.players.filter(({ caught }) => !caught).length === 2 || (round.clock ?? 0) < 35 * TICK_RATE;
   let score = 0;
-  for (const { seat, caught, position } of round.players) {
-    if (seat === mind.seat || caught) continue;
+  for (const { seat, caught, position } of against(round, mind.seat)) {
+    if (caught) continue;
     const seen = inSight(round, spot, position);
     const away = distance(spot, position);
     if (seat === target) {

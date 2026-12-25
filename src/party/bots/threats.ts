@@ -2,7 +2,8 @@ import { add, distance, dot, length, scale, sub, type Vec2 } from '@hookblast/ph
 import { inSight } from '../sim/beam';
 import { reachOf } from '../sim/boomerangs';
 import { physicsAt } from '../sim/physics';
-import { floorBelow } from '../sim/queries';
+import { against, floorBelow } from '../sim/queries';
+import { mates } from '../sim/rules';
 import { shotNumbers } from '../sim/shots';
 import { supportOf } from '../sim/terrain';
 import { BODY_RADIUS, BOOMERANG, CRUMBLE_TICKS, DT } from '../sim/tuning';
@@ -31,7 +32,7 @@ export function threatTo(round: Round, mind: Mind): Threat | undefined {
   if (timber) return timber;
 
   for (const shot of round.shots) {
-    if (shot.owner === seat || shot.kind === 'boomerang' || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
+    if (shot.owner === seat || mates(round, shot.owner, seat) || shot.kind === 'boomerang' || shot.age < skill.reaction || judged.get(shot.id) === false) continue;
     const spot = closest(position, shot.position, shot.velocity, shotNumbers(round, shot.position, shot.kind).gravity);
     if (!spot) continue;
     // Decided once per shot: sometimes it just isn't quick enough.
@@ -104,9 +105,9 @@ export function aimedAt(round: Round, mind: Mind): Threat | undefined {
   const { seat, skill } = mind;
   const { position } = round.players[seat];
   // Somebody close is winding up and looking this way: don't stand there.
-  for (const { seat: other, charge = 0, position: from, aim, out } of round.players) {
+  for (const { charge = 0, position: from, aim, out } of against(round, seat)) {
     const offset = sub(position, from);
-    if (other === seat || out || charge * BOOMERANG.windUp < Math.max(8, skill.reaction) || length(offset) > 600 || dot(aim, offset) < length(offset) * 0.985 || !inSight(round, from, position)) continue;
+    if (out || charge * BOOMERANG.windUp < Math.max(8, skill.reaction) || length(offset) > 600 || dot(aim, offset) < length(offset) * 0.985 || !inSight(round, from, position)) continue;
     if (roll(mind) < skill.tricks * (length(offset) < 330 ? 0.3 : 0.15)) return { way: roll(mind) < 0.5 ? 1 : -1, jump: true };
   }
   return undefined;

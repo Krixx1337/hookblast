@@ -4,6 +4,7 @@ import { creditFor, forgetInfluences } from '../combat';
 import { isOut } from '../comeback';
 import { detach } from '../hooks';
 import { floorBelow } from '../queries';
+import { sidesOf, winnersWith } from '../rules';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, OFFSTAGE, TICK_RATE } from '../tuning';
@@ -50,9 +51,9 @@ export const dry: GameEvent = {
     for (const player of alive(round)) watchForSave(round, player);
 
     const left = alive(round);
-    if (left.length > 1) return;
+    if (sidesOf(round, left.map(({ seat }) => seat)) > 1) return;
     round.over = true;
-    round.winners = (left.length ? left : fallen).map(({ seat }) => seat);
+    round.winners = winnersWith(round, (left.length ? left : fallen).map(({ seat }) => seat));
     emit(round, { type: 'over' });
   },
   epilogue(round) {

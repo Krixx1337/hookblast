@@ -25,3 +25,9 @@ it('says nobody went down when the zCatch clock runs out on a tie', () => {
   expect(tie('catch')).toBe(`You and ${cast[1].look.name} held out equally well. A point each.`);
   expect(tie('dry')).toContain('went down together');
 });
+
+it('cheers a pair, and doesn’t call it a photo finish', () => {
+  const { headline, line } = roundHeadline(cast, [0, 1], { event: 'dry', arena: 'raft', seed: 7, seats: [0, 1, 2, 3], rules: { teams: true } });
+  expect(headline).not.toBe('Photo finish!');
+  expect(line).toBe(`A point each for you and ${cast[1].look.name}.`);
+});

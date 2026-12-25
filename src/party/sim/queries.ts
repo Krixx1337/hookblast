@@ -8,7 +8,7 @@ import { mates } from './rules';
 import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
 import { BODY_RADIUS, CATCH, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, TICK_RATE, VOLLEY } from './tuning';
-import type { Block, Round, Seat, Shot } from './types';
+import type { Block, Player, Round, Seat, Shot } from './types';
 
 export { dropOf, holdersOf, loadOver, type Drop, type Overhead } from './hazards/timber';
 
@@ -31,6 +31,9 @@ export function landingOf(round: Round, { x, y }: Vec2): number {
   const bottom = Math.max(y, round.water ?? round.size.height);
   return y + (bottom - y) * (terrainOf(round).bodies.castSegment({ x, y }, { x, y: bottom })?.fraction ?? 1);
 }
+
+/** Everybody this player is up against, also those who are out or caught. */
+export const against = (round: Round, seat: Seat): Player[] => round.players.filter(player => player.seat !== seat && !mates(round, seat, player.seat));
 
 export const floorBelow = (round: Round, position: Vec2): boolean => floorUnder(round, position) !== undefined;
 

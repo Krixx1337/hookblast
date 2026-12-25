@@ -1,6 +1,7 @@
 import { distance, length, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
-import { aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
+import { against, aimAt, coast, floorBelow, floorUnder, hookTarget, traceShot } from '../sim/queries';
+import { mates } from '../sim/rules';
 import type { Body } from '../sim/state';
 import { blockDistance, isWeak, strandedBy } from '../sim/terrain';
 import { BODY_RADIUS, CRATE, DT } from '../sim/tuning';
@@ -22,12 +23,12 @@ export function chooseTarget(round: Round, mind: Mind): void {
   const self = round.players[seat];
   if (round.bomb) {
     if (round.bomb.holder === seat) {
-      const rivals = round.players.filter(player => player !== self && !player.out);
+      const rivals = against(round, seat).filter(({ out }) => !out);
       rivals.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
       mind.target = rivals[0]?.seat;
     } else {
       // Ice for another runner: that is who the bomb goes to next.
-      const icy = self.weapon === 'laser' ? round.players.filter(({ seat: other, out }) => !out && other !== seat && other !== round.bomb!.holder) : [];
+      const icy = self.weapon === 'laser' ? against(round, seat).filter(({ seat: other, out }) => !out && other !== round.bomb!.holder) : [];
       icy.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
       mind.target = icy[0]?.seat ?? round.bomb.holder;
     }
@@ -42,8 +43,8 @@ export function chooseTarget(round: Round, mind: Mind): void {
   }
   let best = -Infinity;
   mind.target = undefined;
-  for (const rival of round.players) {
-    if (rival === self || rival.out) continue;
+  for (const rival of against(round, seat)) {
+    if (rival.out) continue;
     const near = Math.max(0, 1 - distance(rival.position, self.position) / 800);
     const score = style.prey(round, self, rival) * 0.8 + near * 0.45 + mind.grudge[rival.seat] * 0.5 - mind.heat[rival.seat] * 0.55
       - (rival.seat === target ? 0.35 : 0) - (rival.driver.kind === 'human' ? skill.mercy : 0) + roll(mind) * 0.6;
@@ -110,7 +111,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   if (weapon === 'yank') return orb(round, mind);
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
-    ? round.shots.find(({ kind, owner, position, age, resting }) => owner !== mind.seat && (!resting || kind === 'yank') && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
+    ? round.shots.find(({ kind, owner, position, age, resting }) => owner !== mind.seat && !mates(round, owner, mind.seat) && (!resting || kind === 'yank') && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
   if (incoming) {
     // Return to sender.
     const off = turnTo(mind, sub(incoming.position, self.position), skill.turn);

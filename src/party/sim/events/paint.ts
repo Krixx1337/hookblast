@@ -1,4 +1,5 @@
-import { bare, spread } from '../paint';
+import { bare, sharesOf, spread } from '../paint';
+import { winnersWith } from '../rules';
 import { emit } from '../state';
 import { COUNTDOWN_TICKS, PAINT, TICK_RATE } from '../tuning';
 import type { GameEvent } from '.';
@@ -17,10 +18,10 @@ export const paint: GameEvent = {
     const left = round.clock! -= 1;
     if (left === PAINT.hurry || left > 0 && left <= 3 * TICK_RATE && left % TICK_RATE === 0) emit(round, { type: 'hurry', seconds: left / TICK_RATE });
     if (left > 0) return;
-    const { counts } = round.paint!;
-    const most = Math.max(...counts);
+    const shares = sharesOf(round);
+    const most = Math.max(...shares);
     round.over = true;
-    round.winners = counts.flatMap((count, seat) => (count === most ? [seat] : []));
+    round.winners = winnersWith(round, shares.flatMap((share, seat) => (share === most ? [seat] : [])));
     emit(round, { type: 'over' });
   },
 };

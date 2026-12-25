@@ -1,6 +1,6 @@
 import { ARENAS } from '../sim';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
-import { isTeamEvent, type Changes } from '../sim/rules';
+import { isTeamEvent, rulesOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
 import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, type VariantMode } from './variants';
 
@@ -108,6 +108,8 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
     paint: drySeats(next),
     playground: () => [0, 1, 2, 3],
   };
+  // Pairs for a card that makes teams. On a generator of its own, so it moves nothing else about.
+  const paired = volleySeats(random(seed ^ 0x5eed));
   const deal = (): Exclude<MatchMode, 'quick'> => (mode === 'quick' ? take(turns, 'quick', MODES, next, alike) : mode);
   const arenaFor = (played: Exclude<MatchMode, 'quick'>): ArenaId => {
     if (opening && played === 'dry' && !turns.dry) {
@@ -135,8 +137,13 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
       const dealt = vary && !isDecider && fixtures.length > 0 && played !== 'playground'
         ? dealVariant(played, event, recipe?.rules, turns, nextVariant)
         : undefined;
+      const arena = arenaFor(played);
+      const roundSeed = Math.floor(next() * 0x7fffffff);
+      // Takes its turn also when a card makes pairs, or the seats of all later rounds would move.
+      const usual = seating[event]();
+      const teams = !isTeamEvent(event) && rulesOf({ event, rules: dealt?.rules ?? recipe?.rules }).teams;
       const fixture: Fixture = {
-        event, arena: arenaFor(played), seed: Math.floor(next() * 0x7fffffff), seats: seating[event](),
+        event, arena, seed: roundSeed, seats: teams ? paired() : usual,
         ...(isDecider && { decider: tied }),
         ...(isMix(played) && { mix: played }),
         ...(recipe?.rules && { rules: recipe.rules }),
@@ -214,7 +221,7 @@ function drySeats(next: Random): () => Contestant[] {
   };
 }
 
-/** A new partner every volley, on alternating sides. */
+/** A new partner every time, on alternating sides. */
 function volleySeats(next: Random): () => Contestant[] {
   let queue: (readonly [Contestant, Contestant])[] = [];
   let flipped = next() < 0.5;

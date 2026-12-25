@@ -3,6 +3,7 @@ import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
+import { sharesOf } from '../sim/paint';
 import { finalCatch } from '../sim/queries';
 import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
@@ -68,25 +69,25 @@ export class Hud {
 
   startRound(cast: readonly Contender[], fixture: Fixture, { points, target }: Pick<Match, 'points' | 'target'>): void {
     const { event, seats } = fixture;
-    const { practice } = rulesOf(fixture);
+    const { practice, teams } = rulesOf(fixture);
     this.seats = seats;
     this.looks = cast.map(({ look }) => look);
-    // In volley the badges stand on their owner's side of the net.
-    const teamEvent = isTeamEvent(event);
-    const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
+    const ballGame = isTeamEvent(event);
+    // Partners stand together, in volley on their side of the net.
+    const order = teams ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
       const pips = Array.from({ length: target }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
       const matchPoint = points[id] === target - 1 ? 'match-point' : '';
-      const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
+      const team = teams ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
         <span class="info"><b>${cast[id].look.name}</b><span class="pips">${pips}</span></span><b class="score">${points[id]}</b>
         <span class="equipment"><span class="toy"></span><span class="kit"></span></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = practice ? '' : teamEvent ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
-      : event === 'paint' ? `<span class="clock"></span><span class="shares">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
-    this.middle.className = `middle ${teamEvent ? 'volley' : event}`;
+    this.middle.innerHTML = practice ? '' : ballGame ? '<b>0</b><span class="clock"></span><b>0</b>' : event === 'fuse' || event === 'catch' ? '<span class="clock"></span>'
+      : event === 'paint' ? `<span class="clock"></span><span class="shares ${teams ? 'teams' : ''}">${seats.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>` : '<span class="tide">Water rising</span>';
+    this.middle.className = `middle ${ballGame ? 'volley' : event}`;
     const people = practice ? seats.filter((id) => cast[id].human !== undefined) : [];
     this.pickers.innerHTML = people.map((id) => `<div class="picker" data-id="${id}" style="${tint(cast[id].look)}"></div>`).join('');
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
@@ -202,23 +203,28 @@ export class Hud {
   }
 
   /** Everyone's part of the whole place, and what is still bare. */
-  private updateShares({ paint, clock = 0 }: Round): void {
+  private updateShares(round: Round): void {
+    const { paint, clock = 0, rules } = round;
     const { edges, counts } = paint!;
+    const shares = sharesOf(round);
     const seconds = Math.ceil(clock / 60);
     const [timer, bar] = this.middle.children as unknown as HTMLElement[];
     setText(timer, `0:${String(seconds).padStart(2, '0')}`);
     timer.classList.toggle('hurry', seconds <= 10);
-    const most = Math.max(1, ...counts);
+    const most = Math.max(1, ...shares);
+    // Partners share one number, on the bigger of their two parts.
+    const speaks = (seat: number) => !rules.teams || counts[seat] > counts[seat ^ 1] || counts[seat] === counts[seat ^ 1] && seat % 2 === 0;
     counts.forEach((count, seat) => {
       const part = bar.children[seat] as HTMLElement;
-      const percent = Math.round(count / edges.length * 100);
-      if (part.dataset.count !== String(count)) {
-        part.dataset.count = String(count);
+      const percent = Math.round(shares[seat] / edges.length * 100);
+      const shown = `${count}/${shares[seat]}`;
+      if (part.dataset.count !== shown) {
+        part.dataset.count = shown;
         part.style.width = `${count / edges.length * 100}%`;
-        setText(part.firstElementChild as HTMLElement, percent < 5 ? '' : `${percent}%`);
+        setText(part.firstElementChild as HTMLElement, percent < 5 || !speaks(seat) ? '' : `${percent}%`);
       }
-      part.classList.toggle('leads', count === most);
-      this.badgeOf(this.seats[seat]).classList.toggle('leads', count === most);
+      part.classList.toggle('leads', shares[seat] === most);
+      this.badgeOf(this.seats[seat]).classList.toggle('leads', shares[seat] === most);
     });
   }
 

@@ -1,4 +1,5 @@
 import { inSight, traceBeam } from '../sim/beam';
+import { against } from '../sim/queries';
 import type { Body } from '../sim/state';
 import type { Input, Round } from '../sim/types';
 import { stayDry } from './dry';
@@ -60,7 +61,7 @@ function watchOut(round: Round, mind: Mind): void {
   const state = snipeOf(mind);
   const { skill, seat } = mind;
   const self = round.players[seat];
-  const marked = round.players.some(rival => rival.seat !== seat && !rival.caught && !rival.cooldown && traceBeam(round, rival.seat, rival.aim).hit === seat);
+  const marked = against(round, seat).some(rival => !rival.caught && !rival.cooldown && traceBeam(round, rival.seat, rival.aim).hit === seat);
   state.marked = marked ? state.marked + 1 : 0;
   if (state.marked !== skill.reaction || roll(mind) > 0.05 + skill.tricks * 0.5) return;
   mind.dodgeWay = Math.abs(self.velocity.x) > 60 ? -Math.sign(self.velocity.x) : roll(mind) < 0.5 ? 1 : -1;

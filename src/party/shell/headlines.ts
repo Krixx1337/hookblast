@@ -1,5 +1,5 @@
 import { rollOf } from '../bots/temper';
-import { isTeamEvent } from '../sim/rules';
+import { rulesOf } from '../sim/rules';
 import type { Contender } from './cast';
 import type { Contestant, Fixture, Match } from './match';
 import { NOBODY_WINS, PAINT_WINS, pick, TAUNTS, TEAM_WINS, YOU_WIN } from './words';
@@ -18,8 +18,10 @@ const lowerYou = ({ look: { name } }: Contender): string => name === 'You' ? 'yo
 
 /** `gained` is who got a point. */
 export function roundHeadline(
-  cast: readonly Contender[], gained: readonly Contestant[], { event }: Fixture, bounty?: { hunter: Contestant; points: number },
+  cast: readonly Contender[], gained: readonly Contestant[], fixture: Fixture, bounty?: { hunter: Contestant; points: number },
 ): Headline {
+  const { event } = fixture;
+  const { teams } = rulesOf(fixture);
   if (bounty) {
     const { hunter, points } = bounty;
     const who = lowerYou(cast[hunter]);
@@ -35,12 +37,12 @@ export function roundHeadline(
   if (alone && gained.includes(0)) {
     const partners = winners.filter(({ human }) => human === undefined);
     if (partners.length === 0) return { headline: pick(cheers), line: 'You take the point.' };
-    return isTeamEvent(event)
+    return teams
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
       : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : event === 'catch' ? 'held out equally well' : 'went down together'}. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
-  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(isTeamEvent(event) ? TEAM_WINS : cheers) };
+  if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(teams ? TEAM_WINS : cheers) };
   return { headline: `${names(winners)} ${verb} it`, line: taunt(winners) };
 }
 

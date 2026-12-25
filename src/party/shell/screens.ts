@@ -1,5 +1,5 @@
 import type { Mood } from '../render/feelings';
-import { isTeamEvent } from '../sim/rules';
+import { rulesOf } from '../sim/rules';
 import type { Difficulty } from '../sim/types';
 import type { Award } from './awards';
 import { castOf, GUMMY_IDS, lookOf, type Contender } from './cast';
@@ -141,16 +141,17 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
 }
 
 /** `first` is the first time this event comes up in a match, which explains the goal. */
-export function intro({ event, arena, seats, decider, twist, mix, variant }: Fixture, cast: readonly Contender[], { points, target }: Pick<Match, 'points' | 'target'>, first: boolean): string {
+export function intro(fixture: Fixture, cast: readonly Contender[], { points, target }: Pick<Match, 'points' | 'target'>, first: boolean): string {
+  const { event, arena, seats, decider, twist, mix, variant } = fixture;
   const face = (id: Contestant) => `<span class="mini" style="${tint(cast[id].look)}">${portrait(cast[id].look, 'scheming')}<small>${cast[id].look.name}</small></span>`;
   const versus = '<em>vs</em>';
-  const teamEvent = isTeamEvent(event);
+  const { teams } = rulesOf(fixture);
   const close = points.flatMap((value, id) => (value === target - 1 ? [id] : []));
   let faces = close.length > 0 ? `<em class="alert">Match point</em>${close.map(face).join('')}` : '';
   if (decider) faces = decider.map(face).join(versus);
-  else if (teamEvent) faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;
+  else if (teams) faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;
   const rival = cast[seats.find((id) => cast[id].human === undefined) ?? seats[seats.length - 1]];
-  const heroes = teamEvent || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
+  const heroes = teams || faces ? '' : `<span class="hero-left">${portrait(cast[0].look, 'shout')}</span><span class="hero-right">${portrait(rival.look, 'scheming')}</span>`;
   const words = mix ? MIXES[mix] : EVENTS[event];
   const goal = decider ? 'All tied up! Whoever lasts longest takes it all.' : first ? words.goal : '';
   const change = variant ?? (twist && TWISTS[twist]);

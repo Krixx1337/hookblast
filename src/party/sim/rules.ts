@@ -186,7 +186,7 @@ export function problemWith(event: EventId, rules: Changes): string | undefined 
 /** Teeworlds, then Party, then the mode, the twist and the recipe. */
 export const physicsOf = (mix: Mix): Physics => layersOf(mix).reduce((so, { physics }) => (physics ? changed(so, physics) : so), PARTY);
 
-/** Events played two against two. */
+/** Ball games: always two against two, with a score for each team. In other events teams are up to the round's own rules. */
 export const isTeamEvent = (event: EventId): boolean => rulesOf({ event }).teams;
 
 /** Whether this player holds something out of a crate, even if it is just like their own. */
@@ -197,6 +197,18 @@ export const hasWeapon = ({ rules, bomb, players }: Pick<Round, 'rules' | 'bomb'
 
 /** Partners don't hurt or hook each other. The ball counts as nobody. */
 export const mates = ({ rules }: Pick<Round, 'rules'>, a: Seat, b: Seat): boolean => rules.teams && a !== b && a >> 1 === b >> 1;
+
+/** Who plays together, as one number: a pair in teams, otherwise everybody is a side of their own. */
+export const sideOf = ({ rules }: Pick<Round, 'rules'>, seat: Seat): number => rules.teams ? seat >> 1 : seat;
+
+/** How many sides these seats belong to. */
+export const sidesOf = (round: Pick<Round, 'rules'>, seats: readonly Seat[]): number => new Set(seats.map(seat => sideOf(round, seat))).size;
+
+/** Everybody who wins when these did best. A partner wins along, also from the water. Two teams that are level both get nothing. */
+export function winnersWith(round: Pick<Round, 'rules' | 'players'>, best: readonly Seat[]): Seat[] {
+  if (!round.rules.teams) return [...best];
+  return sidesOf(round, best) === 1 ? round.players.map(({ seat }) => seat).filter(seat => sideOf(round, seat) === sideOf(round, best[0])) : [];
+}
 
 /** Whether what `by` does to this player counts. */
 export const canHurt = (round: Pick<Round, 'rules'>, by: Seat, victim: Seat): boolean => round.rules.hurt && by !== victim && !mates(round, by, victim);

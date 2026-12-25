@@ -1,6 +1,7 @@
 import { clamp, distance, sub, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
-import { aimAt, traceShot } from '../sim/queries';
+import { against, aimAt, traceShot } from '../sim/queries';
+import { sideOf } from '../sim/rules';
 import { FACING, hurried, splashed, splashRadius } from '../sim/paint';
 import type { Input, PaintEdge, Player, Round, Seat } from '../sim/types';
 import { pointing, turnTo } from './hand';
@@ -29,13 +30,16 @@ function coverOf(round: Round): number[][] {
 const coveredFrom = (round: Round, edge: number): number[] =>
   coverOf(round)[edge] ??= splashed(round, round.paint!.edges[edge], splashRadius(round));
 
-const leaderOf = ({ paint }: Round, but?: Seat): Seat =>
-  paint!.counts.reduce((best, count, seat) => (seat !== but && (best === but || count > paint!.counts[best]) ? seat : best), 0);
+/** The rival with the most paint. */
+const leaderOf = (round: Round, seat: Seat): Seat => {
+  const { counts } = round.paint!;
+  return against(round, seat).reduce((best, rival) => (counts[rival.seat] > counts[best.seat] ? rival : best)).seat;
+};
 
 /** What turning this edge into its own colour is worth to a bot. Taking from the leader is worth a little more, and bare tiles most of all. */
-function gain({ paint }: Round, mind: Mind, edge: number, leader: Seat): number {
-  const { owner } = paint!.edges[edge];
-  if (owner === mind.seat) return 0;
+function gain(round: Round, mind: Mind, edge: number, leader: Seat): number {
+  const { owner } = round.paint!.edges[edge];
+  if (owner !== undefined && sideOf(round, owner) === sideOf(round, mind.seat)) return 0;
   if (owner === undefined) return 3 + mind.style.caution * 0.5;
   return owner === leader ? 1 + mind.style.drive * 0.1 : 1;
 }
@@ -45,8 +49,7 @@ export function chooseRival(round: Round, mind: Mind): Seat {
   const self = round.players[mind.seat];
   const leader = leaderOf(round, mind.seat);
   const score = ({ seat, position }: Player) => (seat === leader ? 0.4 + mind.style.drive * 0.2 : 0) + Math.max(0, 1 - distance(position, self.position) / 700) + mind.grudge[seat] * 0.4;
-  const rivals = round.players.filter(player => player !== self);
-  return rivals.reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
+  return against(round, mind.seat).reduce((best, rival) => (score(rival) > score(best) ? rival : best)).seat;
 }
 
 /** Whether an arc from here meets this edge from its open side. A shot that is already coming down paints no ceiling. */
@@ -73,7 +76,7 @@ function chooseEdge(round: Round, mind: Mind): number | undefined {
     if (reach > RANGE || reach < FACE || (position.x - x) * way.x + (position.y - y) * way.y <= 10 || !lands(round, position, edges[edge])) continue;
     let value = coveredFrom(round, edge).reduce((sum, near) => sum + gain(round, mind, near, leader), 0);
     // Two birds: a rival standing there gets knocked away as well.
-    if (round.players.some(({ seat, position: at }) => seat !== mind.seat && distance(at, edges[edge]) < 80)) value += mind.style.drive;
+    if (against(round, mind.seat).some(({ position: at }) => distance(at, edges[edge]) < 80)) value += mind.style.drive;
     ideas.push({ edge, value: value * (1.15 - reach / RANGE * 0.3) });
   }
   ideas.sort((a, b) => b.value - a.value);

@@ -1,6 +1,6 @@
 import { distance } from '@hookblast/physics';
 import { isFrozen } from '../sim/ice';
-import { floorBelow } from '../sim/queries';
+import { against, floorBelow } from '../sim/queries';
 import type { Player, Round } from '../sim/types';
 import { HABITS, odds } from './habits';
 import { roll, type Mind } from './mind';
@@ -12,9 +12,9 @@ export interface Prey { seat: number; from: number; go: boolean }
 export function pounce(round: Round, mind: Mind): void {
   const { seat, skill } = mind;
   const self = round.players[seat];
-  for (const rival of round.players) {
+  for (const rival of against(round, seat)) {
     const { ice } = rival;
-    if (rival === self || !ice || !isFrozen(rival) || ice.smashed || round.tick - ice.from < skill.reaction || ice.until - round.tick < 10) continue;
+    if (!ice || !isFrozen(rival) || ice.smashed || round.tick - ice.from < skill.reaction || ice.until - round.tick < 10) continue;
     if (mind.prey?.seat === rival.seat && mind.prey.from === ice.from) continue;
     const reach = distance(self.position, rival.position);
     const nearer = round.players.filter(other => other !== self && other !== rival && !other.out && !isFrozen(other) && distance(other.position, rival.position) < reach);

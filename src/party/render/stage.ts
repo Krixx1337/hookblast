@@ -1,6 +1,5 @@
 import { add, scale, type Vec2 } from '@hookblast/physics';
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { isTeamEvent } from '../sim/rules';
 import type { Frost, PhysicsArea, Player, Round, Shot } from '../sim/types';
 import type { Aims, Crosshair } from '.';
 import { Veil } from './veil';
@@ -105,7 +104,7 @@ export class Stage {
     this.goals = new Goals(round);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
-    const teams = isTeamEvent(round.setup.event);
+    const teams = round.rules.teams;
     const palette = paletteOf([...colors, ...TEAMS]);
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),

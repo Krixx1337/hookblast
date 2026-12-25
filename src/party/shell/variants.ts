@@ -57,6 +57,7 @@ const CARDS = {
     moon: { ...TWISTS.moon, rules: LEGACY_TWISTS.moon },
     heavy: { name: 'Heavy Hits', line: 'Every hit sends rivals farther!', rules: { knock: 1.3 } },
     'long-hooks': { name: 'Long Hooks', line: 'Your hook reaches farther!', rules: { physics: { move: { hookLength: 480 } } } },
+    'team-up': { name: 'Team Up', line: 'Two against two! Win as a pair!', rules: { teams: true } },
     'floor-busters': { name: 'Floor Busters', line: 'Grenades break more floor!', rules: { physics: { blast: { bite: 72 } } } },
     'bouncy-lasers': { name: 'Bouncy Lasers', line: 'Lasers bounce three times!', rules: { physics: { laser: { bounces: 3, reach: 2600 } } } },
   },
@@ -81,7 +82,7 @@ export const BOOMERANG_RULES: Changes = {
 
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
-  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'ice-crates', 'bounty', 'moon'],
+  dry: ['hammers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'ice-crates', 'bounty', 'moon', 'team-up'],
   // No Lucky Dip: half of those weapons can't break the floor.
   cake: ['quick-grenades', 'grab-bag', 'crates', 'power-crates', 'yank-orbs', 'floor-busters', 'bounty', 'moon'],
   bonk: ['quick-bonks', 'ice-crates', 'power-crates', 'yank-orbs', 'bounty', 'moon', 'heavy'],
@@ -90,7 +91,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
   fuse: ['strong-hammer', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'moon', 'long-hooks', 'bouncy-lasers'],
-  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks'],
+  paint: ['hammers', 'quick-grenades', 'freeze-grenades', 'ice-crates', 'power-crates', 'yank-orbs', 'moon', 'long-hooks', 'team-up'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */

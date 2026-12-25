@@ -2,6 +2,7 @@ import { applyImpulse, clamp, clampLength, length, normalizeOrZero, scale, sub }
 import { blastFalloff, influence } from './combat';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
+import { mates } from './rules';
 import { addShot, alive, emit, type State } from './state';
 import { DT } from './tuning';
 import type { Input, Shot } from './types';
@@ -34,6 +35,7 @@ export function popBalloon(round: State, { owner, position }: Shot): void {
   const { blast: radius, core, push } = physicsAt(round, position).balloon;
   emit(round, { type: 'blast', position: { ...position }, radius, weapon: 'balloon', owner });
   for (const player of alive(round)) {
+    if (mates(round, owner, player.seat)) continue;
     const offset = sub(player.position, position);
     const power = push * blastFalloff(length(offset), { radius, core });
     if (!power) continue;

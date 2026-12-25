@@ -100,18 +100,27 @@ describe('Quick Play', () => {
 
   it('uses the same modes, maps, seeds and seats whether mixing is enabled or not', () => {
     const fixtures = (vary: boolean) => play(createMatch('quick', 5, undefined, {}, vary), 24)
-      .map(({ event, mix, arena, seed, seats }) => ({ event, mix, arena, seed, seats }));
-    expect(fixtures(true)).toEqual(fixtures(false));
+      .map(({ event, mix, arena, seed, seats, rules }) => ({ event, mix, arena, seed, seats, pairs: !!rules?.teams }));
+    const plain = fixtures(false);
+    // A card that makes pairs seats them its own way, and moves nothing else.
+    expect(fixtures(true)).toEqual(fixtures(true).map(({ pairs, seats }, i) => ({ ...plain[i], pairs, seats: pairs ? seats : plain[i].seats })));
   });
 });
 
 describe('seating', () => {
   it('gives everyone every dry seat equally often', () => {
-    const rounds = play(createMatch('dry', 3), 8);
+    const rounds = play(createMatch('dry', 3, undefined, {}, false), 8);
     for (let id = 0; id < 4; id += 1) {
       const seats = rounds.map((fixture) => fixture.seats.indexOf(id));
       expect([0, 1, 2, 3].map((seat) => seats.filter((other) => other === seat).length)).toEqual([2, 2, 2, 2]);
     }
+  });
+
+  it('partners everyone with everyone where a card makes pairs, too', () => {
+    const rounds = play(createMatch('dry', 3), 60).filter(({ rules }) => rules?.teams).slice(0, 3);
+    expect(rounds).toHaveLength(3);
+    const partners = rounds.map(({ seats }) => seats[seats.indexOf(0) ^ 1]);
+    expect(partners.sort()).toEqual([1, 2, 3]);
   });
 
   it('partners everyone with everyone, and swaps sides', () => {

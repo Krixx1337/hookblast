@@ -1,5 +1,5 @@
 import { distance } from '@hookblast/physics';
-import { floorUnder } from '../sim/queries';
+import { against, floorUnder } from '../sim/queries';
 import { random } from '../sim/state';
 import type { Player, Round, Seat } from '../sim/types';
 
@@ -55,7 +55,7 @@ export function strength(round: Round, { seat, wobble, weapon }: Player): number
 /** Who it goes after. */
 const PREY = {
   leader(round, self, rival) {
-    const rivals = round.players.filter(player => player !== self && !player.out);
+    const rivals = against(round, self.seat).filter(({ out }) => !out);
     return strength(round, rival) >= Math.max(...rivals.map(player => strength(round, player))) - 0.02 ? 1 : 0;
   },
   // Whoever is in reach, best of all already in the air.
@@ -64,7 +64,7 @@ const PREY = {
   // Whoever stands on floor that can be shot out from under them.
   floor: (round, _self, { position }) => (floorUnder(round, position)?.block.kind === 'brittle' ? 0.6 : 0.1),
   wobbly(round, self, rival) {
-    const wobbliest = Math.max(0.15, ...round.players.map(player => (player === self || player.out ? 0 : player.wobble)));
+    const wobbliest = Math.max(0.15, ...against(round, self.seat).map(({ out, wobble }) => (out ? 0 : wobble)));
     return 1.3 * (rival.wobble / wobbliest) ** 2;
   },
 } satisfies Record<string, Temper['prey']>;

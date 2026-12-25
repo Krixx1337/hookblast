@@ -1,4 +1,5 @@
 import { distance, type Vec2 } from '@hookblast/physics';
+import { sideOf } from './rules';
 import { emit, type State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_RADIUS, PAINT, TILE } from './tuning';
@@ -57,6 +58,10 @@ function edgeAt({ size, paint }: Round, x: number, y: number, side: number): num
   return map.get(keyOf(size, x, y, side));
 }
 
+/** What counts for each seat in the end: their own edges, and in teams their partner's too. */
+export const sharesOf = (round: Round): number[] => round.players.map(({ seat }) =>
+  round.paint!.counts.reduce((sum, count, other) => sum + (sideOf(round, other) === sideOf(round, seat) ? count : 0), 0));
+
 const HAIR = { x: 1.5, y: 1.5 };
 
 /** Edges a splash reaches: near enough, facing it, and with nothing solid in between. */
@@ -89,7 +94,8 @@ function touched(round: Round, { x, y }: Vec2, grounded: boolean): number[] {
 
 function cover(round: State, seat: Seat, edges: readonly number[], position: Vec2, how: Extract<RoundEvent, { type: 'paint' }>['how']): void {
   const paint = round.paint!;
-  const fresh = edges.filter(i => paint.edges[i].owner !== seat);
+  // Over a partner's paint there is nothing to win.
+  const fresh = edges.filter(i => paint.edges[i].owner === undefined || sideOf(round, paint.edges[i].owner!) !== sideOf(round, seat));
   if (!fresh.length) return;
   let stolen = 0;
   for (const i of fresh) {
