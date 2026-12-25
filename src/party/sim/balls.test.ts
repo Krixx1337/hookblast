@@ -53,11 +53,11 @@ describe.each(['volley', 'football'] as const)('the ball in %s', event => {
     expect(round.ball!.velocity.x).toBeGreaterThan(700);
   });
 
-  it('gets a small push from a laser', () => {
+  it('gets a good push from a laser, a smash only in volley', () => {
     const round = court(event, 'laser', vec(500, 400));
-    expect(only(run(round, 1, [shoot]), 'touch')).toMatchObject([{ seat: 0, weapon: 'laser', smash: false }]);
-    expect(round.ball!.velocity.x).toBeGreaterThan(300);
-    expect(round.ball!.velocity.x).toBeLessThan(900);
+    expect(only(run(round, 1, [shoot]), 'touch')).toMatchObject([{ seat: 0, weapon: 'laser', smash: event === 'volley' }]);
+    expect(round.ball!.velocity.x).toBeGreaterThan(900);
+    expect(round.ball!.velocity.x).toBeLessThan(1100);
   });
 
   it('is safe behind a wall', () => {
