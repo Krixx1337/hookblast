@@ -9,12 +9,14 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 ## Agreed with the owner
 
 - Main focus is one human against three bots. Couch play for 1–4 works too, with bots in the empty seats.
-- Many small modes, mixed from the same pieces. It started with Last One Dry and Sky Volley, and new ones begin as a recipe or a prototype that the owner plays and keeps or drops.
+- Many small modes, mixed from the same pieces. It started with Last One Dry and Sky Volley, and new ones begin as a recipe or a prototype that the owner plays and keeps or drops. Prototypes to try go in Quick Play, as that is the button the owner presses, but ask before adding one.
 - Every new block, weapon or rule works in all modes. Mixing them is for whoever builds the game: no custom-game screen for players.
-- Movement stays familiar to Teeworlds players. Hooks also grab rivals.
+- Movement stays familiar to Teeworlds players, and novelty goes elsewhere. Hooks also grab rivals, and have no cooldown or limit.
+- No invisible walls. Going off the side isn't death, only water is, so people can fight their way back.
 - Several weapons, each of which also changes how you move.
 - Keyboard and mouse or controller, for every screen. No mobile.
 - Maps can be any size, and the screen never limits them. Alone, the camera follows you by default; other cameras are set per mode. Today's maps are 1920×1080 world pixels, except the playground. At 100% zoom that is also how much you see: the owner found 1280×720 far too small and zoomed in.
+- Maps are roomy. Too much chaos is a known complaint about Last One Dry, so new ideas go in one at a time.
 - Teeworlds proportions: one 32 px tile is about one player (the body is 28 px). Arenas are laid out on that grid.
 - The picture fills any window shape. Other shapes than 16:9 show more of the world, never bars or margins.
 - Gummy characters in the inflatable water park.
@@ -73,7 +75,7 @@ Each mode can also be played alone, plus a free Playground: any weapon with any 
 ## A mode is good when
 
 - A whole match works from start to rematch on each input type.
-- Bots play it healthily. What that means in numbers is in the skill, under **Try it**.
+- Bots play it healthily. What that means in numbers is in [try-a-mix.md](../.agents/skills/party-modes/references/try-a-mix.md).
 - An idle player almost never wins. Easy is beatable by a weak player, Hard is not.
 - Smooth with four players and everything on screen.
 - The owner and friends want a rematch.
