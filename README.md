@@ -8,7 +8,7 @@ A party brawler in your browser. Four gummies, one grappling hook each, and a po
 
 ## What is this?
 
-Swing, blast, and yeet your friends into the water. Rounds are short, floors break, and first to five points wins the match.
+Swing, blast, and yeet your friends into the water. Rounds are short, floors break, and first to four points wins the match.
 
 Hit **Play** and every round brings another game, another map, and often a surprise: hammers for everyone, low gravity, raining crates.
 
