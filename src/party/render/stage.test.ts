@@ -132,7 +132,10 @@ function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true,
 }
 const crewOf = () => [you, ...castOf([]).slice(1)];
 
-it.each<[ArenaId, Partial<Block>]>([['volcano', {}], ['icebox', { tough: true }], ['pagoda', { load: 1 }], ['towers', { load: 1 }]])('throws pieces on %s in the colours of what broke: %o', (arena, extra) => {
+it.each<[ArenaId, Partial<Block>]>([['volcano', {}], ['icebox', { tough: true }], ['pagoda', { load: 1 }], ['towers', { load: 1 }],
+  // Each in another part of it.
+  ['playground', { x: 320 }], ['playground', { x: 2720 }], ['playground', { x: 3520, load: 1 }], ['playground', { x: 4640, tough: true }], ['playground', { x: 5120 }],
+])('throws pieces on %s in the colours of what broke: %o', (arena, extra) => {
   const { round, stage, draw } = shoot([you, bot], { arena });
   const tile: Block = { id: 9999, kind: 'brittle', x: 640, y: 320, width: 32, height: 32, broken: false, ...extra };
   round.blocks.push(tile);
