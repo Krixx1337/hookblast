@@ -1,10 +1,10 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import type { BrittleSkin, Vinyl } from './arenas/look';
+import type { Vinyl } from './arenas/look';
 import { driftFade, HOT } from './floors';
 import type { History } from './history';
-import { isBamboo, PITH, THICK, THIN } from './materials';
+import { PITH, THICK, THIN } from './materials';
 import { INK } from './style';
 
 /** How a piece ends: grown on into the next, against something solid, tied to its load, sliced off, or in the open. */
@@ -24,12 +24,12 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
 const over = (a: Block, b: Block) => near(a.y + a.height, b.y) && Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > Math.min(a.width, b.width) / 2;
 const beside = (a: Block, b: Block) => near(a.x + a.width, b.x) && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > Math.min(a.height, b.height) / 2;
 
-/** Works out which way each piece grows, and its neighbours along the way. */
-export function stalksOf(blocks: readonly Block[], skin: BrittleSkin): Stalk[] {
+/** Works out which way each piece grows, and its neighbours along the way. `canes` is all that is bamboo. */
+export function stalksOf(blocks: readonly Block[], canes: ReadonlySet<Block>): Stalk[] {
   const firm = blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
-  const like = (block: Block, other?: Block) => !!other && isBamboo(other, skin)
+  const like = (block: Block, other?: Block) => !!other && canes.has(other)
     && (other.stem === block.stem || block.stem !== undefined && other.load === block.stem || other.stem !== undefined && other.stem === block.load);
-  return blocks.filter(block => isBamboo(block, skin)).map(block => {
+  return blocks.filter(block => canes.has(block)).map(block => {
     const [above, below] = [firm.find(other => over(other, block)), firm.find(other => over(block, other))];
     const [left, right] = [firm.find(other => beside(other, block)), firm.find(other => beside(block, other))];
     const rows = Number(like(block, left)) + Number(like(block, right));
@@ -40,9 +40,9 @@ export function stalksOf(blocks: readonly Block[], skin: BrittleSkin): Stalk[] {
   });
 }
 
-export function endOf({ block, upright }: Stalk, next: Block | undefined, skin: BrittleSkin): End {
+export function endOf({ block, upright }: Stalk, next: Block | undefined, canes: ReadonlySet<Block>): End {
   if (!next) return 'open';
-  if (isBamboo(next, skin)) return next.broken ? 'cut' : 'joined';
+  if (canes.has(next)) return next.broken ? 'cut' : 'joined';
   // A load may be gone by now, or on its way down.
   const touching = !next.broken && (upright ? over(next, block) || over(block, next) : beside(next, block) || beside(block, next));
   if (!touching) return next.load !== undefined && next.load === block.stem ? 'cut' : 'open';
@@ -123,9 +123,9 @@ export class Bamboo {
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
 
-  /** `end` is how wide the map is. */
-  constructor(blocks: readonly Block[], private readonly end: number, private readonly skin: BrittleSkin) {
-    this.pieces = stalksOf(blocks, skin).map(stalk => ({ ...stalk, art: this.view.addChild(new Graphics()), state: -1, phase: stalk.block.id * 2.4 }));
+  /** `end` is how wide the map is, and `canes` all that is bamboo. */
+  constructor(blocks: readonly Block[], private readonly end: number, private readonly canes: ReadonlySet<Block>) {
+    this.pieces = stalksOf(blocks, canes).map(stalk => ({ ...stalk, art: this.view.addChild(new Graphics()), state: -1, phase: stalk.block.id * 2.4 }));
   }
 
   /** Whether this piece stands. Undefined when it isn't bamboo. */
@@ -139,7 +139,7 @@ export class Bamboo {
       const { block, upright, art } = piece;
       art.visible = !block.broken;
       if (block.broken) continue;
-      const [before, after] = [endOf(piece, piece.before, this.skin), endOf(piece, piece.after, this.skin)];
+      const [before, after] = [endOf(piece, piece.before, this.canes), endOf(piece, piece.after, this.canes)];
       const hot = block.crumbleAt !== undefined;
       const state = ENDS.indexOf(before) + ENDS.indexOf(after) * 5 + (block.cracked ? 25 : 0) + (block.tough ? 50 : 0) + (hot ? 100 : 0);
       if (state !== piece.state) {

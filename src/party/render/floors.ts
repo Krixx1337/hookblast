@@ -4,7 +4,7 @@ import type { Block } from '../sim/types';
 import type { ArenaLook, BrittleSkin, Vinyl } from './arenas/look';
 import { crust, snapped, thickCrust } from './crust';
 import type { History } from './history';
-import { madeOf } from './materials';
+import { lookAt, madeOf } from './materials';
 import { Spring } from './spring';
 import { clamp01, gradient, mix, WHITE } from './style';
 import { teardown } from './teardown';
@@ -273,7 +273,7 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]:
   const heavy = !!(cells[0].state & HEAVY);
   const { colors: [pale, own], split } = madeOf(cells[0].block, look);
   const main = cells[0].state & SHAKING ? HOT : own;
-  const skin = SKINS[look.brittleSkin];
+  const skin = SKINS[lookAt(look, cells[0].block).brittleSkin];
   const at = (i: number) => i * w;
   // Tied to something that never breaks: no round end there, it slips underneath.
   const [tuckLeft, tuckRight] = [left === 'tucked', right === 'tucked'];

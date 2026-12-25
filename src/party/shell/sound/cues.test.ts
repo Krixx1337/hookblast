@@ -53,7 +53,7 @@ describe('cues', () => {
   });
 
   it('never takes a falling bell for two boomerangs, as one would silence the other', () => {
-    const { sound } = madeOf({ kind: 'brittle', load: 1 }, { brittle: [plain, plain], brittleSkin: 'foam', loadSkin: 'bell' }).breaks;
+    const { sound } = madeOf({ kind: 'brittle', x: 0, width: 32, load: 1 }, { brittle: [plain, plain], brittleSkin: 'foam', loadSkin: 'bell' }).breaks;
     expect(cues({ type: 'boomerang', seat: 0, action: 'clash', position: at }).map((cue) => cue.sound)).not.toContain(sound);
   });
 

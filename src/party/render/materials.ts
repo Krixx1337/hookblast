@@ -1,6 +1,7 @@
 import { TRUNK } from '../sim/arenas/grid';
+import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import type { ArenaLook, BrittleSkin, LoadSkin, Vinyl } from './arenas/look';
+import type { ArenaLook, BrittleSkin, LoadSkin, TileLook, Vinyl } from './arenas/look';
 
 /** Slim and lime, or fat and deep green: the same everywhere, so it only has to be learned once. */
 export const THIN: Vinyl = { light: 0xf6ffb0, main: 0xcfe858, dark: 0x8fb52a, edge: 0x3d5a14 };
@@ -49,11 +50,19 @@ const MATERIALS = {
 export const isLoad = ({ kind, stem, load }: Pick<Block, 'kind' | 'stem' | 'load'>): boolean =>
   (kind === 'solid' || kind === 'brittle') && load !== undefined && Math.abs(load) < TRUNK && stem === undefined;
 
-/** Whether this is drawn as bamboo: anything breakable where that is the skin, and whatever holds up a load anywhere. */
-export const isBamboo = (block: Pick<Block, 'kind' | 'stem' | 'load'>, skin: BrittleSkin): boolean =>
-  block.kind === 'brittle' && !isLoad(block) && (skin === 'bamboo' || block.stem !== undefined || block.load !== undefined);
+type Spot = Pick<Block, 'x' | 'width' | 'drift'>;
 
-type TileLook = Pick<ArenaLook, 'brittle' | 'brittleSkin' | 'tough' | 'loadSkin'>;
+/** What tiles look like where this one is. Only `x` counts, and nothing but drifting floor ever changes that, so nothing turns into something else on its way. */
+export function lookAt<Look extends Pick<ArenaLook, 'parts'>>(look: Look, { x, width, drift }: Spot): Look | TileLook {
+  const { parts } = look;
+  if (!parts || drift) return look;
+  const column = (x + width / 2) / TILE;
+  return (parts.filter(({ from }) => from <= column).at(-1) ?? parts[0]).look;
+}
+
+/** Whether this is drawn as bamboo: anything breakable where that is the skin, and whatever holds up a load anywhere. */
+export const isBamboo = (block: Pick<Block, 'kind' | 'stem' | 'load'> & Spot, look: Pick<ArenaLook, 'brittleSkin' | 'parts'>): boolean =>
+  block.kind === 'brittle' && !isLoad(block) && (block.stem !== undefined || block.load !== undefined || lookAt(look, block).brittleSkin === 'bamboo');
 
 export interface Made extends Pick<Material, 'split' | 'breaks'> {
   skin: BrittleSkin | LoadSkin;
@@ -62,12 +71,13 @@ export interface Made extends Pick<Material, 'split' | 'breaks'> {
 }
 
 /** What a breakable block or a load is made of here. Its drawing, its pieces and its sound all ask this, so they agree. */
-export function madeOf(block: Pick<Block, 'kind' | 'stem' | 'load' | 'tough'>, look: TileLook): Made {
-  const skin = isLoad(block) ? look.loadSkin ?? 'logs' : isBamboo(block, look.brittleSkin) ? 'bamboo' : look.brittleSkin;
+export function madeOf(block: Pick<Block, 'kind' | 'stem' | 'load' | 'tough'> & Spot, arena: Pick<ArenaLook, 'brittle' | 'brittleSkin' | 'tough' | 'loadSkin' | 'parts'>): Made {
+  const look = lookAt(arena, block);
+  const skin = isLoad(block) ? look.loadSkin ?? 'logs' : isBamboo(block, arena) ? 'bamboo' : look.brittleSkin;
   const { own, tough, split, breaks }: Material = MATERIALS[skin];
   const one = block.tough ? own ? tough : look.tough ?? tough : own;
   return { skin, colors: one ? [one, one] : look.brittle, split, breaks };
 }
 
-/** What loads shed on this map. */
-export const chipsOf = ({ loadSkin = 'logs' }: Pick<ArenaLook, 'loadSkin'>): Vinyl => MATERIALS[loadSkin].own;
+/** What loads shed here. */
+export const chipsOf = (look: Pick<ArenaLook, 'loadSkin' | 'parts'>, spot: Spot): Vinyl => MATERIALS[lookAt(look, spot).loadSkin ?? 'logs'].own;

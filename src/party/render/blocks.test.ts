@@ -96,12 +96,15 @@ it.each<[string, Partial<ArenaLook>, Partial<Block>, number?]>([
   }
 });
 
+/** Somewhere on the map. */
+const TILE_AT = { kind: 'brittle', x: 320, width: 32 } as const;
+
 /** How bright a colour looks, 0 to 255. */
 const glow = (color: number) => 0.3 * (color >> 16 & 255) + 0.59 * (color >> 8 & 255) + 0.11 * (color & 255);
 
-it.each(ARENAS.map(({ id }) => id))('makes tough floor and loads on %s darker than plain ones', id => {
+it.each(ARENAS.flatMap(({ id }) => (arenaLook(id).parts ?? [{ from: 0 }]).map(({ from }) => [id, from] as const)))('makes tough floor and loads on %s from column %i darker than plain ones', (id, from) => {
   for (const extra of [{}, { stem: 1 }, { load: 1 }]) {
-    const [plain, tough] = [false, true].map(tough => madeOf({ kind: 'brittle', tough, ...extra }, arenaLook(id)).colors[1]);
+    const [plain, tough] = [false, true].map(tough => madeOf({ ...TILE_AT, x: from * 32, tough, ...extra }, arenaLook(id)).colors[1]);
     expect(glow(tough.main)).toBeLessThan(glow(plain.main) - 20);
   }
 });
@@ -109,7 +112,7 @@ it.each(ARENAS.map(({ id }) => id))('makes tough floor and loads on %s darker th
 it('draws every tile in the colour its pieces fly off in', () => {
   for (const brittleSkin of BRITTLE) for (const loadSkin of LOADS) for (const tough of [false, true]) for (const extra of [{}, { stem: 1 }, { load: 1 }]) {
     const look = { ...arenaLook('cake'), brittleSkin, loadSkin };
-    const { colors: [, { edge }] } = madeOf({ kind: 'brittle', tough, ...extra }, look);
+    const { colors: [, { edge }] } = madeOf({ ...TILE_AT, tough, ...extra }, look);
     const used = slabOf(look, { tough, ...extra }).flatMap(g => g.context.instructions.map(({ data }) => (data as { style: { color?: number } }).style?.color));
     expect(used, `${brittleSkin} ${loadSkin} ${tough} ${JSON.stringify(extra)}`).toContain(edge);
   }
@@ -118,9 +121,9 @@ it('draws every tile in the colour its pieces fly off in', () => {
 it('lets a map choose its own tough colour, but never for bamboo or a load', () => {
   const mine = { light: 1, main: 2, dark: 3, edge: 4 };
   const look = { ...arenaLook('cake'), tough: mine };
-  expect(madeOf({ kind: 'brittle', tough: true }, look).colors).toEqual([mine, mine]);
-  expect(madeOf({ kind: 'brittle' }, look).colors).toBe(look.brittle);
-  for (const extra of [{ stem: 1 }, { load: 1 }]) expect(madeOf({ kind: 'brittle', tough: true, ...extra }, look).colors).not.toContain(mine);
+  expect(madeOf({ ...TILE_AT, tough: true }, look).colors).toEqual([mine, mine]);
+  expect(madeOf(TILE_AT, look).colors).toBe(look.brittle);
+  for (const extra of [{ stem: 1 }, { load: 1 }]) expect(madeOf({ ...TILE_AT, tough: true, ...extra }, look).colors).not.toContain(mine);
 });
 
 /** Drawings that can be seen, without what never changes, ropes and the outlines of floor to come. */

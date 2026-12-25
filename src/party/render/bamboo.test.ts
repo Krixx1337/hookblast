@@ -1,6 +1,7 @@
 import type { Graphics, GraphicsContext } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../sim/types';
+import type { BrittleSkin } from './arenas/look';
 import { Bamboo, Cuttings, endOf, stalksOf } from './bamboo';
 import { fakeCanvas } from './fakeCanvas';
 import { HOT } from './floors';
@@ -12,6 +13,8 @@ fakeCanvas();
 
 let ids = 0;
 const block = (kind: Block['kind'], x: number, y: number, width = 32, height = 32, extra: Partial<Block> = {}): Block => ({ id: ++ids, kind, x, y, width, height, broken: false, ...extra });
+const canesOf = (blocks: readonly Block[], brittleSkin: BrittleSkin) => new Set(blocks.filter(one => isBamboo(one, { brittleSkin })));
+const stalks = (blocks: readonly Block[], skin: BrittleSkin = 'bamboo') => stalksOf(blocks, canesOf(blocks, skin));
 /** A board on two stems of three tiles, over a floor. */
 const frame = () => {
   const load = block('solid', 100, 100, 200, 32, { load: 1 });
@@ -22,39 +25,41 @@ const frame = () => {
 
 describe('bamboo', () => {
   it('is whatever can be cut where that is the skin, and stems everywhere, but never stone or a load', () => {
-    expect(isBamboo(block('brittle', 0, 0), 'foam')).toBe(false);
-    expect(isBamboo(block('brittle', 0, 0), 'bamboo')).toBe(true);
-    expect(isBamboo(block('brittle', 0, 0, 32, 32, { stem: 1 }), 'foam')).toBe(true);
-    expect(isBamboo(block('solid', 0, 0), 'bamboo')).toBe(false);
-    expect(isBamboo(block('brittle', 0, 0, 32, 32, { load: 1 }), 'bamboo')).toBe(false);
+    expect(isBamboo(block('brittle', 0, 0), { brittleSkin: 'foam' })).toBe(false);
+    expect(isBamboo(block('brittle', 0, 0), { brittleSkin: 'bamboo' })).toBe(true);
+    expect(isBamboo(block('brittle', 0, 0, 32, 32, { stem: 1 }), { brittleSkin: 'foam' })).toBe(true);
+    expect(isBamboo(block('solid', 0, 0), { brittleSkin: 'bamboo' })).toBe(false);
+    expect(isBamboo(block('brittle', 0, 0, 32, 32, { load: 1 }), { brittleSkin: 'bamboo' })).toBe(false);
   });
 
   it('stands where it is stacked, and lies where it is laid out in a row', () => {
-    expect(stalksOf([0, 1, 2].map(i => block('brittle', 0, i * 32)), 'bamboo').every(({ upright }) => upright)).toBe(true);
-    expect(stalksOf([0, 1, 2].map(i => block('brittle', i * 32, 0)), 'bamboo').some(({ upright }) => upright)).toBe(false);
-    expect(stalksOf([block('brittle', 0, 0, 32, 128)], 'bamboo')[0].upright).toBe(true);
+    expect(stalks([0, 1, 2].map(i => block('brittle', 0, i * 32))).every(({ upright }) => upright)).toBe(true);
+    expect(stalks([0, 1, 2].map(i => block('brittle', i * 32, 0))).some(({ upright }) => upright)).toBe(false);
+    expect(stalks([block('brittle', 0, 0, 32, 128)])[0].upright).toBe(true);
   });
 
   it('is tied to its load, grows on into its own, and shows a clean cut where a piece is gone', () => {
     const { stems, blocks } = frame();
-    const [top, middle, bottom] = stalksOf(blocks, 'foam');
-    expect([endOf(top, top.before, 'foam'), endOf(top, top.after, 'foam')]).toEqual(['tied', 'joined']);
-    expect(endOf(bottom, bottom.after, 'foam')).toBe('butt');
+    const canes = canesOf(blocks, 'foam');
+    const [top, middle, bottom] = stalksOf(blocks, canes);
+    expect([endOf(top, top.before, canes), endOf(top, top.after, canes)]).toEqual(['tied', 'joined']);
+    expect(endOf(bottom, bottom.after, canes)).toBe('butt');
     stems[1].broken = true;
-    expect([endOf(top, top.after, 'foam'), endOf(bottom, bottom.before, 'foam')]).toEqual(['cut', 'cut']);
-    expect(endOf(middle, undefined, 'foam')).toBe('open');
+    expect([endOf(top, top.after, canes), endOf(bottom, bottom.before, canes)]).toEqual(['cut', 'cut']);
+    expect(endOf(middle, undefined, canes)).toBe('open');
   });
 
   it('lets go of a load that came down', () => {
     const { load, blocks } = frame();
-    const [top] = stalksOf(blocks, 'foam');
+    const canes = canesOf(blocks, 'foam');
+    const [top] = stalksOf(blocks, canes);
     load.y += 300;
-    expect(endOf(top, top.before, 'foam')).toBe('cut');
+    expect(endOf(top, top.before, canes)).toBe('cut');
   });
 
   it('hides broken pieces and swaps only drawings of the ones next to them', () => {
     const { stems, blocks } = frame();
-    const bamboo = new Bamboo(blocks, 1920, 'foam');
+    const bamboo = new Bamboo(blocks, 1920, canesOf(blocks, 'foam'));
     const drawings = () => bamboo.view.children.map(child => (child as unknown as { context: unknown }).context);
     bamboo.update(new History(), 1, 0);
     const before = drawings();
@@ -66,7 +71,7 @@ describe('bamboo', () => {
 
   it('turns hot while it is about to fall, and back when it is mended', () => {
     const tiles = [false, true].map(tough => block('brittle', tough ? 64 : 0, 0, 32, 32, { tough }));
-    const bamboo = new Bamboo(tiles, 1920, 'bamboo');
+    const bamboo = new Bamboo(tiles, 1920, canesOf(tiles, 'bamboo'));
     const drawn = (crumbleAt?: number) => {
       for (const tile of tiles) tile.crumbleAt = crumbleAt;
       bamboo.update(new History(), 1, 0);

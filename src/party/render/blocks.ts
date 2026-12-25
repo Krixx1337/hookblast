@@ -2,12 +2,12 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { BELT, DT, REGROW_TICKS, TILE } from '../sim/tuning';
 import type { Block, Round, Size } from '../sim/types';
-import type { ArenaLook, Vinyl } from './arenas/look';
+import type { ArenaLook, TileLook, Vinyl } from './arenas/look';
 import { Bamboo } from './bamboo';
 import { bell, openSides } from './bell';
 import { driftFade, Floors, ROUND } from './floors';
 import type { History } from './history';
-import { isBamboo, isLoad, madeOf } from './materials';
+import { isBamboo, isLoad, lookAt, madeOf } from './materials';
 import { gloss, ice, marble, metal, vinyl, wood, type Box } from './solids';
 import { Spring } from './spring';
 import { basalt, stone } from './stone';
@@ -182,7 +182,7 @@ function springPad(g: Graphics, w: number, h: number, rawDir?: Vec2) {
   g.roundRect(0, 0, w, h, r).stroke({ color: SPRING_PAD.edge, width: 4, alignment: 1 });
 }
 
-function drawSolid(g: Graphics, boxes: readonly Box[], { solid: look, solidSkin, moss }: ArenaLook, size: Size, court = false): void {
+function drawSolid(g: Graphics, boxes: readonly Box[], { solid: look, solidSkin, moss }: TileLook, size: Size, court = false): void {
   switch (solidSkin) {
     case 'vinyl': return vinyl(g, boxes, look, size, court);
     case 'stone': return stone(g, boxes, look, size, court, moss);
@@ -201,7 +201,7 @@ interface Held { hung: Hung; open: readonly boolean[]; key: string }
 
 function heldBy(block: Block, blocks: readonly Block[], look: ArenaLook): Held {
   const hung = hungBy(block, blocks);
-  const open = isLoad(block) && look.loadSkin === 'bell' ? openSides(block, blocks) : [];
+  const open = isLoad(block) && lookAt(look, block).loadSkin === 'bell' ? openSides(block, blocks) : [];
   return { hung, open, key: [hung.left, hung.right, hung.ties, hung.straps, open].join() };
 }
 
@@ -215,7 +215,7 @@ function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Bloc
     return;
   }
   switch (block.kind) {
-    case 'solid': return drawSolid(g, [{ x: 0, y: 0, width: w, height: h }], look, size);
+    case 'solid': return drawSolid(g, [{ x: 0, y: 0, width: w, height: h }], lookAt(look, block), size);
     case 'anchor': return anchor(g, w, h);
     case 'bumper': return bumper(g, w, h);
     case 'raft': return raft(g, w, h, look.raft);
@@ -253,11 +253,16 @@ export class Blocks {
   private time = 0;
 
   constructor(round: Round, private readonly look: ArenaLook) {
-    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.brittleSkin) && !isLoad(block)), look, round.size.width);
-    this.bamboo = new Bamboo(round.blocks, round.size.width, look.brittleSkin);
+    const canes = new Set(round.blocks.filter(block => isBamboo(block, look)));
+    this.floors = new Floors(round.blocks.filter(block => !canes.has(block) && !isLoad(block)), look, round.size.width);
+    this.bamboo = new Bamboo(round.blocks, round.size.width, canes);
     const solids = new Graphics({ zIndex: 1 });
-    const fixed = round.blocks.filter(isFixed);
-    drawSolid(solids, fixed, look, round.size, round.setup.event === 'volley');
+    const fixed = new Map<TileLook, Block[]>();
+    for (const block of round.blocks.filter(isFixed)) {
+      const here = lookAt(look, block);
+      fixed.set(here, [...fixed.get(here) ?? [], block]);
+    }
+    for (const [here, blocks] of fixed) drawSolid(solids, blocks, here, round.size, round.setup.event === 'volley');
     this.view.addChild(this.floors.view, this.bamboo.view, solids);
   }
 

@@ -2,7 +2,8 @@ import { Graphics } from 'pixi.js';
 import { dropOf } from '../sim/queries';
 import { TILE } from '../sim/tuning';
 import type { Block, Round } from '../sim/types';
-import type { Vinyl } from './arenas/look';
+import type { ArenaLook, Vinyl } from './arenas/look';
+import { chipsOf } from './materials';
 import type { Particles } from './particles';
 import { INK, mix, WHITE } from './style';
 
@@ -99,8 +100,7 @@ export class DangerZones {
   readonly view = new Graphics();
   private drawn = false;
 
-  /** `chips` is what trickles out of a load before it falls. */
-  constructor(private readonly chips: Vinyl) {}
+  constructor(private readonly look: ArenaLook) {}
 
   update(round: Round, time: number, dt: number, sparks: Particles): void {
     const g = this.view;
@@ -128,9 +128,10 @@ export class DangerZones {
       }
       if (falling || Math.random() > dt * Math.min(26, 5 + w / 16)) continue;
       const chip = Math.random() < 0.45;
+      const { light } = chipsOf(this.look, { x, width: w });
       sparks.add({
         look: chip ? 'shard' : 'puff', x: x + Math.random() * w, y: from + 2, vx: Math.random() * 90 - 45, vy: 30, gravity: chip ? 900 : 220,
-        life: chip ? 0.6 : 0.5, size: chip ? 15 : 15, end: chip ? 8 : 5, color: chip ? this.chips.light : mix(this.chips.light, WHITE, 0.55), alpha: 0.9, angle: Math.random() * 6, spin: 6,
+        life: chip ? 0.6 : 0.5, size: chip ? 15 : 15, end: chip ? 8 : 5, color: chip ? light : mix(light, WHITE, 0.55), alpha: 0.9, angle: Math.random() * 6, spin: 6,
       });
     }
   }

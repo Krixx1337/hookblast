@@ -10,6 +10,16 @@ export type SolidSkin = 'vinyl' | 'stone' | 'wood' | 'ice' | 'metal' | 'basalt' 
 export type BrittleSkin = 'foam' | 'bamboo' | 'pastry' | 'crate' | 'crystal' | 'crust';
 export type LoadSkin = 'logs' | 'bell';
 
+/** All that says what tiles look like. */
+export type TileLook = Pick<ArenaLook, 'solid' | 'solidSkin' | 'moss' | 'brittle' | 'brittleSkin' | 'tough' | 'loadSkin'>;
+
+/** A stretch of the map with tiles of its own. It ends where the next one starts, and the first and last go on past the edges. */
+export interface Part {
+  /** Its first column. No block may cross it, and no breakable one touch one on the other side. */
+  from: number;
+  look: TileLook;
+}
+
 /** One place in the water park. Scenery stays paler than anything you can touch. */
 export interface ArenaLook {
   solid: Vinyl;
@@ -29,6 +39,8 @@ export interface ArenaLook {
   loadSkin?: LoadSkin;
   /** What grows on stone: green, unless it says so here. */
   moss?: number | false;
+  /** On a big map: tiles that differ from place to place, from left to right. Floor that drifts goes through all of them, so it wears the map's own. */
+  parts?: readonly Part[];
   water: WaterLook;
   /** Bubbles, sparkles or fireflies drifting through the air. */
   motes?: { color: number; rise: number };
