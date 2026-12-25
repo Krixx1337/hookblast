@@ -118,6 +118,7 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       return [
         cue(force > 0.5 ? 'slap' : 'bonk', (0.25 + 0.5 * force) * near, place(event.seat), { rate: 1.25 - 0.45 * force, priority: 2 + force }),
         ...(force > 0.5 ? [cue('player-hit', 0.24 * near, place(event.seat), { rate: 0.9 })] : []),
+        ...(event.weapon === 'spear' && force > 0.65 ? [cue('thud', 0.6 * force * near, place(event.seat), { priority: 3, rate: 0.75, gap: 0.06 })] : []),
         ...(event.by !== event.seat && force > 0.25 ? [say(force > 0.75 ? 'wail' : 'yelp', event.seat, 0.3 + 0.2 * force, { delay: 0.05, gap: 0.35 })] : []),
       ];
     }
@@ -261,7 +262,11 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
     ];
     case 'lodge': {
       const near = closeness(event.seat);
-      if (event.victim === undefined) return [cue('tock', 0.4 * near, event.position, { rate: 0.7, gap: 0.06 })];
+      const { charge } = event;
+      if (event.victim === undefined) return [
+        cue('tock', 0.4 * near, event.position, { rate: 0.8 - 0.25 * charge, gap: 0.06 }),
+        ...(charge > 0.5 ? [cue('thud', 0.45 * charge * near, event.position, { priority: 2, rate: 0.75, gap: 0.06 })] : []),
+      ];
       return [cue('thud', 0.7 * near, event.position, { priority: 3 }), cue('tock', 0.5 * near, event.position, { priority: 2, rate: 0.6 })];
     }
     case 'fizzle': return [cue('plop', 0.2 * closeness(event.seat), event.position, { priority: 0, rate: 1.5 })];

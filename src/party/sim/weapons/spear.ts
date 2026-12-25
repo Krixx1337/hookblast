@@ -18,8 +18,10 @@ export const spear: Weapon = {
   fire(round, player) {
     const { seat, position, aim, charge = 0 } = player;
     const { speed, fast } = physicsAt(round, position).spear;
+    // A click takes a few ticks too, so speed comes slowly at first, and a tap stays a tap.
+    const pace = speed + (fast - speed) * charge ** 2;
     round.shots.push({
-      ...grenadeFrom(round, seat, position, aim, undefined, 'spear'), id: round.nextId++, charge, velocity: scale(normalizeOrZero(aim), speed + (fast - speed) * charge),
+      ...grenadeFrom(round, seat, position, aim, undefined, 'spear'), id: round.nextId++, charge, velocity: scale(normalizeOrZero(aim), pace),
     });
     player.charge = undefined;
   },

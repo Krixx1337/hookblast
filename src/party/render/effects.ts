@@ -219,9 +219,12 @@ export class Effects {
         break;
       case 'bang': return this.bang(event, round);
       case 'lodge': {
-        const { seat, victim, position } = event;
-        this.dust(position, victim === undefined ? 4 : 10, victim === undefined ? 90 : 210);
-        if (victim === undefined) break;
+        const { seat, victim, position, charge } = event;
+        this.dust(position, victim === undefined ? 4 + Math.round(5 * charge) : 10, victim === undefined ? 90 + 100 * charge : 210);
+        if (victim === undefined) {
+          if (charge > 0.5) camera.shake(0.2 * charge * (this.human(seat) ? 1 : 0.5));
+          break;
+        }
         camera.shake(0.3);
         gummies[victim].hit(700);
         this.mention(round, this.human(seat, victim), 'PINNED!', this.above(victim, round), looks[seat].color, 40);

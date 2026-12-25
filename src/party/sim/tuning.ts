@@ -59,13 +59,13 @@ export const DRIFT_FADE = 80;
  */
 export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 90, reach: 210, core: 60 };
 /**
- * Thrown at `speed` after a tap, up to `fast` after winding up for `windUp` ticks. Heavy, so a tap flies in an arc and a full throw nearly flat.
+ * Thrown at `speed` after a tap, up to `fast` after winding up for `windUp` ticks. Heavy, so a tap is a short lob and only a long wind-up gets far.
  * Whoever it hits comes along for `carry` ticks, up to `far`, at least `least` and at most `most` px/s fast, and then keeps `keep` of that.
  * A tap hits `weak` as hard as a full throw. Wound up to `pins` or more, a wall met more squarely than `headOn` pins them for `pin` ticks.
  * A miss sticks for `stick`.
  */
 export const SPEAR = {
-  speed: 900, fast: 1700, windUp: 36, gravity: 800, radius: 8, reload: 48, life: 180, shots: 3, stick: 90,
+  speed: 600, fast: 1700, windUp: 45, gravity: 1200, radius: 8, reload: 48, life: 180, shots: 3, stick: 90,
   carry: 12, far: 30, weak: 0.65, least: 600, most: 1500, keep: 0.8, pins: 0.5, pin: 33, headOn: 0.7,
 };
 /** A swing adds `lunge` the way it goes, but only up to `lungeCap` sideways and as much up or down, or running and swinging would stack up. */

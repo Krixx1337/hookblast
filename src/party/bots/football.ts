@@ -250,8 +250,10 @@ const turned = (aim: Vec2, by: number): Vec2 => {
 function zap(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { skill } = mind;
   const { position } = mind.sights[0][markOf(round, self)];
-  const off = turnTo(mind, turned(sub(position, self.position), mind.miss), skill.turn);
-  const fire = off < 0.05 && !self.cooldown && round.tick >= mind.fireAt && inSight(round, self.position, position);
+  // They only tap a spear, so it drops on the way and doesn't get far.
+  const way = self.weapon === 'spear' ? aimAt(round, self.position, position, 'spear') : sub(position, self.position);
+  const off = turnTo(mind, turned(way ?? sub(position, self.position), mind.miss), skill.turn);
+  const fire = !!way && off < 0.05 && !self.cooldown && round.tick >= mind.fireAt && inSight(round, self.position, position);
   if (fire) {
     mind.fireAt = round.tick + Math.round(skill.rest * (0.4 + roll(mind) * 0.8));
     mind.miss = wander(mind) * skill.error;

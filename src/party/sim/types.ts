@@ -309,7 +309,7 @@ export type RoundEvent =
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
   /** Their spear got stuck in something, with `victim` pinned there or nobody on it. */
-  | { type: 'lodge'; seat: Seat; victim?: Seat; position: Vec2 }
+  | { type: 'lodge'; seat: Seat; victim?: Seat; position: Vec2; /** How hard it was thrown, 0 to 1. */ charge: number }
   /** An orb of theirs is gone without a yank. */
   | { type: 'fizzle'; seat: Seat; position: Vec2 }
   | { type: 'freed'; seat: Seat; position: Vec2 }

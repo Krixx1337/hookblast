@@ -68,11 +68,30 @@ describe('winding up', () => {
       const round = duel([vec(300, 200), vec(1500, 605)]);
       toss(round, charge);
       const { y } = spear(round)!.position;
-      while (spear(round)!.position.x < 800) run(round, 1);
+      while (spear(round)!.position.x < 600) run(round, 1);
       return spear(round)!.position.y - y;
     };
-    expect(drop(1)).toBeLessThan(50);
-    expect(drop(0)).toBeGreaterThan(100);
+    expect(drop(1)).toBeLessThan(30);
+    expect(drop(0)).toBeGreaterThan(110);
+  });
+
+  it('gets a tap about as far as a short lob, however it is aimed', () => {
+    const reach = (charge: number) => Math.max(...[0.3, 0.6, 1].map((up) => {
+      const round = duel([vec(100, 605), vec(2900, 605), vec(3000, 605), vec(3100, 605)], [block('solid', 0, 620, 3200, 50)]);
+      Object.assign(round.players[0], { charge, trigger: 'down' });
+      run(round, 1, [{ ...idle, aim: vec(1, -up) }]);
+      let far = 0;
+      for (let i = 0; i < 100 && spear(round) && !spear(round)!.resting; i++) {
+        far = spear(round)!.position.x - 100;
+        run(round, 1);
+      }
+      return far;
+    }));
+    expect(reach(0)).toBeGreaterThan(260);
+    expect(reach(0)).toBeLessThan(360);
+    // Nobody clicks for just one tick.
+    expect(reach(8 / SPEAR.windUp)).toBeLessThan(reach(0) + 60);
+    expect(reach(1)).toBeGreaterThan(1000);
   });
 
   it('decides how far they come along, and whether they get pinned', () => {

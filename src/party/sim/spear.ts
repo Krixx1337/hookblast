@@ -30,7 +30,7 @@ export function landSpear(round: State, spear: Shot): void {
   else if (struck !== undefined) skewer(round, spear, round.players[struck], way);
   else {
     spear.pointing = way;
-    if (stick(round, spear)) emit(round, { type: 'lodge', seat: owner, position: { ...position } });
+    if (stick(round, spear)) emit(round, { type: 'lodge', seat: owner, position: { ...position }, charge: spear.charge ?? 0 });
   }
 }
 
@@ -102,7 +102,7 @@ function pinTo(round: State, spear: Shot, victim: Body, { id, x, y }: Block): vo
   const { position } = spear;
   Object.assign(spear, { resting: true, age: 0, velocity: { x: 0, y: 0 }, stuckTo: { block: id, x: position.x - x, y: position.y - y } });
   victim.velocity = { x: 0, y: 0 };
-  emit(round, { type: 'lodge', seat: spear.owner, victim: victim.seat, position: { ...position } });
+  emit(round, { type: 'lodge', seat: spear.owner, victim: victim.seat, position: { ...position }, charge: spear.charge ?? 0 });
 }
 
 /** What a body here is up against on this side. */
