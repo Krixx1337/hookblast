@@ -11,12 +11,14 @@ import type { Block, Seat, Shot } from './types';
 import { hang, lost, stick, struckBy } from './yank';
 
 /**
- * The Spear: it takes along whoever it hits, and pins them to the wall it meets. Any other hit gets them off it. A miss stays
- * in the wall for a while, and hurts nobody there.
+ * The Spear: heavy, and thrown harder the longer it is wound up. It takes along whoever it hits, and a hard throw pins them
+ * to the wall it meets. Any other hit gets them off it. A miss stays in the wall for a while, and hurts nobody there.
  */
 
 /** Closer to a wall than this counts as against it. */
 const TOUCH = 2;
+
+const between = (tap: number, full: number, { charge = 0 }: Shot): number => tap + (full - tap) * charge;
 
 /** A spear that hit something, or whose time is up. */
 export function landSpear(round: State, spear: Shot): void {
@@ -24,7 +26,7 @@ export function landSpear(round: State, spear: Shot): void {
   if (lost(round, spear)) return;
   const way = normalizeOrZero(velocity);
   const struck = struckBy(round, spear);
-  if (struck === 'ball') pushBall(round, { by: owner, weapon: 'spear', way, strength: SWAT.spear });
+  if (struck === 'ball') pushBall(round, { by: owner, weapon: 'spear', way, strength: between(...SWAT.spear, spear) });
   else if (struck !== undefined) skewer(round, spear, round.players[struck], way);
   else {
     spear.pointing = way;
@@ -33,10 +35,11 @@ export function landSpear(round: State, spear: Shot): void {
 }
 
 function skewer(round: State, spear: Shot, victim: Body, way: Vec2): void {
-  const { least, most } = physicsAt(round, victim.position).spear;
-  const speed = clamp(hitPower(round, victim, 'spear') * round.rules.knock, least, most);
+  const { least, most, weak } = physicsAt(round, victim.position).spear;
+  const strength = between(weak, 1, spear);
+  const speed = clamp(hitPower(round, victim, 'spear') * round.rules.knock * strength, least, most);
   const takes = round.rules.strike === 'throw' && !untouchable(round, victim);
-  hit(round, victim, spear.owner, 'spear', way, 1);
+  hit(round, victim, spear.owner, 'spear', way, strength);
   if (!takes) return;
   dropHook(round, victim);
   victim.charge = victim.swing = undefined;
@@ -65,7 +68,7 @@ export function carry(round: State): void {
 export function haul(round: State, spear: Shot): boolean {
   if (!holds(round, spear)) return false;
   const victim = round.players[spear.carrying!.seat];
-  const { carry: lasts, pin, keep, headOn } = physicsAt(round, victim.position).spear;
+  const { carry, far, pin, pins, keep, headOn } = physicsAt(round, victim.position).spear;
   if (spear.resting) {
     if (!hang(round, spear, pin) || terrainOf(round).bodies.overlapsBox(spear.position, BODY_HALF)) return false;
     victim.position = { ...spear.position };
@@ -81,13 +84,15 @@ export function haul(round: State, spear: Shot): boolean {
     // Bumpers have thrown them back already.
     if (wall.kind === 'bumper') return false;
     if (Math.abs(way[axis]) >= headOn) {
+      // A light throw only bumps them into it.
+      if ((spear.charge ?? 0) < pins) return false;
       pinTo(round, spear, victim, wall);
       return true;
     }
     // Along a floor or wall it just goes on.
     spear.velocity[axis] = 0;
   }
-  if (spear.age < lasts) return true;
+  if (spear.age < between(carry, far, spear)) return true;
   victim.velocity = scale(spear.velocity, keep);
   stagger(victim, Math.hypot(victim.velocity.x, victim.velocity.y));
   return false;

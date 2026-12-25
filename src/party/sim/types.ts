@@ -67,7 +67,7 @@ export interface Player extends CharacterState, Kit {
   cooldown: number;
   /** The cooldown the last shot started from. */
   reload: number;
-  /** 0 to 1 while winding up a boomerang throw. */
+  /** 0 to 1 while winding up a throw, of a boomerang or a spear. */
   charge?: number;
   /** Boomerangs in hand. 0 while the only one is out there; more than 1 with a stolen one. Undefined with any other weapon. */
   hand?: number;
@@ -145,7 +145,7 @@ export interface Shot {
   age: number;
   /** Still in the hand: it has the way to the muzzle ahead of it. */
   fresh?: boolean;
-  /** Boomerangs: how hard it was thrown, 0 to 1. */
+  /** Boomerangs and spears: how hard it was thrown, 0 to 1. */
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
@@ -258,7 +258,7 @@ export interface Paint {
 export type RoundEvent =
   | { type: 'jump'; seat: Seat; air: boolean }
   | { type: 'land'; seat: Seat; speed: number }
-  | ({ type: 'fire'; seat: Seat; position: Vec2; aim: Vec2; /** Boomerangs: how hard, 0 to 1. */ charge?: number } & Kit)
+  | ({ type: 'fire'; seat: Seat; position: Vec2; aim: Vec2; /** Boomerangs and spears: how hard, 0 to 1. */ charge?: number } & Kit)
   /** A swing with the boomerang in hand. */
   | { type: 'slash'; seat: Seat; position: Vec2; aim: Vec2 }
   /** What became of a thrown boomerang. `clash` is two of them meeting, `parry` a slash that sent one back (`seat` slashed), `orbit` and `fling` the start and end of circling, `stray` when anybody may take it, `steal` when a rival did. */

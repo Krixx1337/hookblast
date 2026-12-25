@@ -74,7 +74,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const self = round.players[mind.seat];
   // Only grenades paint.
   if (round.paint && self.weapon === 'grenade' && !hunting(round, mind)) return splash(round, mind);
-  const { grenade, hammer } = physicsAt(round, self.position, self.mod);
+  const { grenade, hammer, spear } = physicsAt(round, self.position, self.mod);
   const { target, skill, sights, style } = mind;
   if (target === undefined) return { ...nothing, aim: self.aim };
   const sight = sights[0][target];
@@ -118,7 +118,9 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     return { aim: pointing(mind), fire: off < 0.55, hook: false };
   }
   const reach = distance(self.position, sight.position);
-  const flight = grenade.speed > 0 ? reach / grenade.speed / DT : 0;
+  // They only tap a spear.
+  const { speed } = weapon === 'spear' ? spear : grenade;
+  const flight = speed > 0 ? reach / speed / DT : 0;
   let spot = expect(round, sight, late + (melee ? 2 : flight), mind.lead);
   const floor = floorUnder(round, spot);
   if (floor && weapon === 'grenade') {
@@ -180,8 +182,10 @@ function worthShooting(round: Round, mind: Mind, spot: Vec2, wanted: Vec2): bool
   const self = round.players[mind.seat];
   const reach = distance(self.position, spot);
   if (self.weapon === 'hammer') return reach < physicsAt(round, self.position, self.mod).hammer.range * (round.bomb?.holder === mind.seat ? 1.08 : 0.92);
-  if (self.weapon !== 'grenade') return false;
+  if (self.weapon !== 'grenade' && self.weapon !== 'spear') return false;
   const { position, hits } = traceShot(round, mind.seat, wanted, self.weapon);
+  // Next to somebody does nothing.
+  if (self.weapon === 'spear') return hits !== undefined;
   // Do not blow up in your own face, or saw off your own branch.
   if (distance(self.position, position) < 85) return false;
   return distance(position, spot) < (mind.atFloor ? 50 : 75) || hits !== undefined;

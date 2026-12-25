@@ -19,11 +19,15 @@ function duel(spots: readonly Vec2[], places: readonly Place[] = [FLOOR], event:
   Object.assign(round.players[0], { weapon: 'spear', ammo: SPEAR.shots });
   return round;
 }
-const press = (aim: Vec2 = vec(1, 0)): Input => ({ ...shoot, aim });
 const spear = (round: State) => round.shots.find(({ kind }) => kind === 'spear');
+/** Let go of one wound up this far. */
+function toss(round: State, charge = 1) {
+  Object.assign(round.players[0], { charge, trigger: 'down' });
+  return run(round, 1, [idle]);
+}
 /** Throw, and go on until this holds. */
-function until(round: State, done: () => boolean, inputs: Input[] = []) {
-  const events = run(round, 1, [press()]);
+function until(round: State, done: () => boolean, inputs: Input[] = [], charge = 1) {
+  const events = toss(round, charge);
   for (let i = 0; i < 200 && !done(); i++) {
     events.push(...run(round, 1, inputs));
     check(round);
@@ -32,18 +36,74 @@ function until(round: State, done: () => boolean, inputs: Input[] = []) {
   return events;
 }
 
+describe('winding up', () => {
+  const thrown = (ticks: number) => {
+    const round = duel([vec(500, 605), vec(1500, 605)]);
+    const held = run(round, ticks, [{ ...shoot, aim: vec(1, -0.2) }]);
+    expect(only(held, 'fire')).toEqual([]);
+    const [fired] = only(run(round, 1, [{ ...idle, aim: vec(1, -0.2) }]), 'fire');
+    const { x, y } = spear(round)!.velocity;
+    return { charge: fired.charge!, speed: Math.hypot(x, y) };
+  };
+
+  it('throws once the button comes up, harder the longer it was held', () => {
+    const [tap, half, full, longer] = [1, SPEAR.windUp / 2, SPEAR.windUp + 1, SPEAR.windUp * 3].map(thrown);
+    expect(tap).toMatchObject({ charge: 0 });
+    expect(tap.speed).toBeLessThan(half.speed);
+    expect(half.speed).toBeLessThan(full.speed);
+    expect(full.charge).toBeCloseTo(1, 5);
+    expect(longer).toEqual(full);
+  });
+
+  it('starts over after a hit, without throwing', () => {
+    const round = duel([vec(500, 605), vec(1500, 605)]);
+    run(round, 30, [shoot]);
+    explode(round, vec(480, 620), 1, 'grenade');
+    expect(only(run(round, 2, [shoot]), 'fire')).toEqual([]);
+    expect(round.players[0].charge).toBeLessThan(0.1);
+  });
+
+  it('is heavy: a tap drops much more on the way than a full throw', () => {
+    const drop = (charge: number) => {
+      const round = duel([vec(300, 200), vec(1500, 605)]);
+      toss(round, charge);
+      const { y } = spear(round)!.position;
+      while (spear(round)!.position.x < 800) run(round, 1);
+      return spear(round)!.position.y - y;
+    };
+    expect(drop(1)).toBeLessThan(50);
+    expect(drop(0)).toBeGreaterThan(100);
+  });
+
+  it('decides how far they come along, and whether they get pinned', () => {
+    const taken = (charge: number) => {
+      const round = duel([vec(500, 605), vec(600, 605)]);
+      until(round, () => !!spear(round)?.carrying, [], charge);
+      let ticks = 0;
+      for (; spear(round); ticks++) run(round, 1);
+      return ticks;
+    };
+    expect(taken(1)).toBeGreaterThan(taken(0) * 2);
+    const round = duel([vec(850, 605), vec(950, 605)], [FLOOR, WALL]);
+    toss(round, 0);
+    const events = run(round, 60);
+    expect(only(events, 'hit').map(({ seat }) => seat)).toEqual([1]);
+    expect(only(events, 'lodge').filter(({ victim }) => victim !== undefined)).toEqual([]);
+  });
+});
+
 describe('whoever a spear hits', () => {
   it('comes along, can do nothing about it, and flies on', () => {
     const round = duel([vec(500, 605), vec(700, 605)]);
     const back: Input = { ...idle, move: -1, jump: true, hook: true, fire: true, aim: vec(-1, 0) };
     until(round, () => !!spear(round)?.carrying);
     const from = round.players[1].position.x;
-    const events = run(round, SPEAR.carry - 1, [idle, back]);
+    const events = run(round, SPEAR.far - 1, [idle, back]);
     expect(spear(round)?.carrying?.seat).toBe(1);
     expect(only(events, 'fire')).toEqual([]);
     expect(only(events, 'jump')).toEqual([]);
     // As fast as anybody at that speed, which in Teeworlds is a little less than it says.
-    expect(round.players[1].position.x - from).toBeGreaterThan(SPEAR.least * 0.94 * (SPEAR.carry - 1) / 60);
+    expect(round.players[1].position.x - from).toBeGreaterThan(900 * 0.93 * (SPEAR.far - 1) / 60);
     run(round, 3, [idle, back]);
     expect(spear(round)).toBeUndefined();
     expect(round.players[1].velocity.x).toBeGreaterThan(300);
@@ -120,7 +180,7 @@ it('belongs to a rival who blasts it off the wall', () => {
 
 it('leaves partners alone', () => {
   const round = duel([vec(500, 605), vec(700, 605)], [FLOOR], 'dry', { teams: true });
-  run(round, 1, [press()]);
+  toss(round);
   expect(only(run(round, 40), 'hit')).toEqual([]);
 });
 

@@ -62,7 +62,13 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       }
       // The beam has its own.
       if (event.weapon === 'laser') return [];
-      if (event.weapon === 'spear') return [cue('swish', 0.6 * near, event.position, { priority: 2, rate: 0.8 })];
+      if (event.weapon === 'spear') {
+        const { charge = 0 } = event;
+        return [
+          cue('swish', (0.4 + 0.3 * charge) * near, event.position, { priority: 2, rate: 1 - 0.35 * charge }),
+          ...(charge > 0.5 ? [cue('whoosh', 0.5 * charge * near, event.position, { priority: 2, rate: 0.8 })] : []),
+        ];
+      }
       if (event.weapon === 'yank') return [cue('flip', 0.5 * near, event.position, { priority: 2, rate: 0.7 })];
       return round.players[event.seat].out
         ? [cue('squeak', 0.24 * near, event.position, { rate: 1.3 })]

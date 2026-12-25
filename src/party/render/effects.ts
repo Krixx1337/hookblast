@@ -434,7 +434,7 @@ export class Effects {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
     const accent = mod ? MOD_COLORS[mod] : undefined;
-    if (weapon === 'boomerang') return this.fling(seat, aim, charge, from, accent);
+    if (weapon === 'boomerang' || weapon === 'spear') return this.fling(seat, aim, charge, from, accent);
     gummy.recoil(weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };
     const angle = Math.atan2(aim.y, aim.x);

@@ -42,8 +42,8 @@ export const COUNTDOWN_TICKS = 90;
 export const MUZZLE = 21;
 /** A grenade's blast as balls feel it. Both ball games are tuned to this. */
 export const BALL_BLAST = { radius: 150, core: 36 };
-/** How hard hits send a ball, next to a hammer's 1. A boomerang goes from the shortest wind-up to the longest. */
-export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.7, spear: 0.9 } as const;
+/** How hard hits send a ball, next to a hammer's 1. A boomerang and a spear go from the shortest wind-up to the longest. */
+export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.7, spear: [0.5, 0.95] } as const;
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
@@ -59,10 +59,15 @@ export const DRIFT_FADE = 80;
  */
 export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 90, reach: 210, core: 60 };
 /**
- * Whoever it hits comes along for `carry` ticks, at least `least` and at most `most` fast, and then keeps `keep` of that speed.
- * A wall met more squarely than `headOn` pins them for `pin` ticks. A miss sticks for `stick`.
+ * Thrown at `speed` after a tap, up to `fast` after winding up for `windUp` ticks. Heavy, so a tap flies in an arc and a full throw nearly flat.
+ * Whoever it hits comes along for `carry` ticks, up to `far`, at least `least` and at most `most` px/s fast, and then keeps `keep` of that.
+ * A tap hits `weak` as hard as a full throw. Wound up to `pins` or more, a wall met more squarely than `headOn` pins them for `pin` ticks.
+ * A miss sticks for `stick`.
  */
-export const SPEAR = { speed: 1350, gravity: 300, radius: 8, reload: 48, life: 120, shots: 3, stick: 90, carry: 24, least: 850, most: 1500, keep: 0.8, pin: 33, headOn: 0.7 };
+export const SPEAR = {
+  speed: 900, fast: 1700, windUp: 36, gravity: 800, radius: 8, reload: 48, life: 180, shots: 3, stick: 90,
+  carry: 12, far: 30, weak: 0.65, least: 600, most: 1500, keep: 0.8, pins: 0.5, pin: 33, headOn: 0.7,
+};
 /** A swing adds `lunge` the way it goes, but only up to `lungeCap` sideways and as much up or down, or running and swinging would stack up. */
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 250, lungeCap: 600 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
@@ -129,7 +134,7 @@ export const HITS = {
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
   yank: { base: 720, gain: 1350, wobble: 0.18 },
-  spear: { base: 850, gain: 700, wobble: 0.18 },
+  spear: { base: 950, gain: 700, wobble: 0.18 },
 };
 /** Where rivals have to go in the water. With the usual grenades, seven in ten steer back and the tide decides. */
 export const DRY_GRENADE = { base: 830, gain: 2160 };

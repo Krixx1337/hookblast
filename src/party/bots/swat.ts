@@ -2,6 +2,7 @@ import { distance, normalizeOrZero, sub, vec, type Vec2 } from '@hookblast/physi
 import { discOf } from '../sim/boomerangs';
 import { BOOMERANG, DT, SLASH, SWAT } from '../sim/tuning';
 import { physicsAt } from '../sim/physics';
+import { aimAt } from '../sim/queries';
 import type { Input, Round } from '../sim/types';
 import { pointing, turnBetween, turnTo } from './hand';
 import { roll, wander, type Mind } from './mind';
@@ -30,8 +31,9 @@ export function swat(round: Round, mind: Mind, path: readonly Vec2[], sends: Sen
   if (self.weapon === 'laser' || self.weapon === 'spear') {
     let tick = 1;
     if (self.weapon === 'spear') for (let i = 0; i < 3; i++) tick = distance(at(tick), self.position) / physicsAt(round, self.position).spear.speed / DT;
-    const way = normalizeOrZero(sub(at(tick), self.position));
-    if (!ready || !sends(way, tick, SWAT[self.weapon])) return undefined;
+    // They only tap it, and it drops on the way.
+    const way = (self.weapon === 'spear' && aimAt(round, self.position, at(tick), 'spear')) || normalizeOrZero(sub(at(tick), self.position));
+    if (!ready || !sends(way, tick, self.weapon === 'spear' ? SWAT.spear[0] : SWAT.laser)) return undefined;
     const fire = turnTo(mind, turned(way, mind.miss), skill.turn) < 0.05;
     if (fire) done();
     return { aim: pointing(mind), fire, hook: false };

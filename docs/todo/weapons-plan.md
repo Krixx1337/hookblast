@@ -43,13 +43,15 @@ A slow orb that sticks to walls and floors, then pulls in every rival around it.
 
 ### Spear (rough version, waits for the owner to play it)
 
-Takes along whoever it hits, and pins them if they meet a wall. Meant to replace the Yank Orb, which felt weak: it pulls people to safe floor, and aiming it hardly matters.
+Heavy, and thrown harder the longer you hold. Takes along whoever it hits, and a hard throw pins them if they meet a wall. Meant to replace the Yank Orb, which felt weak: it pulls people to safe floor, and aiming it hardly matters.
 
-- **As built:** 1350 px/s, carries for 0.4 s, pins for 0.55 s, 3 shots. Only in the Playground, on key `6`. No card or crate has it.
+- **Tap:** 900 px/s in a clear arc, carries for 0.2 s, no pin.
+- **Full hold (0.6 s):** 1700 px/s and nearly flat, carries for 0.5 s. From half charge up it pins for 0.55 s. Getting hit starts the charge over.
+- **As built:** 3 shots. Only in the Playground, on key `6`. No card or crate has it.
 - **Gets them off:** any other hit, or a hook while they are pinned.
 - **A miss** sticks for 1.5 s and hurts nobody. A blast or hammer knocks it loose, and then it belongs to whoever did that.
 - **Where one hit is enough** it is a hit like any other. Balls just get hit hard.
-- **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, bots that aim for the water, modifiers, a card.
+- **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, bots that charge it (they only tap now) and aim for the water, modifiers, a card.
 
 ### 2. Tow Rocket
 

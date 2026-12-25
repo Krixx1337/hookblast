@@ -114,10 +114,10 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'blast' && event.weapon === 'yank' && people.includes(event.owner),
   },
   {
-    id: 'spear', text: 'Spear rivals with <k fire> to take them along',
+    id: 'spear', text: 'Hold <k fire> for a harder spear throw',
     when: ({ round }) => round.rules.hurt,
     available: (moment) => using(moment, 'spear'),
-    done: (event, people) => event.type === 'hit' && event.weapon === 'spear' && people.includes(event.by),
+    done: (event, people) => event.type === 'fire' && event.weapon === 'spear' && (event.charge ?? 0) > 0.5 && by(event, people),
   },
   {
     id: 'duck', text: 'Throw balloons with <k fire>',
