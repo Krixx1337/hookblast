@@ -69,7 +69,7 @@ describe('Sky Volley', () => {
     expect(round.ball!.position.x).toBeGreaterThan(MIDDLE);
   });
 
-  it('still counts a trampoline in the corner as floor', () => {
+  it('counts the floor right up to the wall', () => {
     expect(only(drop(rally(), 50), 'point')).toMatchObject([{ team: 1 }]);
   });
 
