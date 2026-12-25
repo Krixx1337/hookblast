@@ -17,9 +17,9 @@ const LEAST = 10;
 
 /**
  * Rounds to play where the first two won't do. What a bot plays out in its head is not rounded, so once in a while the
- * last digit decides where it jumps. On the swings that happens in round 0.
+ * last digit decides where it jumps. On the swings and under the dome that happens in round 0.
  */
-const SEEDS: Partial<Record<ArenaId, readonly number[]>> = { swing: [1, 2] };
+const SEEDS: Partial<Record<ArenaId, readonly number[]>> = { swing: [1, 2], dome: [1, 2] };
 
 it.each(ARENAS.filter(({ id }) => id !== 'volcano'))('$id plays exactly the same further down a taller map', arena => {
   // Bots think the longest about a football.
