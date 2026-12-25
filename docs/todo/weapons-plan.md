@@ -48,6 +48,7 @@ Heavy, and thrown harder the longer you hold. Takes along whoever it hits, and a
 - **Tap:** a short lob, 600 px/s and about 340 px at most on flat ground. Carries for 0.2 s, no pin. Speed grows with the square of the charge, or a normal click would already get far. It was 900 px/s with less gravity, and the owner found that too light and too far.
 - **Full hold (0.75 s):** 1700 px/s and nearly flat, carries for 0.5 s. From half charge up it pins for 0.55 s. Getting hit starts the charge over.
 - **As built:** 3 shots. Only in the Playground, on key `6`. No card or crate has it.
+- **Breaks floor:** from half charge up, the one tile it sticks in shakes and falls after 0.75 s, for whoever threw it. Tough tiles crack first. Taps do nothing. It holds until a pin ends.
 - **Gets them off:** any other hit, or a hook while they are pinned.
 - **A miss** sticks for 1.5 s and hurts nobody. A blast or hammer knocks it loose, and then it belongs to whoever did that.
 - **Where one hit is enough** it is a hit like any other. Balls just get hit hard.

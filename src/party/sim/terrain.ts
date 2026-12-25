@@ -179,7 +179,7 @@ export function smashBlocks(round: State, blocks: readonly Block[], position: Ve
 export function mendBlock(block: Block): void {
   block.broken = false;
   block.cracked = undefined;
-  block.crumbleAt = undefined;
+  block.crumbleAt = block.loosenedBy = undefined;
   block.growAt = undefined;
   block.creaksUntil = undefined;
   block.falling = undefined;

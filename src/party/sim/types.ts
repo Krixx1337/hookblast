@@ -120,6 +120,8 @@ export interface Block extends Rect {
   cracked?: boolean;
   /** It shakes, and falls by itself on this tick. */
   crumbleAt?: number;
+  /** Whose spear made it shake. */
+  loosenedBy?: Seat;
   /** Movement this second, for blocks that move. */
   velocity?: Vec2;
   /** Needs a `velocity` along x. Not for stems and loads. */

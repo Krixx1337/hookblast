@@ -11,7 +11,7 @@ import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
   BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
-import type { ModId, Seat, Shot, Trick, WeaponId } from './types';
+import type { Block, ModId, Seat, Shot, Trick, WeaponId } from './types';
 
 /** A push this strong throws somebody off a floor, hole or no hole. */
 const LAUNCH = 1500;
@@ -200,8 +200,13 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
 
   const struck = round.blocks.filter(block => block.kind === 'brittle' && !block.broken && blockDistance(block, position) < bite);
   if (!struck.length) return;
+  undercut(round, struck, position, owner);
+}
+
+/** One blast on these brittle blocks. Whoever loses their footing owes it to `owner`. */
+export function undercut(round: State, blocks: readonly Block[], position: Vec2, owner: Seat): void {
   const footings = alive(round).map(player => ({ player, floor: supportOf(round, player.position, 6) }));
-  const broken = damageBlocks(round, struck, position, owner);
+  const broken = damageBlocks(round, blocks, position, owner);
   for (const { player, floor } of footings) {
     if (floor && broken.includes(floor) && !supportOf(round, player.position, 6)) influence(round, player, owner, 'floor', 620);
   }

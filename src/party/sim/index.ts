@@ -22,7 +22,7 @@ import { physicsOf, rulesOf } from './rules';
 import { stepPractice } from './practice';
 import { stepShots } from './shots';
 import { keepSides, middleOf } from './sides';
-import { carried, carry } from './spear';
+import { carried, carry, dropLoosened } from './spear';
 import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
@@ -99,6 +99,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
   stepDrift(round);
+  dropLoosened(round);
   dropCrumbled(round);
   stepTimber(round);
   swingWeights(round);

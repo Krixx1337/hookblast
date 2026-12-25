@@ -6,7 +6,7 @@ import { check, FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { startAgain } from './practice';
 import { rulesOf, type Rules } from './rules';
 import type { State } from './state';
-import { SPEAR } from './tuning';
+import { CRUMBLE_TICKS, SPEAR } from './tuning';
 import type { EventId, Input } from './types';
 
 const FAR = [vec(100, 605), vec(200, 605)];
@@ -215,4 +215,57 @@ it('lets go when everybody starts over', () => {
   startAgain(round);
   run(round, 1);
   expect(round.shots).toEqual([]);
+});
+
+describe('what a spear sticks in', () => {
+  /** Eight tiles in a row, with seat 0 above them to throw down. */
+  const floor = (tough = false) => Array.from({ length: 8 }, (_, i) => ({ ...block('brittle', 400 + i * 50, 620, 50, 40), ...(tough && { tough }) }));
+  const above = (charge: number, tough?: boolean, more: Vec2[] = []) => {
+    const round = duel([vec(500, 450), ...more], [...floor(tough), block('solid', 0, 620, 400, 50)]);
+    Object.assign(round.players[0], { charge, trigger: 'down' });
+    const events = run(round, 1, [{ ...idle, aim: vec(0.3, 1) }]);
+    for (let i = 0; i < 60 && !spear(round)?.resting; i++) events.push(...run(round, 1));
+    expect(spear(round)?.resting).toBe(true);
+    return { round, events, tile: round.blocks.find(({ id }) => id === spear(round)!.stuckTo!.block)! };
+  };
+
+  it('shakes and falls after a hard throw, that one tile alone', () => {
+    const { round, events, tile } = above(1);
+    expect(only(events, 'crumble')).toMatchObject([{ blocks: [tile.id] }]);
+    expect(only(run(round, CRUMBLE_TICKS - 1), 'break')).toEqual([]);
+    expect(only(run(round, 2), 'break')).toMatchObject([{ blocks: [tile.id], by: 0 }]);
+    expect(spear(round)).toBeUndefined();
+  });
+
+  it('does not mind a tap', () => {
+    const { round, events } = above(0);
+    expect(only([...events, ...run(round, SPEAR.stick)], 'crumble')).toEqual([]);
+    expect(round.blocks.some(({ broken, cracked }) => broken || cracked)).toBe(false);
+  });
+
+  it('only cracks first when it is tough', () => {
+    const { round, tile } = above(1, true);
+    run(round, SPEAR.stick);
+    expect(tile).toMatchObject({ cracked: true, broken: false });
+    expect(tile.crumbleAt).toBeUndefined();
+  });
+
+  it('owes whoever falls through it to the thrower', () => {
+    const { round, tile } = above(1);
+    Object.assign(round.players[1], { position: vec(tile.x + 25, 605), velocity: vec(), influences: [] });
+    const events = [];
+    for (let i = 0; i < 200 && !round.players[1].out; i++) events.push(...run(round, 1));
+    expect(only(events, 'splash').filter(({ seat }) => seat === 1)).toMatchObject([{ by: 0, how: 'floor' }]);
+  });
+
+  it('holds whoever is pinned to it until the pin ends', () => {
+    const round = duel([vec(500, 605), vec(800, 605)], [FLOOR, { ...WALL, kind: 'brittle' }]);
+    until(round, () => !!spear(round)?.resting);
+    const wall = round.blocks[1];
+    expect(wall.crumbleAt).toBeDefined();
+    while (spear(round)) run(round, 1);
+    expect(wall.broken).toBe(false);
+    run(round, CRUMBLE_TICKS);
+    expect(wall.broken).toBe(true);
+  });
 });

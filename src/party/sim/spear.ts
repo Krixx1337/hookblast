@@ -1,11 +1,11 @@
 import { clamp, normalizeOrZero, scale, type Vec2 } from '@hookblast/physics';
-import { hit, hitPower, untouchable } from './combat';
+import { hit, hitPower, undercut, untouchable } from './combat';
 import { pushBall } from './events';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { emit, type Body, type State } from './state';
-import { terrainOf } from './terrain';
+import { crumbleBlocks, damageBlocks, isWeak, terrainOf } from './terrain';
 import { BODY_HALF, SWAT } from './tuning';
 import type { Block, Seat, Shot } from './types';
 import { hang, lost, stick, struckBy } from './yank';
@@ -13,6 +13,7 @@ import { hang, lost, stick, struckBy } from './yank';
 /**
  * The Spear: heavy, and thrown harder the longer it is wound up. It takes along whoever it hits, and a hard throw pins them
  * to the wall it meets. Any other hit gets them off it. A miss stays in the wall for a while, and hurts nobody there.
+ * What a hard throw sticks in shakes, and falls a moment later.
  */
 
 /** Closer to a wall than this counts as against it. */
@@ -30,7 +31,9 @@ export function landSpear(round: State, spear: Shot): void {
   else if (struck !== undefined) skewer(round, spear, round.players[struck], way);
   else {
     spear.pointing = way;
-    if (stick(round, spear)) emit(round, { type: 'lodge', seat: owner, position: { ...position }, charge: spear.charge ?? 0 });
+    if (!stick(round, spear)) return;
+    emit(round, { type: 'lodge', seat: owner, position: { ...position }, charge: spear.charge ?? 0 });
+    shake(round, spear);
   }
 }
 
@@ -103,6 +106,26 @@ function pinTo(round: State, spear: Shot, victim: Body, { id, x, y }: Block): vo
   Object.assign(spear, { resting: true, age: 0, velocity: { x: 0, y: 0 }, stuckTo: { block: id, x: position.x - x, y: position.y - y } });
   victim.velocity = { x: 0, y: 0 };
   emit(round, { type: 'lodge', seat: spear.owner, victim: victim.seat, position: { ...position }, charge: spear.charge ?? 0 });
+  // It holds for longer than the pin does.
+  shake(round, spear);
+}
+
+/** Only the one tile it is in, and only after a hard throw. A tough one cracks first. */
+function shake(round: State, { owner, position, stuckTo, charge = 0 }: Shot): void {
+  const tile = round.blocks.find(({ id, kind, broken }) => id === stuckTo?.block && kind === 'brittle' && !broken);
+  if (!tile || charge < physicsAt(round, position).spear.pins || tile.crumbleAt !== undefined) return;
+  if (!isWeak(tile)) return void damageBlocks(round, [tile], position, owner);
+  crumbleBlocks(round, [tile]);
+  tile.loosenedBy = owner;
+}
+
+/** Tiles that spears shook loose fall for whoever threw those. */
+export function dropLoosened(round: State): void {
+  for (const tile of round.blocks) {
+    const { broken, crumbleAt = Infinity, loosenedBy, x, y, width, height } = tile;
+    if (broken || loosenedBy === undefined || round.tick < crumbleAt) continue;
+    undercut(round, [tile], { x: x + width / 2, y: y + height / 2 }, loosenedBy);
+  }
 }
 
 /** What a body here is up against on this side. */
