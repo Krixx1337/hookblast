@@ -1,6 +1,6 @@
 # Camera and map size plan
 
-**Temporary file:** delete it once every step is done or dropped. Steps 1 to 3 are built on `feat/camera`, step 4 is nearly done. "What is broken" and "How it works now" describe the code before that.
+**Temporary file:** delete it once every step is done or dropped. Steps 1 to 4 are built on `feat/camera`. Step 5 is open. "What is broken" and "How it works now" describe the code before that.
 
 From an audit on 2026-12-25 at `3dfe4bc`. Party only. Numbers come from running `Stage` in a throwaway test, not from looking at the screen.
 
@@ -176,14 +176,14 @@ Each one lands alone and can be played. Steps 1 to 3 are the camera, 4 is the ma
 
 ### 4. Maps of any size (large: sim, bots and drawing)
 
-- [ ] First, the test from above for good: every map moved over on a wider one has to play **exactly** the same, in every mode. It fails today.
-- [ ] Every map says its own size in tiles. `mirror()`, `both()` and bamboo take it from there.
-- [ ] Sim: goals, halves, ducks, serves, paint and the pull after a win use `round.size`.
-- [ ] Bots: the same in `survey`, `spots`, `plans`, `dry`, `football`, `volley` and `people`.
-- [ ] Drawing: goals, veil, floors and big words too.
-- [ ] Delete `WIDTH`, `HEIGHT` and `ONE_SCREEN` from the sim. Then the compiler finds what is left, and nobody can bring it back by accident.
-- [ ] `size.test.ts` checks small, wide and tall maps instead of demanding one screen.
-- [ ] Update the `party-modes` skill, the comment on `size` in `arena.ts`, and `party-plan.md`.
+- [x] First, the test from above for good: every map moved over on a wider one has to play **exactly** the same, in every mode. It fails today.
+- [x] Every map says its own size in tiles. `mirror()`, `both()` and bamboo take it from there.
+- [x] Sim: goals, halves, ducks, serves, paint and the pull after a win use `round.size`.
+- [x] Bots: the same in `survey`, `spots`, `plans`, `dry`, `football`, `volley` and `people`.
+- [x] Drawing: goals, veil, floors and big words too.
+- [x] Delete `WIDTH`, `HEIGHT` and `ONE_SCREEN` from the sim. Then the compiler finds what is left, and nobody can bring it back by accident.
+- [x] `size.test.ts` checks small, wide and tall maps instead of demanding one screen.
+- [x] Update the `party-modes` skill, the comment on `size` in `arena.ts`, and `party-plan.md`.
 
 **Done when** the moved maps play the same, and `[code]` in `npm run bots` is unchanged for every mode. Today's maps keep their exact size, 1080 px high included, or old replays break.
 
@@ -201,6 +201,17 @@ The code should take any map. Good sizes per mode are still tuning:
 - **Tide, crates and the football clock** are timed for one screen. They may have to depend on the map.
 - **Following on a large map hides rivals.** The arrows at the edge exist, but have to be good enough.
 - **Bots think harder on more floor.** Measure how long a step takes on the first large map.
+
+**What bots showed on the test maps** (`sim/sizes.ts`)
+
+- **Wide pitches hardly score:** 2 goals in 4 rounds at 150 tiles wide, against 12 today. Probably too far for 60 seconds.
+- **Tall pitches work,** as goals and serves are measured from the floor: 11 goals in 4 rounds.
+- **Last One Dry** on test maps took 6 to 14 s on the smallest and 51 to 57 s on the largest.
+
+**Known limits**
+
+- Sea and ground are drawn for windows up to 32:9 wide and 2:3 tall.
+- `party.camera({ zoom })` further out than usual may show where the sea ends until the next round.
 
 ## From Brawlhalla
 

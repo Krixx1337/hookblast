@@ -96,6 +96,8 @@ Any `size` works, in tiles, in every mode: the screen never limits a map. Take
 widths and middles from the map or `round.size`, never from a number that fits
 one screen. Bigger isn't better by itself: four players get lost on a large map,
 and tide, crates and clocks were tuned on 60 × 34 tiles. Check with bots.
+Football measures goals and serves from the floor, so a pitch needs solid ground
+in the middle that reaches the bottom of the map.
 Alone, the camera follows you. Another camera for a mode goes in `MODES` in
 `render/camera/plans.ts`, for a map in `camera` of its look.
 

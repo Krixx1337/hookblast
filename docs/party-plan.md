@@ -11,7 +11,7 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 - Movement stays familiar to Teeworlds players. Hooks also grab rivals.
 - Several weapons, each of which also changes how you move.
 - Keyboard and mouse or controller, for every screen. No mobile.
-- Maps can be any size, and the screen never limits them. Alone, the camera follows you by default; other cameras are set per mode. Being built: [camera-plan.md](todo/camera-plan.md). Until then every mode except the playground needs a map of 1920×1080 world pixels. At 100% zoom that is also how much you see: the owner found 1280×720 far too small and zoomed in.
+- Maps can be any size, and the screen never limits them. Alone, the camera follows you by default; other cameras are set per mode. Today's maps are 1920×1080 world pixels, except the playground. At 100% zoom that is also how much you see: the owner found 1280×720 far too small and zoomed in.
 - Teeworlds proportions: one 32 px tile is about one player (the body is 28 px). Arenas are laid out on that grid.
 - The picture fills any window shape. Other shapes than 16:9 show more of the world, never bars or margins.
 - Gummy characters in the inflatable water park.
