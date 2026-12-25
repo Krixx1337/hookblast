@@ -1,6 +1,7 @@
 import { createPartyRenderer, type CameraPlan, type Crosshair, type MotionChanges, type PartyRenderer } from '../render';
 import { createRound, pickKit, startAgain, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
+import { isGone } from '../sim/queries';
 import { TICK_RATE } from '../sim/tuning';
 import type { ArenaId, Input, Round, RoundSetup, Seat, TwistId } from '../sim/types';
 import { pickAwards } from './awards';
@@ -206,7 +207,7 @@ export class App {
     const people = this.peopleSeats();
     const speed = this.wait.update(seconds, {
       absence: absenceOf(this.round, people), alone: people.length === 1,
-      duck: this.round.water !== undefined && people.some((seat) => this.round.players[seat].out),
+      duck: this.round.water !== undefined && people.some((seat) => isGone(this.round.players[seat])),
       jump: this.inputs.holding('jump'), fire: this.inputs.holding('fire'),
     });
     this.runSteps(seconds, () => {

@@ -1,4 +1,4 @@
-import { finalCatch } from '../sim/queries';
+import { finalCatch, isGone } from '../sim/queries';
 import type { Round, Seat } from '../sim/types';
 
 /** Seconds to take in your own splash before the rest hurries by. */
@@ -26,8 +26,8 @@ export interface Watching {
 
 export function absenceOf(round: Round, people: readonly Seat[]): Absence | undefined {
   const players = people.map((seat) => round.players[seat]);
-  if (players.length === 0 || players.some(({ out, caught }) => !out && !caught)) return undefined;
-  return players.some(({ out }) => !out) && !finalCatch(round) ? 'caught' : 'out';
+  if (players.length === 0 || players.some((player) => !isGone(player) && !player.caught)) return undefined;
+  return players.some((player) => !isGone(player)) && !finalCatch(round) ? 'caught' : 'out';
 }
 
 /** What to offer: `stay` to join in as a duck, or `skip` with how far the button has been held, 0 to 1. */

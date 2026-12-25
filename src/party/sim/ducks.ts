@@ -2,6 +2,7 @@ import { applyImpulse, clamp, clampLength, length, normalizeOrZero, scale, sub }
 import { blastFalloff, influence } from './combat';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
+import { isGone } from './queries';
 import { mates } from './rules';
 import { addShot, alive, emit, type State } from './state';
 import { DT } from './tuning';
@@ -21,7 +22,7 @@ export function stepDucks(round: State, inputs: readonly Input[]): void {
     if (x !== player.position.x + player.velocity.x * DT) player.velocity.x = 0;
     player.position = { x, y: Math.max(30, round.water) };
     player.hook.position = { ...player.position };
-    if (!fire || player.cooldown) continue;
+    if (!fire || player.cooldown || !isGone(player)) continue;
     const { reload, speed } = physicsAt(round, player.position).balloon;
     player.cooldown = player.reload = reload;
     // Always thrown upwards: the water is right below.

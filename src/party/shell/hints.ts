@@ -1,6 +1,6 @@
 import { effectOf } from '../sim/mods';
 import { physicsAt } from '../sim/physics';
-import { finalCatch } from '../sim/queries';
+import { finalCatch, isGone } from '../sim/queries';
 import { hasWeapon } from '../sim/rules';
 import { middleOf } from '../sim/sides';
 import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
@@ -110,7 +110,7 @@ const HINTS: readonly Hint[] = [
   {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
-    when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => round.players[seat].out),
+    when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => isGone(round.players[seat])),
     done: (event, people) => event.type === 'blast' && event.weapon === 'balloon' && people.includes(event.owner),
   },
   {
@@ -217,7 +217,7 @@ export class Hints {
     }
     if (this.current) {
       // Someone who just became a duck has no use for tips about staying dry.
-      if (this.current.id !== 'duck' && people.length > 0 && people.every((seat) => round.players[seat].out)) this.current = undefined;
+      if (this.current.id !== 'duck' && people.length > 0 && people.every((seat) => isGone(round.players[seat]))) this.current = undefined;
       else if (round.over || round.tick - this.since >= SHOWN_TICKS || this.current.available?.(moment) === false) this.hide(round);
       return;
     }

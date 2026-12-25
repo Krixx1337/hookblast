@@ -225,3 +225,6 @@ function freeFall(position: Vec2, velocity: Vec2, time: number, gravityAt: (spot
 
 /** This player's own orb, the oldest if there are more: one that was sent back belongs to whoever did that. */
 export const orbOf = (round: Round, seat: Seat): Shot | undefined => round.shots.find(({ kind, owner }) => kind === 'yank' && owner === seat);
+
+/** Out for good, and not just for a moment. */
+export const isGone = ({ out }: Pick<Player, 'out'>): boolean => !!out && out.back === undefined;

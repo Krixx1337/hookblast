@@ -82,7 +82,7 @@ export const BOOMERANG_RULES: Changes = {
 
 /** One good hit is a splash, and everybody is right back. With hits that only throw, players save themselves too well: 2 or 3 splashes a round, and a tie in four. */
 export const SPLASH_RULES: Changes = {
-  goal: { counts: 'splashes', seconds: SPLASHES.seconds, golden: SPLASHES.golden, hurry: [10, 3, 2, 1] }, deadly: false, regrow: SPLASHES.regrow,
+  goal: { counts: 'splashes', seconds: SPLASHES.seconds, golden: SPLASHES.golden, hurry: [10, 3, 2, 1] }, deadly: false, away: SPLASHES.away, regrow: SPLASHES.regrow,
   strike: 'out', crates: { pool: ['hammer', 'boomerang', 'laser'] },
 };
 

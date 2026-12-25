@@ -1,6 +1,7 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { FLOOR, only, room, run } from './fixtures';
+import { isGone } from './queries';
 import { over, problemWith, rulesOf, type Changes, type Goal } from './rules';
 import type { State } from './state';
 import type { EventId, Seat } from './types';
@@ -133,4 +134,30 @@ it('refuses goals that cannot work', () => {
   expect(problemWith('dry', { deadly: false })).toMatch('seconds or points');
   expect(problemWith('paint', { goal: { seconds: 0 } })).toMatch('seconds or points');
   expect(problemWith('dry', { deadly: false, goal: { counts: 'splashes', points: 5 } })).toBeUndefined();
+});
+
+describe('being away for a moment', () => {
+  it('puts whoever fell in on a duck without balloons, and then back', () => {
+    const round = playing({ counts: 'splashes', seconds: 30 }, { deadly: false, away: 60 });
+    expect(only(dunk(round, 1, 0), 'splash')).toMatchObject([{ seat: 1, by: 0 }]);
+    expect(round.players[1].out).toMatchObject({ back: round.tick + 60 });
+    expect(isGone(round.players[1])).toBe(false);
+    run(round, 59, [undefined, { move: 0, jump: false, hook: false, fire: true, aim: vec(0, -1) }]);
+    expect(round.players[1].out).toBeDefined();
+    expect(round.shots).toEqual([]);
+    run(round, 1);
+    expect(round.players[1]).toMatchObject({ immuneUntil: round.tick + 60 });
+    expect(round.players[1].out).toBeUndefined();
+    expect(round.splashes).toEqual([1, 0, 0, 0]);
+  });
+
+  it('does not end the round, even with everybody gone at once', () => {
+    const round = playing({ counts: 'splashes', seconds: 30 }, { deadly: false, away: 60 });
+    round.players.forEach(player => { player.position = vec(player.position.x, 900); });
+    run(round, 1);
+    expect(round.players.every(({ out }) => out)).toBe(true);
+    run(round, 60);
+    expect(round.over).toBe(false);
+    expect(round.players.some(({ out }) => out)).toBe(false);
+  });
 });

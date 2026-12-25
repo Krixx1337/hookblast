@@ -3,7 +3,7 @@ import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
-import { finalCatch } from '../sim/queries';
+import { finalCatch, isGone } from '../sim/queries';
 import { hasWeapon, rulesOf, sameKit, tallyOf } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
@@ -107,7 +107,7 @@ export class Hud {
     for (const event of round.events) {
       if (event.type === 'tide') this.middle.classList.add('rising');
       if (event.type !== 'splash') continue;
-      const { out } = round.players[event.seat];
+      const out = isGone(round.players[event.seat]);
       if (!out && counts !== 'splashes') continue;
       const id = this.seats[event.seat];
       const badge = this.badgeOf(id);

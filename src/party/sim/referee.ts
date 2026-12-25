@@ -1,5 +1,6 @@
+import { isGone } from './queries';
 import { mates, sidesOf, tallyOf, winnersWith } from './rules';
-import { alive, emit, type State } from './state';
+import { emit, type State } from './state';
 import { TICK_RATE } from './tuning';
 
 /**
@@ -31,7 +32,7 @@ export function referee(round: State): void {
   const tally = tallyOf(round);
   const most = Math.max(...tally);
   const best = round.players.map(({ seat }) => seat).filter(seat => tally[seat] === most);
-  const left = alive(round).map(({ seat }) => seat);
+  const left = round.players.filter(player => !player.caught && !isGone(player)).map(({ seat }) => seat);
   if (sidesOf(round, left) > 1 && most < points) {
     if (round.clock !== 0) return;
     if (golden && sidesOf(round, best) > 1) {

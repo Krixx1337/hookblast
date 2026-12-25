@@ -1,3 +1,4 @@
+import { isGone } from '../sim/queries';
 import { isTeamEvent } from '../sim/rules';
 import { FOOTBALL, VOLLEY } from '../sim/tuning';
 import type { Round, RoundEvent } from '../sim/types';
@@ -27,7 +28,7 @@ export class Excitement {
   }
 
   mood(round: Round, muffled: boolean): Mood {
-    const alive = round.players.filter(({ out }) => !out).length;
+    const alive = round.players.filter((player) => !isGone(player)).length;
     const duel = round.setup.event === 'dry' && alive === 2 ? 0.3 : 0;
     const goals = round.setup.event === 'football' ? FOOTBALL.goals : VOLLEY.points;
     const lastRally = !round.rules.practice && isTeamEvent(round.setup.event) && (Math.max(...round.score) === goals - 1 || (round.clock ?? Infinity) < 600);

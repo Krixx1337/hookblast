@@ -1,4 +1,5 @@
 import type { Vec2 } from '@hookblast/physics';
+import { isGone } from '../../sim/queries';
 import type { EventId, Player, Round, Size } from '../../sim/types';
 import { fitOf } from './shots';
 import type { Pane } from './view';
@@ -48,12 +49,12 @@ type People = Pick<Round, 'players' | 'rules'>;
 /** The only person playing, until they are out. */
 export function soloOf({ players }: Pick<Round, 'players'>): Player | undefined {
   const [person, ...others] = players.filter(({ driver }) => driver.kind === 'human');
-  return others.length || person?.out ? undefined : person;
+  return others.length || person && isGone(person) ? undefined : person;
 }
 
 /** Whom `group` is about: the people still in, or else whoever is left. Never a dummy, as those get knocked far away. */
 export function crowdOf({ players, rules }: People): readonly Player[] {
   const people = players.filter(({ driver }) => driver.kind === 'human');
   const others = rules.practice ? [] : players.filter(({ driver }) => driver.kind === 'bot');
-  return [people.filter(({ out }) => !out), others.filter(({ out }) => !out), people, others].find(({ length }) => length) ?? [];
+  return [people.filter(player => !isGone(player)), others.filter(player => !isGone(player)), people, others].find(({ length }) => length) ?? [];
 }

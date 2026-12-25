@@ -26,7 +26,8 @@ it('ends with every goal that fits, in every event, between bots', () => {
   for (const event of EVENT_IDS) {
     for (const teams of [false, true]) {
       for (const goal of goals) {
-        const rules = { ...goal, teams };
+        // Half of them with a moment away after falling in.
+        const rules = { ...goal, teams, ...(teams && { deadly: false, away: 60 }) };
         if (event === 'playground' || problemWith(event, rules)) continue;
         const round = createRound({ ...setup(event, ARENAS.find(arena => arena.event === event)!.id), rules, drivers: BOTS.map(bot => ({ kind: 'bot', bot })) });
         while (!round.over && round.tick < round.startsAt + 5 * 60 + 5) step(round, []);

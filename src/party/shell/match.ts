@@ -1,4 +1,5 @@
 import { ARENAS } from '../sim';
+import { isGone } from '../sim/queries';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
@@ -183,7 +184,7 @@ export function outcomeOf(round: Round, bounty?: Seat): Outcome {
   const tally = tallyOf(round);
   return {
     winners: round.winners,
-    lasted: round.players.map(({ out, seat }) => (round.winners.includes(seat) ? Infinity : out?.tick ?? round.tick + tally[seat])),
+    lasted: round.players.map((player) => (round.winners.includes(player.seat) ? Infinity : isGone(player) ? player.out!.tick : round.tick + tally[player.seat])),
     ...(bounty !== undefined && { bounty }),
   };
 }

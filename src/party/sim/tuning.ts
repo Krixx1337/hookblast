@@ -194,8 +194,8 @@ export const FUSE = {
  * victim burst in the attacker's colour where they land, as far as `drop`: more than a shot at a wall paints.
  */
 export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160 };
-/** Splash Count: play on for `golden` seconds at most when level, and broken floor is back after `regrow` ticks, or there would be none left to stand on. */
-export const SPLASHES = { seconds: 35, golden: 10, regrow: 300 };
+/** Splash Count: play on for `golden` seconds at most when level, whoever is hit is gone for `away` ticks, and broken floor is back after `regrow` ticks, or there would be none left to stand on. */
+export const SPLASHES = { seconds: 35, golden: 10, regrow: 300, away: 60 };
 export const LASER = { reload: 48, reach: 1500, bounces: 1 };
 /** For the last `final` seconds nobody is freed any more: whoever catches a catcher takes over everyone they had. */
 export const CATCH = { seconds: 45, final: 15, safeTicks: 70, rope: 58 };
