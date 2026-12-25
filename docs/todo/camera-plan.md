@@ -1,6 +1,6 @@
 # Camera and map size plan
 
-**Temporary file:** delete it once every step is done or dropped. Nothing here is built yet.
+**Temporary file:** delete it once every step is done or dropped. Steps 1 to 3 are built on `feat/camera`, step 4 is nearly done. "What is broken" and "How it works now" describe the code before that.
 
 From an audit on 2026-12-25 at `3dfe4bc`. Party only. Numbers come from running `Stage` in a throwaway test, not from looking at the screen.
 
@@ -148,31 +148,31 @@ Each one lands alone and can be played. Steps 1 to 3 are the camera, 4 is the ma
 
 ### 1. One view (small, no change in feel)
 
-- [ ] `View` with `sight`, `toWorld`, `toScreen`. Remove `shown`, `sight()` and both copies in `input.ts`.
-- [ ] Move the camera before anything is drawn. Player positions are already worked out first.
-- [ ] Callouts, sound panning and HUD panels use the view. Fixes 3, 5, 7 and 8.
-- [ ] Rename `ZOOM` to `ART`.
+- [x] `View` with `sight`, `toWorld`, `toScreen`. Remove `shown`, `sight()` and both copies in `input.ts`.
+- [x] Move the camera before anything is drawn. Player positions are already worked out first.
+- [x] Callouts, sound panning and HUD panels use the view. Fixes 3, 5, 7 and 8.
+- [x] Rename `ZOOM` to `ART`.
 
 **Done when** a test turns screen into world and back in all three cameras, and `WIDTH` is gone from `shell/`, except for where team halves are.
 
 ### 2. One rig (medium, this one changes feel)
 
-- [ ] First write down today's follow, group and arena paths in tests, so only switches change.
-- [ ] Take `Camera` out of `Effects`. Effects only say "shake" and "look here".
-- [ ] Switching glides, about 0.4 s. Fixes 1.
-- [ ] The finale leans towards the knockout in every shot. Nobody aims any more by then. Fixes 2.
-- [ ] One rule for how backdrops move along, at any map size.
-- [ ] Water, and whatever else stops at `BEYOND`, reaches as far as the view can. Fixes 4.
+- [x] First write down today's follow, group and arena paths in tests, so only switches change.
+- [x] Take `Camera` out of `Effects`. Effects only say "shake" and "look here".
+- [x] Switching glides, about 0.4 s. Fixes 1.
+- [x] The finale leans towards the knockout in every shot. Nobody aims any more by then. Fixes 2.
+- [x] One rule for how backdrops move along, at any map size.
+- [x] Water, and whatever else stops at `BEYOND`, reaches as far as the view can. Fixes 4.
 
 **Done when** no switch moves the view more than an eased step per frame, and follow still has you dead in the middle.
 
 ### 3. Plans as data (small)
 
-- [ ] `CameraPlan`, `cameraFor` and the defaults above. No event names left in `stage.ts`, and no `isBig`.
-- [ ] `map` fits any size, small ones too.
-- [ ] `sides` follows `rules.deadly`, which covers Last One Dry and Bomb Tag. Fixes 6.
-- [ ] Changes per mode in a table typed by mode, so the compiler asks about new ones. A map can change them too.
-- [ ] `party.camera({ ... })` in the console, to try a plan while playing.
+- [x] `CameraPlan`, `cameraFor` and the defaults above. No event names left in `stage.ts`, and no `isBig`.
+- [x] `map` fits any size, small ones too.
+- [x] `sides` follows `rules.deadly`, which covers Last One Dry and Bomb Tag. Fixes 6.
+- [x] Changes per mode in a table typed by mode, so the compiler asks about new ones. A map can change them too.
+- [x] `party.camera({ ... })` in the console, to try a plan while playing.
 
 ### 4. Maps of any size (large: sim, bots and drawing)
 
