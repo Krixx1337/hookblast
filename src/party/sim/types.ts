@@ -16,7 +16,7 @@ export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint'
 export type ArenaId =
   | 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'icebox' | 'towers'
   | 'moonpool' | 'factory'
-  | 'cake' | 'cupcakes' | 'grove' | 'pagoda'
+  | 'cake' | 'cupcakes' | 'grove' | 'pagoda' | 'blocker'
   | 'court' | 'atoll' | 'ratrace' | 'pitch' | 'pinpitch' | 'range' | 'prism' | 'canvas' | 'gallery'
   | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'spear';

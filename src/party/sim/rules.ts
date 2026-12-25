@@ -69,6 +69,8 @@ export interface Goal {
 export interface FreezeRules extends Readonly<typeof FREEZE> {
   /** What somebody frozen can still do. */
   keeps: readonly ('move' | 'jump' | 'hook' | 'fire')[];
+  /** Staying inside a frost zone keeps you frozen until knocked out or drowned. */
+  hold?: boolean;
 }
 
 export interface SpellRules {
@@ -103,7 +105,7 @@ const BASE: Rules = {
   goal: { counts: 'nothing', hurry: [] },
   teams: false, shuffled: true, hurt: true, knock: 1, hook: true, bump: true, bowl: true, spareJump: false, halves: false,
   loadout: ['grenade'], deal: 'same', endless: false, carrierOnly: false, strike: 'throw', deadly: false, practice: false, crates: CRATES,
-  freeze: { ...FREEZE, keeps: [] },
+  freeze: { ...FREEZE, keeps: [], hold: false },
 };
 
 /** What a mode, variant or recipe turns: switches and physics. Whatever comes later wins. `crates: false` turns them off. */

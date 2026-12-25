@@ -1,6 +1,7 @@
 import type { ArenaId } from '../types';
 import type { Arena } from './arena';
 import { atoll } from './atoll';
+import { blocker } from './blocker';
 import { bumper } from './bumper';
 import { cake } from './cake';
 import { canvas } from './canvas';
@@ -29,7 +30,7 @@ import { volcano } from './volcano';
 export const ARENAS: readonly Arena[] = [
   raft, bumper, river, geyser, swing, volcano, icebox, towers,
   moonpool, factory,
-  cake, cupcakes, grove, pagoda,
+  cake, cupcakes, grove, pagoda, blocker,
   court, atoll, ratrace, pitch, pinpitch, range, prism, canvas, gallery,
   playground,
 ];

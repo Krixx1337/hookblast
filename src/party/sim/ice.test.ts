@@ -150,6 +150,59 @@ describe('frost', () => {
     round.frost = [zone];
     expect(only(run(round, 20, [{ ...idle, aim: vec(0, -1), hook: true }]), 'hook').some(({ action }) => action === 'attach')).toBe(true);
   });
+
+  it('holds a player frozen while inside frost when freeze.hold is true', () => {
+    const round = icy({ freeze: { hold: true } }, 'dry', [{ x: 960, y: 605 }, { x: 300, y: 605 }]);
+    round.frost = [{ ...zone, y: 560 }];
+    const events = run(round, FREEZE.ticks + 300, [{ ...idle, move: 1 }]);
+    expect(only(events, 'freeze')).toHaveLength(1);
+    expect(only(events, 'thaw')).toHaveLength(0);
+    expect(round.players[0].ice).toBeDefined();
+    expect(round.players[0].ice!.until).toBeGreaterThan(round.tick);
+  });
+
+  it('thaws normally once pushed out of frost or smashed even with freeze.hold', () => {
+    // Pushed out of frost
+    const pushed = icy({ freeze: { hold: true } }, 'dry', [{ x: 960, y: 605 }, { x: 300, y: 605 }]);
+    pushed.frost = [{ ...zone, y: 560 }];
+    run(pushed, FREEZE.ticks + 50);
+    expect(pushed.players[0].ice).toBeDefined();
+    pushed.players[0].position = vec(1200, 605);
+    const outEvents = run(pushed, 30);
+    expect(only(outEvents, 'thaw')).toHaveLength(1);
+    expect(pushed.players[0].ice).toBeUndefined();
+
+    // Smashed while still inside frost
+    const smashed = icy({ freeze: { hold: true } }, 'dry', [{ x: 960, y: 605 }, { x: 300, y: 605 }]);
+    smashed.frost = [{ ...zone, y: 560 }];
+    run(smashed, FREEZE.ticks + 50);
+    expect(smashed.players[0].ice).toBeDefined();
+    hit(smashed, smashed.players[0], 1, 'hammer', vec(1, 0), 1);
+    expect(smashed.players[0].ice?.smashed).toBe(true);
+    // Keep them inside frost to prove smashed ice still thaws
+    smashed.players[0].velocity = vec();
+    const smashEvents = run(smashed, FREEZE.left + 2);
+    expect(only(smashEvents, 'thaw')).toHaveLength(1);
+    expect(smashed.players[0].ice).toBeUndefined();
+  });
+
+  it('thaws after freeze.ticks inside frost by default (hold: false)', () => {
+    const round = icy({}, 'dry', [{ x: 960, y: 605 }, { x: 300, y: 605 }]);
+    expect(round.rules.freeze.hold).toBe(false);
+    round.frost = [{ ...zone, y: 560 }];
+    const events = run(round, FREEZE.ticks + 2);
+    expect(only(events, 'freeze')).toHaveLength(1);
+    expect(only(events, 'thaw')).toHaveLength(1);
+    expect(round.players[0].ice).toBeUndefined();
+  });
+
+  it('ends the round once every rival is stuck in frost when freeze.hold is on', () => {
+    const round = icy({ hold: true }, 'dry', [{ x: 300, y: 605 }, { x: 960, y: 605 }]);
+    round.frost = [{ ...zone, y: 560 }];
+    run(round, 60);
+    expect(round.over).toBe(true);
+    expect(round.winners).toEqual([0]);
+  });
 });
 
 it('the bomb is too hot for ice', () => {

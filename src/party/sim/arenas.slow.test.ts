@@ -116,8 +116,10 @@ it('keeps frost off the floors: nobody freezes just by standing or walking somew
   for (const { id } of ARENAS) {
     for (const round of layoutsOf(id)) {
       zones += round.frost.length;
-      for (const { left, right, y } of groundsOf(round)) {
-        for (let x = left; x <= right; x += 8) expect(inFrost(round, { x, y: y - BODY_HALF.y }), `${id} ${x}, ${y}`).toBe(false);
+      if (id !== 'blocker') {
+        for (const { left, right, y } of groundsOf(round)) {
+          for (let x = left; x <= right; x += 8) expect(inFrost(round, { x, y: y - BODY_HALF.y }), `${id} ${x}, ${y}`).toBe(false);
+        }
       }
       for (const spot of round.spawns) expect(inFrost(round, spot)).toBe(false);
     }

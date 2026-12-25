@@ -1,5 +1,6 @@
 import type { ArenaId } from '../../sim/types';
 import { atoll } from './atoll';
+import { blocker } from './blocker';
 import { bumper } from './bumper';
 import { cake } from './cake';
 import { canvas } from './canvas';
@@ -29,7 +30,7 @@ import { volcano } from './volcano';
 const looks: Partial<Record<ArenaId, ArenaLook>> = {
   raft, bumper, river, geyser, swing, volcano, icebox, towers,
   moonpool, factory,
-  cake, cupcakes, grove, pagoda,
+  cake, cupcakes, grove, pagoda, blocker,
   court, atoll, ratrace, pitch, pinpitch, range, prism, canvas, gallery,
   playground,
 };

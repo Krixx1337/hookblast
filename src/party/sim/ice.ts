@@ -54,7 +54,12 @@ export function stepIce(round: State): void {
   for (const player of round.players) {
     if (!player.ice) continue;
     if (player.out || player.caught) player.ice = undefined;
-    else if (round.tick >= player.ice.until || round.bomb?.holder === player.seat) thaw(round, player);
+    else {
+      if (round.rules.freeze.hold && !player.ice.smashed && inFrost(round, player.position)) {
+        player.ice.until = Math.max(player.ice.until, round.tick + 15);
+      }
+      if (round.tick >= player.ice.until || round.bomb?.holder === player.seat) thaw(round, player);
+    }
   }
   if (round.over || round.tick <= round.startsAt) return;
   for (const player of round.frost.length ? alive(round) : []) {

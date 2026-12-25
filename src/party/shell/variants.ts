@@ -176,6 +176,11 @@ export const VORTEX_RULES: Changes = {
   crates: { pool: [{ weapon: 'hammer', mod: 'pull' }, { weapon: 'laser', mod: 'pull' }, { weapon: 'boomerang', mod: 'pull' }], most: 2, first: [240, 90], gap: [300, 120] },
 };
 
+export const BLOCKER_RULES: Changes = {
+  loadout: ['hammer'], endless: true, crates: false,
+  freeze: { hold: true, ticks: 180, safe: 60 },
+};
+
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   dry: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'bounce-grenades', 'kick-lasers', 'crates', 'power-crates', 'spears', 'ice-crates', 'vortex-crates', 'bounty', 'moon', 'team-up', 'turbo-surge', 'mega-blasts', 'no-safety-net'],
@@ -198,6 +203,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   meteor: ['big-hammer', 'strong-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'power-crates', 'giant-hammer-crates', 'vortex-crates', 'bounty', 'moon', 'heavy-planet', 'triple-jump'],
   kicker: ['kick-lasers', 'bounce-grenades', 'straight-rockets', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'vortex-crates', 'bounty', 'moon', 'no-hooks', 'triple-jump'],
   vortex: ['bounce-grenades', 'straight-rockets', 'freeze-boomerangs', 'grab-bag', 'crates', 'power-crates', 'vortex-crates', 'frost-crates', 'bounty', 'moon', 'mega-blasts', 'no-safety-net'],
+  blocker: ['strong-hammer', 'big-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'giant-hammer-crates', 'frost-crates', 'vortex-crates', 'long-hooks', 'triple-jump', 'no-safety-net', 'turbo-surge'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */

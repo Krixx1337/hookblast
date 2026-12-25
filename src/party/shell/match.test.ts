@@ -25,7 +25,7 @@ describe('Quick Play', () => {
   const all = ALL.length;
 
   it('plays every mode before any comes back, and never two of a kind in a row', () => {
-    expect(all).toBe(18);
+    expect(all).toBe(19);
     const openers = new Set<string>();
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 4 * all);
@@ -75,6 +75,10 @@ describe('Quick Play', () => {
       if (mix === 'meteor') expect(arena).toBe('volcano');
       if (mix === 'kicker') expect(['moonpool', 'towers', 'swing', 'raft', 'factory']).toContain(arena);
       if (mix === 'vortex') expect(['raft', 'bumper', 'geyser', 'icebox', 'moonpool']).toContain(arena);
+      if (mix === 'blocker') {
+        expect(arena).toBe('blocker');
+        expect(rules).toMatchObject({ loadout: ['hammer'], endless: true, crates: false, freeze: { hold: true, ticks: 180, safe: 60 } });
+      }
     }
   });
 

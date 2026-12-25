@@ -4,7 +4,7 @@ import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId 
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
 import {
-  BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES, PAINT_RULES, RICOCHET_RULES, SPLASH_RULES, VORTEX_RULES, type VariantMode,
+  BLOCKER_RULES, BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES, PAINT_RULES, RICOCHET_RULES, SPLASH_RULES, VORTEX_RULES, type VariantMode,
 } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -32,6 +32,7 @@ const RECIPES = {
   meteor: { event: 'dry', arenas: ['volcano'], rules: METEOR_RULES },
   kicker: { event: 'dry', arenas: ['moonpool', 'towers', 'swing', 'raft', 'factory'], rules: KICKER_RULES },
   vortex: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'icebox', 'moonpool'], rules: VORTEX_RULES },
+  blocker: { event: 'dry', arenas: ['blocker'], rules: BLOCKER_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;
@@ -39,14 +40,14 @@ export type MatchMode = 'quick' | MixId | EventId;
 
 /** What Quick Play deals. Every one comes up before any comes back. */
 export const MODES: readonly VariantMode[] = [
-  'dry', 'cake', 'bonk', 'boomerang', 'splash', 'joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'kicker', 'vortex',
+  'dry', 'cake', 'bonk', 'boomerang', 'splash', 'joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'kicker', 'vortex', 'blocker',
   'volley', 'football', 'fuse', 'catch', 'paint',
 ];
 
 /** Gameplay family of each mode, so Quick Play never deals two of the same kind in a row. */
 export const FAMILY: Readonly<Record<VariantMode, 'knockout' | 'duel' | 'score' | 'teams' | 'tag'>> = {
   dry: 'knockout', cake: 'knockout', meteor: 'knockout', moon: 'knockout',
-  bonk: 'duel', boomerang: 'duel', joust: 'duel', kicker: 'duel', vortex: 'duel',
+  bonk: 'duel', boomerang: 'duel', joust: 'duel', kicker: 'duel', vortex: 'duel', blocker: 'duel',
   splash: 'score', ricochet: 'score', mayhem: 'score', paint: 'score',
   volley: 'teams', football: 'teams', duos: 'teams',
   fuse: 'tag', catch: 'tag',

@@ -8,7 +8,7 @@ import { DRY_HAMMER, HITS } from '../sim/tuning';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
 import {
-  AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES,
+  AXIS, BLOCKER_RULES, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES,
   RICOCHET_RULES, VARIANTS, VORTEX_RULES, type CardId, type VariantMode,
 } from './variants';
 
@@ -107,6 +107,7 @@ describe('expanded surprise cards and new mode recipes', () => {
     ['meteor', METEOR_RULES],
     ['kicker', KICKER_RULES],
     ['vortex', VORTEX_RULES],
+    ['blocker', BLOCKER_RULES],
   ] as const;
 
   it('defines all 46 surprise cards with valid physics and spell changes', () => {
