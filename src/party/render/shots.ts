@@ -21,7 +21,7 @@ const art: Record<Exclude<Shot['kind'], 'boomerang'>, { tinted: GraphicsContext;
   // Four arrows pointing in, and a ring in the owner's colour.
   yank: { tinted: new GraphicsContext().circle(0, 0, 16).stroke({ color: WHITE, width: 4 }), plain: inwards() },
   // Two feathers in the owner's colour. The tip goes a little into what it hits.
-  spear: { tinted: new GraphicsContext().poly([-46, 0, -56, -11, -40, -11, -30, 0, -40, 11, -56, 11]).fill(WHITE).stroke(edge), plain: spearArt(16) },
+  spear: { tinted: new GraphicsContext().poly([-25, 0, -32, -8.5, -20, -8.5, -13, 0, -20, 8.5, -32, 8.5]).fill(WHITE).stroke(edge), plain: spearArt(16) },
 };
 
 function inwards(): GraphicsContext {

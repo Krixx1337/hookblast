@@ -16,7 +16,7 @@ export const YANKY = 0xd43bff;
 
 /** A wooden spear with a steel tip, pointing right. The tip is `x` from its middle. */
 export const spearArt = (x: number): GraphicsContext => new GraphicsContext()
-  .roundRect(x - 62, -3, 48, 6, 3).fill(0xc47b3b).stroke(edge)
+  .roundRect(x - 40, -3, 26, 6, 3).fill(0xc47b3b).stroke(edge)
   .poly([x - 18, -9, x, 0, x - 18, 9, x - 13, 0]).fill(0xe9f0ff).stroke(edge)
   .roundRect(x - 23, -4.5, 6, 9, 2).fill(0xff4a55).stroke({ ...edge, width: 1.8 });
 
@@ -96,7 +96,7 @@ export const weaponArt: Record<WeaponId, GraphicsContext> = {
     .moveTo(36, -12).quadraticCurveTo(20, -14, 20, 0).quadraticCurveTo(20, 14, 36, 12).stroke({ color: 0xf4f7ff, width: 4, cap: 'round' })
     .circle(33, 0, 6.5).fill(YANKY).stroke(edge)
     .circle(31, -2, 1.8).fill(WHITE),
-  spear: spearArt(50),
+  spear: spearArt(42),
 };
 
 export const MUZZLE: Record<WeaponId, number> = { grenade: 47 * BODY, hammer: 52 * BODY, boomerang: 48 * BODY, laser: 50 * BODY, yank: 50 * BODY, spear: 50 * BODY };
