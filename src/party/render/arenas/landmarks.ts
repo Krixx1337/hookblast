@@ -85,24 +85,27 @@ function balloons(x: number, colors: readonly number[]): Graphics {
 
 export function playgroundLandmarks({ blocks, areas }: Round): Scenery {
   const at = (col: number) => col * TILE;
-  const middle = at(93);
+  const middle = at(83);
+  const craneHalf = 10 * TILE;
+  const firstPivot = blocks.find(b => b.pivot)?.pivot;
+  const craneLeft = firstPivot ? firstPivot.x - craneHalf : at(102);
   const lights = bulbs([
     // From the last flag to the gate, and on to the crane.
-    [at(74), FLOOR - 230, middle - 340, FLOOR - 215, 45], [middle + 340, FLOOR - 215, at(110.5), FLOOR - 300, 40],
+    [at(59), FLOOR - 230, middle - 340, FLOOR - 215, 45], [middle + 340, FLOOR - 215, craneLeft, FLOOR - 300, 40],
   ], 0xffffff, PARTY);
   const view = new Container();
   view.addChild(
-    // Swings: a beach, and what floated away from it.
-    palm(at(2), FLOOR + SUNK, 1.9, 0xc98d5a, 0x5fcf86), palm(at(20), FLOOR + SUNK, 1.5, 0xc98d5a, 0x5fcf86), palm(at(33.4), FLOOR + SUNK, 1.25, 0xc98d5a, 0x5fcf86),
-    parasol(at(6.4), 1, 0xff7f93), ringFloat(at(13.4), SEA + 6, 46, 0xff8fb0, WHITE), ringFloat(at(39.5), SEA + 6, 54, 0x6fc3ff, 0xfff0a8),
-    // The runway.
-    flags(at(53), at(74), 4, 230),
-    // The start: a gate right in the middle.
+    // Slingshot Gauntlet: beach islands, and floats in the water gaps.
+    palm(at(6), FLOOR + SUNK, 1.9, 0xc98d5a, 0x5fcf86), palm(at(18.5), FLOOR + SUNK, 1.5, 0xc98d5a, 0x5fcf86), palm(at(29.5), FLOOR + SUNK, 1.25, 0xc98d5a, 0x5fcf86),
+    parasol(at(8), 1, 0xff7f93), ringFloat(at(13), SEA + 6, 46, 0xff8fb0, WHITE), ringFloat(at(24), SEA + 6, 54, 0x6fc3ff, 0xfff0a8),
+    // Velocity Track runway.
+    flags(at(37), at(59), 4, 230),
+    // Sparring Hub: a gate right in the middle.
     // Not in every colour, or it gets lost in the rainbow.
     lights.view, arch(middle, FLOOR + SUNK, 390, 76, [0xff6fa3, 0xfffaf4]),
-    ...blocks.flatMap(({ pivot }) => (pivot ? [crane(at(110.5), at(133.5), pivot.x, pivot.y)] : [])),
+    ...blocks.flatMap(({ pivot }) => (pivot ? [crane(pivot.x - craneHalf, pivot.x + craneHalf, pivot.x, pivot.y)] : [])),
     ...areas.map(({ x, y, radius }) => wand(x, y, radius)),
-    balloons(at(166), [0xff9ec4, 0x9be0ff, 0xffe08a]), balloons(at(177.6), [0xc9a6ff, 0x9bf0c0, 0xff9ec4]),
+    balloons(at(163), [0xff9ec4, 0x9be0ff, 0xffe08a]), balloons(at(176), [0xc9a6ff, 0x9bf0c0, 0xff9ec4]),
   );
   view.filters = [new BlurFilter({ strength: 2.5, quality: 2, resolution: 0.5 }), new AlphaFilter({ alpha: 0.62 })];
   return { view, update: lights.update };

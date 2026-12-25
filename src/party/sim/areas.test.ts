@@ -13,7 +13,7 @@ it('builds the bubble in the playground and mirrors areas along with the layout'
     const round = createRound(setup('playground', id));
     if (!WITH_AREAS.has(id)) expect(round.areas).toEqual([]);
     else if (id === 'playground') {
-      expect(round.areas).toEqual([{ id: expect.any(Number), x: 157 * 32, y: 32 * 32, radius: 210, change: LOW_GRAVITY }]);
+      expect(round.areas).toEqual([{ id: expect.any(Number), x: 168 * 32, y: 28 * 32, radius: 360, change: LOW_GRAVITY }]);
       const { id: areaId, ...area } = round.areas[0];
       expect(round.blocks.some(({ id }) => id === areaId)).toBe(false);
       expect(mirror({ blocks: [], spawns: [], areas: [area] }, { cols: 60 }).areas).toEqual([{ ...area, x: 60 * TILE - area.x }]);
