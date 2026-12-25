@@ -4,6 +4,7 @@ import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
 import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
+import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
 import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
@@ -246,6 +247,7 @@ export class Hud {
     this.count.className = 'count';
     if (!text) return;
     this.counted = text === 'Go!' ? 'go' : 'number';
+    this.count.style.setProperty('--beat', `${startsAt / 3 / TICK_RATE}s`);
     void this.count.offsetWidth;
     this.count.className = `count on ${this.counted}`;
   }

@@ -21,6 +21,7 @@ import { spritz, Tide } from './juice';
 import { createMatch, outcomeOf, YARDS, type Fixture, type Match, type MatchMode, type Yard } from './match';
 import { Excitement } from './mood';
 import { Notes } from './notes';
+import { FINALE, introSeconds, resultSeconds } from './pace';
 import { PadPresses } from './padPresses';
 import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
 import { fillPrompts } from './prompts';
@@ -37,12 +38,7 @@ import { TWISTS } from './words';
 const SETTINGS_KEY = 'hookblast-party-settings';
 const PROFILE_KEY = 'hookblast-party-profile';
 
-/** Seconds. */
-const INTRO = 1.3;
-const INTRO_FIRST = 2.2;
-const FINALE = 1.2;
-const RESULT = 2.6;
-/** Presses this soon after a screen appears were meant for the fight. */
+/** Seconds. Presses this soon after a screen appears were meant for the fight. */
 const MASHING = 0.7;
 const DEMO_PAUSE = 2.5;
 const TWIST_IDS = Object.keys(TWISTS) as TwistId[];
@@ -362,8 +358,7 @@ export class App {
     this.wait.reset();
     this.phase = 'intro';
     const first = !seen.includes(fixture.mix ?? event);
-    const longer = first || fixture.decider || fixture.variant || fixture.twist;
-    this.timer = practice ? 0.6 : longer ? INTRO_FIRST : INTRO;
+    this.timer = practice ? 0.6 : introSeconds(fixture, first);
     this.deaf = 0.25;
     this.show('card', practice ? '' : screens.intro(fixture, cast, match.points, first));
     this.layer('hud').hidden = true;
@@ -436,7 +431,7 @@ export class App {
     const bounty = hunter === undefined ? undefined : { hunter, points: match.points[hunter] - this.finished.before[hunter] };
     const { headline, line } = roundHeadline(cast, this.finished.gained, fixture, bounty);
     this.phase = 'result';
-    this.timer = RESULT;
+    this.timer = resultSeconds(match.champion !== undefined);
     // Not before the points are in.
     this.deaf = MASHING + 0.3;
     this.show('card', ringStack(headline, line, cast, this.finished.before, match.points));
