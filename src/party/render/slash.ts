@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import { BOOMERANG, SLASH as SWING } from '../sim/tuning';
+import { SLASH as SWING } from '../sim/tuning';
 import type { Round, Seat } from '../sim/types';
 import { INK, WHITE, type SeatLook } from './style';
 
@@ -63,43 +63,6 @@ export class Slashes {
       view.rotation = aim;
       view.alpha = pose;
       area.visible = pose === 1;
-    }
-  }
-}
-
-/** How far an orbiting boomerang usually is from whoever spins it. */
-const TRACK = 100;
-const track = new GraphicsContext();
-for (const [color, width] of [[INK, 9], [WHITE, 4.5]] as const) {
-  for (let i = 0; i < 12; i++) track.beginPath().arc(0, 0, TRACK, i * Math.PI / 6, i * Math.PI / 6 + 0.3).stroke({ color, width, cap: 'round' });
-}
-
-/** The circle an orbiting boomerang runs on, around whoever holds on to it. */
-export class Tracks {
-  readonly view = new Container();
-  private readonly rings: Graphics[];
-
-  constructor(looks: readonly SeatLook[]) {
-    this.rings = looks.map(({ color }) => {
-      const ring = this.view.addChild(new Graphics(track));
-      ring.tint = color;
-      ring.visible = false;
-      return ring;
-    });
-  }
-
-  draw(round: Round, at: (seat: Seat) => Vec2, time: number): void {
-    for (const ring of this.rings) ring.visible = false;
-    for (const { orbiting, owner, position } of round.shots) {
-      if (!orbiting || !this.rings[owner]) continue;
-      const ring = this.rings[owner];
-      const from = round.players[owner].position;
-      const { x, y } = at(owner);
-      ring.visible = true;
-      ring.position.set(x, y);
-      ring.scale.set(Math.max(BOOMERANG.catchRadius, Math.hypot(position.x - from.x, position.y - from.y)) / TRACK);
-      ring.rotation = time * 1.5;
-      ring.alpha = 0.8;
     }
   }
 }
