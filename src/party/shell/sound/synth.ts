@@ -306,6 +306,12 @@ const RECIPES = {
     const chips = filter();
     return (t) => drive(1.6 * chips(noise() * (fall(t, 60) + 0.5 * fall(t % 0.05, 90)), 2900, 0.5).band * fall(t, 16) + 0.5 * tone(t, 1870) * fall(t, 34) + 0.35 * tone(t, 2710) * fall(t, 48) + 0.8 * slide(t, 300, 110, 30) * fall(t, 28), 1.5);
   }),
+  // A small temple bell breaking off: low and round where a clang is bright, a bit out of tune with itself, and soon choked.
+  toll: noisy(0.8, ({ noise, filter }) => {
+    const strike = filter();
+    return (t) => (drive([0.5, 1, 1.19, 1.51, 2.02, 2.74].reduce((sum, ratio, index) => sum + (tone(t, 370 * ratio) + 0.4 * tone(t, 374 * ratio)) * fall(t, 4 + index * 3) / (1 + index * 0.35), 0), 0.8)
+      + 1.2 * strike(noise(), 1300, 0.6).band * fall(t, 70)) * rise(0.8 - t, 0.25);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

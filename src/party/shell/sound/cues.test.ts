@@ -52,6 +52,11 @@ describe('cues', () => {
     expect(new Set([...heard, 'crack', smashed.sound]).size).toBe(5);
   });
 
+  it('never takes a falling bell for two boomerangs, as one would silence the other', () => {
+    const { sound } = madeOf({ kind: 'brittle', load: 1 }, { brittle: [plain, plain], brittleSkin: 'foam', loadSkin: 'bell' }).breaks;
+    expect(cues({ type: 'boomerang', seat: 0, action: 'clash', position: at }).map((cue) => cue.sound)).not.toContain(sound);
+  });
+
   it('pops once, softly, for all the floor about to grow back', () => {
     const pop = cues({ type: 'regrow', blocks: [7, 8, 9] });
     expect(pop).toHaveLength(1);

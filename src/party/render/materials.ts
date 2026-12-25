@@ -12,7 +12,7 @@ const CHOCOLATE: Vinyl = { light: 0xb8754a, main: 0x7d4527, dark: 0x522814, edge
 const FILLING = 0xfff3d2;
 
 /** What a tile sounds like as it breaks, next to foam: that is 1 and 1. */
-export interface Breaks { sound: 'crunch' | 'snap' | 'chink' | 'clang'; volume: number; rate: number }
+export interface Breaks { sound: 'crunch' | 'snap' | 'chink' | 'toll'; volume: number; rate: number }
 
 interface Material {
   /** Its colours on every map. Without them it wears the map's own. */
@@ -41,7 +41,7 @@ const MATERIALS = {
   },
   bell: {
     own: { light: 0xffe08a, main: 0xd9a03a, dark: 0x9a6420, edge: 0x4a2a10 }, tough: { light: 0xe0b466, main: 0xa87428, dark: 0x6e4516, edge: 0x35200c },
-    split: FILLING, breaks: { sound: 'clang', volume: 1, rate: 0.55 },
+    split: FILLING, breaks: { sound: 'toll', volume: 1, rate: 1 },
   },
 } satisfies Record<BrittleSkin | LoadSkin, Material>;
 
