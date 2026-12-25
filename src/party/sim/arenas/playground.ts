@@ -11,7 +11,8 @@ const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost
 
 /**
  * Six places on one wide map, with open water between them. You start on the hill in the middle.
- * Out along the ground, back over the roofs, with a spring at either end to get up there.
+ * Out along the ground, back over the roofs, with a spring at either end to get up there. No roof is more than 17 rows
+ * above the ground under it, or you wouldn't see it from there.
  */
 export const playground: Arena = {
   id: 'playground',
@@ -38,17 +39,17 @@ export const playground: Arena = {
 
       // Picnic Hill, from column 70. Hook up to the deck, or break the cake and get wet.
       slab(72, 42, 8, 9), slab(80, 40, 7, 11), ...mass(87, 40, 4, 2), slab(91, 40, 9, 11),
-      slab(82, 29, 12, 2), hold(73, 24),
+      slab(82, 29, 12, 2), hold(73, 26),
 
       // Bell Temple, from column 101. Both stems have to go before the bell falls.
       slab(103, 40, 24, 11),
       slab(103, 30, 4, 2), slab(123, 30, 4, 2),
-      slab(108, 19, 14, 2),
-      ...bamboo(hanging(114, 21, 5), 1), ...bamboo(hanging(115, 21, 5), 1),
-      ...hung(1, tough(mass(112, 26, 6, 3))),
+      slab(108, 23, 14, 2),
+      ...bamboo(hanging(114, 25, 3), 1), ...bamboo(hanging(115, 25, 3), 1),
+      ...hung(1, tough(mass(112, 28, 6, 3))),
       ...bamboo(standing(107, 37, 3)), ...bamboo(standing(122, 37, 3)),
 
-      // Hot Quarry, from column 128. Dig through the wall, or take the geyser over it.
+      // Hot Quarry, from column 128. Take the geyser over the lot, or dig through the wall.
       slab(130, 44, 23, 7),
       slab(144, 34, 9, 2),
       ...mass(145, 36, 2, 8), ...tough(mass(147, 36, 2, 8)), ...mass(149, 36, 2, 8),
@@ -63,12 +64,12 @@ export const playground: Arena = {
     spawns: [on(82, 40), on(85, 40), on(93, 40), on(96, 40)],
     returns: [
       on(9, 44), on(22, 44), on(31, 44), on(36, 44), on(49, 44), on(63, 44), on(75, 42), on(84, 40), on(95, 40),
-      on(110, 40), on(119, 40), on(133, 44), on(152, 44), on(160, 44), on(170, 44),
+      on(110, 40), on(119, 40), on(136, 44), on(152, 44), on(160, 44), on(170, 44),
     ],
-    crates: [line(24), line(49), line(84), line(110), line(133), line(162)],
+    crates: [line(24), line(49), line(84), line(110), line(137), line(162)],
     frost: [frost(163, 30, 5, 2)],
-    geysers: [{ x: line(141), y: 44 * TILE, height: 960, width: 64 }],
-    // Swings between the edge of the quarry and the geyser.
-    weights: [{ pivot: { x: line(134), y: 21 * TILE }, length: 500, angle: 0.3, size: 64 }],
+    geysers: [{ x: line(131), y: 44 * TILE, height: 640, width: 64 }],
+    // Swings between the geyser and the wall.
+    weights: [{ pivot: { x: line(138), y: 27 * TILE }, length: 320, angle: 0.48, size: 64 }],
   }),
 };
