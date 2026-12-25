@@ -124,6 +124,15 @@ describe('a gummy', () => {
     }
   });
 
+  it('stays the right way up, wherever it flies', () => {
+    for (const degrees of [0, 90, 180, -90, 135]) {
+      const { gummy } = fly(towards(degrees, 1500));
+      const [head, feet] = [-20, 10].map(y => gummy['spinner'].toGlobal({ x: 0, y }));
+      expect(feet.y - head.y, `${degrees}°`).toBeGreaterThan(10);
+      expect(Math.abs(feet.x - head.x)).toBeLessThan((feet.y - head.y) * 0.75);
+    }
+  });
+
   it('only moves back a little by stretching', () => {
     const middle = ({ gummy }: ReturnType<typeof fly>) => gummy['spinner'].toGlobal({ x: 0, y: HEART });
     const [still, quick] = [fly({ x: 1, y: 0 }), fly({ x: 1600, y: 0 })].map(middle);
