@@ -8,6 +8,7 @@ import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import type { Feelings } from './feelings';
 import { BODY } from './frame';
+import { Guard } from './guard';
 import { IceBlock } from './ice';
 import { isFrozen } from '../sim/ice';
 import { HEART, paceOf, Stretch, type MotionPlan } from './motion';
@@ -111,6 +112,7 @@ export class Gummy {
   private readonly balloon = new Graphics(duckArt.balloon);
   private readonly collar = new Graphics();
   private readonly ice = new IceBlock();
+  private readonly guard = new Guard();
   private readonly squash = new Spring(420, 13);
   private readonly swing = new Spring(150, 7);
   private readonly pop = new Spring(500, 16);
@@ -180,7 +182,7 @@ export class Gummy {
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.bombGlow, this.raft, this.core, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm);
+    this.figure.addChild(this.bombGlow, this.raft, this.core, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm, this.guard.view);
   }
 
   jump(): void { this.squash.kick(5); }
@@ -203,6 +205,8 @@ export class Gummy {
     // Whoever is in the ice holds still, mid-flail.
     if (!isFrozen(player)) this.time += dt;
     this.ice.update(player, round);
+    this.guard.update(round, player.seat);
+    this.core.alpha = this.gun.alpha = this.arms[1].alpha = this.guard.alpha;
     const { time, body, view } = this;
     const { velocity: v, aim, wobble } = player;
     const mood = feelings.mood(player, round);

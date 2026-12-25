@@ -82,7 +82,7 @@ export interface Player extends CharacterState, Kit {
   out?: { tick: number; place: number; /** Only for a moment: back in on this tick. */ back?: number };
   /** zCatch: a bubble trailing behind whoever caught them, until that one is caught. Not `out`. */
   caught?: { by: Seat; tick: number };
-  /** zCatch: nothing hits them until this tick, just after being freed, or until they attack. */
+  /** Where hits catch or take out: nothing hits them until this tick, just after coming back, or until they attack. */
   safeUntil?: number;
   /** Frozen solid, by a rival or by frost. `smashed` once a hit broke it: the last bit melts on the way. */
   ice?: { from: number; until: number; by?: Seat; smashed?: boolean };

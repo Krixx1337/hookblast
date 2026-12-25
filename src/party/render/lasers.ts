@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { isSafe, traceBeam } from '../sim/beam';
+import { traceBeam } from '../sim/beam';
 import { catchesOf } from '../sim/queries';
 import type { Round, RoundEvent, Seat } from '../sim/types';
 import { BODY } from './frame';
@@ -12,7 +12,7 @@ const FADE = 12;
 /** The drawn figure sits this much above the middle of the body. */
 const LIFT = 6;
 
-/** zCatch: beams, sights, the bubbles with who holds whom, and the glow of whoever was just freed. */
+/** zCatch: beams, sights, and the bubbles with who holds whom. */
 export class Lasers {
   /** Strings go behind the players, everything else in front. */
   readonly strings = new Graphics();
@@ -58,10 +58,6 @@ export class Lasers {
       const chain = catchesOf(round, seat).map(at);
       if (chain.length) {
         for (const [tint, width] of [[INK, 8], [color, 4.5]]) trace(strings, [{ x, y }, ...chain]).stroke({ color: tint, width, cap: 'round', join: 'round' });
-      }
-      if (isSafe(round, seat)) {
-        const pulse = 0.5 + 0.5 * Math.sin(time * 16);
-        bubbles.circle(x, y - LIFT, 36 * BODY).fill({ color: WHITE, alpha: 0.16 + 0.14 * pulse }).stroke({ color: mix(color, WHITE, 0.5), width: 5, alpha: 0.6 + 0.4 * pulse });
       }
       if (player.weapon !== 'laser' || player.out || round.over || cooldown || round.tick < round.startsAt) continue;
       // Your sight is bright while it rests on somebody. That is their cue to move.

@@ -4,7 +4,7 @@ import { detach } from './hooks';
 import { goOut } from './out';
 import { floorBelow } from './queries';
 import { alive, createBody, type Body, type State } from './state';
-import { BODY_RADIUS } from './tuning';
+import { BODY_RADIUS, SAFE_TICKS } from './tuning';
 import { arm } from './weapons';
 
 /** Water knocks out, and so do heavy things from above, and any solid hit where one is enough. Off the sides you can still hook, jump or blast your way back. */
@@ -27,7 +27,7 @@ export function bringBack(round: State): void {
   }
 }
 
-/** Fresh, with what they had, and nothing hits them for a second. */
+/** Fresh, with what they had. For a moment nothing hooks or freezes them, and where hits do more than throw, none do anything. */
 export function putBack(round: State, player: Body, spot: Vec2): void {
   const { seat, driver, own } = player;
   detach(round, player);
@@ -36,5 +36,5 @@ export function putBack(round: State, player: Body, spot: Vec2): void {
   arm(round, back);
   // What they threw before is still out there.
   if (back.hand && discOf(round, seat)) back.hand = 0;
-  round.players[seat] = Object.assign(back, { immuneUntil: round.tick + 60, ...(round.rules.strike === 'catch' && { safeUntil: round.tick + 60 }), trigger: 'spent' });
+  round.players[seat] = Object.assign(back, { immuneUntil: round.tick + SAFE_TICKS, ...(round.rules.strike !== 'throw' && { safeUntil: round.tick + SAFE_TICKS }), trigger: 'spent' });
 }

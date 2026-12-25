@@ -54,7 +54,7 @@ describe.each(ALL)('a %s', weapon => {
       expect(got({}), strike).toBeGreaterThan(0);
       expect(got({ teams: true }), strike).toBe(0);
       expect(got({ hurt: false }), strike).toBe(0);
-      expect(got({}, strike === 'catch' ? { safeUntil: Infinity } : { immuneUntil: Infinity }), strike).toBe(0);
+      expect(got({}, { safeUntil: Infinity }), strike).toBe(0);
     }
   });
 

@@ -1,6 +1,8 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { FLOOR, only, room, run } from './fixtures';
+import { isSafe } from './beam';
+import { hit } from './combat';
 import { isGone } from './queries';
 import { over, problemWith, rulesOf, type Changes, type Goal } from './rules';
 import type { State } from './state';
@@ -149,6 +151,19 @@ describe('being away for a moment', () => {
     expect(round.players[1]).toMatchObject({ immuneUntil: round.tick + 60 });
     expect(round.players[1].out).toBeUndefined();
     expect(round.splashes).toEqual([1, 0, 0, 0]);
+  });
+
+  it('protects whoever is back until they attack, where one hit is enough', () => {
+    for (const attack of [false, true]) {
+      const round = playing({ counts: 'splashes', seconds: 30 }, { deadly: false, strike: 'out' });
+      dunk(round, 1, 0);
+      run(round, 2);
+      expect(isSafe(round, 1)).toBe(true);
+      run(round, 3, [undefined, { move: 0, jump: false, hook: false, fire: attack, aim: vec(0, -1) }]);
+      expect(isSafe(round, 1)).toBe(!attack);
+      hit(round, round.players[1], 0, 'grenade', vec(1, 0), 1);
+      expect(round.players[1].taken !== undefined).toBe(attack);
+    }
   });
 
   it('does not end the round, even with everybody gone at once', () => {

@@ -63,8 +63,8 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
 }
 
 /** Where hits catch or take out, they do nothing to whoever just came back, and to nobody once it is decided. */
-export const untouchable = ({ rules: { strike }, over, tick }: State, { immuneUntil, safeUntil = 0 }: Body): boolean =>
-  strike !== 'throw' && (over || (strike === 'catch' ? safeUntil : immuneUntil) > tick);
+export const untouchable = ({ rules: { strike }, over, tick }: State, { safeUntil = 0 }: Body): boolean =>
+  strike !== 'throw' && (over || safeUntil > tick);
 
 /**
  * Every weapon's hit on a rival comes through here, and `Rules.strike` says what a solid one does. A throw goes further
