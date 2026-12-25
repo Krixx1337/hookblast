@@ -16,8 +16,8 @@ const SLACK = 0.85;
 const GROW = 0.3;
 /** Thinner than this is gone. */
 const THINNEST = 0.6;
-/** Where the middle of the drawn body is. */
-const MIDDLE = 14 + (HEART - 14) * BODY;
+/** Where the middle of the drawn body is, upright and on average while it tumbles. */
+const [UPRIGHT, TUMBLING] = [HEART, 0].map(y => 14 + (y - 14) * BODY);
 
 /** Where somebody was at the end of a step. `cut` when it doesn't lead on from the step before. */
 interface Point { x: number; y: number; width: number; color: number; cut: boolean }
@@ -76,6 +76,7 @@ export class Ribbon {
   private readonly points: Point[] = Array.from({ length: MOST }, () => ({ x: 0, y: 0, width: 0, color: 0, cut: true }));
   private newest = 0;
   private quick = false;
+  private drop = UPRIGHT;
   /** Whether there was a body to hang on to in the last step. */
   private attached = false;
 
@@ -91,7 +92,7 @@ export class Ribbon {
   /** Once per step. `aside` is how far next to it they are drawn. Without a `state` there is nobody to leave a trail. */
   observe({ x, y }: Readonly<Vec2>, aside: number, state: Trailing | undefined, { trail }: MotionPlan): void {
     const last = this.points[this.newest];
-    const cut = !state || !this.attached || Math.abs(x + aside - last.x) + Math.abs(y + MIDDLE - last.y) >= TELEPORT;
+    const cut = !state || !this.attached || Math.abs(x + aside - last.x) + Math.abs(y + this.drop - last.y) >= TELEPORT;
     this.newest = (this.newest + 1) % MOST;
     const point = this.points[this.newest];
     this.attached = !!state;
@@ -102,7 +103,8 @@ export class Ribbon {
     point.color = state?.launched ? state.sender : this.quick ? pale(this.own) : last.color;
     point.width = wide || width > THINNEST ? width : 0;
     point.x = x + aside;
-    point.y = y + MIDDLE;
+    this.drop += ((state?.launched ? TUMBLING : UPRIGHT) - this.drop) * GROW;
+    point.y = y + this.drop;
     point.cut = cut;
   }
 
@@ -115,7 +117,7 @@ export class Ribbon {
     if (attached) {
       const { width, color, cut } = points[newest];
       aheadX = at.x;
-      aheadY = at.y + MIDDLE;
+      aheadY = at.y + this.drop;
       // Narrow there, so that it comes out from behind them and never shows in front.
       aheadWidth = widest = width * 0.5;
       this.place(drawn++, aheadX, aheadY, aheadWidth, color, aheadX, aheadY, aheadWidth);

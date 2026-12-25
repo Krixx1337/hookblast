@@ -6,12 +6,16 @@ export type Mood =
 
 /** Speed added by a hit that throws the body around rather than just pushing it. */
 const LAUNCH = 430;
+/** Fast enough for a big grin, and how slow it takes to lose that again. */
+const WHEE = { on: 900, off: 700 };
 /** Ticks a gummy keeps its war face after shooting or being shot at. */
 const COOL_DOWN = 75;
 
 /** What one gummy is going through. Counts simulation ticks, so slow motion holds the face too. */
 export class Feelings {
   launched = false;
+  /** Really quick through the air, by their own doing. */
+  private zooming = false;
   private launchedFor = 0;
   private ouch = 0;
   private smug = 0;
@@ -51,6 +55,7 @@ export class Feelings {
     this.launchedFor += 1;
     const speed = Math.hypot(player.velocity.x, player.velocity.y);
     if (this.launchedFor > 6 && (player.grounded || speed < 260 || player.hook.phase === 'attached')) this.launched = false;
+    this.zooming = !player.grounded && !this.launched && speed > (this.zooming ? WHEE.off : WHEE.on);
     this.ouch = Math.max(0, this.ouch - 1);
     this.smug = Math.max(0, this.smug - 1);
     this.phew = Math.max(0, this.phew - 1);
@@ -71,7 +76,7 @@ export class Feelings {
     if (player.holding !== undefined) return 'scheming';
     if (player.wobble >= 0.8) return 'dizzy';
     if (player.wobble >= 0.5) return 'woozy';
-    if (player.hook.phase === 'attached' && !player.grounded) return 'whee';
+    if (this.zooming || player.hook.phase === 'attached' && !player.grounded) return 'whee';
     if (round.tick - this.actedAt < COOL_DOWN) return 'fierce';
     return 'ready';
   }

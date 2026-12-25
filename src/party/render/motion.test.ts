@@ -1,6 +1,7 @@
 import { createCharacterState, type Vec2 } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { room } from '../sim/fixtures';
+import { DT } from '../sim/tuning';
 import type { Ball, Player } from '../sim/types';
 import { BallView } from './ball';
 import { apart, fakeCanvas, shapeOf } from './fakeCanvas';
@@ -9,7 +10,6 @@ import { Gummy } from './gummy';
 import { HEART, MOTION, motionFor, Stretch } from './motion';
 import { SEAT_LOOKS } from './style';
 
-const DT = 1 / 60;
 const towards = (degrees: number, speed: number): Vec2 => ({ x: Math.cos(degrees * Math.PI / 180) * speed, y: Math.sin(degrees * Math.PI / 180) * speed });
 
 describe('a body that stretches', () => {
@@ -85,14 +85,15 @@ it('changes only the numbers it is told to', () => {
 
 describe('a gummy', () => {
   fakeCanvas();
-  function fly(velocity: Vec2, { launched = false, aim = 1, frames = 40, extra = {} as Partial<Player> } = {}) {
+  function fly(velocity: Vec2, { launched = false, aim = 1, frames = 40, extra = {} as Partial<Player>, look = SEAT_LOOKS[0], each = (_: Gummy) => {} } = {}) {
     const round = room([{ x: 600, y: 300 }]);
     const player: Player = Object.assign(round.players[0], createCharacterState({ x: 600, y: 300 }), { velocity, aim: { x: aim, y: 0 }, grounded: false }, extra);
     const feelings = new Feelings(0);
     feelings.launched = launched;
-    const gummy = new Gummy(SEAT_LOOKS[0], undefined);
+    const gummy = new Gummy(look, undefined);
     const shapes = Array.from({ length: frames }, () => {
       gummy.update(player, round, feelings, player.position, DT, false, MOTION);
+      each(gummy);
       return shapeOf(gummy['body'], 0.68 * 1.5);
     });
     return { gummy, shapes, last: shapes.at(-1)!, spin: gummy['spin'] };
@@ -128,6 +129,81 @@ describe('a gummy', () => {
     const [still, quick] = [fly({ x: 1, y: 0 }), fly({ x: 1600, y: 0 })].map(middle);
     expect(quick.x).toBeLessThan(still.x - 3);
     expect(quick.x).toBeGreaterThan(still.x - 14);
+  });
+});
+
+describe('body language', () => {
+  fakeCanvas();
+  const setOff = (velocity: Vec2, aim: number, spin: number, grounded = false) => {
+    const round = room([{ x: 600, y: 300 }]);
+    const player = Object.assign(round.players[0], { velocity, aim: { x: aim, y: 0 }, grounded });
+    const gummy = new Gummy(SEAT_LOOKS[2], undefined);
+    gummy['spin'] = spin;
+    // The hit that throws them: no flailing until it stops hurting.
+    const feelings = new Feelings(0);
+    if (spin) feelings.react({ type: 'hit', seat: 0, by: 1, power: 900, wobble: 0.3, weapon: 'grenade' });
+    gummy.update(player, round, feelings, player.position, 0, false, MOTION);
+    return gummy;
+  };
+
+  it('feet and ears stream behind, turned over or not, whichever way they look', () => {
+    for (const degrees of [0, 180, -90, -45, -135]) for (const aim of [1, -1]) for (const spin of [0, 0.8, 2.5, 4]) {
+      const [quick, still] = [setOff(towards(degrees, 1100), aim, spin), setOff({ x: 0, y: 0 }, aim, spin)];
+      // Between the two there is only the turn of the body, not how it stretches.
+      const middle = (gummy: Gummy) => {
+        const [a, b] = gummy['feet'].map(({ front }) => front.position);
+        const local = { x: (a.x + b.x) / 2 * aim, y: (a.y + b.y) / 2 };
+        return { x: local.x * Math.cos(spin) - local.y * Math.sin(spin), y: local.x * Math.sin(spin) + local.y * Math.cos(spin) };
+      };
+      const [to, from] = [middle(quick), middle(still)];
+      const back = towards(degrees + 180, 1);
+      expect((to.x - from.x) * back.x + (to.y - from.y) * back.y, `${degrees}° ${aim} ${spin}`).toBeGreaterThan(1.5);
+    }
+    // Straight ears lean away from where they go.
+    for (const aim of [1, -1]) {
+      const ears = setOff({ x: 1100, y: 0 }, aim, 0)['dangles'].slice(1);
+      for (const { front } of ears) expect(front.rotation * aim).toBeLessThan(-0.2);
+    }
+  });
+
+  it('feet never hide under the body, so it shows that there is no jump left', () => {
+    for (let degrees = 0; degrees < 360; degrees += 15) for (const speed of [300, 1100, 2400]) {
+      for (const { front } of setOff(towards(degrees, speed), 1, 0)['feet']) expect(front.y, `${degrees}° ${speed}`).toBeGreaterThan(9);
+    }
+  });
+
+  it('arms reach out as fast at any frame rate, and not at all while time stands still', () => {
+    const lengthAfter = (frames: number, dt: number) => {
+      const round = room([{ x: 600, y: 300 }]);
+      const [player] = round.players;
+      Object.assign(player.hook, { phase: 'flying', position: { x: 700, y: 200 } });
+      const gummy = new Gummy(SEAT_LOOKS[0], undefined);
+      for (let i = 0; i < frames; i++) gummy.update(player, round, new Feelings(0), player.position, dt, false, MOTION);
+      return gummy['armLength'];
+    };
+    expect(lengthAfter(4, 1 / 60)).toBeCloseTo(lengthAfter(16, 1 / 240), 5);
+    expect(lengthAfter(4, 1 / 60)).toBeGreaterThan(1.9);
+    expect(lengthAfter(100, 0)).toBe(1);
+  });
+
+  it('they enjoy being quick through the air, until they are not, or until something matters more', () => {
+    const feelings = new Feelings(0);
+    const round = room([{ x: 600, y: 300 }]);
+    const [player] = round.players;
+    const at = (speed: number, grounded = false) => {
+      Object.assign(player, { velocity: { x: speed, y: 0 }, grounded });
+      feelings.advance(player, 999);
+      return feelings.mood(player, round);
+    };
+    expect([at(800), at(950), at(800), at(650), at(800)]).toEqual(['ready', 'whee', 'whee', 'ready', 'ready']);
+    expect(at(1200, true)).toBe('ready');
+    expect(at(1200)).toBe('whee');
+    feelings.react({ type: 'fire', seat: 0, weapon: 'grenade', position: player.position, aim: player.aim });
+    expect(at(1200)).toBe('shout');
+    feelings.react({ type: 'hit', seat: 0, by: 1, power: 900, wobble: 0.3, weapon: 'grenade' });
+    expect(at(1200)).toBe('ouch');
+    for (let i = 0; i < 20; i++) at(1200);
+    expect(at(1200)).toBe('panic');
   });
 });
 

@@ -143,7 +143,9 @@ export class Gummy {
       const back = haloTorso.addChild(new Graphics(d.halo));
       const front = new Graphics(d.context);
       for (const piece of [back, front]) piece.position.set(d.x, d.y);
-      return { ...d, back, front };
+      // The way it points, away from the middle of the body.
+      const far = Math.hypot(d.x, d.y + 5);
+      return { ...d, back, front, outX: d.x / far, outY: (d.y + 5) / far };
     });
     const footHalos = [0, 1].map(() => halo.addChild(new Graphics().ellipse(1, 0, 7.5, 4.6).stroke({ color: WHITE, width: 8.5 })));
     this.feet = footHalos.map(back => ({ back, front: new Graphics(art.foot) }));
@@ -217,9 +219,11 @@ export class Gummy {
     this.lastVx = v.x;
     this.lastVy = v.y;
     const swing = this.swing.advance(dt);
+    const behind = this.behind(v, speed, facing);
+    const trailing = Math.min(1.4, speed / 1100);
     for (const d of this.dangles) {
       const flutter = Math.sin(time * 3.4 + d.x) * 0.06 + Math.sin(time * 21 + d.x) * 0.16 * clamp01(speed / 900);
-      const turn = Math.max(-0.9, Math.min(0.9, d.sway * (swing * 0.8 - v.x * facing / 1300) + flutter * (0.4 + Math.abs(d.sway))));
+      const turn = Math.max(-1, Math.min(1, d.sway * swing * 0.8 + Math.abs(d.sway) * trailing * (d.outX * behind.y - d.outY * behind.x) + flutter * (0.4 + Math.abs(d.sway))));
       d.front.rotation = d.back.rotation = turn;
     }
 
@@ -245,7 +249,7 @@ export class Gummy {
     body.scale.set(facing * size / Math.sqrt(tall), size * Math.sqrt(tall) * Math.sqrt(tall));
     body.skew.x = Math.sin(time * 11.3) * 0.16 * loose;
 
-    this.limbs(player, round, mood, facing, at, speed, dt);
+    this.limbs(player, round, mood, facing, at, speed, behind, dt);
     // A swing that hands over the bomb is still seen through.
     const holding = hasWeapon(round, player.seat) || player.cooldown > player.reload / 2;
     this.hands(player, round, at, facing, dt, afloat, holding);
@@ -300,6 +304,13 @@ export class Gummy {
     destroyBody(this.art);
   }
 
+  /** Where they come from, as the turned and mirrored body sees it. Nothing without any speed. */
+  private behind({ x, y }: Vec2, speed: number, facing: number): Vec2 {
+    if (!speed) return { x: 0, y: 0 };
+    const [cos, sin] = [Math.cos(this.spin) / speed, Math.sin(this.spin) / speed];
+    return { x: -(x * cos + y * sin) * facing, y: x * sin - y * cos };
+  }
+
   /** Long along the pull of a hook, or along the flight. The tumbling goes on inside, so it never turns the stretch. */
   private pull(player: Player, at: Vec2, speed: number, dt: number, { stretch }: MotionPlan): void {
     const { flight, upright, spin } = this;
@@ -320,7 +331,7 @@ export class Gummy {
     upright.pivot.set(x, y);
   }
 
-  private limbs(player: Player, round: Round, mood: string, facing: number, at: Vec2, speed: number, dt: number): void {
+  private limbs(player: Player, round: Round, mood: string, facing: number, at: Vec2, speed: number, behind: Vec2, dt: number): void {
     const { time, feet, arms } = this;
     const flail = mood === 'panic' || mood === 'terrified';
     const run = player.grounded ? clamp01(Math.abs(player.velocity.x) / 260) : 0;
@@ -336,9 +347,10 @@ export class Gummy {
       let x = side * 8.5 + step * 6 * run;
       let y = 9.5 - Math.max(0, Math.cos(phase + i * Math.PI)) * 6 * run;
       if (!player.grounded && !flail) {
-        x -= Math.min(4, speed / 200);
-        // Low enough to see whether they are dark.
-        y += player.velocity.y < 0 ? 5 : 3;
+        // They stream out behind, but never up under the body: whether they are dark has to show.
+        const far = clamp01((speed - 250) / 850);
+        x += behind.x * 11 * far + side * 5 * far * Math.max(0, -behind.y);
+        y += 3.5 + behind.y * far * (behind.y < 0 ? 3 : 7);
       }
       if (flail) {
         x += side * 4 + Math.cos(time * 34 + i * 2.4) * 8;
