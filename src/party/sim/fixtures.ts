@@ -1,7 +1,8 @@
 import { createCharacterState, vec, type Vec2 } from '@hookblast/physics';
 import { createRound, step } from '.';
-import { block, type Place } from './arenas/arena';
-import type { State } from './state';
+import { ARENAS } from './arenas';
+import { block, type Arena, type Place } from './arenas/arena';
+import { random, type State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF } from './tuning';
 import type { ArenaId, EventId, Input, RoundEvent, RoundSetup } from './types';
@@ -16,6 +17,12 @@ export const FLOOR = block('solid', 0, 620, ROOM.width, 50);
 
 export function setup(event: EventId, arena: ArenaId, seed = 1, seats = 4): RoundSetup {
   return { event, arena, seed, difficulty: 'normal', drivers: Array.from({ length: seats }, () => ({ kind: 'human' })) };
+}
+
+/** A map that only the tests of this file can play. Returns its id. */
+export function addArena(arena: Omit<Arena, 'id' | 'name'>, id: string): ArenaId {
+  (ARENAS as Arena[]).push({ ...arena, id: id as ArenaId, name: id });
+  return id as ArenaId;
 }
 
 /** A last-one-dry round on a floor of your choice, past the countdown and long before the tide. */
@@ -35,6 +42,24 @@ export function room(positions: readonly Vec2[], places: readonly Place[] = [FLO
   round.blocks = places.map(place => ({ ...place, id: round.nextId++, broken: false }));
   round.players.forEach((player, seat) => Object.assign(player, createCharacterState(positions[seat]), { immuneUntil: 0 }));
   return round;
+}
+
+/** Mashes buttons, holding each choice for a random while. */
+export function masher(seed: number): () => Input {
+  const state = { random: seed * 7919 };
+  let left = 0;
+  let input: Input;
+  return () => {
+    if (left-- <= 0) {
+      left = Math.floor(random(state) * 30);
+      const angle = random(state) * Math.PI * 2;
+      input = {
+        move: Math.floor(random(state) * 3) - 1, aim: vec(Math.cos(angle), Math.sin(angle)),
+        jump: random(state) < 0.4, fire: random(state) < 0.4, hook: random(state) < 0.5,
+      };
+    }
+    return input;
+  };
 }
 
 /** Run some ticks with the same inputs and collect everything that happened. */

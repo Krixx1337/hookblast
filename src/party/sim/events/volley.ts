@@ -40,7 +40,7 @@ export const volley: GameEvent = {
 /** To this team, or to the other one when nobody plays for it, as in practice. */
 function serve(round: State, wanted: Team, at: number): void {
   const team = round.players.some(({ seat }) => teamOf(seat) === wanted) ? wanted : wanted ? 0 : 1;
-  const [x, y] = [middleOf(round), netTop(round) - VOLLEY.serve];
+  const [x, y] = [middleOf(round), Math.max(VOLLEY.radius * 2, netTop(round) - VOLLEY.serve)];
   letGo(round);
   round.ball = {
     position: { x, y }, radius: VOLLEY.radius, spin: 0, servedAt: at,

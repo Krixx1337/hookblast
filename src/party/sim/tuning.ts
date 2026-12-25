@@ -145,7 +145,7 @@ export const HOOK_GRAB_RADIUS = 30;
  */
 export const VOLLEY = {
   seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
-  /** How far above the net a serve hangs, over the middle. */
+  /** How far above the net a serve hangs, over the middle. Lower where the roof is in the way. */
   serve: 374,
   /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
   calm: 3, heat: 0.1, hottest: 1.8,
