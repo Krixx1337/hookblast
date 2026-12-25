@@ -658,7 +658,7 @@ export class Effects {
     if (power < 380) return;
     this.pop({ x, y }, looks[by].color, 5, 330);
     const words = weapon === 'body' ? 'body' : 'hit';
-    if (words === 'body' || power > 650 && (mine || Math.random() < 0.35)) {
+    if (words === 'body' || power > 550 && (mine || Math.random() < 0.35)) {
       this.say(round, 0, this.callouts.pick(words), { x, y: y - 74 }, looks[by].color, mine ? 40 : 28, 0.7);
     }
   }
