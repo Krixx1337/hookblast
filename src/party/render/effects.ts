@@ -32,7 +32,7 @@ import { MOD_COLORS, MUZZLE, YANKY } from './weapons';
 type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
-const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB' };
+const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB', spear: 'SPEAR' };
 /** How fast somebody has to go along the floor to kick up dust. Runners never do. */
 const SKID = { from: 520, full: 1300 };
 /** What can come out of a single hit, the most important first. Only that one gets a word. */
@@ -218,6 +218,15 @@ export class Effects {
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         break;
       case 'bang': return this.bang(event, round);
+      case 'lodge': {
+        const { seat, victim, position } = event;
+        this.dust(position, victim === undefined ? 4 : 10, victim === undefined ? 90 : 210);
+        if (victim === undefined) break;
+        camera.shake(0.3);
+        gummies[victim].hit(700);
+        this.mention(round, this.human(seat, victim), 'PINNED!', this.above(victim, round), looks[seat].color, 40);
+        break;
+      }
       case 'fizzle':
         this.pop(event.position, YANKY, 6, 170);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
@@ -288,6 +297,7 @@ export class Effects {
         if (round.tick % 4 === 0) this.trails.add({ look: 'ring', x, y, life: 0.35, size: 30, end: 12, color: this.cast.looks[owner].color });
         continue;
       }
+      if (kind === 'spear' && shot.resting) continue;
       const color = kind === 'balloon' ? 0x9fe6ff : this.cast.looks[owner].color;
       this.trails.add({ look: 'dot', x, y, life: 0.24, size: 19, end: 3, color: mix(color, WHITE, 0.3), alpha: 0.85 });
     }

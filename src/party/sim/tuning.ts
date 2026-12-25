@@ -43,7 +43,7 @@ export const MUZZLE = 21;
 /** A grenade's blast as balls feel it. Both ball games are tuned to this. */
 export const BALL_BLAST = { radius: 150, core: 36 };
 /** How hard hits send a ball, next to a hammer's 1. A boomerang goes from the shortest wind-up to the longest. */
-export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.7 } as const;
+export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.7, spear: 0.9 } as const;
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
@@ -58,6 +58,11 @@ export const DRIFT_FADE = 80;
  * everybody within `reach`. Only where it hits, or within `core`, does it catch or take out.
  */
 export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 90, reach: 210, core: 60 };
+/**
+ * Whoever it hits comes along for `carry` ticks, at least `least` and at most `most` fast, and then keeps `keep` of that speed.
+ * A wall met more squarely than `headOn` pins them for `pin` ticks. A miss sticks for `stick`.
+ */
+export const SPEAR = { speed: 1350, gravity: 300, radius: 8, reload: 48, life: 120, shots: 3, stick: 90, carry: 24, least: 850, most: 1500, keep: 0.8, pin: 33, headOn: 0.7 };
 /** A swing adds `lunge` the way it goes, but only up to `lungeCap` sideways and as much up or down, or running and swinging would stack up. */
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 250, lungeCap: 600 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
@@ -124,6 +129,7 @@ export const HITS = {
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
   yank: { base: 720, gain: 1350, wobble: 0.18 },
+  spear: { base: 850, gain: 700, wobble: 0.18 },
 };
 /** Where rivals have to go in the water. With the usual grenades, seven in ten steer back and the tide decides. */
 export const DRY_GRENADE = { base: 830, gain: 2160 };

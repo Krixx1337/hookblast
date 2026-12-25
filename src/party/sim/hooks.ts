@@ -43,6 +43,7 @@ export function dropHook(round: State, player: Body): void {
 export function detach(round: State, player: Body): void {
   dropHook(round, player);
   for (const holder of round.players) if (holder.holding === player.seat) dropHook(round, holder);
+  round.shots = round.shots.filter(({ carrying }) => carrying?.seat !== player.seat);
 }
 
 function grab(round: State, sweep: Sweep, rivals: readonly Body[]): { player: Body; victim: Body; reach: number } | undefined {

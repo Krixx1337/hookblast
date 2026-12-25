@@ -121,6 +121,7 @@ function crateArt(weapon: Crate['weapon']): GraphicsContext {
     : weapon === 'boomerang' ? [0x3be0d6, 0xb8fff9, 0x169aa0]
     : weapon === 'laser' ? [0x8fe3ff, 0xffffff, 0x3f9fd8]
     : weapon === 'yank' ? [YANKY, 0xf3c4ff, 0x8a17ad]
+    : weapon === 'spear' ? [0xb7e36b, 0xe9ffc4, 0x5f9a2c]
     : [0xff8c42, 0xffd6a5, 0xc94214];
   return boxArt(main, light, dark);
 }
@@ -129,7 +130,7 @@ const modBoxes = new Map<ModId, GraphicsContext>((Object.keys(MOD_COLORS) as Mod
   return [mod, boxArt(color, mix(color, WHITE, 0.6), mix(color, INK, 0.4))];
 }));
 const crates: Record<Crate['weapon'], GraphicsContext> = {
-  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'), yank: crateArt('yank'),
+  grenade: crateArt('grenade'), hammer: crateArt('hammer'), boomerang: crateArt('boomerang'), laser: crateArt('laser'), yank: crateArt('yank'), spear: crateArt('spear'),
 };
 
 class Parcel {

@@ -41,6 +41,7 @@ export function rumblesFor(events: readonly RoundEvent[]): Rumble[] {
       ];
       case 'touch': return [{ seat: event.seat, strong: event.smash ? 0.6 : 0, weak: 0.4, milliseconds: event.smash ? 140 : 50 }];
       case 'bang': return event.thrown.map(({ seat, power }) => ({ seat, strong: Math.min(1, 0.25 + power / 1300), weak: 0.4, milliseconds: 120 + power / 6 }));
+      case 'lodge': return event.victim === undefined ? [] : [{ seat: event.victim, strong: 0.8, weak: 0.5, milliseconds: 180 }];
       case 'freeze': return [{ seat: event.seat, strong: 0.5, weak: 0.8, milliseconds: 260 }];
       case 'thaw': return [{ seat: event.seat, strong: 0, weak: 0.5, milliseconds: 90 }];
       default: return [];

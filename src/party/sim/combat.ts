@@ -118,6 +118,8 @@ export function selfPush(round: State, player: Body, weapon: WeaponId, delta: Ve
 
 /** Send a rival's shot back. From now on it is yours, unless it is a boomerang: that only gets knocked away. */
 export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
+  // Whoever is on a spear gets hit instead.
+  if (shot.carrying) return;
   if (shot.kind === 'boomerang') return batAway(shot as Disc, direction);
   shot.velocity = scale(direction, DEFLECT_SPEED);
   if (shot.wall) {
@@ -128,7 +130,7 @@ export function deflect(shot: Shot, by: Seat, direction: Vec2): void {
   }
   shot.owner = by;
   shot.age = 0;
-  shot.fresh = shot.resting = shot.stuckTo = shot.wall = undefined;
+  shot.fresh = shot.resting = shot.stuckTo = shot.wall = shot.pointing = undefined;
 }
 
 /** A thrown player takes others down like a bowling ball, for whoever threw them. */

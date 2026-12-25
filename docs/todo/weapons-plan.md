@@ -35,11 +35,21 @@ A slow orb that sticks to walls and floors, then pulls in every rival around it.
 - **Never** its owner or their partners. Footballs and volleyballs, yes.
 - **Hits a rival:** goes off right there, and they fly back towards the owner. Where hits catch or take out, only that or standing right on it counts.
 - **Risk:** a hammer or a blast knocks it away, and then it belongs to whoever did that.
-- **As built:** 700 px/s, pulls from 210 px away, 3 shots, only from the Yank Orbs card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Paint Fight. It has no card in Sky Volley: bots hardly use it there.
+- **As built:** 700 px/s, pulls from 210 px away, 3 shots, only from the Yank Orbs card in Last One Dry, Layer Cake, Bonk & Freeze, Hook Football and Splash Count. It has no card in Sky Volley: bots hardly use it there.
 
 **Tried and dropped:** trading places with whoever it hits, going along with the orb like an ender pearl, and arriving with a shockwave. The owner didn't like teleporting: it was good for escaping, not for fighting.
 
 **Still open:** should it also be in the usual crates and Grab Bag? Bouncy orbs could be a power later.
+
+### Spear (rough version, waits for the owner to play it)
+
+Takes along whoever it hits, and pins them if they meet a wall. Meant to replace the Yank Orb, which felt weak: it pulls people to safe floor, and aiming it hardly matters.
+
+- **As built:** 1350 px/s, carries for 0.4 s, pins for 0.55 s, 3 shots. Only in the Playground, on key `6`. No card or crate has it.
+- **Gets them off:** any other hit, or a hook while they are pinned.
+- **A miss** sticks for 1.5 s and hurts nobody. A blast or hammer knocks it loose, and then it belongs to whoever did that.
+- **Where one hit is enough** it is a hit like any other. Balls just get hit hard.
+- **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, bots that aim for the water, modifiers, a card.
 
 ### 2. Tow Rocket
 

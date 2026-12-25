@@ -14,7 +14,7 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
-export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'yank';
+export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'yank' | 'spear';
 export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
@@ -138,7 +138,7 @@ export interface Block extends Rect {
 
 export interface Shot {
   id: number;
-  kind: 'grenade' | 'balloon' | 'boomerang' | 'yank';
+  kind: 'grenade' | 'balloon' | 'boomerang' | 'yank' | 'spear';
   owner: Seat;
   position: Vec2;
   velocity: Vec2;
@@ -149,11 +149,15 @@ export interface Shot {
   charge?: number;
   /** Boomerangs: on the way back to the owner. */
   returning?: boolean;
-  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, about to go off. */
+  /** Boomerangs: lying on the floor, waiting to be called or picked up. Hurts nobody. Orbs: stuck, about to go off. Spears: stuck in something, and harmless. */
   resting?: boolean;
-  /** Orbs: which way the wall or floor it hit faces. */
+  /** Spears: whoever is on it, and since when. */
+  carrying?: { seat: Seat; since: number };
+  /** Spears: which way it points, once it hit something. */
+  pointing?: Vec2;
+  /** Orbs and spears: which way the wall or floor it hit faces. */
   wall?: Vec2;
-  /** Orbs: the block it is stuck to, and where on it. */
+  /** Orbs and spears: the block it is stuck to, and where on it. */
   stuckTo?: { block: number; x: number; y: number };
   /** Boomerangs: on the floor for so long that anybody may take it. The owner can still call it. */
   stray?: boolean;
@@ -304,6 +308,8 @@ export type RoundEvent =
   /** A laser shot: start, bounce, end. */
   | { type: 'beam'; seat: Seat; points: readonly Vec2[]; hit?: Seat }
   | { type: 'caught'; seat: Seat; by: Seat; position: Vec2 }
+  /** Their spear got stuck in something, with `victim` pinned there or nobody on it. */
+  | { type: 'lodge'; seat: Seat; victim?: Seat; position: Vec2 }
   /** An orb of theirs is gone without a yank. */
   | { type: 'fizzle'; seat: Seat; position: Vec2 }
   | { type: 'freed'; seat: Seat; position: Vec2 }

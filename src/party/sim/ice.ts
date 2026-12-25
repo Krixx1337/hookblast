@@ -1,5 +1,6 @@
 import { dropHook } from './hooks';
 import { effectOf } from './mods';
+import { carried } from './spear';
 import { alive, emit, type Body, type State } from './state';
 import { BODY_RADIUS } from './tuning';
 import type { Input, ModId, Player, Round, Seat } from './types';
@@ -65,8 +66,9 @@ export function stepIce(round: State): void {
 export const inFrost = ({ frost }: Pick<Round, 'frost'>, { x, y }: { x: number; y: number }): boolean =>
   frost.some(zone => x + BODY_RADIUS > zone.x && x - BODY_RADIUS < zone.x + zone.width && y + BODY_RADIUS > zone.y && y - BODY_RADIUS < zone.y + zone.height);
 
-/** What is left of somebody's input through the ice. Aiming always works. */
+/** What is left of somebody's input through the ice, or on a spear. Aiming always works. */
 export function restrain(round: Round, player: Player, input: Input): Input {
+  if (carried(round, player.seat)) return { aim: input.aim, move: 0, jump: false, hook: false, fire: false };
   if (!isFrozen(player)) return input;
   const { keeps } = round.rules.freeze;
   return {

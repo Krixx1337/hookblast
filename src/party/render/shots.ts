@@ -3,7 +3,7 @@ import { effectOf } from '../sim/mods';
 import { BOOMERANG, POWERS, YANK } from '../sim/tuning';
 import type { ModId, Seat, Shot } from '../sim/types';
 import { INK, mix, WHITE } from './style';
-import { boomerangArt, MOD_COLORS, modGlow, YANKY } from './weapons';
+import { boomerangArt, MOD_COLORS, modGlow, spearArt, YANKY } from './weapons';
 
 const edge = { color: INK, width: 3, join: 'round' } as const;
 /** White parts take the owner's colour as a tint. */
@@ -20,6 +20,8 @@ const art: Record<Exclude<Shot['kind'], 'boomerang'>, { tinted: GraphicsContext;
   },
   // Four arrows pointing in, and a ring in the owner's colour.
   yank: { tinted: new GraphicsContext().circle(0, 0, 16).stroke({ color: WHITE, width: 4 }), plain: inwards() },
+  // Two feathers in the owner's colour. The tip goes a little into what it hits.
+  spear: { tinted: new GraphicsContext().poly([-46, 0, -56, -11, -40, -11, -30, 0, -40, 11, -56, 11]).fill(WHITE).stroke(edge), plain: spearArt(16) },
 };
 
 function inwards(): GraphicsContext {
@@ -76,6 +78,12 @@ class ShotView {
       this.pull!.visible = !!shot.resting;
       this.pull!.tint = this.colors[shot.owner];
       this.pull!.scale.set(1 / (SIZE * beat));
+    } else if (kind === 'spear') {
+      const { x, y } = shot.pointing ?? v;
+      this.view.rotation = Math.atan2(y, x);
+      // It shivers for a moment once it is stuck.
+      if (shot.resting) this.view.rotation += Math.sin(shot.age * 1.6) * 0.16 * Math.max(0, 1 - shot.age / 18);
+      else if (shot.carrying) this.view.scale.set(SIZE);
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
     }

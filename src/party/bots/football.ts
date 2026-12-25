@@ -210,7 +210,7 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     }
   }
 
-  if (self.weapon === 'boomerang' || self.weapon === 'laser') {
+  if (self.weapon === 'boomerang' || self.weapon === 'laser' || self.weapon === 'spear') {
     const before = worth(round, path.slice(0, AFTER), way);
     const hit = swat(round, mind, path.map(({ position }) => position), (to, tick, strength) => {
       const ball = path[Math.min(path.length - 1, Math.round(tick))];
@@ -218,7 +218,7 @@ function hands(round: Round, mind: Mind, self: Body, path: readonly Flying[], wa
     });
     if (hit) return hit;
   }
-  if (self.weapon === 'laser') return zap(round, mind, self);
+  if (self.weapon === 'laser' || self.weapon === 'spear') return zap(round, mind, self);
   if (self.weapon === 'yank') {
     mind.target = markOf(round, self);
     return orb(round, mind);
@@ -246,7 +246,7 @@ const turned = (aim: Vec2, by: number): Vec2 => {
   return vec(Math.cos(angle), Math.sin(angle));
 };
 
-/** A laser at a rival, when there is nothing to do with the ball. */
+/** A laser or a spear at a rival, when there is nothing to do with the ball. */
 function zap(round: Round, mind: Mind, self: Player): Pick<Input, 'aim' | 'fire' | 'hook'> {
   const { skill } = mind;
   const { position } = mind.sights[0][markOf(round, self)];

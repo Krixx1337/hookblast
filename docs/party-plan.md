@@ -83,7 +83,7 @@ They fight each other as much as you, and make mistakes a human would.
 
 Quick Play deals every mode once before any comes back, and avoids two of a kind in a row, such as two ball games. A round win is one point, in teams for both partners. First to four wins, and a tie at the top goes to a Last One Dry decider. The very first match of somebody playing alone goes to three. Rematch is instant. How long rounds, breaks and matches should be, and why, is in [pacing.md](pacing.md).
 
-Each mode can also be played alone, plus a free Playground: any weapon with any modifier (`1`–`5` or the D-pad), `R` to start over, and in the pause menu the real football pitch and volleyball court without a clock or score.
+Each mode can also be played alone, plus a free Playground: any weapon with any modifier (`1`–`6` or the D-pad), `R` to start over, and in the pause menu the real football pitch and volleyball court without a clock or score.
 
 ## A mode is good when
 

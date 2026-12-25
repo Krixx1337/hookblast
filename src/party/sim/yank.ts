@@ -17,7 +17,8 @@ import type { Seat, Shot } from './types';
 /** This near its middle there is no side to pull from. */
 const INSIDE = 24;
 
-const lost = (round: State, { position, owner }: Shot): boolean => position.y >= (round.water ?? Infinity) || outOfHalf(round, position.x, owner);
+/** In the water, or over the middle where everybody has a half. */
+export const lost = (round: State, { position, owner }: Shot): boolean => position.y >= (round.water ?? Infinity) || outOfHalf(round, position.x, owner);
 
 /** Pull in everyone around an orb, who can't be its owner or a partner. `struck` is what it hit. */
 export function yank(round: State, { position, velocity, owner }: Shot, struck?: Seat | 'ball'): void {
@@ -38,9 +39,9 @@ export function yank(round: State, { position, velocity, owner }: Shot, struck?:
   if (ball && distance(ball.position, center) < reach) pushBall(round, { by: owner, weapon: 'yank', way: wayFrom(ball.position, struck === 'ball'), strength: 0.6 });
 }
 
-/** What an orb hit in flight. */
-function struckBy(round: State, { owner, position }: Shot): Seat | 'ball' | undefined {
-  const { radius } = physicsAt(round, position).yank;
+/** What an orb or a spear hit in flight. */
+export function struckBy(round: State, { kind, owner, position }: Shot): Seat | 'ball' | undefined {
+  const { radius } = physicsAt(round, position)[kind === 'spear' ? 'spear' : 'yank'];
   const [rival] = alive(round).filter(({ seat, position: at }) => canHurt(round, owner, seat) && distance(at, position) < HURT_RADIUS + radius)
     .sort((a, b) => distance(a.position, position) - distance(b.position, position));
   if (rival) return rival.seat;
@@ -57,8 +58,8 @@ export function landOrb(round: State, orb: Shot): void {
   if (struck !== undefined || orb.resting || !stick(round, orb)) yank(round, orb, struck);
 }
 
-/** Leave an orb on the wall or floor it hit. False if it is not at one, because its time ran out in the air. */
-function stick(round: State, orb: Shot): boolean {
+/** Leave an orb or a spear on the wall or floor it hit. False if it is not at one, because its time ran out in the air. */
+export function stick(round: State, orb: Shot): boolean {
   if (!orb.wall) return false;
   const { position } = orb;
   const block = blockAt(round, position);
@@ -68,8 +69,8 @@ function stick(round: State, orb: Shot): boolean {
   return true;
 }
 
-/** Keep a stuck orb where it is, also on something that moves. False once it goes off: its time is up, or what it is stuck to is gone. */
-export function hang(round: State, orb: Shot): boolean {
+/** Keep a stuck orb or spear where it is, also on something that moves. False once it goes off: its time is up, or what it is stuck to is gone. */
+export function hang(round: State, orb: Shot, lasts = physicsAt(round, orb.position)[orb.kind === 'spear' ? 'spear' : 'yank'].stick): boolean {
   const { stuckTo } = orb;
   orb.age += 1;
   if (stuckTo) {
@@ -77,5 +78,5 @@ export function hang(round: State, orb: Shot): boolean {
     if (!block || block.broken) return false;
     orb.position = { x: block.x + stuckTo.x, y: block.y + stuckTo.y };
   }
-  return orb.age < physicsAt(round, orb.position).yank.stick && !lost(round, orb);
+  return orb.age < lasts && !lost(round, orb);
 }
