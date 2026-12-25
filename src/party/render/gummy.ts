@@ -321,7 +321,7 @@ export class Gummy {
     const roped = hook.phase === 'attached';
     const way = roped ? { x: hook.position.x - at.x, y: hook.position.y - at.y } : velocity;
     const much = stiff ? 0 : roped ? 0.13 + 0.16 * clamp01(speed / 800) : paceOf(speed, stretch) * (this.flying ? stretch.launched : stretch.most);
-    const { angle, long, thin, shift } = this.stretch.advance(way, much, dt);
+    const { angle, long, thin, shift } = this.stretch.advance(way, much, dt, player.grounded);
     // Tumbling swings the middle of the body around.
     const [x, y] = [-Math.sin(spin) * HEART, Math.cos(spin) * HEART];
     flight.position.set(x + shift.x, y + shift.y);

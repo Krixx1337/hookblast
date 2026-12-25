@@ -4,7 +4,7 @@ import { room } from '../sim/fixtures';
 import { DT } from '../sim/tuning';
 import type { Ball, Player } from '../sim/types';
 import { BallView } from './ball';
-import { apart, fakeCanvas, shapeOf } from './fakeCanvas';
+import { apart, fakeCanvas, shapeOf, sunk } from './fakeCanvas';
 import { Feelings } from './feelings';
 import { Gummy } from './gummy';
 import { HEART, MOTION, motionFor, Stretch } from './motion';
@@ -96,7 +96,7 @@ describe('a gummy', () => {
       each(gummy);
       return shapeOf(gummy['body'], 0.68 * 1.5);
     });
-    return { gummy, shapes, last: shapes.at(-1)!, spin: gummy['spin'] };
+    return { gummy, player, round, feelings, shapes, last: shapes.at(-1)!, spin: gummy['spin'] };
   }
 
   it('is long along its flight, while it tumbles and whichever way it looks', () => {
@@ -131,6 +131,46 @@ describe('a gummy', () => {
       expect(feet.y - head.y, `${degrees}°`).toBeGreaterThan(10);
       expect(Math.abs(feet.x - head.x)).toBeLessThan((feet.y - head.y) * 0.75);
     }
+  });
+
+  it('stands on the floor however it is stretched, also in the frame of the blow', () => {
+    const standing = (velocity: Vec2, extra: Partial<Player> = {}) => {
+      const shot = fly({ x: 0, y: 0 }, { extra: { grounded: true } });
+      Object.assign(shot.player, { velocity }, extra);
+      for (let i = 0; i < 40; i++) {
+        shot.gummy.update(shot.player, shot.round, shot.feelings, shot.player.position, DT, false, MOTION);
+        expect(Math.abs(sunk(shot.gummy)), `${velocity.x} ${i}`).toBeLessThan(1);
+      }
+      return shot;
+    };
+    for (const speed of [800, 1100, 1500, -1500]) standing({ x: speed, y: 0 });
+    for (const x of [600, 800]) standing({ x: 0, y: 0 }, { hook: { ...createCharacterState({ x: 600, y: 300 }).hook, phase: 'attached', position: { x, y: 100 } } });
+    for (const blow of [(gummy: Gummy) => gummy.hit(900, { x: 1, y: 0 }), (gummy: Gummy) => gummy.hit(900, { x: 1, y: -1 }), (gummy: Gummy) => gummy.splat({ x: 1, y: 0 }, MOTION.splat.most)]) {
+      const { gummy, player, round, feelings } = standing({ x: 0, y: 0 });
+      blow(gummy);
+      // Held by the freeze, and the blow may have lifted them already.
+      for (const grounded of [true, false]) for (let i = 0; i < 5; i++) {
+        gummy.update(Object.assign(player, { grounded }), round, feelings, player.position, 0, true, MOTION);
+        expect(gummy['flight'].scale.x).toBeGreaterThan(1.3);
+        expect(Math.abs(sunk(gummy))).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('gets on and off the floor without a jump in the picture', () => {
+    const { gummy, player, round, feelings } = fly({ x: 1500, y: 0 }, { extra: { grounded: true } });
+    let last = sunk(gummy);
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      gummy.update(Object.assign(player, { grounded: i >= 30 }), round, feelings, player.position, DT, false, MOTION);
+      const now = sunk(gummy);
+      expect(Math.abs(now - last), `${i}`).toBeLessThan(2);
+      most = Math.max(most, Math.abs(now));
+      last = now;
+    }
+    // In the air it still thins towards its middle.
+    expect(most).toBeGreaterThan(4);
+    expect(Math.abs(last)).toBeLessThan(1);
   });
 
   it('only moves back a little by stretching', () => {

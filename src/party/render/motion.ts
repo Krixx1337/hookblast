@@ -36,11 +36,13 @@ export const paceOf = (speed: number, { from, full }: Pace): number => clamp01((
 
 /** The drawn body, measured from where a player is: how far up its middle is, and from there to its edge. */
 export const HEART = -16;
-const GIRTH = 30;
+export const GIRTH = 30;
 /** No spring or experiment pulls anybody longer than this. */
 const LONGEST = 0.6;
+/** How fast the feet get a hold of the floor, and let go of it. */
+const HOLD = 20;
 
-/** `long` along `angle` and `thin` across it, moved by `shift` to keep the front where it was. */
+/** `long` along `angle` and `thin` across it, moved by `shift` to keep the front where it was, and the bottom while there is a floor under it. */
 export interface Pose { angle: number; long: number; thin: number; shift: Vec2 }
 
 /**
@@ -53,6 +55,10 @@ export class Stretch {
   private readonly y = new Spring(520, 26);
   /** Which side stays in place. */
   private readonly lead: Vec2 = { x: 0, y: 0 };
+  /** How much of the floor's say they feel, 0 to 1. */
+  private hold = 0;
+  private stood = false;
+  private pressed = false;
   private readonly pose: Pose = { angle: 0, long: 1, thin: 1, shift: { x: 0, y: 0 } };
 
   /** Flat at once, so that a freeze right after shows it. Several in a row don't add up. */
@@ -67,10 +73,11 @@ export class Stretch {
     this.x.velocity = this.y.velocity = 0;
     this.lead.x = x / size;
     this.lead.y = y / size;
+    this.pressed = true;
   }
 
-  /** Pulled by `much` towards `way`, of any length. The pose is the same object every time. */
-  advance({ x, y }: Readonly<Vec2>, much: number, dt: number): Readonly<Pose> {
+  /** Pulled by `much` towards `way`, of any length. On a floor it never sinks in or hovers. The pose is the same object every time. */
+  advance({ x, y }: Readonly<Vec2>, much: number, dt: number, grounded = false): Readonly<Pose> {
     const { lead, pose } = this;
     const size = Math.hypot(x, y);
     const pull = size ? Math.min(LONGEST, much) / size ** 2 : 0;
@@ -87,11 +94,18 @@ export class Stretch {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const firm = Math.hypot(lead.x, lead.y);
     const reach = firm ? Math.hypot((lead.x * cos + lead.y * sin) * long, (lead.y * cos - lead.x * sin) * thin) / firm : 1;
+    // A blow counts at once, and most of them have already lifted whoever was standing.
+    const firmly = this.pressed && (grounded || this.stood);
+    this.hold = firmly ? 1 : this.hold + (Number(grounded) - this.hold) * (1 - Math.exp(-HOLD * dt));
+    this.stood = grounded;
+    this.pressed = false;
+    const ahead = lead.y * (1 - reach);
+    const below = 1 - Math.hypot(sin * long, cos * thin);
     pose.angle = angle;
     pose.long = long;
     pose.thin = thin;
     pose.shift.x = lead.x * GIRTH * (1 - reach);
-    pose.shift.y = lead.y * GIRTH * (1 - reach);
+    pose.shift.y = GIRTH * (ahead + (below - ahead) * this.hold);
     return pose;
   }
 

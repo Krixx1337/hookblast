@@ -3,7 +3,7 @@ import { BrowserAdapter, DOMAdapter, Graphics, Texture, type Mesh } from 'pixi.j
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
 import { goalFor, goalOf } from '../sim/beachball';
-import { masher, ROOM, setup } from '../sim/fixtures';
+import { FLOOR, idle, masher, room, ROOM, setup, shoot as fire } from '../sim/fixtures';
 import { SIZED } from '../sim/sizes';
 import { FOOTBALL } from '../sim/tuning';
 import type { ArenaId, EventId, Round, RoundEvent, Size } from '../sim/types';
@@ -11,7 +11,7 @@ import { castOf, dummyOf, type Contender } from '../shell/cast';
 import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
-import { apart, shapeOf } from './fakeCanvas';
+import { apart, shapeOf, sunk } from './fakeCanvas';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
@@ -397,6 +397,44 @@ describe('blows and walls', () => {
     expect(long / thin).toBeGreaterThan(1.6);
     const soft = at(500);
     expect(soft.long / soft.thin).toBeLessThan(1.06);
+  });
+});
+
+describe('in the real simulation', () => {
+  /** The first player shoots at the second, who stands on the floor right beside them. */
+  function duel(weapon: 'hammer' | 'laser' | 'grenade' | 'boomerang', event: EventId = 'dry') {
+    const round = room([{ x: 600, y: 606 }, { x: 650, y: 606 }], [FLOOR], event);
+    Object.assign(round.players[0], { weapon, ammo: 3, hand: weapon === 'boomerang' ? 1 : undefined });
+    const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 0, flashes: true }, new View());
+    const { gummy } = stage['actors'][1];
+    const next = (input = idle, alpha = 1) => {
+      step(round, [input, idle]);
+      stage.observe(round);
+      stage.draw(round, alpha, 1 / 60);
+      return round.events;
+    };
+    for (let i = 0; i < 30; i++) next();
+    return { round, stage, gummy, next };
+  }
+
+  it('somebody hit where they stand never sinks into the floor', () => {
+    // Hammers and lasers hit before anybody moves, so those lift them in the same step. The others leave them standing for one more.
+    for (const [weapon, standing] of [['hammer', false], ['laser', false], ['grenade', true], ['boomerang', true]] as const) for (const alpha of [0, 0.5, 1]) {
+      const { round, gummy, next } = duel(weapon);
+      let since = -1;
+      for (let i = 0; i < 90 && since < 30; i++) {
+        const hit = next(i < 20 ? fire : idle, alpha).some(event => event.type === 'hit' && event.seat === 1);
+        if (since < 0 && !hit) continue;
+        if (++since === 0) {
+          expect(round.players[1].grounded, weapon).toBe(standing);
+          expect(gummy['flight'].scale.x).toBeGreaterThan(1.2);
+          expect(Math.abs(sunk(gummy))).toBeLessThan(1);
+        }
+        // High up there is room below.
+        expect(sunk(gummy), `${weapon} ${alpha} ${since}`).toBeLessThan(1 + 606 - gummy.view.y);
+      }
+      expect(since).toBe(30);
+    }
   });
 });
 
