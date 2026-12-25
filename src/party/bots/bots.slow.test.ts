@@ -87,7 +87,8 @@ it('bots play the way they rolled', () => {
   const keys = ['grabs', 'floorShots', 'range', 'rest'] as const;
   const blank = () => ({ grabs: 0, floored: 0, shots: 0, leader: 0, wobbliest: 0, away: 0, ticks: 0, alive: 0 });
   const bots: { much: Record<string, boolean>; after: PreyId; stat: ReturnType<typeof blank> }[] = [];
-  for (let seed = 0; seed < 24; seed++) {
+  // Fewer rounds say little about the range: after 24 of them luck counts for as much as the roll.
+  for (let seed = 0; seed < 96; seed++) {
     // With the usual grenades. Harder ones throw everybody so far that it hides how close each likes to be.
     const round = createRound({ ...match(seed), rules: { physics: { hits: { grenade: HITS.grenade } } } });
     const own = round.players.map(({ seat }) => {
@@ -136,7 +137,7 @@ it('bots play the way they rolled', () => {
   const keenest = (count: Count) => [...PREYS].sort((a, b) => rate(count, 'ticks', ({ after }) => after === b) - rate(count, 'ticks', ({ after }) => after === a))[0];
   expect(keenest('leader')).toBe('leader');
   expect(keenest('wobbliest')).toBe('wobbly');
-}, 30_000);
+}, 60_000);
 
 it('two equally careful partners still share the court', () => {
   // The same roll for everybody, so nobody is the more careful one.
