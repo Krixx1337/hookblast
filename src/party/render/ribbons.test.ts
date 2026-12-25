@@ -27,10 +27,10 @@ function trailing() {
   const shot = {
     at,
     /** Steps at this speed to the right, each of them drawn. */
-    fly(steps: number, speed: number, launched = false) {
+    fly(steps: number, speed: number, launched = false, flung = false) {
       for (let i = 0; i < steps; i++) {
         at.x += speed / 60;
-        shot.observe({ speed, launched, sender: SENDER });
+        shot.observe({ speed, launched, flung, sender: SENDER });
       }
       return shot;
     },
@@ -73,6 +73,17 @@ it('only quick players leave one, wider the faster, and widest when launched', (
   expect(launched).toBeGreaterThan(quick * 1.5);
 });
 
+it('launches leave a wider one the faster they are, and hook throws about half of that', () => {
+  const [slow, middling, fast] = [450, 900, 1500].map(speed => widest(trailing().fly(30, speed, true)));
+  expect(middling).toBeGreaterThan(slow * 1.2);
+  expect(fast).toBeGreaterThan(middling * 1.2);
+  for (const speed of [450, 900, 1500]) {
+    const share = widest(trailing().fly(30, speed, true, true)) / widest(trailing().fly(30, speed, true));
+    expect(share).toBeGreaterThan(0.45);
+    expect(share).toBeLessThan(0.6);
+  }
+});
+
 it('does not flicker around the speed where it starts', () => {
   const shot = trailing().fly(20, trail.from + 20);
   for (let i = 0; i < 40; i++) shot.fly(1, trail.from + (i % 2 ? 20 : -60));
@@ -100,7 +111,7 @@ it('every part keeps the colour it was left in', () => {
 });
 
 it('hangs on to the drawn body, and never shows ahead of its middle', () => {
-  for (const speed of [400, 900, 1800]) for (const alpha of [0, 0.05, 0.3, 0.7, 1]) {
+  for (const [speed, share] of [[400, 0.5], [900, 0.75], [1800, 1]]) for (const alpha of [0, 0.05, 0.3, 0.7, 1]) {
     const shot = trailing().fly(20, speed, true);
     const drawn = { x: shot.at.x - speed / 60 * (1 - alpha), y: shot.at.y };
     const { corners, parts } = shot.draw(drawn, alpha);
@@ -108,7 +119,7 @@ it('hangs on to the drawn body, and never shows ahead of its middle', () => {
     expect(ahead, `${speed} ${alpha}`).toBeCloseTo(drawn.x, 1);
     // No gap, and full width again where the body ends.
     expect(parts[0].x + parts[0].piece).toBeCloseTo(drawn.x, 1);
-    expect(parts.find(({ x }) => x < drawn.x - 22)!.width).toBeGreaterThan(trail.launched * 0.85);
+    expect(parts.find(({ x }) => x < drawn.x - 22)!.width).toBeGreaterThan(trail.launched * share * 0.85);
   }
 });
 

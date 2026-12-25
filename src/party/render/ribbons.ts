@@ -14,6 +14,8 @@ const CORNERS = SIDES + 4;
 const SLACK = 0.85;
 /** How much of the way to its new width it goes in a step. */
 const GROW = 0.3;
+/** Whoever is launched always leaves some, `least` of the full width, and all of it once they are this fast. */
+const LAUNCHED = { from: 400, full: 1400, least: 0.5 };
 /** Thinner than this is gone. */
 const THINNEST = 0.6;
 /** Where the middle of the drawn body is, upright and on average while it tumbles. */
@@ -23,7 +25,7 @@ const [UPRIGHT, TUMBLING] = [HEART, 0].map(y => 14 + (y - 14) * BODY);
 interface Point { x: number; y: number; width: number; color: number; cut: boolean }
 
 /** The state of whoever leaves the trail. */
-export interface Trailing { speed: number; launched: boolean; /** The colour of whoever sent them. */ sender: number }
+export interface Trailing { speed: number; launched: boolean; /** Off a hook, not by a hit. */ flung?: boolean; /** The colour of whoever sent them. */ sender: number }
 
 const pale = (color: number) => mix(color, WHITE, 0.45);
 
@@ -68,6 +70,7 @@ export function paletteOf(colors: readonly number[]): Palette {
 
 /**
  * The trail of one player: thin and pale behind whoever is quick, broad and in the sender's colour behind whoever was hit.
+ * Off a hook it is about half as broad.
  * Its parts age by steps, so freezes and slow motion hold it too.
  */
 export class Ribbon {
@@ -97,7 +100,7 @@ export class Ribbon {
     const point = this.points[this.newest];
     this.attached = !!state;
     this.quick = !!state && state.speed > trail.from * (this.quick ? SLACK : 1);
-    const wide = !state ? 0 : state.launched ? trail.launched : this.quick ? trail.width * (0.35 + 0.65 * paceOf(state.speed, trail)) : 0;
+    const wide = !state ? 0 : state.launched ? (state.flung ? trail.flung : trail.launched) * (LAUNCHED.least + (1 - LAUNCHED.least) * paceOf(state.speed, LAUNCHED)) : this.quick ? trail.width * (0.35 + 0.65 * paceOf(state.speed, trail)) : 0;
     const width = cut ? 0 : last.width + (wide - last.width) * GROW;
     // While it thins out it keeps its colour.
     point.color = state?.launched ? state.sender : this.quick ? pale(this.own) : last.color;

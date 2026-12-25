@@ -14,6 +14,8 @@ const COOL_DOWN = 75;
 /** What one gummy is going through. Counts simulation ticks, so slow motion holds the face too. */
 export class Feelings {
   launched = false;
+  /** Launched off a hook, not by a hit. Happens all the time, so it gets less of a show. */
+  flung = false;
   /** Really quick through the air, by their own doing. */
   private zooming = false;
   private launchedFor = 0;
@@ -40,7 +42,7 @@ export class Feelings {
         this.launch();
         break;
       case 'fling':
-        if (event.victim === seat && event.speed > LAUNCH) this.launch();
+        if (event.victim === seat && event.speed > LAUNCH) this.launch(true);
         break;
       case 'fire': if (event.seat === seat) this.shout = 9; break;
       case 'caught': if (event.by === seat) this.smug = 80; break;
@@ -81,8 +83,9 @@ export class Feelings {
     return 'ready';
   }
 
-  private launch(): void {
+  private launch(flung = false): void {
     this.launched = true;
+    this.flung = flung;
     this.launchedFor = 0;
   }
 }

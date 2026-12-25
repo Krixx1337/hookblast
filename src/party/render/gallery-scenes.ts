@@ -376,7 +376,7 @@ function bamboo(arena: ArenaId): Scene {
   };
 }
 
-/** 500, 800, 1200 and 1800 px/s, each by themselves and then launched. Right, up and down to the left in turn, round and round the screen. */
+/** 500, 800, 1200 and 1800 px/s, each by themselves and then launched, down to the left off a hook. Right, up and down to the left in turn, round and round the screen. */
 function speed(): Scene {
   const speeds = [500, 800, 1200, 1800].flatMap(pace => [pace, pace]);
   const players = speeds.map((_, seat) => player(seat, 0, 0, { grounded: false, airJumpsUsed: seat >> 1 & 1 }));
@@ -395,7 +395,8 @@ function speed(): Scene {
         p.aim = { x: way.x < 0 ? -1 : 1, y: 0 };
         p.position = { x: (p.position.x + p.velocity.x / 60 + width) % width, y: (p.position.y + p.velocity.y / 60 + height) % height };
       });
-      return first ? players.filter(({ seat }) => seat % 2).map(({ seat }) => ({ type: 'hit', seat, by: (seat + 2) % 8, power: 700, wobble: 0.3, weapon: 'grenade' })) : [];
+      return first ? players.filter(({ seat }) => seat % 2).map(({ seat }) => (way.x < 0
+        ? { type: 'fling', seat: (seat + 2) % 8, victim: seat, speed: 700 } : { type: 'hit', seat, by: (seat + 2) % 8, power: 700, wobble: 0.3, weapon: 'grenade' })) : [];
     },
   };
 }

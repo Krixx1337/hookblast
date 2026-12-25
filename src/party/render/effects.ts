@@ -243,10 +243,11 @@ export class Effects {
     });
   }
 
-  /** Once per step: trails behind shots and the ball, and streaks around anybody sent flying. Their ribbon is a `Ribbon`. */
+  /** Once per step: trails behind shots and the ball, and streaks around anybody a hit sent flying. Their ribbon is a `Ribbon`. */
   trail(round: Round): void {
     for (const p of round.players) {
-      if (p.out || !this.cast.gummies[p.seat].flying) continue;
+      const { flying, flung } = this.cast.gummies[p.seat];
+      if (p.out || !flying || flung) continue;
       const { position: { x, y }, velocity } = p;
       if (round.tick % 2) continue;
       this.trails.add({

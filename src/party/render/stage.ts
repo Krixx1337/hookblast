@@ -293,9 +293,9 @@ export class Stage {
 
   /** Nobody trails on a duck, in a bubble or in pieces. */
   private trail({ seat, position, velocity, out, caught }: Player, motion: MotionPlan): void {
-    const { ribbon, aside, feelings: { launched } } = this.actors[seat];
+    const { ribbon, aside, feelings: { launched, flung } } = this.actors[seat];
     const here = !out && !caught && !this.effects.halves.has(seat);
-    ribbon.observe(position, aside, here ? { speed: Math.hypot(velocity.x, velocity.y), launched, sender: this.effects.sender[seat] } : undefined, motion);
+    ribbon.observe(position, aside, here ? { speed: Math.hypot(velocity.x, velocity.y), launched, flung, sender: this.effects.sender[seat] } : undefined, motion);
   }
 
   private act(player: Player, round: Round, alpha: number, dt: number, world: number, motion: MotionPlan, crosshair?: Crosshair): void {

@@ -11,8 +11,8 @@ export interface MotionPlan {
   stretch: Pace & { most: number; launched: number };
   /** Flat against a wall or ceiling, by how much speed it took. */
   splat: Pace & { most: number };
-  /** The ribbon behind: how wide, for somebody quick and somebody launched, and for how many seconds. */
-  trail: Pace & { width: number; launched: number; life: number };
+  /** The ribbon behind: how wide at most, for somebody quick, launched by a hit or flung off a hook, and for how many seconds. */
+  trail: Pace & { width: number; launched: number; flung: number; life: number };
   /** The ball's own stretch. `thin` is how much of the length it loses in width. */
   ball: Pace & { most: number; thin: number };
 }
@@ -20,7 +20,7 @@ export interface MotionPlan {
 export const MOTION: MotionPlan = {
   stretch: { from: 550, full: 1500, most: 0.35, launched: 0.45 },
   splat: { from: 620, full: 1500, most: 0.42 },
-  trail: { from: 800, full: 1600, width: 20, launched: 44, life: 0.36 },
+  trail: { from: 800, full: 1600, width: 20, launched: 44, flung: 24, life: 0.36 },
   ball: { from: 800, full: 2200, most: 0.2, thin: 0.7 },
 };
 

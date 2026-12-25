@@ -117,6 +117,8 @@ export class Gummy {
   private readonly bump = new Spring(300, 12);
   /** Tumbling through the air after a hit, so a trail follows. */
   flying = false;
+  /** That was off a hook, not a hit. */
+  flung = false;
   /** Has a weapon in hand, not a water balloon. */
   armed = true;
   /** The bomb on its way over: from where, seen from here, and how far along it is, 0 to 1. */
@@ -209,6 +211,7 @@ export class Gummy {
     const afloat = !!player.out;
     const charge = afloat ? 0 : player.charge ?? 0;
     this.flying = feelings.launched && !afloat;
+    this.flung = this.flying && feelings.flung;
     this.armed = !afloat;
 
     view.position.set(at.x, at.y);
