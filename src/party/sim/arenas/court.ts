@@ -12,6 +12,7 @@ export const court: Arena = {
   id: 'court',
   name: 'Splash Court',
   event: 'volley',
+  size: { cols: 60, rows: 33.75 },
   build: () => ({
     // The floor comes first: that is where points land.
     blocks: [

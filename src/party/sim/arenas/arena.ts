@@ -1,7 +1,7 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { State } from '../state';
 import { TILE } from '../tuning';
-import { WIDTH, type ArenaId, type Block, type EventId, type Frost, type PhysicsArea, type Size } from '../types';
+import type { ArenaId, Block, EventId, Frost, PhysicsArea } from '../types';
 
 /** A block before it gets its id. */
 export type Place = Omit<Block, 'id' | 'broken'>;
@@ -21,14 +21,17 @@ export interface Layout {
   weights?: { pivot: Vec2; length: number; angle: number; size: number }[];
 }
 
+/** How big a map is, in tiles. Any size will do: the screen is up to the camera. The last row may be cut short, as on every map 1080 px high. */
+export interface Tiles { cols: number; rows: number }
+
 export interface Arena {
   id: ArenaId;
   name: string;
   event: EventId;
   /** Has its own entry in the menu, and stays out of every other mode. */
   alone?: boolean;
-  /** When it is bigger than one screen. The camera then goes along with the people. Only for the playground: teams, paint, crates and bots count on one screen. */
-  size?: Size;
+  /** Ball games have their goals at the sides, and teams meet in the middle. */
+  size: Tiles;
   /** Water height at the start. None in volley. */
   water?: number;
   /** Seconds of play before the water starts to rise. */
@@ -51,18 +54,19 @@ export function deck(x: number, y: number, width: number, height = TILE): Place[
 export const anchor = (x: number, y: number): Place => block('anchor', x - TILE / 2, y - TILE / 2, TILE);
 
 /** The same layout seen in a mirror. Stems and loads count from 1, so the mirrored ones get numbers of their own: negative ones. */
-export function mirror(layout: Layout): Layout {
+export function mirror(layout: Layout, { cols }: Pick<Tiles, 'cols'>): Layout {
+  const width = cols * TILE;
   return {
     blocks: layout.blocks.map(place => ({
-      ...place, x: WIDTH - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
+      ...place, x: width - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
       ...(place.stem && { stem: -place.stem }), ...(place.load && { load: -place.load }),
     })),
-    spawns: layout.spawns.map(({ x, y }) => ({ x: WIDTH - x, y })),
-    returns: layout.returns?.map(({ x, y }) => ({ x: WIDTH - x, y })),
-    crates: layout.crates?.map(x => WIDTH - x),
-    geysers: layout.geysers?.map(geyser => ({ ...geyser, x: WIDTH - geyser.x })),
-    areas: layout.areas?.map(area => ({ ...area, x: WIDTH - area.x })),
-    frost: layout.frost?.map(zone => ({ ...zone, x: WIDTH - zone.x - zone.width })),
-    weights: layout.weights?.map(weight => ({ ...weight, pivot: { x: WIDTH - weight.pivot.x, y: weight.pivot.y }, angle: -weight.angle })),
+    spawns: layout.spawns.map(({ x, y }) => ({ x: width - x, y })),
+    returns: layout.returns?.map(({ x, y }) => ({ x: width - x, y })),
+    crates: layout.crates?.map(x => width - x),
+    geysers: layout.geysers?.map(geyser => ({ ...geyser, x: width - geyser.x })),
+    areas: layout.areas?.map(area => ({ ...area, x: width - area.x })),
+    frost: layout.frost?.map(zone => ({ ...zone, x: width - zone.x - zone.width })),
+    weights: layout.weights?.map(weight => ({ ...weight, pivot: { x: width - weight.pivot.x, y: weight.pivot.y }, angle: -weight.angle })),
   };
 }

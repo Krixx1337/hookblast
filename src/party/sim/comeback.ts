@@ -26,7 +26,7 @@ export function bringBack(round: State): void {
 export function putBack(round: State, player: Body, spot: Vec2): void {
   const { seat, driver, own } = player;
   detach(round, player);
-  const back = createBody(seat, driver, spot);
+  const back = createBody(round, seat, driver, spot);
   back.own = own;
   arm(round, back);
   // What they threw before is still out there.

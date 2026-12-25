@@ -5,10 +5,12 @@ import { detach } from '../hooks';
 import { borrowed } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
 import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE, OFFSTAGE } from '../tuning';
-import { WIDTH } from '../types';
 import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
+
+/** Without water, whoever is out waits this far below the map. */
+const BELOW = 220;
 
 /** The bomb comes with their own weapon, whatever they had in hand, and both are locked for a moment. */
 function handOver(round: State, player: Body): void {
@@ -37,12 +39,12 @@ function eliminate(round: State, victims: Body[], how: 'blast' | 'water'): void 
   for (const player of victims) {
     detach(round, player);
     const credit = how === 'water' ? creditFor(round, player) : undefined;
-    const x = clamp(player.position.x, -OFFSTAGE, WIDTH + OFFSTAGE);
+    const x = clamp(player.position.x, -OFFSTAGE, round.size.width + OFFSTAGE);
     const at = { x, y: player.position.y };
     player.out = { tick: round.tick, place };
     player.velocity = vec();
     player.wobble = 0;
-    player.position = { x, y: round.water ?? 1300 };
+    player.position = { x, y: round.water ?? round.size.height + BELOW };
     emit(round, {
       type: 'splash', seat: player.seat,
       by: credit?.by,

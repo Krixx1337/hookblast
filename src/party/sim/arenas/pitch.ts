@@ -1,11 +1,15 @@
 import type { Arena } from './arena';
-import { both, box, hold, on, over } from './grid';
+import { box, gridOf, hold, on, over } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both } = gridOf(SIZE);
 
 /** One big room with a net in either side wall, four tiles up. Nothing breaks, nobody can fall out. */
 export const pitch: Arena = {
   id: 'pitch',
   name: 'The Pitch',
   event: 'football',
+  size: SIZE,
   build: () => ({
     blocks: [
       box('solid', 0, 31, 60, 3), box('solid', 0, 0, 60, 1),

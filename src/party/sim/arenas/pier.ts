@@ -1,5 +1,8 @@
 import type { Arena, Layout } from './arena';
-import { both, hold, mass, on, over, pick, slab } from './grid';
+import { gridOf, hold, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const DECKS: (() => Layout)[] = [
   // The boardwalk: a wide middle with one awning over it.
@@ -27,6 +30,7 @@ export const pier: Arena = {
   id: 'pier',
   name: 'The Pier',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(DECKS, roll),

@@ -1,22 +1,22 @@
 import { distance, scale, sub, vec, type RectCollisionWorld, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
-import { BODY_RADIUS, DT, TILE, VOLLEY } from '../sim/tuning';
+import { BODY_RADIUS, DT, VOLLEY } from '../sim/tuning';
 import { aimAt, rallyPace, orbOf } from '../sim/queries';
+import { middleOf } from '../sim/sides';
 import type { Body, State } from '../sim/state';
-import { WIDTH, type Input, type Player, type Round, type Seat } from '../sim/types';
-import { courtOf, forecast, swatted } from '../sim/volleyball';
+import type { Input, Player, Round, Seat } from '../sim/types';
+import { courtOf, forecast, netTop, swatted } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
 import { callsBack, swat } from './swat';
 
-const MIDDLE = WIDTH / 2;
 /** Heights of a standing player, and of a ball resting on their head. */
 const standing = (round: Round): number => round.blocks[0].y - BODY_RADIUS;
 const bumping = (round: Round): number => standing(round) - VOLLEY.radius - BODY_RADIUS;
 
 const forward = (seat: Seat): number => (seat < 2 ? 1 : -1);
-const homeSide = (seat: Seat, x: number): boolean => (x < MIDDLE) === (seat < 2);
+const homeSide = (round: Round, seat: Seat, x: number): boolean => (x < middleOf(round)) === (seat < 2);
 
 const courts = new WeakMap<Round, RectCollisionWorld>();
 
@@ -82,6 +82,8 @@ export function playVolley(round: Round, mind: Mind): Input {
   const self = round.players[seat];
   const ball = round.ball!;
   const way = forward(seat);
+  /** Also how wide a half is. */
+  const middle = middleOf(round);
   const input: Input = { move: 0, jump: false, hook: false, fire: false, aim: self.aim };
 
   // Someone touched it: read the new flight, a little late and a little wrong.
@@ -104,19 +106,19 @@ export function playVolley(round: Round, mind: Mind): Input {
   // Theirs while it is on their hook. Close by, for whatever comes of it.
   if ((mate as Body).hauling !== undefined) return { ...input, move: steer(self, mate.position.x - way * 150), aim: pointing(mind) };
   // Cover the opposite zone from a human partner; between bots, the careful one stays back.
-  const humanFront = Math.abs(mate.position.x - MIDDLE) < MIDDLE * 0.52;
+  const humanFront = Math.abs(mate.position.x - middle) < middle * 0.52;
   const care = mate.driver.kind === 'human' ? 0 : style.caution - mindOf(round, mate.seat).style.caution;
   const front = mate.driver.kind === 'human' ? !humanFront : care < 0 || care === 0 && seat < mate.seat;
-  let to = MIDDLE - way * MIDDLE * (front ? 0.34 : 0.72);
+  let to = middle - way * middle * (front ? 0.34 : 0.72);
   let jump = false;
-  if (homeSide(seat, drop.x)) {
+  if (homeSide(round, seat, drop.x)) {
     if (isMine(round, seat, drop)) {
       // The misreading shrinks as the ball gets closer, so late touches still connect.
       const sure = Math.min(1, 0.15 + drop.ticks / 70);
       const x = drop.x + mind.misread * sure;
       to = x - way * 16;
       // From deep in the court only a run-up carries the ball over the net.
-      if (mind.runUp && Math.abs(x - MIDDLE) > 230) to = drop.ticks > 10 ? x - way * 62 : x + way * 60;
+      if (mind.runUp && Math.abs(x - middle) > 230) to = drop.ticks > 10 ? x - way * 62 : x + way * 60;
       const meet = mind.smashing && !self.cooldown ? spikeAt(round, seat) : undefined;
       if (meet) {
         to = meet.x - way * 95;
@@ -124,12 +126,12 @@ export function playVolley(round: Round, mind: Mind): Input {
       }
     } else if (mate.driver.kind === 'human') {
       // Cover the other half of our court so a deflection or deep lob doesn't land unguarded.
-      const coverBack = Math.abs(drop.x - MIDDLE) < MIDDLE * 0.5;
-      to = MIDDLE - way * MIDDLE * (coverBack ? 0.74 : 0.32);
+      const coverBack = Math.abs(drop.x - middle) < middle * 0.5;
+      to = middle - way * middle * (coverBack ? 0.74 : 0.32);
     } else {
       // Behind another bot for whatever slips through.
       to = drop.x - way * 75;
-      if (to < 30 || to > WIDTH - 30) to = drop.x + way * 150;
+      if (to < 30 || to > round.size.width - 30) to = drop.x + way * 150;
     }
   }
   return { ...input, move: steer(self, to), jump: jump && !self.previousJump, ...shoot(round, mind, self, drop) };
@@ -138,15 +140,15 @@ export function playVolley(round: Round, mind: Mind): Input {
 /** With the ball on the hook: get under it so that it bounces off over the net, or let go when it flies there by itself. */
 function reel(round: Round, mind: Mind, self: Body): Partial<Input> {
   const path = pathOf(round);
-  const over = !homeSide(mind.seat, path[path.length - 1].x);
+  const over = !homeSide(round, mind.seat, path[path.length - 1].x);
   return { aim: pointing(mind), move: steer(self, round.ball!.position.x - forward(mind.seat) * 16), hook: !(over && round.tick - self.hauling! > 4) };
 }
 
 /** Where the ball can be met in the air on this side, high enough to spike it over. */
 function spikeAt(round: Round, seat: Seat): Drop | undefined {
   const path = pathOf(round);
-  const net = round.blocks.find(({ kind }) => kind === 'net')?.y ?? 22 * TILE;
-  const ticks = path.findIndex(({ x, y }, i) => i > 8 && y > net - 150 && y < net - 40 && y > path[i - 1].y && homeSide(seat, x));
+  const net = netTop(round);
+  const ticks = path.findIndex(({ x, y }, i) => i > 8 && y > net - 150 && y < net - 40 && y > path[i - 1].y && homeSide(round, seat, x));
   return ticks < 0 ? undefined : { x: path[ticks].x, ticks };
 }
 
@@ -154,11 +156,11 @@ function spikeAt(round: Round, seat: Seat): Drop | undefined {
 function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: number): boolean {
   const path = pathOf(round);
   const i = Math.min(path.length - 2, Math.round(tick));
-  if (i < 0 || !homeSide(seat, path[i].x)) return false;
+  if (i < 0 || !homeSide(round, seat, path[i].x)) return false;
   const position = path[i];
-  const { x, y } = swatted({ position, velocity: scale(sub(path[i + 1], position), 1 / DT / rallyPace(round)) }, way, strength);
+  const { x, y } = swatted(round, { position, velocity: scale(sub(path[i + 1], position), 1 / DT / rallyPace(round)) }, way, strength);
   const flight = forecast(round, { position, velocity: vec(x, Math.max(y, -VOLLEY.rise)), smashed: strength > 0.5 }, wallsOf(round));
-  return !homeSide(seat, flight[flight.length - 1].x);
+  return !homeSide(round, seat, flight[flight.length - 1].x);
 }
 
 /** Hammer-spike the ball when in reach, or hook a ball nobody can catch. */
@@ -168,9 +170,9 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
   const ball = round.ball!;
   const way = forward(seat);
   const wait = { fire: false, hook: false };
-  if (round.tick < ball.servedAt || !homeSide(seat, ball.position.x)) return { ...wait, aim: pointing(mind) };
+  if (round.tick < ball.servedAt || !homeSide(round, seat, ball.position.x)) return { ...wait, aim: pointing(mind) };
   // Out of everyone's reach: any touch beats none.
-  const lost = homeSide(seat, drop.x) && ![self, round.players[seat ^ 1]].some(player => reaches(round, player, drop)) && drop.ticks < 42;
+  const lost = homeSide(round, seat, drop.x) && ![self, round.players[seat ^ 1]].some(player => reaches(round, player, drop)) && drop.ticks < 42;
   if (lost && skill.tricks > 0.05 && self.hook.phase === 'idle' && distance(ball.position, self.position) < 460) {
     const off = turnTo(mind, sub(path[Math.min(path.length - 1, 5)], self.position), skill.turn);
     return { fire: false, hook: off < 0.08 && !self.previousHook, aim: pointing(mind) };
@@ -193,18 +195,18 @@ function shoot(round: Round, mind: Mind, self: Player, drop: Drop): Pick<Input, 
     // Straight at it, an orb brings the ball here: worth it for one that comes down too far away to run to.
     const meet = path[Math.min(path.length - 1, Math.round(dist / physicsAt(round, self.position).yank.speed / DT))];
     const off = turnTo(mind, sub(meet, self.position), skill.turn);
-    const far = homeSide(seat, meet.x) && homeSide(seat, drop.x) && Math.abs(drop.x - self.position.x) > 160;
+    const far = homeSide(round, seat, meet.x) && homeSide(round, seat, drop.x) && Math.abs(drop.x - self.position.x) > 160;
     return { ...wait, aim: pointing(mind), fire: far && off < 0.08 && !orbOf(round, seat) };
   }
   if (self.weapon !== 'hammer') {
-    const aimed = homeSide(seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;
+    const aimed = homeSide(round, seat, drop.x) ? swat(round, mind, path, (hit, tick, strength) => carries(round, seat, hit, tick, strength)) : undefined;
     if (aimed) return aimed;
     turnTo(mind, sub(ball.position, self.position), skill.turn);
     return { aim: pointing(mind), fire: callsBack(round, mind), hook: false };
   }
   if (dist > physicsAt(round, self.position, self.mod).hammer.range + ball.radius) return { ...wait, aim: pointing(mind) };
   // Aim over the net: steep downward spike when high, clean upward arc when low.
-  const high = ball.position.y < 640 && Math.abs(ball.position.x - MIDDLE) < 380;
+  const high = ball.position.y < netTop(round) - 64 && Math.abs(ball.position.x - middleOf(round)) < 380;
   const targetAim = high ? vec(way * 0.88, 0.45) : vec(way * 0.78, -0.62);
   const angle = Math.atan2(targetAim.y, targetAim.x) + mind.miss;
   const off = turnTo(mind, { x: Math.cos(angle), y: Math.sin(angle) }, skill.turn);

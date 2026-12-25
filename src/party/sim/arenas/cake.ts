@@ -2,7 +2,10 @@ import { random, type State } from '../state';
 import { crumbleBlocks } from '../terrain';
 import { TICK_RATE, TILE } from '../tuning';
 import type { Arena, Layout, Place } from './arena';
-import { both, mass, on, over, pick, tough } from './grid';
+import { gridOf, mass, on, over, tough } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 /** The row of each floor. Six free tiles between two of them: room to jump, and a double jump back up. */
 const [TOP, SECOND, THIRD, BOTTOM] = [8, 15, 22, 29];
@@ -53,6 +56,7 @@ export const cake: Arena = {
   name: 'Layer Cake',
   event: 'dry',
   alone: true,
+  size: SIZE,
   water: 1040,
   tideAfter: 35,
   build: roll => pick(CAKES, roll),

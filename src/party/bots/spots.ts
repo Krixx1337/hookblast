@@ -2,7 +2,7 @@ import { distance, type Vec2 } from '@hookblast/physics';
 import { inFrost } from '../sim/ice';
 import { floorUnder } from '../sim/queries';
 import { BODY_RADIUS } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
+import type { Block, Player, Round } from '../sim/types';
 import { HABITS } from './habits';
 import { lootFor, type Loot } from './loot';
 import { preyOf, wayOff } from './ice';
@@ -48,7 +48,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   const width = floor.right - floor.left;
   let score = Math.min(x - floor.left, floor.right - x, 160) / 160 * (0.4 + style.caution) + Math.min(width, 500) / 1000 * style.caution;
   // The tide does not care how good the view is.
-  const dry = (round.water ?? HEIGHT) - floor.y;
+  const dry = (round.water ?? round.size.height) - floor.y;
   score -= Math.max(0, 150 - dry) / 50;
   // Floor that can go is as safe as what lies under it.
   if (round.water !== undefined && floorUnder(round, spot)?.block.kind === 'brittle') score += below(round, floor, x) * HIGH_GROUND;
@@ -58,7 +58,7 @@ function appeal(round: Round, mind: Mind, self: Player, floor: Floor, spot: Vec2
   if (round.frost.length && inFrost(round, spot)) score -= 3;
   // Drifting out of the picture.
   const soon = x + (floor.velocity?.x ?? 0) * 1.5;
-  if (floor.velocity) score -= Math.max(0, 200 - soon, soon - WIDTH + 200) / 80;
+  if (floor.velocity) score -= Math.max(0, 200 - soon, soon - round.size.width + 200) / 80;
 
   if (round.paint && !hunting(round, mind)) score += richness(round, mind, spot);
   else if (round.bomb) {

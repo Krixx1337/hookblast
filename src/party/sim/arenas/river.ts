@@ -1,12 +1,15 @@
 import { loosenHooks, mendBlock } from '../terrain';
 import { DT, TICK_RATE, TILE } from '../tuning';
-import { WIDTH } from '../types';
 import type { Arena, Layout, Place } from './arena';
-import { both, box, hold, mass, on, over, pick, slab } from './grid';
+import { box, gridOf, hold, mass, on, over, slab } from './grid';
 
-const RAFTS = 5;
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
+
 /** Tiles from one raft to the next: ten of raft and five of water. */
 const SPACING = 15;
+/** Enough to fill the map, and one that is off to the side. */
+const RAFTS = SIZE.cols / SPACING + 1;
 /** A lap from off screen to off screen. */
 const LAP = RAFTS * SPACING * TILE;
 /** Added to every lane's own speed as the round goes on. */
@@ -48,6 +51,7 @@ export const river: Arena = {
   id: 'river',
   name: 'Lazy River',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(STREAMS, roll),
@@ -60,7 +64,7 @@ export const river: Arena = {
       const direction = Math.sign(raft.velocity.x);
       raft.velocity.x += direction * gain;
       const next = raft.x + raft.velocity.x * DT;
-      if (direction > 0 ? next < WIDTH + 80 : next + raft.width > -80) continue;
+      if (direction > 0 ? next < round.size.width + 80 : next + raft.width > -80) continue;
       raft.x -= direction * LAP;
       mendBlock(raft);
       loosenHooks(round, [raft.id]);

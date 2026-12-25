@@ -3,10 +3,11 @@ import type { Physics, PhysicsChange } from './physics';
 import type { Changes, Rules } from './rules';
 
 /**
- * What the simulation, bots, renderer, shell and sound share. Positions are world pixels in a fixed
- * 1920 × 1080 arena, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
+ * What the simulation, bots, renderer, shell and sound share. Positions are world pixels from the top left
+ * of a map as big as `round.size`, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
  */
 
+/** One screen. Only for drawing, until the camera has numbers of its own: the simulation and bots ask `round.size`. */
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 
@@ -299,7 +300,7 @@ export type Team = 0 | 1;
 export interface Round {
   readonly setup: RoundSetup;
   readonly rules: Rules;
-  /** One screen, unless the arena says otherwise. */
+  /** What the arena says. Any size is fine, so nothing may count on one. */
   readonly size: Readonly<Size>;
   /** The usual numbers of this round. Ask `physicsAt` for those that count somewhere. */
   readonly physics: Physics;

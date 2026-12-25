@@ -1,5 +1,8 @@
 import type { Arena, Layout } from './arena';
-import { both, hold, mass, on, over, pick, slab } from './grid';
+import { gridOf, hold, mass, on, over, slab } from './grid';
+
+const SIZE = { cols: 60, rows: 33.75 };
+const { both, pick } = gridOf(SIZE);
 
 const HULLS: (() => Layout)[] = [
   // The galleon: one long deck with a rotten hatch in the middle, a castle at each end and a yard above.
@@ -27,6 +30,7 @@ export const raft: Arena = {
   id: 'raft',
   name: 'The Raft',
   event: 'dry',
+  size: SIZE,
   water: 1008,
   tideAfter: 21,
   build: roll => pick(HULLS, roll),

@@ -2,14 +2,15 @@ import {
   add, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
   type Vec2,
 } from '@hookblast/physics';
+import { middleOf } from '../sides';
 import { emit, random, teamOf, type Body, type State } from '../state';
 import { blastFalloff } from '../combat';
 import { dropBall, dropHook, heave, tug, type Pull } from '../hooks';
 import { hookPasses, stagger, type Sweep } from '../motion';
 import { rallyPace } from '../queries';
 import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HOLD_TICKS, TICK_RATE, VOLLEY } from '../tuning';
-import { WIDTH, type Team, type WeaponId } from '../types';
-import { courtOf, fly, isFloor, rebound, swatted } from '../volleyball';
+import type { Team, WeaponId } from '../types';
+import { courtOf, fly, isFloor, netTop, rebound, swatted } from '../volleyball';
 import type { GameEvent, Push } from '.';
 
 /** Which way a team attacks. */
@@ -39,7 +40,7 @@ export const volley: GameEvent = {
 /** To this team, or to the other one when nobody plays for it, as in practice. */
 function serve(round: State, wanted: Team, at: number): void {
   const team = round.players.some(({ seat }) => teamOf(seat) === wanted) ? wanted : wanted ? 0 : 1;
-  const { x, y } = VOLLEY.serve;
+  const [x, y] = [middleOf(round), netTop(round) - VOLLEY.serve];
   letGo(round);
   round.ball = {
     position: { x, y }, radius: VOLLEY.radius, spin: 0, servedAt: at,
@@ -138,7 +139,7 @@ function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean, weapo
 export function hookVolleyball(round: State, sweeps: readonly Sweep[]): void {
   const { ball } = round;
   if (round.setup.event !== 'volley' || !ball) return;
-  const ours = ({ seat }: Body): boolean => (ball.position.x - WIDTH / 2) * forward(teamOf(seat)) <= 0;
+  const ours = ({ seat }: Body): boolean => (ball.position.x - middleOf(round)) * forward(teamOf(seat)) <= 0;
   if (round.over || round.tick < ball.servedAt) return letGo(round);
   for (const sweep of sweeps) {
     const { player } = sweep;
@@ -179,8 +180,8 @@ function push(round: State, { by, weapon, ...how }: Push): void {
   if ('way' in how) {
     const { way, strength } = how;
     // Nobody reaches over the net.
-    if ((ball.position.x - WIDTH / 2) * forward(teamOf(by)) > ball.radius + 16) return;
-    return touch(round, by, swatted(ball, way, strength), strength > 0.5, weapon);
+    if ((ball.position.x - middleOf(round)) * forward(teamOf(by)) > ball.radius + 16) return;
+    return touch(round, by, swatted(round, ball, way, strength), strength > 0.5, weapon);
   }
   const offset = sub(ball.position, how.blast);
   const strength = blastFalloff(length(offset) - ball.radius / 2, BALL_BLAST);
@@ -197,7 +198,7 @@ function land(round: State): void {
   // It bounces on after the last point.
   ball!.position.y -= 0.01;
   ball!.velocity.y *= -0.7;
-  const loser: Team = position.x < WIDTH / 2 ? 0 : 1;
+  const loser: Team = position.x < middleOf(round) ? 0 : 1;
   const team: Team = loser ? 0 : 1;
   const { last } = round.rally;
   const { practice } = round.rules;

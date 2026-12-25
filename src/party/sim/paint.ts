@@ -2,29 +2,34 @@ import { distance, type Vec2 } from '@hookblast/physics';
 import { emit, type State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_RADIUS, PAINT, TILE } from './tuning';
-import { HEIGHT, WIDTH, type Paint, type PaintEdge, type Round, type RoundEvent, type Seat } from './types';
+import type { Paint, PaintEdge, Round, RoundEvent, Seat, Size } from './types';
 
 /** Which way each side of a tile faces: up, right, down, left. */
 export const FACING: readonly Vec2[] = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
 
-const COLS = WIDTH / TILE;
-const ROWS = Math.ceil(HEIGHT / TILE);
+/** A number for every tile of a map this size. None outside of it, or they would count as one at the other side. */
+function tileAt({ width, height }: Size, col: number, row: number): number | undefined {
+  const [cols, rows] = [Math.ceil(width / TILE), Math.ceil(height / TILE)];
+  return col >= 0 && row >= 0 && col < cols && row < rows ? row * cols + col : undefined;
+}
 
 /** One edge per tile side that faces open air. */
 export function bare(round: Round): Paint {
-  const solid = new Set<number>();
+  const { size } = round;
+  const solid = new Set<number | undefined>();
   for (const { x, y, width, height } of round.blocks) {
     for (let row = y / TILE; row < (y + height) / TILE; row++) {
-      for (let col = x / TILE; col < (x + width) / TILE; col++) solid.add(row * COLS + col);
+      for (let col = x / TILE; col < (x + width) / TILE; col++) solid.add(tileAt(size, col, row));
     }
   }
+  // Past the edge of the map counts as solid: nobody gets there to paint it.
+  solid.add(undefined);
   const edges: PaintEdge[] = [];
-  for (let row = 0; row < ROWS; row++) {
-    for (let col = 0; col < COLS; col++) {
-      if (!solid.has(row * COLS + col)) continue;
+  for (let row = 0; row < size.height / TILE; row++) {
+    for (let col = 0; col < size.width / TILE; col++) {
+      if (!solid.has(tileAt(size, col, row))) continue;
       FACING.forEach((way, side) => {
-        const [c, r] = [col + way.x, row + way.y];
-        if (c < 0 || r < 0 || c >= COLS || r >= ROWS || solid.has(r * COLS + c)) return;
+        if (solid.has(tileAt(size, col + way.x, row + way.y))) return;
         edges.push({ x: (col + 0.5 + way.x / 2) * TILE, y: (row + 0.5 + way.y / 2) * TILE, side });
       });
     }
@@ -33,17 +38,23 @@ export function bare(round: Round): Paint {
 }
 
 // Derived from the edges, so it stays out of the round itself.
-const maps = new WeakMap<readonly PaintEdge[], Map<number, number>>();
-const keyOf = (x: number, y: number, side: number): number => (Math.floor(y / TILE) * COLS + Math.floor(x / TILE)) * 4 + side;
+const maps = new WeakMap<readonly PaintEdge[], Map<number | undefined, number>>();
+
+/** A number for one side of the tile around a point. */
+function keyOf(size: Size, x: number, y: number, side: number): number | undefined {
+  const tile = tileAt(size, Math.floor(x / TILE), Math.floor(y / TILE));
+  return tile === undefined ? undefined : tile * 4 + side;
+}
 
 /** The edge on this side of the tile around a point, by index. */
-function edgeAt({ edges }: Paint, x: number, y: number, side: number): number | undefined {
+function edgeAt({ size, paint }: Round, x: number, y: number, side: number): number | undefined {
+  const { edges } = paint!;
   let map = maps.get(edges);
   if (!map) {
-    map = new Map(edges.map((edge, i) => [keyOf(edge.x - FACING[edge.side].x, edge.y - FACING[edge.side].y, edge.side), i]));
+    map = new Map(edges.map((edge, i) => [keyOf(size, edge.x - FACING[edge.side].x, edge.y - FACING[edge.side].y, edge.side), i]));
     maps.set(edges, map);
   }
-  return map.get(keyOf(x, y, side));
+  return map.get(keyOf(size, x, y, side));
 }
 
 const HAIR = { x: 1.5, y: 1.5 };
@@ -69,11 +80,11 @@ export const splashRadius = (round: Round): number => (hurried(round) ? PAINT.la
 export const hurried = ({ clock }: Round): boolean => clock !== undefined && clock <= PAINT.hurry;
 
 /** What a player touches right now: the tile underfoot, beside them or overhead. */
-function touched(paint: Paint, { x, y }: Vec2, grounded: boolean): number[] {
+function touched(round: Round, { x, y }: Vec2, grounded: boolean): number[] {
   const reach = BODY_RADIUS + 3;
   // Hanging over the end of a floor, the foot still on it counts.
-  const foot = grounded ? edgeAt(paint, x, y + reach, 0) ?? edgeAt(paint, x - BODY_RADIUS, y + reach, 0) ?? edgeAt(paint, x + BODY_RADIUS, y + reach, 0) : undefined;
-  return [foot, edgeAt(paint, x - reach, y, 1), edgeAt(paint, x, y - reach, 2), edgeAt(paint, x + reach, y, 3)].filter(edge => edge !== undefined);
+  const foot = grounded ? edgeAt(round, x, y + reach, 0) ?? edgeAt(round, x - BODY_RADIUS, y + reach, 0) ?? edgeAt(round, x + BODY_RADIUS, y + reach, 0) : undefined;
+  return [foot, edgeAt(round, x - reach, y, 1), edgeAt(round, x, y - reach, 2), edgeAt(round, x + reach, y, 3)].filter(edge => edge !== undefined);
 }
 
 function cover(round: State, seat: Seat, edges: readonly number[], position: Vec2, how: Extract<RoundEvent, { type: 'paint' }>['how']): void {
@@ -101,7 +112,7 @@ export function spread(round: State): void {
     if (event.type === 'blast') cover(round, event.owner, splashed(round, event.position, splashRadius(round)), event.position, 'blast');
     if (event.type === 'hook' && event.action === 'attach') {
       const { x, y } = event.position;
-      const hooked = FACING.map((way, side) => edgeAt(paint, x - way.x * 2, y - way.y * 2, side)).filter(edge => edge !== undefined);
+      const hooked = FACING.map((way, side) => edgeAt(round, x - way.x * 2, y - way.y * 2, side)).filter(edge => edge !== undefined);
       cover(round, event.seat, hooked.slice(0, 1), event.position, 'touch');
     }
     if (event.type === 'hit' && event.by !== event.seat && event.power >= PAINT.soak) paint.soaked[event.seat] = { by: event.by, tick: round.tick };
@@ -112,6 +123,6 @@ export function spread(round: State): void {
     if (soaked && grounded && round.tick > soaked.tick + 1) {
       paint.soaked[seat] = undefined;
       cover(round, soaked.by, splashed(round, position, PAINT.drop), position, 'drop');
-    } else cover(round, seat, touched(paint, position, grounded), position, 'touch');
+    } else cover(round, seat, touched(round, position, grounded), position, 'touch');
   }
 }

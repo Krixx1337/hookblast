@@ -17,6 +17,8 @@ function kicked(position: Vec2, velocity = vec(), seed = 1): State {
 const place = (round: State, seat: Seat, position: Vec2) => { round.players[seat].position = position; };
 const FLOOR = 992;
 
+const SERVE = vec(WIDTH / 2, FOOTBALL.serve);
+
 it('counts a goal once the whole ball is in, then starts over from the middle', () => {
   const round = kicked(vec(1690, 740), vec(700, -100));
   round.pitch!.touches[0] = { seat: 1, tick: round.tick };
@@ -25,7 +27,7 @@ it('counts a goal once the whole ball is in, then starts over from the middle', 
   expect(only(events, 'point')).toMatchObject([{ team: 0, seat: 1, own: undefined }]);
   expect(round.score).toEqual([1, 0]);
   run(round, FOOTBALL.celebrate);
-  expect(round.ball!.position).toEqual(FOOTBALL.serve);
+  expect(round.ball!.position).toEqual(SERVE);
   expect(round.players.map(({ position }) => position.x)).toEqual(round.spawns.map(({ x }) => x));
   expect(round.score).toEqual([1, 0]);
 });
@@ -95,7 +97,7 @@ it('brings a stuck ball back to the middle without a goal', () => {
   place(round, 1, vec(700, FLOOR - 15));
   const events = run(round, FOOTBALL.stuck + 5);
   expect(only(events, 'serve')).toHaveLength(1);
-  expect(round.ball!.position).toEqual(FOOTBALL.serve);
+  expect(round.ball!.position).toEqual(SERVE);
   expect(round.score).toEqual([0, 0]);
 });
 
@@ -126,7 +128,7 @@ it('plays the same in a mirror, whoever sits where', () => {
     for (let i = 0; i < 360; i++) {
       if (i % 12 === 0) {
         inputs = one.players.map(({ position }) => {
-          const { x, y } = one.ball?.position ?? FOOTBALL.serve;
+          const { x, y } = one.ball?.position ?? SERVE;
           return {
             move: Math.sign(x - position.x) * (random(dice) < 0.7 ? 1 : -1), jump: random(dice) < 0.3, fire: random(dice) < 0.3,
             hook: random(dice) < 0.4, aim: vec(x - position.x + 0.5, y - position.y),
@@ -203,7 +205,7 @@ it('goes on without a ball until the kick-off, even with shots and hooks about',
   run(round, 30, [{ ...idle, aim: vec(1, 0.3), fire: true, hook: true }]);
   expect(round.ball).toBeUndefined();
   run(round, FOOTBALL.celebrate);
-  expect(round.ball!.position).toEqual(FOOTBALL.serve);
+  expect(round.ball!.position).toEqual(SERVE);
   expect(round.ball!.fuse).toBeUndefined();
 });
 

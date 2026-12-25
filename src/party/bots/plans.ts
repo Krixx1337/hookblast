@@ -1,8 +1,9 @@
 import { distance, type Vec2 } from '@hookblast/physics';
 import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
+import { middleOf } from '../sim/sides';
 import { BODY_RADIUS, DT } from '../sim/tuning';
-import { HEIGHT, WIDTH, type Block, type Player, type Round } from '../sim/types';
+import type { Block, Player, Round } from '../sim/types';
 import { roll, type Mind } from './mind';
 import { begin, rehearse, type Move, type Outcome } from './moves';
 import { adrift, floorAt, floorsOf, gripOn, inside, nameOf, type Floor } from './survey';
@@ -16,7 +17,7 @@ interface Grip {
 function grips(round: Round, { position }: Player, goal: Vec2, count: number): Grip[] {
   const { hookLength } = physicsAt(round, position).move;
   return round.blocks
-    .filter(({ kind, y }) => kind !== 'net' && y < (round.water ?? HEIGHT))
+    .filter(({ kind, y }) => kind !== 'net' && y < (round.water ?? round.size.height))
     .map(block => ({ block, spot: gripOn(block, position) }))
     .filter(({ spot }) => {
       const reach = distance(spot, position);
@@ -44,13 +45,13 @@ function ways(round: Round, mind: Mind, hanging: boolean): Move[] {
   const floors = floorsOf(round)
     .map(floor => ({
       floor, cost: Math.abs(inside(floor, x) - x) + Math.max(0, y - floor.y) * 1.3 + (floor.right - floor.left < 60 ? 60 : 0)
-        + (adrift(floor, inside(floor, x)) ? 500 : 0),
+        + (adrift(round, floor, inside(floor, x)) ? 500 : 0),
     }))
     .sort((a, b) => a.cost - b.cost).slice(0, 3).map(({ floor }) => floor);
   const canJump = self.grounded || self.airJumpsUsed < physicsAt(round, self.position).move.allowedAirJumps;
   const plain = floors.flatMap(floor =>
     (canJump ? [[0], [], [12], [26]] : [[]]).map((jumps): Move => ({ to: inside(floor, x), jumps, drift: floor.velocity?.x })));
-  const home = floors[0] ? { x: inside(floors[0], x), y: floors[0].y } : { x: WIDTH / 2, y: HEIGHT / 3 };
+  const home = floors[0] ? { x: inside(floors[0], x), y: floors[0].y } : { x: middleOf(round), y: round.size.height / 3 };
   const ropes = grips(round, self, home, 5);
   const swings = ropes.flatMap((grip, i) =>
     (canJump ? i < 2 ? [[0], [], [24]] : [[0], []] : [[]]).map(jumps => swing(home.x, grip, jumps, { over: home.y })));
@@ -76,13 +77,13 @@ function cover(round: Round, { x, y }: Vec2): number {
 /** How good it would be to end up there. */
 function worth(round: Round, { end, position, ticks }: Outcome): number {
   if (end === 'lost') return ticks;
-  const dry = Math.min(300, (round.water ?? HEIGHT) - position.y);
+  const dry = Math.min(300, (round.water ?? round.size.height) - position.y);
   if (end === 'flying') return 120 + (floorUnder(round, position) ? 200 : 0) + dry * 0.3;
   if (end === 'hanging') return 250 + dry * 0.5 - cover(round, position) * 0.4;
   const floor = floorAt(round, position);
   const room = floor ? Math.min(position.x - floor.left, floor.right - position.x, 80) : 0;
   // A floor about to go under, or out of the picture, is no rescue.
-  return 600 + room + dry * 0.5 - ticks - Math.max(0, 90 - dry) * 6 - (floor && adrift(floor, position.x) ? 400 : 0);
+  return 600 + room + dry * 0.5 - ticks - Math.max(0, 90 - dry) * 6 - (floor && adrift(round, floor, position.x) ? 400 : 0);
 }
 
 /** Worth at least this much is a landing. */
@@ -148,7 +149,7 @@ export function crossing(round: Round, mind: Mind, here: Floor, floor: Floor, go
     if (Math.abs(position.y + BODY_RADIUS - floor.y) < 6 && position.x > floor.left + moved - 5 && position.x < floor.right + moved + 5) return move;
     if (!anywhere || second) continue;
     const other = floorAt(round, position);
-    if (other && nameOf(other) !== nameOf(here) && !other.velocity && (round.water ?? HEIGHT) - other.y > 120) second = move;
+    if (other && nameOf(other) !== nameOf(here) && !other.velocity && (round.water ?? round.size.height) - other.y > 120) second = move;
   }
   return second;
 }

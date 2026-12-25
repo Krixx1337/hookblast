@@ -4,13 +4,15 @@ import { block, type Place } from './arenas/arena';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF } from './tuning';
-import { ONE_SCREEN, WIDTH, type ArenaId, type EventId, type Input, type RoundEvent, type RoundSetup } from './types';
+import type { ArenaId, EventId, Input, RoundEvent, RoundSetup } from './types';
 
 /** Helpers for tests. */
 
 export const idle: Input = { move: 0, aim: vec(1, 0), jump: false, hook: false, fire: false };
 export const shoot: Input = { ...idle, fire: true };
-export const FLOOR = block('solid', 0, 620, WIDTH, 50);
+/** How big a `room` is. */
+const ROOM = { width: 1920, height: 1080 };
+export const FLOOR = block('solid', 0, 620, ROOM.width, 50);
 
 export function setup(event: EventId, arena: ArenaId, seed = 1, seats = 4): RoundSetup {
   return { event, arena, seed, difficulty: 'normal', drivers: Array.from({ length: seats }, () => ({ kind: 'human' })) };
@@ -25,7 +27,7 @@ export function room(positions: readonly Vec2[], places: readonly Place[] = [FLO
   if (round.water !== undefined) round.water = 672;
   round.nextId = 1;
   round.returns = [];
-  Object.assign(round, { size: ONE_SCREEN });
+  Object.assign(round, { size: ROOM });
   round.pendulums = [];
   round.geysers = [];
   round.areas = [];

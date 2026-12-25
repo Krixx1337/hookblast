@@ -145,7 +145,8 @@ export const HOOK_GRAB_RADIUS = 30;
  */
 export const VOLLEY = {
   seconds: 60, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
-  serve: { x: 960, y: 330 },
+  /** How far above the net a serve hangs, over the middle. */
+  serve: 374,
   /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
   calm: 3, heat: 0.1, hottest: 1.8,
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
@@ -161,7 +162,9 @@ export const VOLLEY = {
 /** `bump` is how much of a runner's speed the ball takes on, `lift` tips level blasts and hits up towards the raised goals. `swat` is the speed of a hammer's hit. */
 export const FOOTBALL = {
   seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
-  haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300, serve: { x: 960, y: 300 },
+  haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300,
+  /** The height a new ball hangs at, over the middle. */
+  serve: 300,
   /** The mouths, as distance from the sides and height. */
   goal: { depth: 160, top: 608, bottom: 864 },
   /**

@@ -18,11 +18,12 @@ import { movePlayers } from './motion';
 import { physicsOf, rulesOf } from './rules';
 import { stepPractice } from './practice';
 import { stepShots } from './shots';
-import { keepSides } from './sides';
+import { keepSides, middleOf } from './sides';
 import { stepSpells } from './spells';
 import { createBody, random, type State } from './state';
 import { dropCrumbled, moveBlocks } from './terrain';
-import { ONE_SCREEN, type ArenaId, type EventId, type Input, type Player, type Round, type RoundSetup } from './types';
+import { TILE } from './tuning';
+import type { ArenaId, EventId, Input, Player, Round, RoundSetup } from './types';
 import { deal, rearm, useWeapons } from './weapons';
 
 export type * from './types';
@@ -40,7 +41,7 @@ export function createRound(setup: RoundSetup): Round {
   const arena = arenaOf(setup.arena);
   const rules = rulesOf(setup);
   const round: State = {
-    setup, rules, size: arena.size ?? ONE_SCREEN, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
+    setup, rules, size: { width: arena.size.cols * TILE, height: arena.size.rows * TILE }, physics: physicsOf(setup), tick: 0, startsAt: 0, players: [], blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     water: arena.water, score: [0, 0], events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], returns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
@@ -68,10 +69,10 @@ export function createRound(setup: RoundSetup): Round {
     }
   }
   // Not every map was made for teams: two spots on the left first, then the right.
-  const middle = round.size.width / 2;
+  const middle = middleOf(round);
   const [left, right] = [spawns.filter(({ x }) => x < middle), spawns.filter(({ x }) => x >= middle)];
   round.spawns = rules.teams ? [...left.slice(0, 2), ...right.slice(0, 2)] : spawns;
-  round.players = setup.drivers.map((driver, seat) => createBody(seat, driver, round.spawns[seat]));
+  round.players = setup.drivers.map((driver, seat) => createBody(round, seat, driver, round.spawns[seat]));
   round.startsAt = rules.practice ? 0 : eventOf(round).countdown;
   const [first, more] = rules.crates?.first ?? [0, 0];
   round.nextCrate = round.startsAt + first + Math.floor(random(round) * more);

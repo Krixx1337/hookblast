@@ -4,7 +4,6 @@ import { FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { createRound, step } from '.';
 import { MODS } from './mods';
 import { pickKit, startAgain } from './practice';
-import { FOOTBALL, VOLLEY } from './tuning';
 import type { State } from './state';
 import { WIDTH, type Kit, type ModId } from './types';
 import { WEAPONS } from './weapons';
@@ -139,8 +138,7 @@ describe.each(['football', 'volley'] as const)('practising %s', event => {
     startAgain(round);
     step(round, []);
     expect(only(round.events, 'serve')).toHaveLength(1);
-    const { x, y } = (event === 'volley' ? VOLLEY : FOOTBALL).serve;
-    expect(round.ball!.position).toEqual({ x, y });
+    expect(round.ball!.position).toEqual({ x: WIDTH / 2, y: event === 'volley' ? 330 : 300 });
     expect(round.players[0]).toMatchObject({ weapon: 'hammer', mod: 'big' });
     expect(Math.abs(round.players[0].position.x - round.spawns[0].x)).toBeLessThan(2);
   });

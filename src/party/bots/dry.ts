@@ -2,8 +2,9 @@ import { distance } from '@hookblast/physics';
 import { discOf } from '../sim/boomerangs';
 import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
+import { middleOf } from '../sim/sides';
 import type { Body } from '../sim/state';
-import { WIDTH, type Input, type Player, type Round } from '../sim/types';
+import type { Input, Player, Round } from '../sim/types';
 import { footwork } from './blade';
 import { poleAhead } from './carve';
 import { chooseTarget, drag, fight, struggle } from './fight';
@@ -34,7 +35,7 @@ export function stayDry(round: Round, mind: Mind): Input {
   if (!mind.run && !self.grounded && round.tick >= mind.planAt && falling(round, mind)) rescue(round, mind);
   if (!mind.run && self.grounded && round.tick >= mind.planAt) {
     const here = floorAt(round, self.position);
-    if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(here, self.position.x)) rescue(round, mind);
+    if (round.water !== undefined && round.water - self.position.y < 65 || here && adrift(round, here, self.position.x)) rescue(round, mind);
   }
   if (!mind.run) swoop(round, mind);
   if (mind.run) {
@@ -100,7 +101,7 @@ function follow(round: Round, mind: Mind, self: Player): Input | undefined {
 
 /** The middle of the nearest floor, seen from the air. */
 function homeward(round: Round, { position }: Player): number {
-  let best = WIDTH / 2;
+  let best = middleOf(round);
   let cost = Infinity;
   for (const floor of floorsOf(round)) {
     const x = inside(floor, position.x);
@@ -118,7 +119,7 @@ function falling(round: Round, mind: Mind): boolean {
     const { gravity } = physicsAt(round, position).move;
     const fall = (Math.sqrt(Math.max(0, velocity.y ** 2 + 2 * gravity * under.gap)) - velocity.y) / gravity;
     const x = position.x + (velocity.x - (under.block.velocity?.x ?? 0)) * fall * 0.7;
-    if (x > 0 && x < WIDTH && floorUnder(round, { x, y: position.y })) return false;
+    if (x > 0 && x < round.size.width && floorUnder(round, { x, y: position.y })) return false;
   }
   mind.planAt = round.tick + 4;
   const run = begin({ to: homeward(round, round.players[mind.seat]), jumps: [] }, mind);

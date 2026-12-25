@@ -9,6 +9,7 @@ export const range: Arena = {
   id: 'range',
   name: 'The Range',
   event: 'catch',
+  size: { cols: 60, rows: 33.75 },
   build: () => ({
     blocks: [
       box('solid', 0, 31, 60, 3), box('solid', 0, 0, 60, 1), box('solid', 0, 1, 1, 30), box('solid', 59, 1, 1, 30),
