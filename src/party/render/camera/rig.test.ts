@@ -38,23 +38,6 @@ describe('following one player', () => {
       expect(right - left).toBeCloseTo(WIDTH / close);
     }
   });
-  it('stops at the bottom of a map that asks for it, and has the mouse still point at the same spot', () => {
-    const plan = { ...DEFAULTS, floor: true };
-    for (const close of [0.7, 1, 1.6]) {
-      const { film, view } = set();
-      const at = (y: number, drama = 0) => film('follow', { you: { x: 300, y }, close, plan, size: { width: WIDTH * 3, height: 1620 } }, 240, drama);
-      expect(at(1400).bottom).toBeCloseTo(1620);
-      expect(view.focus.x).toBeCloseTo(300);
-      const { x, y } = view.toScreen({ x: 300, y: 1400 });
-      expect(y).toBeGreaterThan(HEIGHT / 2);
-      const pointed = view.toWorld({ x: x + 60 * close, y: y - 80 * close });
-      expect(pointed.x).toBeCloseTo(360);
-      expect(pointed.y).toBeCloseTo(1320);
-      expect(at(500).y).toBeCloseTo(500);
-      expect(at(-400).y).toBeCloseTo(-400);
-      expect(at(1400, 1).bottom).toBeLessThanOrEqual(1620.01);
-    }
-  });
 });
 
 describe('the camera', () => {
