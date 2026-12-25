@@ -158,10 +158,13 @@ export const VOLLEY = {
   calm: 2, heat: 0.1, hottest: 1.4,
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
   bounce: { side: 0.85, ceiling: 0.5, net: 0.35, top: 0.8 },
-  /** A bump sends the ball up at `lift`, and a ball coming in faster than `usual` adds `live` of the rest. A slower one takes some off. */
-  bump: { lift: 1000, usual: 1000, live: 0.2, least: 800, most: 1250 },
-  /** Landing on the ball. Your own fall makes it up to `more` harder, all of it from `full` px/s on, at the same angle. */
-  spike: { x: 1200, y: 520, more: 0.3, full: 900 },
+  /**
+   * Bodies only play the ball softly, however fast it or they come: power is for weapons. It pops up at `lift`, and goes
+   * `way` px/s towards the net, up to `side` more to the side it was met on, and `run` of the player's own speed.
+   */
+  bump: { lift: 900, way: 220, side: 250, run: 0.3 },
+  /** Landing on the ball only nudges it: this fast towards the net and down, with the same `run`. */
+  nudge: { x: 250, y: 150 },
   /** Players who hit the curtain above the net faster than `least` keep `back` of it, the other way. */
   curtain: { least: 350, back: 0.7 },
 };

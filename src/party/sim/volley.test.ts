@@ -169,15 +169,9 @@ describe('Sky Volley', () => {
     }
   });
 
-  it('spikes the ball for a player landing on top, and a smash stings who receives it', () => {
+  it('stings who receives a smash with their body', () => {
     const round = rally();
-    round.players[0].position = vec(500, 600);
-    round.players[0].velocity = vec(0, 300);
-    round.ball!.position = vec(505, 655);
-    round.ball!.velocity = vec(0, 0);
-    expect(only(run(round, 2), 'touch')).toMatchObject([{ seat: 0, smash: true }]);
-    expect(round.ball!.velocity.x).toBeGreaterThan(600);
-
+    round.rally.last = 0;
     round.ball!.position = vec(1400, LANDED - 5);
     round.ball!.velocity = vec(1400, 0);
     round.players[2].position = vec(1460, STANDING);
@@ -300,31 +294,38 @@ describe('how the ball flies', () => {
     expect(top).toBeLessThanOrEqual(y);
   });
 
-  it('bumps a hard ball higher than a soft one', () => {
-    const height = (speed: number) => {
+  it('pops up just as softly off a body, however fast the ball comes in', () => {
+    const popped = (speed: number) => {
       const round = rally();
       round.players[0].position = vec(500, STANDING);
       round.ball!.position = vec(500, STANDING - 60);
       round.ball!.velocity = vec(0, speed);
-      expect(only(run(round, 1), 'touch')).toHaveLength(1);
-      return -round.ball!.velocity.y;
-    };
-    expect(height(1100)).toBeGreaterThan(height(700) + 50);
-  });
-
-  it('spikes harder the faster you come down on it, at the same angle', () => {
-    const spike = (fall: number) => {
-      const round = rally();
-      round.players[0].position = vec(500, 600);
-      round.players[0].velocity = vec(0, fall);
-      round.ball!.position = vec(500, 652);
-      round.ball!.velocity = vec();
-      expect(only(run(round, 1), 'touch')).toMatchObject([{ smash: true }]);
+      expect(only(run(round, 1), 'touch')).toMatchObject([{ smash: false }]);
       return round.ball!.velocity;
     };
-    const [soft, hard] = [spike(200), spike(900)];
-    expect(hard.x).toBeGreaterThan(soft.x * 1.1);
-    expect(hard.y / hard.x).toBeCloseTo(soft.y / soft.x, 1);
+    expect(popped(700).y).toBeCloseTo(-VOLLEY.bump.lift);
+    expect(popped(1800).y).toBeCloseTo(-VOLLEY.bump.lift);
+  });
+
+  it.each([200, 900])('is only nudged by somebody landing on it at %i', fall => {
+    const round = rally();
+    round.players[0].position = vec(500, 600);
+    round.players[0].velocity = vec(0, fall);
+    round.ball!.position = vec(500, 652);
+    round.ball!.velocity = vec();
+    expect(only(run(round, 1), 'touch')).toMatchObject([{ seat: 0, smash: false }]);
+    expect(Math.hypot(round.ball!.velocity.x, round.ball!.velocity.y)).toBeLessThan(400);
+  });
+
+  it.each([[700, 1], [200, 0]])('gets over the net off a runner near it, not from the back (x=%i)', (x, over) => {
+    const round = rally();
+    round.players[0].position = vec(x, STANDING);
+    round.players[0].velocity = vec(500, 0);
+    round.ball!.position = vec(x, STANDING - 54);
+    round.ball!.velocity = vec(0, 500);
+    expect(only(run(round, 1, [{ ...idle, move: 1 }]), 'touch')).toHaveLength(1);
+    const path = forecast(round, round.ball!);
+    expect(Number(path[path.length - 1].x > MIDDLE)).toBe(over);
   });
 });
 

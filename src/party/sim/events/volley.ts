@@ -1,5 +1,5 @@
 import {
-  add, clamp, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
+  add, distance, dot, length, movingCircleContact, normalizeOrZero, scale, sub, vec,
   type Vec2,
 } from '@hookblast/physics';
 import { middleOf, roofOf } from '../sides';
@@ -109,18 +109,12 @@ function bump(round: State, player: Body, fraction: number): void {
     player.velocity = add(player.velocity, vec(incoming.x * 0.55, -160));
     stagger(player, 520);
   }
-  // Coming down on top of the ball spikes it.
-  if (normal.y > 0.35) {
-    const { x, y, more, full } = VOLLEY.spike;
-    const force = 1 + more * clamp(player.velocity.y / full, 0, 1);
-    return touch(round, player.seat, vec(forward(team) * x * force + player.velocity.x * 0.4, y * force), true);
-  }
-  const { lift, usual, live, least, most } = VOLLEY.bump;
-  touch(round, player.seat, vec(
-    // Where you stand and run decides whether it is a pass or a return.
-    (forward(team) * 330 + normal.x * 340 + player.velocity.x * 0.45) * (stung ? 0.6 : 1),
-    -clamp(lift + live * (length(incoming) - usual) - player.velocity.y * 0.35, least, most),
-  ), false);
+  const { lift, way, side, run } = VOLLEY.bump;
+  const ran = player.velocity.x * run;
+  // From on top it can't pop up, but it is no smash either.
+  if (normal.y > 0.35) return touch(round, player.seat, vec(forward(team) * VOLLEY.nudge.x + ran, VOLLEY.nudge.y), false);
+  // Where you stand and run decides whether it is a pass or a return.
+  touch(round, player.seat, vec((forward(team) * way + normal.x * side + ran) * (stung ? 0.6 : 1), -lift), false);
 }
 
 /** Everything that sends the ball somewhere goes through here, and takes it off any hook. */
