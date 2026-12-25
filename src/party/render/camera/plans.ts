@@ -25,6 +25,9 @@ export interface CameraPlan {
 
 export const DEFAULTS: CameraPlan = { solo: 'follow', shared: 'auto', ball: false, zoom: [0.5, 1], room: 260, slack: { x: 90, y: 60 }, sides: false };
 
+/** How far out people can set `follow`. */
+export const FURTHEST = 0.7;
+
 /** What each mode wants different. */
 const MODES: Readonly<Record<EventId, Partial<CameraPlan>>> = { dry: {}, volley: {}, fuse: {}, football: {}, catch: {}, paint: {}, playground: {} };
 

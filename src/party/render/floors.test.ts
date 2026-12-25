@@ -80,7 +80,7 @@ describe('floors', () => {
     const rows = rowsOf(round.blocks).map(row => row.map(cell => ({ ...cell, state: -1 })));
     const fade = (row: typeof rows[number], [from, to]: [number, number]) => {
       const [first, last] = [row[from].block, row[to - 1].block];
-      return edgeFade(first.x, last.x + last.width - first.x, row.length * first.width, first.velocity?.x);
+      return edgeFade(first.x, last.x + last.width - first.x, row.length * first.width, round.size.width, first.velocity?.x);
     };
     let jumps = 0;
     for (let tick = 0; tick < 1500; tick++) {

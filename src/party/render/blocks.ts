@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { HEIGHT, type Block, type Round, type Size } from '../sim/types';
+import type { Block, Round, Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog } from './bamboo';
 import { edgeFade, Floors } from './floors';
@@ -126,8 +126,8 @@ export class Blocks {
   private time = 0;
 
   constructor(round: Round, private readonly look: ArenaLook) {
-    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isLog(block)), look.brittle);
-    this.bamboo = new Bamboo(round.blocks, look.garden);
+    this.floors = new Floors(round.blocks.filter(block => !isBamboo(block, look.garden) && !isLog(block)), look.brittle, round.size.width);
+    this.bamboo = new Bamboo(round.blocks, round.size.width, look.garden);
     const solids = new Graphics({ zIndex: 1 });
     const fixed = round.blocks.filter(isFixed);
     if (look.garden) stone(solids, fixed, look.solid, round.size);
@@ -165,7 +165,7 @@ export class Blocks {
       }
       history.at('b' + block.id, block, alpha, spot);
       view.root.position.set(spot.x + block.width / 2, spot.y + block.height / 2);
-      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width, block.width, block.velocity?.x);
+      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width, block.width, round.size.width, block.velocity?.x);
       if (block.kind === 'bumper') {
         const s = view.squash.advance(dt);
         const thin = Math.min(block.width, block.height);
@@ -195,7 +195,7 @@ export class Blocks {
 
   private create(block: Block, round: Round, key: string): View {
     // In front of the floats tied to it.
-    const root = this.view.addChild(new Container({ zIndex: 1 + block.y / HEIGHT }));
+    const root = this.view.addChild(new Container({ zIndex: 1 + block.y / round.size.height }));
     const art = root.addChild(new Graphics());
     art.position.set(-block.width / 2, -block.height / 2);
     paint(art, block, this.look, round.blocks, round.size);

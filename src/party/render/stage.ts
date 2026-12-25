@@ -11,6 +11,7 @@ import type { ArenaLook } from './arenas/look';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
+import { pastOf } from './camera/past';
 import { cameraFor, crowdOf, shotFor, soloOf, type CameraPlan } from './camera/plans';
 import { Rig } from './camera/rig';
 import { ASTRAY, clamp } from './camera/shots';
@@ -66,7 +67,7 @@ export class Stage {
   private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
   private readonly ball = new BallView();
-  private readonly goals = new Goals();
+  private readonly goals;
   private readonly shots;
   private readonly actors: Actor[];
   private readonly history = new History();
@@ -96,7 +97,8 @@ export class Stage {
     this.landmarks = this.look.landmarks?.(round);
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
-    this.sea = new Water(this.look.water, round.size);
+    this.sea = new Water(this.look.water, round.size, pastOf(round.size, cameraFor(round, this.look.camera, options.camera).zoom[0]));
+    this.goals = new Goals(round.size.width);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);

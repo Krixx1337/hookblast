@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { TILE } from '../sim/tuning';
-import { WIDTH, type Block } from '../sim/types';
+import type { Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
 import type { History } from './history';
 import { Spring } from './spring';
@@ -17,7 +17,7 @@ const TOUGH_ROUND = 5;
 const TUCK = 9;
 /** Every so many cells one is pale, like the bands on a swim ring. */
 const BAND = 5;
-/** Moving floors come back round this far past the arena. */
+/** Moving floors come back round this far past the map. */
 const WRAP = 80;
 const FADE = 48;
 
@@ -123,7 +123,8 @@ export class Floors {
   private readonly rows: Row[];
   private readonly spot = { x: 0, y: 0 };
 
-  constructor(blocks: readonly Block[], private readonly look: readonly [Vinyl, Vinyl]) {
+  /** `end` is how wide the map is. */
+  constructor(blocks: readonly Block[], private readonly look: readonly [Vinyl, Vinyl], private readonly end: number) {
     this.rows = rowsOf(blocks).map(cells => ({
       cells: cells.map((cell, i) => ({ ...cell, pale: i % BAND === (cells.length < 4 ? 1 : 2), state: -1 })), floats: [] as Float[],
     })).sort((a, b) => b.cells[0].block.y - a.cells[0].block.y);
@@ -147,7 +148,7 @@ export class Floors {
       history.at('b' + first.id, first, alpha, spot);
       root.position.set(spot.x, spot.y);
       rim.position.set(spot.x, spot.y);
-      root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x, cells * first.width, first.velocity.x);
+      root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x, cells * first.width, this.end, first.velocity.x);
     }
     // The top stays put, as people stand on it. Only the underside swings.
     skin.scale.y = rim.scale.y = 1 + bounce.advance(dt) * 0.5;
@@ -208,12 +209,12 @@ export function endOf(next: Block | undefined, block: Block): End {
 
 /**
  * Moving floors slip away as they leave instead of blinking out, for windows that show the sea past the edge.
- * `row` is how wide the whole thing was: its front goes first, so by then all of it has to be gone.
+ * `row` is how wide the whole thing was: its front goes first, so by then all of it has to be gone. `end` is how wide the map is.
  */
-export function edgeFade(x: number, width: number, row: number, speed = 0): number {
+export function edgeFade(x: number, width: number, row: number, end: number, speed = 0): number {
   if (!speed) return 1;
-  /** How much of it is still in the arena. */
-  const left = speed > 0 ? WIDTH - x : x + width;
+  /** How much of it is still on the map. */
+  const left = speed > 0 ? end - x : x + width;
   return clamp01((left - (row - WRAP - TILE)) / FADE);
 }
 

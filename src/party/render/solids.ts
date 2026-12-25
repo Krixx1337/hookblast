@@ -1,9 +1,9 @@
 import { Graphics } from 'pixi.js';
 import { TILE } from '../sim/tuning';
-import { WIDTH, type Block, type Size } from '../sim/types';
+import type { Block, Size } from '../sim/types';
 import type { Vinyl } from './arenas/look';
+import { pastOf } from './camera/past';
 import { ROUND, rounded } from './floors';
-import { BEYOND } from './frame';
 import { gradient, TEAMS, WHITE } from './style';
 
 /** How far light from above and shade from below reach in. More than half of a thin floor, so there they run into each other. */
@@ -196,13 +196,14 @@ export function vinyl(g: Graphics, blocks: readonly Box[], look: Vinyl, size: Si
   fill(g, loops, look.main);
   for (const { sides } of loops) for (const side of sides) light(g, side, look);
   welds(g, cover, look, size.height);
-  if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b);
+  if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b, size.width / 2);
   edge(g, loops, look.edge);
 }
 
-/** What these blocks make together. Ground at the bottom of the arena goes on down, for tall windows. */
+/** What these blocks make together. Ground at the bottom of the map goes on down as far as anybody can see. */
 export function shapeOf(blocks: readonly Box[], size: Size): { cover: Cover; loops: Loop[] } {
-  const cover = new Cover(blocks.map(({ x, y, width, height }) => ({ x, y, width, height: y + height >= size.height ? height + BEYOND : height })));
+  const deep = pastOf(size).y;
+  const cover = new Cover(blocks.map(({ x, y, width, height }) => ({ x, y, width, height: y + height >= size.height ? height + deep : height })));
   return { cover, loops: trace(cover) };
 }
 
@@ -231,9 +232,9 @@ const inside = ({ sides: [{ a, b }] }: Loop): Point => {
 };
 
 /** On a court, whose half of the floor is whose. */
-function stripe(g: Graphics, a: Point, b: Point): void {
-  const [w, middle] = [b.x - a.x, WIDTH / 2 - a.x];
-  if (a.y <= 0 || a.y !== b.y || w < WIDTH / 2 || middle <= 0 || middle >= w) return;
+function stripe(g: Graphics, a: Point, b: Point, half: number): void {
+  const [w, middle] = [b.x - a.x, half - a.x];
+  if (a.y <= 0 || a.y !== b.y || w < half || middle <= 0 || middle >= w) return;
   g.roundRect(a.x, a.y, middle, 13, 6).fill(TEAMS[0]).roundRect(a.x + middle, a.y, w - middle, 13, 6).fill(TEAMS[1]);
   g.rect(a.x, a.y + 2.5, w, 3).fill({ color: WHITE, alpha: 0.6 });
 }

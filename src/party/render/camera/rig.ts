@@ -9,7 +9,8 @@ const GLIDE = 0.4;
 /** How much closer the last knockout gets, and how much room it has around it. */
 const PUSH = 0.16;
 const AROUND = 150;
-const MAX_SHIFT = 11 * ART;
+/** The most a shake moves the picture, in pixels of the pane. */
+export const MAX_SHIFT = 11 * ART;
 
 /** The one camera. It takes a shot, glides over when that is another one than before, and leans in on the last knockout. */
 export class Rig {

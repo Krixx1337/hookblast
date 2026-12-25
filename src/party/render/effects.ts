@@ -2,7 +2,8 @@ import type { Vec2 } from '@hookblast/physics';
 import type { Texture } from 'pixi.js';
 import { effectOf, MODS } from '../sim/mods';
 import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
-import { WIDTH, type Block, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
+import { middleOf } from '../sim/sides';
+import type { Block, Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { BALL_COLORS, type BallView } from './ball';
 import { ART, BODY } from './frame';
@@ -189,7 +190,7 @@ export class Effects {
         this.blasts.add('blast', event.position, 90, TEAMS[event.team], 0.4, this.glare);
         this.confetti(event.position, 34, [TEAMS[event.team], WHITE, 0xffe23d]);
         break;
-      case 'bang': return this.bang(event);
+      case 'bang': return this.bang(event, round);
       case 'fizzle':
         this.pop(event.position, YANKY, 6, 170);
         sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.22, size: 34, end: 8, color: looks[event.seat].color });
@@ -772,7 +773,7 @@ export class Effects {
     this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
     const name = (look: SeatLook) => look.tag ?? look.name;
     if (!high && round.water === undefined) {
-      this.say(round, 2, 'BOOM!', { x, y: Math.max(160, position.y - 90) }, 0xff6b35, 56, 1.5, `${name(loser)} blew up!`);
+      this.say(round, 2, 'BOOM!', { x, y: position.y - 90 }, 0xff6b35, 56, 1.5, `${name(loser)} blew up!`);
       return;
     }
     const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : how === 'cut' ? `${name(loser)} fell apart` : how === 'crush' ? `${name(loser)} looked up too late` : `${name(loser)} fell in`;
@@ -858,7 +859,7 @@ export class Effects {
   }
 
   /** The football bursts into its own colours. A soft one only coughs. */
-  private bang({ team, position, force, thrown }: Of<'bang'>): void {
+  private bang({ team, position, force, thrown }: Of<'bang'>, round: Round): void {
     const { x, y } = position;
     const color = TEAMS[team];
     const { reach } = FOOTBALL.bang;
@@ -869,7 +870,7 @@ export class Effects {
     this.dust(position, 6 + 8 * force, 160 + 260 * force);
     this.confetti(position, 14 + Math.round(40 * force), [color, WHITE, color, 0xffe23d]);
     // Out of the net, back over the pitch.
-    const out = x < WIDTH / 2 ? 1 : -1;
+    const out = x < middleOf(round) ? 1 : -1;
     for (let i = 0; i < 8 + 16 * force; i++) {
       this.sparks.add({
         look: 'shard', x: x + spread(20), y: y + spread(20), vx: out * (Math.random() * (260 + 900 * force) - 80), vy: -160 - Math.random() * (300 + 560 * force),

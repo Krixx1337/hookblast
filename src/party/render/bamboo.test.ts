@@ -51,7 +51,7 @@ describe('bamboo', () => {
 
   it('hides broken pieces and swaps only drawings of the ones next to them', () => {
     const { stems, blocks } = frame();
-    const bamboo = new Bamboo(blocks);
+    const bamboo = new Bamboo(blocks, 1920);
     const drawings = () => bamboo.view.children.map(child => (child as unknown as { context: unknown }).context);
     bamboo.update(new History(), 1, 0);
     const before = drawings();

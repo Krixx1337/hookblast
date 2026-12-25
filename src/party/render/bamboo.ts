@@ -136,7 +136,8 @@ export class Bamboo {
   private readonly spot = { x: 0, y: 0 };
   private time = 0;
 
-  constructor(blocks: readonly Block[], private readonly garden = false) {
+  /** `end` is how wide the map is. */
+  constructor(blocks: readonly Block[], private readonly end: number, private readonly garden = false) {
     this.pieces = stalksOf(blocks, garden).map(stalk => ({ ...stalk, art: this.view.addChild(new Graphics()), state: -1, phase: stalk.block.id * 2.4 }));
   }
 
@@ -163,7 +164,7 @@ export class Bamboo {
       if (block.load !== undefined) history.at('b' + block.id, block, alpha, spot);
       else if (block.velocity) {
         history.at('b' + block.id, block, alpha, spot);
-        art.alpha = edgeFade(spot.x, block.width, block.width, block.velocity.x);
+        art.alpha = edgeFade(spot.x, block.width, block.width, this.end, block.velocity.x);
       } else [spot.x, spot.y] = [block.x, block.y];
       const creaks = !block.falling && block.creaksUntil !== undefined && block.creaksUntil > tick;
       const shake = block.crumbleAt !== undefined || creaks ? 2 : 0;

@@ -36,7 +36,7 @@ export const ASTRAY = 420;
 /** `map` leaves this much room beyond whoever is out there. */
 const BESIDE = 70;
 /** A small map is blown up by this much at most, or its gummies get too big for their drawings. */
-const LARGEST = 1.5;
+export const LARGEST = 1.5;
 
 /** How much closer somebody has to come before the view takes them in again. */
 const WELCOME = 120;
@@ -50,7 +50,7 @@ export const clamp = (value: number, low: number, high: number): number => Math.
 export const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
 /** The zoom that shows a whole map. */
-export const fitOf = ({ width, height }: Readonly<Size>, pane: Readonly<Pane>): number => Math.min(pane.width / width, pane.height / height);
+export const fitOf = ({ width, height }: Readonly<Size>, pane: Readonly<Size>): number => Math.min(pane.width / width, pane.height / height);
 
 /** One player, always dead in the middle. */
 export class Follow implements Shot {

@@ -1,24 +1,27 @@
+import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, Mesh, MeshGeometry, Texture } from 'pixi.js';
-import { HEIGHT, type Size } from '../sim/types';
-import { BEYOND } from './frame';
+import type { Size } from '../sim/types';
 import type { WaterLook } from './arenas/look';
 import { COLUMN, Surface } from './surface';
 import { INK, WHITE } from './style';
 import { teardown } from './teardown';
 
-/** The surface has waves of its own up to this far past the map. From there on it only swells, on columns further apart. */
+/** The surface has waves of its own up to this far past the map. From there on it only swells, on columns at least `FAR` apart. */
 const LIVELY = 800;
 const LEFT = -LIVELY;
 const FAR = 40;
-/** The colour is fully deep at the bottom of the arena, and stays that way below it. */
-const SHALLOWS = HEIGHT * 0.07;
-const DEEP = (BEYOND + SHALLOWS) / (SHALLOWS + 30);
+/** This many on either side at most. Where the view goes that far out, nobody can tell. */
+const MOST = 80;
+/** How much water there is above the bottom of a map, about. The colour is fully deep a little below that, and stays that way. */
+const SHALLOWS = 75.6;
+const DEEP = SHALLOWS + 30;
 
-function strip(columns: number) {
+/** The colour gets fully deep after one part in `deep` of the way down. */
+function strip(columns: number, deep: number) {
   const uvs = new Float32Array(columns * 4);
   const indices = new Uint32Array((columns - 1) * 6);
   for (let i = 0; i < columns; i++) {
-    uvs[i * 4 + 3] = DEEP;
+    uvs[i * 4 + 3] = deep;
     if (i < columns - 1) indices.set([0, 1, 2, 2, 1, 3].map(n => n + i * 2), i * 6);
   }
   return new MeshGeometry({ positions: new Float32Array(columns * 4), uvs, indices });
@@ -38,7 +41,7 @@ function shades(look: WaterLook): Texture {
   return Texture.from(canvas);
 }
 
-/** Marks where the arena ends, for windows that show the open sea past it. */
+/** Marks where the map ends, for windows that show the open sea past it. */
 function buoy(): Graphics {
   const g = new Graphics().roundRect(-5, -54, 10, 30, 5).fill(WHITE).stroke({ color: INK, width: 3 });
   g.circle(0, -58, 8).fill(0xffd23f).stroke({ color: INK, width: 3 });
@@ -62,16 +65,19 @@ export class Water {
   private readonly buoys: Graphics[];
   private time = 0;
 
-  constructor(look: WaterLook, private readonly size: Size) {
+  /** `past` is how far it goes on beyond the map. */
+  constructor(look: WaterLook, private readonly size: Size, past: Readonly<Vec2>) {
     const lively = Math.ceil((size.width + LIVELY * 2) / COLUMN) + 1;
-    const far = Math.ceil((BEYOND - LIVELY) / FAR);
+    const far = Math.min(MOST, Math.ceil((past.x - LIVELY) / FAR));
+    const step = Math.max(FAR, (past.x - LIVELY) / far);
+    const deep = (past.y + SHALLOWS) / DEEP;
     const last = LEFT + (lively - 1) * COLUMN;
     this.xs = [
-      ...Array.from({ length: far }, (_, i) => LEFT - (far - i) * FAR), ...Array.from({ length: lively }, (_, i) => LEFT + i * COLUMN),
-      ...Array.from({ length: far }, (_, i) => last + (i + 1) * FAR),
+      ...Array.from({ length: far }, (_, i) => LEFT - (far - i) * step), ...Array.from({ length: lively }, (_, i) => LEFT + i * COLUMN),
+      ...Array.from({ length: far }, (_, i) => last + (i + 1) * step),
     ];
     const columns = this.xs.length;
-    this.bottom = size.height + BEYOND;
+    this.bottom = size.height + past.y;
     this.surface = new Surface(lively);
     this.buoys = [0, size.width].map(x => {
       const mark = this.behind.addChild(buoy());
@@ -79,14 +85,14 @@ export class Water {
       return mark;
     });
     this.texture = shades(look);
-    this.far = this.behind.addChild(new Mesh({ geometry: strip(columns), texture: this.texture }));
+    this.far = this.behind.addChild(new Mesh({ geometry: strip(columns, deep), texture: this.texture }));
     this.far.tint = look.far;
     this.behind.setChildIndex(this.far, 0);
-    this.near = this.front.addChild(new Mesh({ geometry: strip(columns), texture: this.texture }));
+    this.near = this.front.addChild(new Mesh({ geometry: strip(columns, deep), texture: this.texture }));
     this.near.alpha = 0.86;
-    this.shine = this.front.addChild(new Mesh({ geometry: strip(columns), texture: Texture.WHITE }));
+    this.shine = this.front.addChild(new Mesh({ geometry: strip(columns, deep), texture: Texture.WHITE }));
     this.shine.alpha = 0.32;
-    this.foam = this.front.addChild(new Mesh({ geometry: strip(columns), texture: Texture.WHITE }));
+    this.foam = this.front.addChild(new Mesh({ geometry: strip(columns, deep), texture: Texture.WHITE }));
     this.foam.tint = look.foam;
   }
 

@@ -1,7 +1,8 @@
 import { effectOf } from '../sim/mods';
 import { physicsAt } from '../sim/physics';
 import { hasWeapon } from '../sim/rules';
-import { WIDTH, type Round, type RoundEvent, type Seat, type Shot, type WeaponId } from '../sim/types';
+import { middleOf } from '../sim/sides';
+import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
 
 interface Moment {
   round: Round;
@@ -168,8 +169,8 @@ const HINTS: readonly Hint[] = [
   {
     id: 'rope', text: 'Pull the ball with <k hook>, let go to throw',
     when: (moment) => {
-      const { round: { setup, ball }, people } = moment;
-      return setup.event === 'volley' && ball !== undefined && settled(0.2)(moment) && people.some((seat) => (ball.position.x < WIDTH / 2) === (seat < 2));
+      const { round, round: { setup, ball }, people } = moment;
+      return setup.event === 'volley' && ball !== undefined && settled(0.2)(moment) && people.some((seat) => (ball.position.x < middleOf(round)) === (seat < 2));
     },
   },
   {

@@ -1,6 +1,7 @@
 import { createCharacterState, type Vec2 } from '@hookblast/physics';
 import { physicsOf, rulesOf } from '../sim/rules';
-import { ONE_SCREEN, type ArenaId, type Block, type BlockKind, type EventId, type Player, type Round, type RoundEvent, type Shot } from '../sim/types';
+import type { ArenaId, Block, BlockKind, EventId, Player, Round, RoundEvent, Shot } from '../sim/types';
+import { REACH } from './camera/view';
 import { SEAT_LOOKS, type SeatLook } from './style';
 
 /** Hand-made rounds for looking at the drawing without playing. Each scene scripts its own ticks. */
@@ -24,7 +25,7 @@ const block = (kind: BlockKind, x: number, y: number, width: number, height: num
 function blank(event: EventId, arena: ArenaId, players: Player[]): Round {
   return {
     setup: { event, arena, seed: 1, drivers: players.map(p => p.driver), difficulty: 'normal' },
-    rules: rulesOf({ event }), size: ONE_SCREEN, physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
+    rules: rulesOf({ event }), size: REACH, physics: physicsOf({ event }), tick: 200, startsAt: 120, players, blocks: [], shots: [], crates: [], geysers: [], areas: [], frost: [],
     score: [0, 0], events: [], over: false, winners: [],
   };
 }
