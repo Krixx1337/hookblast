@@ -1,4 +1,4 @@
-import { LOW_GRAVITY, TILE } from '../tuning';
+import { TILE } from '../tuning';
 import type { Frost } from '../types';
 import type { Arena } from './arena';
 import { belt, box, gridOf, hanging, hold, hung, line, mass, on, slab, spring, standing, tough } from './grid';
@@ -72,7 +72,6 @@ export const playground: Arena = {
     crates: [line(18), line(48), line(84), line(124), line(145), line(168)],
     frost: [frost(11, 40, 4, 2), frost(19, 31, 4, 2)],
     geysers: [{ x: line(54), y: 44 * TILE, height: 960, width: 64 }],
-    areas: [{ x: line(168), y: 28 * TILE, radius: 360, change: LOW_GRAVITY }],
     weights: [{ pivot: { x: line(112), y: 21 * TILE }, length: 520, angle: 0.55, size: 64 }],
   }),
 };

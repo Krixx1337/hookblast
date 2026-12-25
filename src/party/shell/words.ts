@@ -73,7 +73,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
   icebox: { name: 'The Icebox', twist: 'Cold clouds in the gaps. Stay out of the frost' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
-  moonpool: { name: 'Zero-G Lagoon', twist: 'Float in the domes. Fight in the air' },
+  moonpool: { name: 'Moonlit Lagoon', twist: 'Stepped terraces over deep water' },
   factory: { name: 'Spring Works', twist: 'Belts push you out. Springs launch you back' },
   cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
   cupcakes: { name: 'Cupcake Stand', twist: 'Crumbly stacks. Hop before they drop' },
@@ -87,7 +87,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   range: { name: 'The Range', twist: 'Long halls. Few places to hide' },
   prism: { name: 'Hall of Mirrors', twist: 'Bank your lasers. Hook the gaps' },
   canvas: { name: 'The Canvas', twist: 'Nothing breaks. Everything stains' },
-  gallery: { name: 'The Studio', twist: 'Float the atrium. Paint the pillars' },
+  gallery: { name: 'The Studio', twist: 'Paint the atrium. Own the pillars' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };
 

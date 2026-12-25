@@ -6,23 +6,13 @@ import { room, run, setup, shoot } from './fixtures';
 import { PARTY, physicsAt } from './physics';
 import { DT, LOW_GRAVITY, TILE } from './tuning';
 
-const WITH_AREAS = new Set(['playground', 'moonpool', 'pinpitch', 'atoll', 'gallery']);
-
-it('builds the bubble in the playground and mirrors areas along with the layout', () => {
+it('leaves all arenas free of local gravity circles and mirrors areas along with a layout', () => {
   for (const { id } of ARENAS) {
     const round = createRound(setup('playground', id));
-    if (!WITH_AREAS.has(id)) expect(round.areas).toEqual([]);
-    else if (id === 'playground') {
-      expect(round.areas).toEqual([{ id: expect.any(Number), x: 168 * 32, y: 28 * 32, radius: 360, change: LOW_GRAVITY }]);
-      const { id: areaId, ...area } = round.areas[0];
-      expect(round.blocks.some(({ id }) => id === areaId)).toBe(false);
-      expect(mirror({ blocks: [], spawns: [], areas: [area] }, { cols: 60 }).areas).toEqual([{ ...area, x: 60 * TILE - area.x }]);
-    } else {
-      for (const area of round.areas) {
-        expect(round.blocks.some(({ id }) => id === area.id)).toBe(false);
-      }
-    }
+    expect(round.areas).toEqual([]);
   }
+  const area = { x: 20 * TILE, y: 16 * TILE, radius: 210, change: LOW_GRAVITY };
+  expect(mirror({ blocks: [], spawns: [], areas: [area] }, { cols: 60 }).areas).toEqual([{ ...area, x: 60 * TILE - area.x }]);
 });
 
 it('layers round, spell and local changes without changing the base', () => {

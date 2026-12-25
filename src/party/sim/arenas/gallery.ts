@@ -1,6 +1,5 @@
-import { LOW_GRAVITY, TILE } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { box, gridOf, line, on, over } from './grid';
+import { box, gridOf, on, over } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
@@ -14,7 +13,7 @@ const ROOM = [
 ];
 
 const GALLERIES: (() => Layout)[] = [
-  // Atrium: three paintable lanes and a central '+' sculpture in low gravity.
+  // Atrium: three paintable lanes and a central '+' sculpture.
   () => ({
     blocks: [
       ...ROOM,
@@ -30,7 +29,6 @@ const GALLERIES: (() => Layout)[] = [
     ],
     spawns: [on(9, 23), on(50, 23), on(23, 31), on(36, 31)],
     crates: over(9, 25, 34, 50),
-    areas: [{ x: line(30), y: 16 * TILE, radius: 220, change: LOW_GRAVITY }],
   }),
   // The Gallery: pure vertical paintable columns, stepped balconies, and a center monolith.
   () => ({
@@ -50,7 +48,7 @@ const GALLERIES: (() => Layout)[] = [
   }),
 ];
 
-/** Enclosed paint studio packed with paintable faces: an atrium with a low-G centerpiece or a pure architectural gallery. */
+/** Enclosed paint studio packed with paintable faces: an open atrium or a vertical-column gallery. */
 export const gallery: Arena = {
   id: 'gallery',
   name: 'The Studio',
