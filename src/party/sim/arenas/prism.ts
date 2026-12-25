@@ -13,30 +13,30 @@ const SHELL = [
 ];
 
 const HALLS: (() => Layout)[] = [
-  // Vault: staggered symmetric cover blocks for bank-shot corridors, mid-wall bumpers, and 4 anchors to swing through sightlines.
+  // Mirror Pillars: staggered vertical mirror pillars, split elevated pods, mid-wall bumpers, and 4 anchors with every spawn pair shielded.
   () => ({
     blocks: [
       ...SHELL,
-      box('solid', 26, 26, 8, 5),
-      box('solid', 21, 16, 18, 2),
-      box('solid', 29, 1, 2, 8),
+      box('solid', 29, 17, 2, 14),
       ...both([
-        box('solid', 8, 24, 12, 2),
-        box('solid', 12, 7, 2, 11),
-        box('bumper', 1, 17, 2, 4),
-        hold(7, 16),
-        hold(17, 11),
+        box('solid', 20, 1, 2, 14),
+        box('solid', 8, 12, 8, 2),
+        box('solid', 14, 22, 9, 2),
+        box('bumper', 1, 18, 2, 4),
+        hold(5, 8),
+        hold(25, 11),
       ]),
     ],
-    spawns: [on(4, 31), on(55, 31), on(24, 16), on(35, 16)],
-    crates: over(13, 25, 34, 46),
+    spawns: [on(5, 31), on(54, 31), on(11, 12), on(48, 12)],
+    crates: over(11, 18, 41, 48),
   }),
-  // Crossroads: central open diamond framed by 4 corner bunker alcoves, 2 upward springs, and 4 high anchors for vertical flanking.
+  // Crossroads: central open diamond framed by 4 corner bunker alcoves, a center floor cover block, 2 upward springs, and 4 high anchors.
   () => ({
     blocks: [
       ...SHELL,
       box('solid', 25, 9, 10, 2),
       box('solid', 25, 23, 10, 2),
+      box('solid', 28, 28, 4, 3),
       ...both([
         box('solid', 1, 22, 13, 2),
         box('solid', 12, 24, 2, 3),

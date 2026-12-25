@@ -5,39 +5,36 @@ const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
 
 const LINES: (() => Layout)[] = [
-  // Assembly Line: outward-pushing conveyor decks flanking a tough center bridge, outer edge springs, and an upper catwalk.
+  // Assembly Line: outward-pushing belts over an open outer gap, outer springs arcing cleanly onto the central catwalk, and a tough brittle center bridge.
   () => ({
     blocks: [
       ...both([
-        slab(3, 25, 3, 1), slab(6, 24, 6), slab(12, 25, 10, 1), slab(5, 15, 9),
-        belt(12, 24, 10, -260),
-        spring(3, 24, 3, 1, { x: 0.45, y: -1 }),
-        hold(2, 19), hold(3, 11), hold(16, 9),
+        slab(2, 25, 3, 1), slab(9, 25, 9, 1), slab(18, 24, 5, 2),
+        belt(9, 24, 9, -260),
+        spring(2, 24, 3, 1, { x: 0.6, y: -1 }),
+        hold(1, 18), hold(13, 18), hold(26, 8),
       ]),
-      slab(18, 14, 24),
-      ...tough(mass(22, 24, 16, 2)),
-      hold(29, 7),
+      slab(19, 14, 22, 2),
+      ...tough(mass(23, 24, 14, 2)),
     ],
-    spawns: [on(8, 24), on(51, 24), on(9, 15), on(50, 15), on(24, 14), on(35, 14)],
-    crates: over(9, 25, 34, 50),
+    spawns: [on(19, 24), on(21, 24), on(38, 24), on(40, 24), on(24, 14), on(35, 14)],
+    crates: over(20, 26, 33, 39),
   }),
-  // Pinball Foundry: central opposing conveyor platforms, four launch springs, corner bumpers, and an upper brittle loft.
+  // Pinball Foundry: inward-pushing belt decks feeding a central bumper pit, and unobstructed outer springs arcing onto the upper brittle loft.
   () => ({
     blocks: [
       ...both([
-        slab(3, 25, 3, 1), slab(6, 24, 8), slab(14, 25, 2, 1), slab(20, 23, 8, 1), slab(8, 13, 10),
-        belt(20, 22, 8, 260),
-        spring(3, 24, 3, 1, { x: 0.55, y: -1 }),
-        spring(14, 24, 2, 1, { x: 0.15, y: -1 }),
-        box('bumper', 2, 10, 2, 4),
-        hold(2, 19), hold(18, 19), hold(20, 7),
+        slab(3, 25, 3, 1), slab(6, 24, 9, 2), slab(19, 23, 8, 1), slab(20, 13, 4, 2),
+        belt(19, 22, 8, 260),
+        spring(3, 24, 3, 1, { x: 0.65, y: -1 }),
+        box('bumper', 1, 12, 2, 4),
+        hold(1, 19), hold(17, 18), hold(26, 7), hold(28, 19),
       ]),
       box('bumper', 28, 28, 4, 1),
-      ...tough(mass(22, 12, 16, 2)),
-      hold(29, 6), hold(29, 20),
+      ...tough(mass(24, 13, 12, 2)),
     ],
-    spawns: [on(8, 24), on(12, 24), on(47, 24), on(51, 24), on(12, 13), on(47, 13)],
-    crates: over(12, 26, 33, 47),
+    spawns: [on(8, 24), on(13, 24), on(46, 24), on(51, 24), on(21, 13), on(38, 13)],
+    crates: over(10, 22, 37, 49),
   }),
 ];
 

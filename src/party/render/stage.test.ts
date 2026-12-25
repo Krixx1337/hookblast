@@ -95,7 +95,7 @@ describe('on a map of three screens', () => {
 function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], arena, size, camera, view = new View() }: {
   event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; arena?: ArenaId; size?: Size; camera?: Partial<CameraPlan>; view?: View;
 } = {}) {
-  const usual = { dry: 'raft', fuse: 'dome', football: 'pitch', playground: 'playground', catch: 'range' } as const;
+  const usual = { dry: 'raft', fuse: 'ratrace', football: 'pitch', playground: 'playground', catch: 'range' } as const;
   const round = createRound({ event, arena: arena ?? usual[event], seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
   Object.assign(round, { size: size ?? (arena ? round.size : ROOM), tick: 400, startsAt: 0, events: [] });
   round.players.forEach((player, seat) => { player.position = { x: 700 + seat * 150, y: 500 }; });

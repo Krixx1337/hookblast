@@ -10,26 +10,30 @@ import { gridOf, hold, mass, on, over, slab } from './grid';
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
 
-const LAVA = 1008;
+const LAVA = 1030;
 
 const CALDERAS: (() => Layout)[] = [
-  // The arch: two basalt decks with a bridge of cooled slag between them.
+  // Caldera Bowl: high outer obsidian rims stepping down to a wide, unroofed brittle slag floor in the center.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 19), slab(4, 16, 11), hold(6, 10), hold(1, 20)]),
-      ...mass(23, 25, 14, 2), slab(23, 16, 14), hold(29, 7),
+      ...both([slab(3, 15, 9), slab(10, 24, 12), hold(2, 20), hold(6, 10), hold(24, 17)]),
+      ...mass(22, 24, 16, 2),
     ],
-    spawns: [on(11, 25), on(19, 25), on(40, 25), on(48, 25), on(26, 16), on(33, 16)],
-    crates: over(11, 19, 40, 48),
+    spawns: [on(5, 15), on(9, 15), on(50, 15), on(54, 15), on(15, 24), on(44, 24)],
+    crates: over(7, 16, 43, 52),
   }),
-  // The twin cones: two islands with crumbling shores, linked by a high bridge.
+  // Obsidian Spires: four staggered basalt pillars linked by exposed brittle bridges under open sky.
   () => ({
     blocks: [
-      ...both([slab(4, 26, 13), ...mass(17, 26, 4, 2), slab(9, 17, 11), hold(5, 12), hold(21, 10)]),
-      ...mass(24, 21, 12, 2), slab(25, 11, 10),
+      ...both([
+        slab(4, 21, 6, 5), slab(19, 17, 6, 4), slab(19, 21, 6, 5),
+        ...mass(10, 24, 9, 2),
+        hold(1, 17), hold(14, 15), hold(27, 12),
+      ]),
+      ...mass(25, 24, 10, 2),
     ],
-    spawns: [on(8, 26), on(14, 26), on(45, 26), on(51, 26), on(14, 17), on(45, 17)],
-    crates: over(9, 15, 44, 50),
+    spawns: [on(6, 21), on(53, 21), on(20, 17), on(23, 17), on(36, 17), on(39, 17)],
+    crates: over(7, 22, 37, 52),
   }),
 ];
 

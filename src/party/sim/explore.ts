@@ -30,7 +30,7 @@ export function groundsOf(round: State): Ground[] {
   const blocks = round.blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
   for (const { id, kind, x, y, width, velocity } of blocks) {
     const covered = blocks.some(above => Math.abs(above.y + above.height - y) < 1 && above.x < x + 1 && above.x + above.width > x + width - 1);
-    if (y < 40 || covered || kind === 'bumper' || kind === 'net') continue;
+    if (y < 40 || covered || kind === 'bumper' || kind === 'spring' || kind === 'net') continue;
     const known = grounds.find(ground => ground.y === y && (velocity ? ground.moving : Math.abs(ground.right - x) < 1));
     if (known) {
       known.ids.add(id);

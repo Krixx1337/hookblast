@@ -1,12 +1,13 @@
-import { LOW_GRAVITY, TILE } from '../tuning';
+import { BELT, LOW_GRAVITY, TILE } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { box, hold, line, on, over } from './grid';
+import { belt, box, gridOf, hold, line, on, over, spring } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const COURT_FLOOR_ROW = 30;
+const { both } = gridOf(SIZE);
 
 const COURTS: (() => Layout)[] = [
-  // Geyser Court: higher ceiling clearance, narrow back-wall geysers for emergency saves, and four staggered anchors.
+  // Spring Court: tall 23-tile airy ceiling, angled back-corner floor springs that launch players and the ball, and four spike anchors.
   () => ({
     // `blocks[0]` must stay the flat solid floor: `volleyball.ts` checks `blocks[0].y` for landing points.
     blocks: [
@@ -15,16 +16,15 @@ const COURTS: (() => Layout)[] = [
       box('solid', 0, -1, 60, 8),
       box('solid', -1, -1, 1, 35),
       box('solid', 60, -1, 1, 35),
-      hold(11, 19), hold(22, 15), hold(37, 15), hold(48, 19),
+      ...both([
+        spring(3, 29, 3, 1, { x: 0.4, y: -1 }),
+        hold(11, 19), hold(22, 15),
+      ]),
     ],
-    spawns: [on(21, COURT_FLOOR_ROW), on(10, COURT_FLOOR_ROW), on(38, COURT_FLOOR_ROW), on(49, COURT_FLOOR_ROW)],
+    spawns: [on(21, COURT_FLOOR_ROW), on(11, COURT_FLOOR_ROW), on(38, COURT_FLOOR_ROW), on(48, COURT_FLOOR_ROW)],
     crates: over(13, 23, 36, 46),
-    geysers: [
-      { x: line(4), y: COURT_FLOOR_ROW * TILE, height: 18 * TILE, width: 2 * TILE },
-      { x: line(56), y: COURT_FLOOR_ROW * TILE, height: 18 * TILE, width: 2 * TILE },
-    ],
   }),
-  // Float Net: upper corner wall bumpers, a low-gravity bubble centered right above the net, and four spike anchors.
+  // Float Net: low-gravity bubble centered over the net, mid-height side wall bumpers, and inward backcourt conveyor strips.
   () => ({
     blocks: [
       box('solid', 0, COURT_FLOOR_ROW, 60, 4),
@@ -32,20 +32,22 @@ const COURTS: (() => Layout)[] = [
       box('solid', 0, -1, 60, 10),
       box('solid', -1, -1, 1, 35),
       box('solid', 60, -1, 1, 35),
-      box('bumper', 0, 9, 3, 3),
-      box('bumper', 57, 9, 3, 3),
-      hold(10, 18), hold(23, 15), hold(36, 15), hold(49, 18),
+      ...both([
+        box('bumper', 0, 15, 2, 6),
+        belt(3, 29, 6, BELT.speed),
+        hold(10, 18), hold(23, 15),
+      ]),
     ],
-    spawns: [on(21, COURT_FLOOR_ROW), on(10, COURT_FLOOR_ROW), on(38, COURT_FLOOR_ROW), on(49, COURT_FLOOR_ROW)],
+    spawns: [on(21, COURT_FLOOR_ROW), on(11, COURT_FLOOR_ROW), on(38, COURT_FLOOR_ROW), on(48, COURT_FLOOR_ROW)],
     crates: over(13, 23, 36, 46),
     areas: [{ x: line(30), y: 16 * TILE, radius: 220, change: LOW_GRAVITY }],
   }),
 ];
 
-/** Volley court variants: back-wall rescue geysers with high clearance, or corner bumpers with a low-G net bubble. */
+/** Volley court variants: tall court with angled back-corner launch springs, or a low-G net bubble with wall bumpers and floor belts. */
 export const atoll: Arena = {
   id: 'atoll',
-  name: 'Geyser Court',
+  name: 'Spring Court',
   event: 'volley',
   size: SIZE,
   build: roll => COURTS[Math.floor(roll() * COURTS.length)](),

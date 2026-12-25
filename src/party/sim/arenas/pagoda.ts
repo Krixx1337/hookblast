@@ -8,43 +8,40 @@ const { bamboo, both, pick } = gridOf(SIZE);
 const SHELL = [box('solid', 0, 0, 60, 1), ...both([box('solid', 0, 1, 2, 33)])];
 
 /**
- * Tiered pagoda eaves and a hanging bell tower built for boomerangs: solid stone to fight on, bamboo curtains to slice,
- * and suspended chandeliers to drop on rivals. Nothing hangs over a spawn.
+ * Central pagoda spire and hanging bell tower built for boomerangs: solid stone to fight on, bamboo curtains to slice,
+ * and 1-hit-stem lanterns and bells to drop on rivals. Nothing hangs over a spawn.
  */
 const PAGODAS: (() => Layout)[] = [
-  // Three Eaves: three staggered symmetric pagoda tiers narrowing upward, tough-stemmed chandeliers over middle/lower decks, bamboo curtains, and anchors.
+  // Pagoda Spire: narrow central multi-tier stone spire flanked by wide open side shafts, brittle side bridges, 1-hit-stem hanging lanterns, and wall bumpers.
   () => ({
     blocks: [
       ...SHELL,
-      slab(19, 27, 22),
-      slab(21, 11, 18),
-      ...hung(1, tough(mass(27, 19, 6, 2))),
-      ...bamboo(tough(hanging(29, 13, 6)), 1),
-      ...bamboo(tough(hanging(30, 13, 6)), 1),
+      slab(24, 26, 12),
+      slab(24, 18, 12),
+      slab(24, 10, 12),
       ...both([
-        slab(2, 27, 13),
-        slab(9, 19, 14),
-        box('bumper', 2, 25, 2, 2),
-        hold(5, 13),
-        hold(19, 5),
-        ...hung(2, tough(mass(13, 7, 5, 2))),
-        ...bamboo(tough(hanging(15, 1, 6)), 2),
-        ...bamboo(standing(23, 23, 4)),
-        ...bamboo(standing(20, 15, 4)),
-        ...bamboo(standing(25, 7, 4)),
+        ...mass(2, 26, 22, 1),
+        ...hung(1, tough(mass(10, 11, 6, 2))),
+        ...bamboo(hanging(12, 1, 10), 1),
+        box('bumper', 2, 24, 2, 2),
+        box('bumper', 2, 12, 2, 3),
+        hold(7, 19),
+        hold(19, 13),
+        ...bamboo(standing(18, 22, 4)),
+        ...bamboo(standing(29, 6, 4)),
       ]),
     ],
-    spawns: [on(6, 27), on(53, 27), on(10, 19), on(49, 19)],
-    crates: over(11, 24, 35, 48),
+    spawns: [on(26, 26), on(33, 26), on(26, 18), on(33, 18)],
+    crates: over(10, 27, 32, 49),
   }),
-  // Bell Tower: two flanking temple balconies, a massive central bell hung by twin stems over a brittle bridge, and corner bumpers for trick banks.
+  // Bell Tower: two flanking temple balconies, a massive central bell hung by 1-hit twin stems over a brittle bridge, and corner bumpers for trick banks.
   () => ({
     blocks: [
       ...SHELL,
       ...mass(19, 26, 22, 2),
       ...hung(1, tough(mass(25, 11, 10, 3))),
-      ...bamboo(tough(hanging(27, 1, 10)), 1),
-      ...bamboo(tough(hanging(32, 1, 10)), 1),
+      ...bamboo(hanging(27, 1, 10), 1),
+      ...bamboo(hanging(32, 1, 10), 1),
       ...both([
         slab(2, 26, 17),
         slab(2, 16, 15),

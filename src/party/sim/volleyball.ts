@@ -53,7 +53,7 @@ export function rebound(round: Round, velocity: Vec2, { normal, point }: Segment
   }
   const inNet = hit?.kind === 'net' || round.blocks.some(({ kind, x, y, width, height }) => kind === 'net'
     && point.x > x - near && point.x < x + width + near && point.y > y - near && point.y < y + height + near);
-  const keep = normal.y < -0.5 ? top : normal.y > 0.5 ? ceiling : inNet ? net : side;
+  const keep = hit?.kind === 'bumper' ? 1.2 : normal.y < -0.5 ? top : normal.y > 0.5 ? ceiling : inNet ? net : side;
   const bounced = sub(velocity, scale(normal, (1 + keep) * dot(normal, velocity)));
   if (normal.y < -0.5 && hit?.kind === 'belt') bounced.x += (hit.beltSpeed ?? BELT.speed) * 0.5;
   return bounced;

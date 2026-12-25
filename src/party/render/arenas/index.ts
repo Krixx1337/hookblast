@@ -16,10 +16,10 @@ import { volcano } from './volcano';
 
 /** A new arena is one file and one line here. */
 const looks: Partial<Record<ArenaId, ArenaLook>> = {
-  raft, bumper, river, geyser, swing, volcano, pier: raft, icebox, towers: river,
-  moonpool: swing, logjam: river, glacier: icebox, skyline: raft, factory: bumper,
-  cake, cupcakes: cake, grove, pagoda: grove,
-  court, atoll: geyser, dome: court, ratrace: swing, pitch, pinpitch: bumper, range: canvas, prism: icebox, canvas, gallery: canvas,
+  raft, bumper, river, geyser, swing, volcano, icebox, towers: river,
+  moonpool: geyser, factory: bumper,
+  cake, cupcakes: cake, grove, pagoda: swing,
+  court, atoll: raft, ratrace: swing, pitch, pinpitch: bumper, range: canvas, prism: icebox, canvas, gallery: icebox,
   playground,
 };
 

@@ -24,14 +24,14 @@ const RECIPES = {
   boomerang: { event: 'dry', arenas: ['grove', 'pagoda'], rules: BOOMERANG_RULES },
   splash: { event: 'dry', rules: SPLASH_RULES },
   paint: { event: 'paint', rules: PAINT_RULES },
-  joust: { event: 'dry', arenas: ['towers', 'pier', 'bumper', 'swing', 'raft', 'factory'], rules: JOUST_RULES },
-  ricochet: { event: 'dry', arenas: ['range', 'prism', 'dome', 'bumper'], rules: RICOCHET_RULES },
-  moon: { event: 'dry', arenas: ['moonpool', 'towers', 'swing', 'geyser', 'volcano', 'skyline'], rules: MOON_RULES },
-  duos: { event: 'dry', arenas: ['raft', 'pier', 'towers', 'bumper', 'icebox', 'factory'], rules: DUOS_RULES },
+  joust: { event: 'dry', arenas: ['towers', 'bumper', 'swing', 'raft', 'factory'], rules: JOUST_RULES },
+  ricochet: { event: 'dry', arenas: ['range', 'prism', 'bumper'], rules: RICOCHET_RULES },
+  moon: { event: 'dry', arenas: ['towers', 'swing', 'geyser', 'volcano'], rules: MOON_RULES },
+  duos: { event: 'dry', arenas: ['raft', 'towers', 'bumper', 'icebox', 'factory'], rules: DUOS_RULES },
   mayhem: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory'], rules: MAYHEM_RULES },
   meteor: { event: 'dry', arenas: ['volcano'], rules: METEOR_RULES },
-  kicker: { event: 'dry', arenas: ['skyline', 'moonpool', 'towers', 'swing', 'raft'], rules: KICKER_RULES },
-  vortex: { event: 'dry', arenas: ['raft', 'bumper', 'pier', 'geyser', 'glacier', 'logjam'], rules: VORTEX_RULES },
+  kicker: { event: 'dry', arenas: ['moonpool', 'towers', 'swing', 'raft', 'factory'], rules: KICKER_RULES },
+  vortex: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'icebox', 'moonpool'], rules: VORTEX_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;

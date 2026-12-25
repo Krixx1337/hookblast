@@ -14,10 +14,10 @@ export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
 export type ArenaId =
-  | 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers'
-  | 'moonpool' | 'logjam' | 'glacier' | 'skyline' | 'factory'
+  | 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'icebox' | 'towers'
+  | 'moonpool' | 'factory'
   | 'cake' | 'cupcakes' | 'grove' | 'pagoda'
-  | 'court' | 'atoll' | 'dome' | 'ratrace' | 'pitch' | 'pinpitch' | 'range' | 'prism' | 'canvas' | 'gallery'
+  | 'court' | 'atoll' | 'ratrace' | 'pitch' | 'pinpitch' | 'range' | 'prism' | 'canvas' | 'gallery'
   | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'spear';
 export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb' | 'kick' | 'bounce' | 'pull';

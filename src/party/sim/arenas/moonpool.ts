@@ -6,24 +6,24 @@ const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
 
 const LAGOONS: (() => Layout)[] = [
-  // Twin Domes: two side islands and a tough center bridge, flanked by twin low-gravity domes for slow-motion hook dogfights.
+  // Twin Domes: elevated outer launch decks stepping down to a brittle central basin, with twin low-gravity domes centered over the side chasms.
   () => ({
     blocks: [
-      ...both([slab(5, 24, 14), slab(7, 15, 9), hold(3, 20), hold(4, 11), hold(20, 17), hold(21, 9)]),
-      ...tough(mass(23, 24, 14, 2)),
-      hold(29, 13),
+      ...both([slab(4, 15, 9), slab(6, 22, 9), hold(2, 19), hold(18, 17)]),
+      ...tough(mass(23, 26, 14, 2)),
+      hold(29, 15),
     ],
     areas: [
-      { x: line(21), y: line(17), radius: 260, change: LOW_GRAVITY },
-      { x: line(39), y: line(17), radius: 260, change: LOW_GRAVITY },
+      { x: line(17), y: line(17), radius: 210, change: LOW_GRAVITY },
+      { x: line(43), y: line(17), radius: 210, change: LOW_GRAVITY },
     ],
-    spawns: [on(9, 24), on(15, 24), on(44, 24), on(50, 24), on(11, 15), on(48, 15)],
-    crates: over(11, 27, 32, 48),
+    spawns: [on(8, 22), on(13, 22), on(46, 22), on(51, 22), on(8, 15), on(51, 15)],
+    crates: over(10, 27, 32, 49),
   }),
   // Moon Core: one huge central low-gravity sphere holding a contested high brittle perch above lower solid side decks.
   () => ({
     blocks: [
-      ...both([slab(4, 25, 16), slab(6, 16, 10), hold(2, 21), hold(3, 12), hold(21, 19), hold(22, 9)]),
+      ...both([slab(4, 25, 16), slab(6, 16, 10), hold(2, 20), hold(22, 10)]),
       slab(26, 26, 8),
       ...tough(mass(23, 14, 14, 2)),
       hold(29, 6),

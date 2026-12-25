@@ -394,6 +394,7 @@ describe('one hit', () => {
 
   it('ends a run in Bomb Tag as well', () => {
     const round = duel([vec(300, 606), vec(900, 606), far], undefined, 'fuse', { ...MODE, carrierOnly: false });
+    round.bomb = { holder: 0, fuse: 500, fuseMax: 500, cooldown: 0 };
     const [splash] = only([...toss(round, FULL), ...run(round, 40)], 'splash');
     expect(splash).toMatchObject({ seat: 1, by: 0, how: 'cut' });
     expect(round.players[1].out).toBeDefined();

@@ -155,7 +155,7 @@ describe('Bomb Tag (fuse)', () => {
 
   it('plays deterministically with bots in the enclosed Bounce Box and crowns one survivor', () => {
     const setup: RoundSetup = {
-      event: 'fuse', arena: 'dome', seed: 7, difficulty: 'normal',
+      event: 'fuse', arena: 'ratrace', seed: 7, difficulty: 'normal',
       drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
     };
     const a = createRound(setup) as State;

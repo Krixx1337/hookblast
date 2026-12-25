@@ -1,7 +1,7 @@
 import { TILE } from '../tuning';
 import type { Frost } from '../types';
 import type { Arena, Layout } from './arena';
-import { gridOf, hold, mass, on, over, slab } from './grid';
+import { gridOf, hold, mass, on, over, slab, tough } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
@@ -9,27 +9,28 @@ const { both, pick } = gridOf(SIZE);
 const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost, 'id'> =>
   ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
 
-/** Frost only ever fills a gap, below the floor on either side: it takes a push or a bad jump to get into it. The outer sides stay clear. */
+/** Frost hangs in open gaps, strictly off every floor and clear of the outer sides. */
 const SHELVES: (() => Layout)[] = [
-  // Two shelves with one cold gap between them.
+  // Suspended Frost: three-tier vertical arena with elevated mid-air frost clouds in the central and lower gaps.
   () => ({
     blocks: [
-      ...both([slab(4, 24, 10), ...mass(14, 24, 6, 2), slab(20, 24, 6), slab(10, 15, 8), hold(6, 13), hold(23, 13)]),
-      hold(29, 10),
+      ...both([slab(4, 25, 11), slab(14, 18, 9), hold(1, 20), hold(9, 13), hold(20, 10)]),
+      ...mass(24, 25, 12, 2),
+      slab(24, 11, 12),
     ],
-    frost: [frost(26, 27, 8, 2)],
-    spawns: [on(7, 24), on(12, 24), on(22, 24), on(37, 24), on(47, 24), on(52, 24)],
-    crates: over(9, 23, 36, 50),
+    frost: [frost(26, 17, 8, 2), frost(17, 22, 5, 2), frost(38, 22, 5, 2)],
+    spawns: [on(7, 25), on(12, 25), on(47, 25), on(52, 25), on(18, 18), on(41, 18)],
+    crates: over(9, 18, 41, 50),
   }),
-  // One wide shelf, with a cold gap on both sides of it.
+  // Frozen Bowl: raised outer ledges stepping down to inner ledges around a frosted chasm under a tough brittle bridge.
   () => ({
     blocks: [
-      ...both([slab(4, 24, 9), ...mass(20, 24, 4, 2), slab(24, 24, 12), hold(7, 13), hold(16, 12)]),
-      slab(24, 15, 12),
+      ...both([slab(3, 19, 10), slab(13, 24, 10), hold(1, 15), hold(16, 14), hold(26, 8)]),
+      ...tough(mass(21, 13, 18, 2)),
     ],
-    frost: [frost(13, 27, 7, 2), frost(40, 27, 7, 2)],
-    spawns: [on(6, 24), on(10, 24), on(22, 24), on(37, 24), on(49, 24), on(53, 24)],
-    crates: over(8, 22, 37, 51),
+    frost: [frost(25, 22, 4, 2), frost(31, 22, 4, 2)],
+    spawns: [on(6, 19), on(10, 19), on(49, 19), on(53, 19), on(17, 24), on(42, 24)],
+    crates: over(8, 25, 34, 51),
   }),
 ];
 
@@ -39,7 +40,7 @@ export const icebox: Arena = {
   name: 'The Icebox',
   event: 'dry',
   size: SIZE,
-  water: 1008,
+  water: 1030,
   tideAfter: 16,
   build: roll => pick(SHELVES, roll),
 };

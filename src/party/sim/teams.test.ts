@@ -112,7 +112,7 @@ it('balloons shove rivals, not the partner they belong to', () => {
 it('bots only go after the other pair', () => {
   const targets = new Set<string>();
   for (const event of ['dry', 'fuse', 'catch', 'paint'] as const) {
-    const arena = ({ dry: 'raft', fuse: 'dome', catch: 'range', paint: 'canvas' } as const)[event];
+    const arena = ({ dry: 'raft', fuse: 'ratrace', catch: 'range', paint: 'canvas' } as const)[event];
     const round = createRound({ ...setup(event, arena, 5), rules: { teams: true }, drivers: (['pip', 'zest', 'mochi', 'taffy'] as const).map(bot => ({ kind: 'bot', bot })) }) as State;
     expect(against(round, 0).map(({ seat }) => seat)).toEqual([2, 3]);
     for (let i = 0; i < 900 && !round.over; i++) {

@@ -33,7 +33,7 @@ export function addArena(arena: Omit<Arena, 'id' | 'name'>, id: string): ArenaId
 
 /** A last-one-dry round on a floor of your choice, past the countdown and long before the tide. */
 export function room(positions: readonly Vec2[], places: readonly Place[] = [FLOOR], event: EventId = 'dry'): State {
-  const arena = { dry: 'raft', volley: 'court', fuse: 'dome', football: 'pitch', catch: 'range', paint: 'canvas', playground: 'playground' } as const;
+  const arena = { dry: 'raft', volley: 'court', fuse: 'ratrace', football: 'pitch', catch: 'range', paint: 'canvas', playground: 'playground' } as const;
   const round = createRound(setup(event, arena[event], 1, positions.length)) as State;
   round.tick = round.startsAt;
   round.nextCrate = Infinity;

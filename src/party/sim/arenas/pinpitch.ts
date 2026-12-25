@@ -1,6 +1,6 @@
-import { LOW_GRAVITY, TILE } from '../tuning';
+import { BELT } from '../tuning';
 import type { Arena, Layout } from './arena';
-import { box, gridOf, hold, line, on, over, spring } from './grid';
+import { belt, box, gridOf, hold, on, over, spring } from './grid';
 
 const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
@@ -13,42 +13,41 @@ const SHELL = [
     box('solid', 0, 1, 5, 18),
     box('solid', 0, 19, 1, 8),
     box('solid', 0, 27, 5, 4),
-    // Corner bumpers above the crossbar and below the goal sill so the ball ricochets back into play.
+    // Upper corner bumpers above the crossbar so high shots ricochet back into play without staggering goalkeepers.
     box('bumper', 5, 1, 3, 3),
-    box('bumper', 5, 29, 3, 2),
   ]),
 ];
 
 const STADIUMS: (() => Layout)[] = [
-  // Low-G Midfield: corner bumpers, aerial anchors, and a central low-gravity bubble over midfield.
+  // Conveyor Pitch: central elevated split-lane deck, inward floor belts feeding fast breaks, and four aerial anchors.
   () => ({
     blocks: [
       ...SHELL,
+      box('solid', 23, 22, 14, 1),
       ...both([
-        box('solid', 13, 23, 9, 1),
-        hold(11, 14), hold(23, 11),
+        belt(13, 30, 6, BELT.speed),
+        hold(13, 15), hold(24, 12),
       ]),
     ],
-    spawns: [on(20, 31), on(11, 31), on(39, 31), on(48, 31)],
-    crates: over(10, 20, 39, 49),
-    areas: [{ x: line(30), y: 16 * TILE, radius: 220, change: LOW_GRAVITY }],
+    spawns: [on(22, 31), on(9, 31), on(37, 31), on(50, 31)],
+    crates: over(9, 22, 37, 50),
   }),
-  // Spring Stadium: corner bumpers, inward floor launch pads, elevated crossbar ledges, and four anchors.
+  // Spring Stadium: upper corner bumpers, inward floor launch pads with open airspace overhead, side crossbar ledges, and four anchors.
   () => ({
     blocks: [
       ...SHELL,
       ...both([
-        spring(12, 30, 3, 1, { x: 0.35, y: -1 }),
-        box('solid', 9, 19, 9, 1),
-        hold(13, 11), hold(24, 15),
+        spring(16, 30, 3, 1, { x: 0.35, y: -1 }),
+        box('solid', 8, 21, 6, 1),
+        hold(11, 13), hold(24, 15),
       ]),
     ],
-    spawns: [on(21, 31), on(9, 31), on(38, 31), on(50, 31)],
-    crates: over(10, 21, 38, 49),
+    spawns: [on(23, 31), on(10, 31), on(36, 31), on(49, 31)],
+    crates: over(10, 23, 36, 49),
   }),
 ];
 
-/** Enclosed bumper stadium with recessed goals: ricochet shots off corner pads, low-G midfield, or spring launches. */
+/** Enclosed bumper stadium with recessed goals: central split-lane conveyors, or open-air spring launches. */
 export const pinpitch: Arena = {
   id: 'pinpitch',
   name: 'Bumper Stadium',

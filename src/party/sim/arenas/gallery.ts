@@ -14,12 +14,11 @@ const ROOM = [
 ];
 
 const GALLERIES: (() => Layout)[] = [
-  // Atrium: four corner bumpers, three paintable lanes, a central '+' sculpture in low gravity, and four upper anchors.
+  // Atrium: two lower corner bumpers, three paintable lanes, a central '+' sculpture in low gravity, and four upper anchors.
   () => ({
     blocks: [
       ...ROOM,
       ...both([
-        box('bumper', 1, 3, 3, 3),
         box('bumper', 1, 28, 3, 3),
         box('solid', 17, 7, 2, 9),
         box('solid', 17, 20, 2, 7),
@@ -35,22 +34,23 @@ const GALLERIES: (() => Layout)[] = [
     crates: over(9, 25, 34, 50),
     areas: [{ x: line(30), y: 16 * TILE, radius: 220, change: LOW_GRAVITY }],
   }),
-  // Spring Gallery: stepped tiers, two upward floor launch pads, mid-air paintable blocks, and four anchors.
+  // Spring Gallery: open vertical launch shafts, tall paintable columns, stepped balconies, and four anchors.
   () => ({
     blocks: [
       ...ROOM,
       ...both([
-        box('solid', 1, 24, 10, 2),
-        box('solid', 14, 18, 9, 2),
-        box('solid', 4, 11, 10, 2),
-        spring(15, 30, 3, 1, { x: 0, y: -1 }),
-        hold(19, 8), hold(24, 16),
+        box('solid', 1, 24, 9, 2),
+        box('solid', 1, 11, 9, 2),
+        box('solid', 17, 13, 2, 13),
+        box('solid', 19, 18, 6, 2),
+        spring(12, 30, 3, 1, { x: 0, y: -1 }),
+        hold(18, 7), hold(24, 24),
       ]),
-      box('solid', 26, 23, 8, 2),
-      box('solid', 25, 11, 10, 2),
+      box('solid', 23, 10, 14, 2),
+      box('solid', 28, 23, 4, 8),
     ],
-    spawns: [on(6, 24), on(53, 24), on(22, 31), on(37, 31)],
-    crates: over(8, 18, 41, 51),
+    spawns: [on(5, 24), on(54, 24), on(22, 31), on(37, 31)],
+    crates: over(5, 21, 38, 54),
   }),
 ];
 

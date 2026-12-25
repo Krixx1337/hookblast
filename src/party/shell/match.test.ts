@@ -67,14 +67,14 @@ describe('Quick Play', () => {
       if (mix === 'splash') expect(rules).toMatchObject({ goal: { counts: 'splashes' }, deadly: false });
       if (mix === 'paint') expect(rules).toEqual({ strike: 'out', away: 60 });
       if (mix === 'bonk') expect(rules).toMatchObject({ loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
-      if (mix === 'joust') expect(['towers', 'pier', 'bumper', 'swing', 'raft', 'factory']).toContain(arena);
-      if (mix === 'ricochet') expect(['range', 'prism', 'dome', 'bumper']).toContain(arena);
-      if (mix === 'moon') expect(['moonpool', 'towers', 'swing', 'geyser', 'volcano', 'skyline']).toContain(arena);
-      if (mix === 'duos') expect(['raft', 'pier', 'towers', 'bumper', 'icebox', 'factory']).toContain(arena);
+      if (mix === 'joust') expect(['towers', 'bumper', 'swing', 'raft', 'factory']).toContain(arena);
+      if (mix === 'ricochet') expect(['range', 'prism', 'bumper']).toContain(arena);
+      if (mix === 'moon') expect(['towers', 'swing', 'geyser', 'volcano']).toContain(arena);
+      if (mix === 'duos') expect(['raft', 'towers', 'bumper', 'icebox', 'factory']).toContain(arena);
       if (mix === 'mayhem') expect(['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory']).toContain(arena);
       if (mix === 'meteor') expect(arena).toBe('volcano');
-      if (mix === 'kicker') expect(['skyline', 'moonpool', 'towers', 'swing', 'raft']).toContain(arena);
-      if (mix === 'vortex') expect(['raft', 'bumper', 'pier', 'geyser', 'glacier', 'logjam']).toContain(arena);
+      if (mix === 'kicker') expect(['moonpool', 'towers', 'swing', 'raft', 'factory']).toContain(arena);
+      if (mix === 'vortex') expect(['raft', 'bumper', 'geyser', 'icebox', 'moonpool']).toContain(arena);
     }
   });
 
@@ -151,10 +151,10 @@ describe('seating', () => {
   });
   it('plays Bomb Tag on its maps by turns and rotates seats evenly', () => {
     const rounds = play(createMatch('fuse', 3), 8);
-    expect(new Set(rounds.map(({ arena }) => arena)).size).toBe(8);
+    expect(new Set(rounds.map(({ arena }) => arena)).size).toBe(7);
     for (const { event, arena, twist } of rounds) {
       expect(event).toBe('fuse');
-      expect(['dome', 'ratrace', 'bumper', 'swing', 'towers', 'grove', 'pagoda', 'factory']).toContain(arena);
+      expect(['ratrace', 'bumper', 'swing', 'towers', 'grove', 'pagoda', 'factory']).toContain(arena);
       expect(twist).toBeUndefined();
     }
     for (let id = 0; id < 4; id += 1) {

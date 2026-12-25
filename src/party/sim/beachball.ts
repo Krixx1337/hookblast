@@ -49,7 +49,9 @@ function meetWalls(ball: Flying, walls: readonly Wall[]): { power: number; rolli
     const into = -dot(ball.velocity, normal);
     if (into <= 0) continue;
     power = Math.max(power, into);
-    ball.velocity = add(ball.velocity, scale(normal, into * (into < REST ? 1 : 1 + FOOTBALL.bounce)));
+    const bounce = wall.kind === 'bumper' ? 1.25 : FOOTBALL.bounce;
+    const kick = wall.kind === 'bumper' ? Math.max(into, 420) : into;
+    ball.velocity = add(ball.velocity, scale(normal, kick * (into < REST && wall.kind !== 'bumper' ? 1 : 1 + bounce)));
   }
   return { power, rolling, belt };
 }

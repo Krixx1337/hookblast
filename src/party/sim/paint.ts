@@ -18,7 +18,8 @@ function tileAt({ width, height }: Size, col: number, row: number): number | und
 export function bare(round: Round): Paint {
   const { size } = round;
   const solid = new Set<number | undefined>();
-  for (const { x, y, width, height } of round.blocks) {
+  for (const { kind, x, y, width, height } of round.blocks) {
+    if (kind === 'anchor' || kind === 'weight') continue;
     for (let row = y / TILE; row < (y + height) / TILE; row++) {
       for (let col = x / TILE; col < (x + width) / TILE; col++) solid.add(tileAt(size, col, row));
     }

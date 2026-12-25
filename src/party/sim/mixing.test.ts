@@ -98,7 +98,7 @@ describe('starts', () => {
   });
 
   it('puts whoever falls in back on floor, where water is not deadly', () => {
-    const round = createRound(setup('paint', 'pier')) as State;
+    const round = createRound(setup('paint', 'raft')) as State;
     round.tick = round.startsAt;
     round.players[1].position = vec(960, 1070);
     const [splash] = only(run(round, 1), 'splash');
@@ -150,7 +150,7 @@ describe('switches', () => {
   it('change physics too, but only what they name and never the size of a body', () => {
     expect(physicsOf({ event: 'fuse' })).toBe(PARTY);
     expect(physicsOf({ event: 'dry' })).toEqual({ ...PARTY, hits: { ...PARTY.hits, grenade: { ...PARTY.hits.grenade, ...DRY_GRENADE }, hammer: DRY_HAMMER } });
-    const { physics, rules } = createRound({ ...setup('fuse', 'dome'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
+    const { physics, rules } = createRound({ ...setup('fuse', 'ratrace'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
     expect(physics).toEqual({ ...PARTY, move: { ...PARTY.move, gravity: 500 }, grenade: { ...PARTY.grenade, reload: 90 } });
     expect(rules).toEqual(rulesOf({ event: 'fuse' }));
     // @ts-expect-error Maps are built around it.

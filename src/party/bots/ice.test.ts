@@ -10,7 +10,7 @@ const bonk = { loadout: [{ weapon: 'hammer', mod: 'freeze' }], endless: true, cr
 
 describe('bots and ice', () => {
   it('sit still while frozen, and get going again', () => {
-    const round = createRound({ event: 'dry', arena: 'pier', seed: 4, difficulty: 'normal', drivers: BOTS.map(bot => ({ kind: 'bot', bot })), rules: { ...bonk } }) as State;
+    const round = createRound({ event: 'dry', arena: 'raft', seed: 4, difficulty: 'normal', drivers: BOTS.map(bot => ({ kind: 'bot', bot })), rules: { ...bonk } }) as State;
     while (round.tick < round.startsAt + 60) step(round, []);
     const [bot] = round.players;
     freeze(round, bot, 1);
@@ -29,7 +29,7 @@ describe('bots and ice', () => {
     let crowd = 0;
     const rounds = 24;
     for (let seed = 0; seed < rounds; seed++) {
-      const round = createRound({ event: 'dry', arena: 'pier', seed, difficulty: 'normal', drivers: BOTS.map((bot, i) => (i ? { kind: 'bot', bot } : { kind: 'human' })), rules: { ...bonk } }) as State;
+      const round = createRound({ event: 'dry', arena: 'raft', seed, difficulty: 'normal', drivers: BOTS.map((bot, i) => (i ? { kind: 'bot', bot } : { kind: 'human' })), rules: { ...bonk } }) as State;
       const step1 = () => step(round, [idle]);
       while (round.tick < round.startsAt + 30) step1();
       const [person, ...bots] = round.players;

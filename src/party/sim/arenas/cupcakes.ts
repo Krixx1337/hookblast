@@ -15,15 +15,15 @@ const mixed = (col: number, row: number, cols: number): Place[] =>
 const TOP_ROWS = [5 * TILE, 13 * TILE];
 
 const STANDS: (() => Layout)[] = [
-  // Cupcakes: three separate three-tier brittle stacks over water, linked by anchors in the gaps and outer edges.
+  // Cupcakes: three separate three-tier brittle stacks over water, linked by sparse mid-height anchors in the gaps and outer edges.
   () => ({
     blocks: [
       ...both([
         ...mass(7, 13, 10),
         ...mixed(6, 20, 12),
         ...tough(mass(5, 27, 14)),
-        hold(3, 16), hold(3, 24),
-        hold(20, 10), hold(20, 17), hold(20, 24),
+        hold(3, 20),
+        hold(20, 17),
       ]),
       ...mass(24, 13, 12),
       ...mixed(23, 20, 14),
@@ -32,7 +32,7 @@ const STANDS: (() => Layout)[] = [
     spawns: [on(11, 13), on(26, 13), on(33, 13), on(48, 13)],
     crates: over(11, 26, 33, 48),
   }),
-  // Wedding Tower: a tall, narrow five-tier spire in the center with side anchors and small brittle ledges.
+  // Wedding Tower: a tall, narrow five-tier spire in the center with mid-height flank anchors and small brittle ledges.
   () => ({
     blocks: [
       ...mass(24, 5, 12),
@@ -43,7 +43,7 @@ const STANDS: (() => Layout)[] = [
       ...both([
         ...mass(6, 17, 6),
         ...tough(mass(4, 25, 6)),
-        hold(16, 8), hold(14, 14), hold(11, 21), hold(3, 19),
+        hold(14, 14), hold(11, 21),
       ]),
     ],
     spawns: [on(26, 5), on(33, 5), on(22, 11), on(37, 11)],
