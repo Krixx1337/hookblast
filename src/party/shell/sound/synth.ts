@@ -296,6 +296,16 @@ const RECIPES = {
   }),
   // A swim ring landing on a swim ring: a thump, and wet rubber giving a little squeak.
   rubber: plain(0.3, (t) => drive(1.3 * slide(t, 190, 56, 24) * fall(t, 14) + 0.5 * slide(t - 0.035, 640, 1280, 13) * (0.7 + 0.3 * tone(t, 68)) * rise(t - 0.035, 0.01) * fall(t - 0.035, 17), 1.7)),
+  // Dry wood or bamboo giving way: two quick cracks and a hollow knock.
+  snap: noisy(0.2, ({ noise, filter }) => {
+    const grain = filter();
+    return (t) => drive(2.2 * grain(noise() * (fall(t, 110) + 0.7 * fall(t - 0.028, 120)), 1500, 0.4).band + 0.9 * slide(t, 460, 170, 40) * fall(t, 26) + 0.3 * tone(t, 940) * fall(t, 60), 1.8);
+  }),
+  // A lump of ice coming apart. Duller and shorter than `shatter`, which is somebody.
+  chink: noisy(0.24, ({ noise, filter }) => {
+    const chips = filter();
+    return (t) => drive(1.6 * chips(noise() * (fall(t, 60) + 0.5 * fall(t % 0.05, 90)), 2900, 0.5).band * fall(t, 16) + 0.5 * tone(t, 1870) * fall(t, 34) + 0.35 * tone(t, 2710) * fall(t, 48) + 0.8 * slide(t, 300, 110, 30) * fall(t, 28), 1.5);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

@@ -1,5 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
-import type { Round, RoundEvent, Seat } from '../../sim/types';
+import type { Breaks } from '../../render/materials';
+import type { Block, Round, RoundEvent, Seat } from '../../sim/types';
 import type { Sound } from './synth';
 
 /** Recordings in `/audio/`, and how many takes there are. Layered under the synths for weight. */
@@ -27,6 +28,8 @@ export interface Listeners {
   voice: readonly number[];
   /** From where to where the screen goes, in the world: what you see on the left is heard on the left. */
   sight: { left: number; right: number };
+  /** What a block sounds like as it breaks, which depends on the map. */
+  breaks(block: Block): Breaks;
 }
 
 const share = (value: number, low: number, high: number): number => Math.max(0, Math.min(1, (value - low) / (high - low)));
@@ -37,7 +40,7 @@ const panOf = (x: number, { left, right }: Listeners['sight']): number => share(
 type Loose = Partial<Omit<Cue, 'sound'>>;
 
 /** What one event sounds like. */
-export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }: Listeners): Cue[] {
+export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight, breaks }: Listeners): Cue[] {
   /** 1 with a person involved, less for bots among themselves. */
   const closeness = (...seats: (Seat | undefined)[]): number => (seats.some((seat) => seat !== undefined && human[seat]) ? 1 : 0.55);
   const place = (seat: Seat): Vec2 => round.players[seat].position;
@@ -124,7 +127,11 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       const weight = share(event.blocks.length, 0, 8);
       // A floor that falls by itself goes tile after tile, so each one is softer.
       const loud = event.by === undefined ? 0.6 : 1;
-      return [cue('crunch', (0.25 + 0.3 * weight) * loud, event.position, { rate: 1.15 - 0.35 * weight, gap: event.by === undefined ? 0.09 : 0.05 })];
+      // One sound for the lot, also where two materials go at once.
+      const first = round.blocks.find(({ id }) => id === event.blocks[0]);
+      if (!first) return [];
+      const { sound, volume, rate } = breaks(first);
+      return [cue(sound, (0.25 + 0.3 * weight) * loud * volume, event.position, { rate: (1.15 - 0.35 * weight) * rate, gap: event.by === undefined ? 0.09 : 0.05 })];
     }
     case 'boomerang': {
       const near = closeness(event.seat);

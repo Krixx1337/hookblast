@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ROOM } from '../../sim/fixtures';
-import type { Round, RoundEvent } from '../../sim/types';
-import { cuesFor, makeRoom, passing, Whirrs } from './cues';
+import { madeOf } from '../../render/materials';
+import type { Block, Round, RoundEvent } from '../../sim/types';
+import { cuesFor, makeRoom, passing, Whirrs, type Listeners } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
   events, size: ROOM, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
 }) as unknown as Round;
-const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1], sight: { left: 0, right: 1920 } };
+const plain = { light: 0, main: 0, dark: 0, edge: 0 };
+const madeWith = (brittleSkin: 'foam' | 'crate' | 'crystal') => (block: Block) => madeOf({ ...block, kind: 'brittle' }, { brittle: [plain, plain], brittleSkin }).breaks;
+const listeners: Listeners = { breaks: madeWith('foam'), human: [true, false, false, false], voice: [1, 0.75, 1.3, 1], sight: { left: 0, right: 1920 } };
 const cues = (event: RoundEvent) => cuesFor(event, round(), listeners);
 
 const at = { x: 640, y: 300 };
@@ -39,6 +42,14 @@ describe('cues', () => {
     expect(rattle[0].gap).toBeGreaterThan(0.2);
     const [fallen] = cues({ type: 'break', blocks: [7], position: at });
     expect(fallen.volume).toBeLessThan(broken.volume);
+  });
+
+  it('breaks foam with a crunch, and other materials with a sound of their own that nobody takes for a smashed gummy', () => {
+    const broken = (skin: Parameters<typeof madeWith>[0]) => cuesFor({ type: 'break', blocks: [7, 8, 9, 10, 11, 12, 13, 14], position: at, by: 0 }, round(), { ...listeners, breaks: madeWith(skin) });
+    expect(broken('foam')).toMatchObject([{ sound: 'crunch', volume: 0.55, rate: expect.closeTo(0.8), gap: 0.05 }]);
+    const [smashed] = cues({ type: 'smash', seat: 0, by: 1, position: at });
+    const heard = (['foam', 'crate', 'crystal'] as const).map((skin) => broken(skin)[0].sound);
+    expect(new Set([...heard, 'crack', smashed.sound]).size).toBe(5);
   });
 
   it('pops once, softly, for all the floor about to grow back', () => {
