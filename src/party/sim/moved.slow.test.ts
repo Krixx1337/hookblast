@@ -9,14 +9,19 @@ import { TICK_RATE, TILE } from './tuning';
 import type { ArenaId, BotId } from './types';
 
 /**
- * Where a map lies in the world must not matter. So every arena gets this much room on both sides, as a small and as a
- * large amount, and has to play exactly the same. A number that stands for one screen can only be right in one of them.
+ * Where a map lies in the world must not matter. So every arena gets a little room on both sides and then a lot, and has
+ * to play exactly the same. Whatever counts on one screen is right for part of the first and for nothing on the second.
  *
  * Both sides get the same, as teams and serves go by the middle. And neither is today's map, as the sides do count for
  * something: bots keep away from them, and that is as far as rafts, splashes and crates go. Here they are out of play.
  * The [code]s of `npm run bots` say whether today's maps still play the same.
  */
-const ROOM = [200, 300];
+const ROOM = [30, 200];
+/**
+ * Here something does get as far as the sides, so they are further away: rafts drift there, and on the canvas bots lead a
+ * fast rival to a spot past the end of the floor. When another map starts to fail near a side, it belongs here too.
+ */
+const MORE_ROOM: Partial<Record<ArenaId, readonly number[]>> = { river: [150, 300], canvas: [60, 200] };
 
 /** Bots stand and shoot by where the goals and the sides of the court are, and those did move. Here hands on buttons have to do. */
 const BY_THE_SIDES = ['football', 'volley'];
@@ -92,7 +97,8 @@ function seen({ tick, events, players, shots, crates, ball, bomb, blocks, meteor
 }
 
 it.each([...ARENAS])('$id plays exactly the same further along a wider map', arena => {
-  const wider = ROOM.map(tiles => widen(arena, tiles));
+  const room = MORE_ROOM[arena.id] ?? ROOM;
+  const wider = room.map(tiles => widen(arena, tiles));
   const longest = arena.event === 'playground' ? PLAYGROUND : Infinity;
   const byHand = BY_THE_SIDES.includes(arena.event);
   for (const seed of SEEDS) {
@@ -105,7 +111,7 @@ it.each([...ARENAS])('$id plays exactly the same further along a wider map', are
         const { events, players, shots, crates, ball, pendulums, meteors, rally, pitch, blocks } = state;
         roundOff({ events, players, shots, crates, ball, pendulums, meteors, rally, pitch, blocks: blocks.filter(({ velocity }) => velocity) });
         if (state.water !== undefined) state.water = round(state.water);
-        return seen(state, ROOM[i]);
+        return seen(state, room[i]);
       });
       if (one !== other) expect(JSON.parse(other), `seed ${seed}`).toEqual(JSON.parse(one));
     }
