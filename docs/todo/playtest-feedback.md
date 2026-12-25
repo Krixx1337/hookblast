@@ -32,11 +32,11 @@ Small and sure things first, one at a time, each played before the next:
 
 **Why:** three things add up.
 
-- A grenade is one of the weakest hits: 520 on a fresh player, a hammer has 780. It only gets strong after several hits (`HITS` in `tuning.ts`). The plan wanted 4–8 hits per knockout.
+- A grenade is one of the weakest hits: 520 on a fresh player, a hammer has 780 in this mode, 600 in the others. It only gets strong after several hits (`HITS` in `tuning.ts`). The plan wanted 4–8 hits per knockout.
 - Whoever gets thrown off gets their air jump back (`spareJump`).
 - Hooks have no limit, so nearly everyone makes it back.
 
-- [x] Grenades throw 60% harder, in this mode only (`DRY_GRENADE`). Layer Cake and Bonk & Freeze keep the usual ones.
+- [x] Grenades throw 60% harder, in this mode only (`DRY_GRENADE`). Layer Cake and Bonk & Freeze keep the usual ones. All three keep the harder hammer (`DRY_HAMMER`), which got softer everywhere else.
 
 **What bots showed** (135 rounds each): the first one goes out after 18 s instead of 25, and before 15 s in 42% of rounds instead of 21%. Rounds last as long as before, about 36 s.
 
