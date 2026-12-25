@@ -48,6 +48,10 @@ export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.45 } a
 export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
 export const CRUMBLE_TICKS = 45;
+/** How long an outline shows where broken floor is about to be back. */
+export const REGROW_TICKS = 45;
+/** Drifting floor fades over this many pixels, all of them past the edge of the map. */
+export const DRIFT_FADE = 80;
 
 /**
  * Slow enough to dodge, and to follow with your eyes. On a wall or floor it sticks for `stick` ticks, then pulls in

@@ -149,6 +149,11 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       const first = round.blocks.find(({ id }) => id === event.blocks[0]);
       return [cue('rattle', 0.26, first, { priority: 2, gap: 0.35 })];
     }
+    case 'regrow': {
+      // One soft pop for the lot.
+      const first = round.blocks.find(({ id }) => id === event.blocks[0]);
+      return [cue('plop', 0.16, first, { priority: 0, rate: 1.5, gap: 0.35 })];
+    }
     case 'bounce': {
       const force = share(event.strength, 100, 1200);
       return [cue('boing', 0.22 + 0.3 * force, event.position, { rate: 1.25 - 0.35 * force, gap: 0.07 })];

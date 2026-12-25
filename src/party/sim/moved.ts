@@ -28,7 +28,8 @@ function extend(arena: Arena, tiles: number, way: Way): ArenaId {
     build(roll): Layout {
       const { blocks, spawns, returns, crates, geysers, areas, frost, weights } = arena.build(roll);
       return {
-        blocks: blocks.map(move).map(sturdy).map(place => (arena.event === 'paint' ? fill(place, by, cols * TILE) : place)),
+        // A lap goes all the way round, however wide the map is.
+        blocks: blocks.map(move).map(place => (place.drift ? { ...place, drift: { ...place.drift, lap: place.drift.lap + by.x * 2 } } : place)).map(sturdy).map(place => (arena.event === 'paint' ? fill(place, by, cols * TILE) : place)),
         spawns: spawns.map(move), returns: returns?.map(move), crates: crates?.map(x => x + by.x), geysers: geysers?.map(move),
         areas: areas?.map(move), frost: frost?.map(move), weights: weights?.map(weight => ({ ...weight, pivot: move(weight.pivot) })),
       };

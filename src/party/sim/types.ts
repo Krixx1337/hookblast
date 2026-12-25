@@ -96,6 +96,19 @@ export interface Player extends CharacterState, Kit {
 /** `anchor` and `weight` can be hooked. Nobody can stand on an anchor for long: it is small or out of the way. */
 export type BlockKind = 'solid' | 'brittle' | 'anchor' | 'bumper' | 'raft' | 'weight' | 'net';
 
+/** Floor that drifts off the map and comes back on the other side. Every block of one raft has the same `raft`. */
+export interface Drift {
+  raft: number;
+  /** How far this block is from the left end of the raft, and how long all of it is. */
+  at: number;
+  length: number;
+  /** How far it jumps back once it is `past` the edge of the map. */
+  lap: number;
+  past: number;
+  /** Speed gained every second, until it has gained `most`. */
+  rush?: { gain: number; most: number };
+}
+
 export interface Block extends Rect {
   /** Stable for the whole round. */
   id: number;
@@ -109,6 +122,10 @@ export interface Block extends Rect {
   crumbleAt?: number;
   /** Movement this second, for blocks that move. */
   velocity?: Vec2;
+  /** Needs a `velocity` along x. Not for stems and loads. */
+  drift?: Drift;
+  /** Broken, but about to be floor again on this tick, or once nobody is in the way. Shown as an outline until then. */
+  growAt?: number;
   /** Where a weight hangs from. */
   pivot?: Vec2;
   /** Holds up whatever has the same number as `load`. Once the last stem of a number is broken, its load comes down. */
@@ -255,6 +272,8 @@ export type RoundEvent =
   | { type: 'crack'; blocks: readonly number[]; position: Vec2; by?: Seat }
   /** Blocks started to shake. A `break` by nobody follows when they fall. */
   | { type: 'crumble'; blocks: readonly number[] }
+  /** Broken blocks are about to grow back. */
+  | { type: 'regrow'; blocks: readonly number[] }
   /** A load lost its last stem, starts to fall, or hits something. */
   | { type: 'timber'; load: number; phase: 'creak' | 'fall' | 'land'; blocks: readonly number[]; position: Vec2; by?: Seat }
   | { type: 'bounce'; block: number; position: Vec2; strength: number }

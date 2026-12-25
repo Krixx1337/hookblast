@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { TILE } from '../sim/tuning';
+import { DRIFT_FADE } from '../sim/tuning';
 import type { Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
 import type { History } from './history';
@@ -17,9 +17,6 @@ const TOUGH_ROUND = 5;
 const TUCK = 9;
 /** Every so many cells one is pale, like the bands on a swim ring. */
 const BAND = 5;
-/** Moving floors come back round this far past the map. */
-const WRAP = 80;
-const FADE = 48;
 
 /** Chocolate, and about to fall. The same in every arena, so they only have to be learned once. */
 export const TOUGH: Vinyl = { light: 0xb8754a, main: 0x7d4527, dark: 0x522814, edge: 0x2b110a };
@@ -42,7 +39,7 @@ interface Cell {
 /** Cells side by side at the same height. Whole stretches of them are drawn as one float. */
 interface Row { cells: Cell[]; floats: Float[] }
 interface Float {
-  root: Container; skin: Graphics; rim: Graphics; first: Block; last: Block; bounce: Spring;
+  root: Container; skin: Graphics; rim: Graphics; first: Block; bounce: Spring;
   /** What it was drawn from. The same again keeps its drawing. */
   key: string;
   /** Seconds it has been shaking. */
@@ -137,18 +134,18 @@ export class Floors {
   update(history: History, alpha: number, dt: number): void {
     this.rows.forEach((row, index) => {
       if (refresh(row.cells)) this.redraw(row, index);
-      for (const float of row.floats) this.place(float, row.cells.length, history, alpha, dt);
+      for (const float of row.floats) this.place(float, history, alpha, dt);
     });
   }
 
-  private place(float: Float, cells: number, history: History, alpha: number, dt: number): void {
-    const { root, skin, rim, first, last, bounce } = float;
+  private place(float: Float, history: History, alpha: number, dt: number): void {
+    const { root, skin, rim, first, bounce } = float;
     const { spot } = this;
     if (first.velocity) {
       history.at('b' + first.id, first, alpha, spot);
       root.position.set(spot.x, spot.y);
       rim.position.set(spot.x, spot.y);
-      root.alpha = rim.alpha = edgeFade(spot.x, last.x + last.width - first.x, cells * first.width, this.end, first.velocity.x);
+      root.alpha = rim.alpha = driftFade(first, spot.x, this.end);
     }
     // The top stays put, as people stand on it. Only the underside swings.
     skin.scale.y = rim.scale.y = 1 + bounce.advance(dt) * 0.5;
@@ -189,7 +186,7 @@ export class Floors {
       const bounce = new Spring(420, 11);
       const shaking = cells[0].state & SHAKING ? 0 : undefined;
       if (again && shaking === undefined) bounce.kick(7);
-      return { root, skin, rim, first, last, bounce, key, shaking };
+      return { root, skin, rim, first, bounce, key, shaking };
     });
     for (const { root, rim } of old.values()) {
       teardown(root);
@@ -208,14 +205,14 @@ export function endOf(next: Block | undefined, block: Block): End {
 }
 
 /**
- * Moving floors slip away as they leave instead of blinking out, for windows that show the sea past the edge.
- * `row` is how wide the whole thing was: its front goes first, so by then all of it has to be gone. `end` is how wide the map is.
+ * Drifting floor is whole for as long as any of its raft is on the map, as people stand on it. It only fades past the edge,
+ * and is gone by the time it jumps to the other side. `x` is where the block is drawn, `end` how wide the map is.
  */
-export function edgeFade(x: number, width: number, row: number, end: number, speed = 0): number {
-  if (!speed) return 1;
-  /** How much of it is still on the map. */
-  const left = speed > 0 ? end - x : x + width;
-  return clamp01((left - (row - WRAP - TILE)) / FADE);
+export function driftFade({ drift }: Pick<Block, 'drift'>, x: number, end: number): number {
+  if (!drift) return 1;
+  const left = x - drift.at;
+  const beyond = Math.max(left - end, -left - drift.length);
+  return clamp01((drift.past - beyond) / DRIFT_FADE);
 }
 
 /** Calls back with the stretches of neighbouring cells that have a flag. */

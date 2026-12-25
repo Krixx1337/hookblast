@@ -1,14 +1,15 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
+import { REGROW_TICKS } from '../sim/tuning';
 import type { Block, Round, Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog } from './bamboo';
-import { edgeFade, Floors } from './floors';
+import { driftFade, Floors } from './floors';
 import type { History } from './history';
 import { gloss, vinyl } from './solids';
 import { Spring } from './spring';
 import { stone } from './stone';
-import { gradient, HOOKABLE, INK, mix, WHITE } from './style';
+import { clamp01, gradient, HOOKABLE, INK, mix, WHITE } from './style';
 import { teardown } from './teardown';
 import { hungBy, lash, timber } from './timber';
 
@@ -118,6 +119,8 @@ interface View {
 export class Blocks {
   readonly view = new Container({ sortableChildren: true });
   private readonly ropes = this.view.addChild(new Graphics({ zIndex: -1 }));
+  /** Where broken floor is about to be back. */
+  private readonly ghosts = this.view.addChild(new Graphics({ zIndex: 3 }));
   private readonly views = new Map<number, View>();
   private readonly spot = { x: 0, y: 0 };
 
@@ -165,7 +168,7 @@ export class Blocks {
       }
       history.at('b' + block.id, block, alpha, spot);
       view.root.position.set(spot.x + block.width / 2, spot.y + block.height / 2);
-      if (block.kind === 'raft') view.root.alpha = edgeFade(spot.x, block.width, block.width, round.size.width, block.velocity?.x);
+      if (block.drift) view.root.alpha = driftFade(block, spot.x, round.size.width);
       if (block.kind === 'bumper') {
         const s = view.squash.advance(dt);
         const thin = Math.min(block.width, block.height);
@@ -174,6 +177,22 @@ export class Blocks {
       }
       if (block.pivot) this.rope(block.pivot, spot, block, view);
       if (load !== undefined) this.hang(block, view, round.tick, dt);
+    }
+    this.grow(round, history, alpha);
+  }
+
+  /** An outline that fills up until the floor is solid again. Nothing to stand on yet. */
+  private grow({ blocks, size, tick }: Round, history: History, alpha: number): void {
+    const { ghosts, spot } = this;
+    ghosts.clear();
+    for (const block of blocks) {
+      if (block.growAt === undefined) continue;
+      history.at('b' + block.id, block, alpha, spot);
+      const shown = driftFade(block, spot.x, size.width);
+      const done = clamp01(1 - (block.growAt - tick - alpha) / REGROW_TICKS);
+      const { width: w, height: h } = block;
+      ghosts.roundRect(spot.x + 2, spot.y + 2, w - 4, h - 4, 6).stroke({ color: WHITE, width: 2.5, alpha: 0.75 * shown, alignment: 1 });
+      ghosts.rect(spot.x + 5, spot.y + 5 + (h - 10) * (1 - done), w - 10, (h - 10) * done).fill({ color: WHITE, alpha: 0.35 * shown });
     }
   }
 
