@@ -7,7 +7,7 @@ import { Veil } from './veil';
 import { aimedNow, AimGuide } from './aim';
 import { AreaView } from './areas';
 import { arenaLook } from './arenas';
-import type { ArenaLook } from './arenas/look';
+import { lookIn, type ArenaLook } from './arenas/look';
 import { vignette } from './arenas/scenery';
 import { BallView } from './ball';
 import { Blocks } from './blocks';
@@ -97,7 +97,7 @@ export class Stage {
     private readonly screen: View,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
-    this.look = arenaLook(round.setup.arena);
+    this.look = lookIn(round, arenaLook(round.setup.arena));
     this.scenery = this.look.scenery();
     this.landmarks = this.look.landmarks?.(round);
     this.blocks = new Blocks(round, this.look);

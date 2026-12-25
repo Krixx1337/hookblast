@@ -11,9 +11,9 @@ const wide = () => {
 };
 
 it('falling in puts you back close by on a big map', () => {
-  for (const x of [450, 900, 5000]) {
+  for (const x of [880, 1344, 4944]) {
     const round = wide();
-    // Straight into the water, wherever that is.
+    // Straight into the water, in three of its gaps.
     Object.assign(round.players[0], { position: vec(x, round.water! + 5) });
     expect(only(run(round, 1), 'splash')).toHaveLength(1);
     expect(Math.abs(round.players[0].position.x - x)).toBeLessThan(330);
@@ -31,6 +31,19 @@ it('a dummy left far behind comes to you after a while, but not onto you', () =>
   run(round, 90);
   expect(away()).toBeLessThan(1000);
   expect(away()).toBeGreaterThan(100);
+});
+
+it('no spring there keeps a dummy bouncing', () => {
+  for (const spring of wide().blocks.filter(({ kind }) => kind === 'spring')) {
+    for (const at of [0.2, 0.5, 0.8]) {
+      const round = wide();
+      const x = spring.x + spring.width * at;
+      Object.assign(round.players[0], { position: vec(x < 2880 ? 1500 : 4400, 1394) });
+      Object.assign(round.players[1], { position: vec(x, spring.y - 20), velocity: vec(0, 0) });
+      run(round, 1500);
+      expect(only(run(round, 300), 'bounce')).toHaveLength(0);
+    }
+  }
 });
 
 it('a dummy close by stays where it is', () => {

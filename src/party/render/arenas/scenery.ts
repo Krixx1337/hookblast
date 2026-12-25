@@ -133,18 +133,6 @@ export function pool(y: number, sparkle: number, ...colors: number[]): Graphics 
   return g.fill({ color: sparkle, alpha: 0.4 });
 }
 
-/** A water slide tube, from the outside. */
-export function slide(points: readonly [number, number, number, number, number, number, number, number], width: number, dark: number, main: number, light: number): Graphics {
-  const [x, y, a, b, c, d, ex, ey] = points;
-  const g = new Graphics();
-  // It starts level, from somewhere far outside the picture.
-  const start = x < 640 ? x - PAST : x + PAST;
-  for (const [w, color, lift] of [[width + 8, mix(dark, INK, 0.3), 0], [width, dark, 0], [width * 0.76, main, -width * 0.06], [width * 0.14, light, -width * 0.26]] as const) {
-    g.moveTo(start, y + lift).lineTo(x, y + lift).bezierCurveTo(a, b + lift, c, d + lift, ex, ey + lift).stroke({ width: w, color, cap: 'round' });
-  }
-  return g;
-}
-
 export function ringFloat(x: number, y: number, r: number, color: number, stripe: number): Graphics {
   return arch(x, y, r, r * 0.52, [color, color, stripe]);
 }

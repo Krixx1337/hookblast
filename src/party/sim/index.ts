@@ -53,6 +53,7 @@ export function createRound(setup: RoundSetup): Round {
     rally: { touches: 0, crossed: 0, pace: 1, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
   };
   const layout = arena.build(() => random(round));
+  round.mirrored = layout.mirrored;
   for (const place of layout.blocks) round.blocks.push({ ...place, id: round.nextId++, broken: false });
   for (const { pivot, length, angle, size } of layout.weights ?? []) {
     const id = round.nextId++;

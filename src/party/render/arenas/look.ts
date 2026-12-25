@@ -1,4 +1,5 @@
 import type { Container } from 'pixi.js';
+import { TILE } from '../../sim/tuning';
 import type { Round } from '../../sim/types';
 import type { CameraPlan } from '../camera/plans';
 
@@ -19,6 +20,11 @@ export interface Part {
   from: number;
   look: TileLook;
 }
+
+/** How a map looks this round: its parts change places along with the layout. */
+export const lookIn = ({ size, mirrored }: Pick<Round, 'size' | 'mirrored'>, look: ArenaLook): ArenaLook => (mirrored && look.parts
+  ? { ...look, parts: look.parts.map(({ look: own }, i, all) => ({ from: i + 1 < all.length ? size.width / TILE - all[i + 1].from : 0, look: own })).reverse() }
+  : look);
 
 /** One place in the water park. Scenery stays paler than anything you can touch. */
 export interface ArenaLook {
@@ -47,7 +53,7 @@ export interface ArenaLook {
   /** How this map wants to be filmed, where that is different. */
   camera?: Partial<CameraPlan>;
   scenery(): Scenery;
-  /** On a big map: what stands in one place, in world pixels, where the backdrop only drifts by. */
+  /** On a big map: what stands in one place, in world pixels, where the backdrop only drifts by. Has to mind `mirrored` itself. */
   landmarks?(round: Round): Scenery;
 }
 

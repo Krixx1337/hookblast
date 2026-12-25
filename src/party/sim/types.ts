@@ -341,6 +341,8 @@ export interface Round {
   readonly rules: Rules;
   /** What the arena says. Any size is fine, so nothing may count on one. */
   readonly size: Readonly<Size>;
+  /** Left and right of the map have changed places this round. */
+  mirrored?: boolean;
   /** The usual numbers of this round. Ask `physicsAt` for those that count somewhere. */
   readonly physics: Physics;
   /** What changes them everywhere, from one tick until another. Announced before it starts. */

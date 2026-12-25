@@ -4,7 +4,7 @@ import { ARENAS, createRound } from '../sim';
 import { TILE } from '../sim/tuning';
 import type { ArenaId, Block, Round } from '../sim/types';
 import { arenaLook } from './arenas';
-import type { ArenaLook } from './arenas/look';
+import { lookIn, type ArenaLook } from './arenas/look';
 import { Blocks } from './blocks';
 import { fakeCanvas } from './fakeCanvas';
 import { HOT } from './floors';
@@ -93,4 +93,11 @@ it.each(ARENAS.filter(({ id }) => !arenaLook(id).parts).map(({ id }) => id))('dr
   const own = arenaLook(id);
   expect(lookAt(own, tile(3))).toBe(own);
   expect(drawn(roundOn(id), { ...own, parts: [{ from: 0, look: own }] })).toEqual(drawn(roundOn(id), own));
+});
+
+it('parts change places when the layout is mirrored', () => {
+  const size = { width: 180 * TILE, height: 51 * TILE };
+  const turned = lookIn({ size, mirrored: true }, look);
+  for (let col = 0; col < 180; col++) expect(lookAt(turned, tile(179 - col))).toBe(lookAt(look, tile(col)));
+  expect(lookIn({ size }, look)).toBe(look);
 });

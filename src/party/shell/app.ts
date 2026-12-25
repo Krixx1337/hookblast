@@ -1,5 +1,6 @@
 import { createPartyRenderer, type CameraPlan, type Crosshair, type MotionChanges, type PartyRenderer } from '../render';
 import { arenaLook } from '../render/arenas';
+import { lookIn } from '../render/arenas/look';
 import { madeOf } from '../render/materials';
 import { createRound, pickKit, startAgain, step } from '../sim';
 import { over, type Changes } from '../sim/rules';
@@ -262,7 +263,7 @@ export class App {
     const { round } = this;
     const { cast, fixture } = this.game!;
     const people = round.players.map(({ seat }) => cast[fixture.seats[seat]]?.human);
-    const look = arenaLook(round.setup.arena);
+    const look = lookIn(round, arenaLook(round.setup.arena));
     this.audio.hear(round, {
       human: people.map((human) => human !== undefined), sight: this.renderer.view.sight, breaks: (block) => madeOf(block, look).breaks,
       voice: round.players.map(({ seat }) => VOICES[(cast[fixture.seats[seat]] ?? cast[cast.length - 1]).look.character]),

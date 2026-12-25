@@ -19,6 +19,8 @@ export interface Layout {
   areas?: Omit<PhysicsArea, 'id'>[];
   frost?: Omit<Frost, 'id'>[];
   weights?: { pivot: Vec2; length: number; angle: number; size: number }[];
+  /** Left and right have changed places. */
+  mirrored?: boolean;
 }
 
 /** How big a map is, in tiles. Any size will do: the screen is up to the camera. The last row may be cut short, as on every map 1080 px high. */
@@ -57,6 +59,7 @@ export const anchor = (x: number, y: number): Place => block('anchor', x - TILE 
 export function mirror(layout: Layout, { cols }: Pick<Tiles, 'cols'>): Layout {
   const width = cols * TILE;
   return {
+    mirrored: !layout.mirrored,
     blocks: layout.blocks.map(place => ({
       ...place, x: width - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
       ...(place.drift && { drift: { ...place.drift, raft: -place.drift.raft, at: place.drift.length - place.drift.at - place.width } }),

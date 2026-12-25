@@ -25,7 +25,8 @@ export const playground: Arena = {
       box('solid', -1, -20, 1, 71), box('solid', 180, -20, 1, 71),
 
       // Spring Works, from column 0. The spring by the wall lifts you to the belt, and the belt runs you into the next one, off to the Lagoon.
-      spring(0, 44, 3), slab(0, 45, 3, 6), slab(3, 44, 23, 7),
+      // It leans a little, so that nobody left on it bounces there forever.
+      spring(0, 44, 3, 1, { x: 0.1, y: -1 }), slab(0, 45, 3, 6), slab(3, 44, 23, 7),
       // Whoever comes down beside the belt goes up again.
       box('bumper', 5, 42, 2, 2),
       belt(8, 30, 12), slab(8, 31, 12, 2),
@@ -57,8 +58,8 @@ export const playground: Arena = {
       // Ice Vault, from column 154. A closed room for lasers, and a spring back up to the roofs.
       slab(156, 44, 18, 7),
       slab(157, 28, 17, 2), slab(157, 30, 2, 9), slab(172, 30, 2, 9),
-      ...mass(162, 38, 7, 2),
-      spring(174, 44, 6), slab(174, 45, 6, 6),
+      ...mass(162, 39, 7, 2),
+      spring(174, 44, 6, 1, { x: -0.1, y: -1 }), slab(174, 45, 6, 6),
     ],
     // Two on either side of the middle, for teams.
     spawns: [on(82, 40), on(85, 40), on(93, 40), on(96, 40)],
