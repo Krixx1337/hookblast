@@ -37,7 +37,7 @@ export function roundHeadline(
     if (partners.length === 0) return { headline: pick(cheers), line: 'You take the point.' };
     return isTeamEvent(event)
       ? { headline: pick(TEAM_WINS), line: `A point each for you and ${names(partners)}.` }
-      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : 'went down together'}. A point each.` };
+      : { headline: 'Photo finish!', line: `You and ${names(partners)} ${event === 'paint' ? 'painted exactly as much' : event === 'catch' ? 'held out equally well' : 'went down together'}. A point each.` };
   }
   const verb = winners.length === 1 ? 'takes' : 'take';
   if (winners.some(({ human }) => human !== undefined)) return { headline: `${names(winners)}!`, line: pick(isTeamEvent(event) ? TEAM_WINS : cheers) };
