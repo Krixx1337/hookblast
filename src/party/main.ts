@@ -10,8 +10,13 @@ document.querySelector('#phone button')!.addEventListener('click', () => documen
 
 new ResizeObserver(() => fitInterface(root, canvas.clientWidth, canvas.clientHeight)).observe(canvas);
 
+/** Some files of this page are gone: `index.html` loads it again, or says so. */
+const stale = () => 'stale' in document.documentElement.dataset;
+
 startApp(root, canvas).then((app) => {
+  if (stale()) return;
   document.querySelector('#loading')?.remove();
+  history.replaceState(null, '');
   if (!import.meta.env.DEV) return;
   Object.assign(window, { party: app.dev });
   try {
@@ -20,5 +25,6 @@ startApp(root, canvas).then((app) => {
   } catch (error) { console.error('This link plays nothing.', error); }
 }).catch((error: unknown) => {
   console.error(error);
+  if (stale()) return;
   document.querySelector('#loading')!.innerHTML = 'The pool won’t fill.<small>Check that WebGL is on, then reload.</small>';
 });

@@ -16,6 +16,29 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>Hookblast Party</title>
+  <script>
+    // While a release rolls out, an old page can ask for files that are gone. Then it loads itself again, until it gets the
+    // new one or has tried often enough. Never once the game is up. `main.ts` resets the count then.
+    (() => {
+      const again = () => {
+        const { dataset } = document.documentElement;
+        if ('stale' in dataset || document.readyState !== 'loading' && !document.querySelector('#loading')) return;
+        dataset.stale = '';
+        const reloads = (history.state?.reloads ?? 0) + 1;
+        if (reloads > 5) {
+          history.replaceState(null, '');
+          const tell = () => { document.querySelector('#loading').innerHTML = 'The pool won’t fill.<small>Some files didn’t load. Try again in a minute.</small>'; };
+          return document.readyState === 'loading' ? addEventListener('DOMContentLoaded', tell) : tell();
+        }
+        history.replaceState({ reloads }, '');
+        setTimeout(() => location.reload(), reloads * 1000);
+      };
+      addEventListener('error', ({ target }) => { if ((target.src || target.href || '').includes('/assets/')) again(); }, true);
+      // A missing stylesheet tells nobody. It is there, with no rules in it.
+      addEventListener('DOMContentLoaded', () => { if ([...document.querySelectorAll('link[rel=stylesheet]')].some(({ sheet }) => !sheet?.cssRules.length)) again(); });
+      addEventListener('vite:preloadError', again);
+    })();
+  </script>
 </head>
 <body>
   <main id="game">
