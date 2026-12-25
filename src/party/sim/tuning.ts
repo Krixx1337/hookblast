@@ -156,8 +156,12 @@ export const VOLLEY = {
   serve: 374,
   /** A serve is thrown up at least this fast, and up to `more` faster. */
   toss: { least: 300, more: 80 },
-  /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. Its fall gets heavier by the square of that. */
-  calm: 2, heat: 0.1, hottest: 1.4,
+  /**
+   * The ball heats up each time it crosses the net, and is as hot as it gets after `crossings`, until someone misses.
+   * Pairs are for a cold and for the hottest ball: `power` is the share of `smash` that hits have, and `pace` how much
+   * faster it flies along the same arc from the next touch on. Its fall gets heavier by the square of that.
+   */
+  heat: { crossings: 4, power: [0.6, 1.2], pace: [1, 1.4] },
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
   bounce: { side: 0.85, ceiling: 0.5, net: 0.35, top: 0.8 },
   /**

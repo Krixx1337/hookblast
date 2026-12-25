@@ -103,9 +103,9 @@ describe('Sky Volley', () => {
   });
 
   it('flies the same arc in less time the longer a rally lasts, and starts calm again', () => {
-    const fly = (touches: number) => {
+    const fly = (pace: number) => {
       const round = rally();
-      round.rally.touches = touches;
+      Object.assign(round.rally, { pace, crossed: 3 });
       round.ball!.position = vec(500, 500);
       round.ball!.velocity = vec(200, -300);
       let ticks = 0;
@@ -115,12 +115,12 @@ describe('Sky Volley', () => {
         x = only((step(round, []), round.events), 'point')[0]?.position.x ?? x;
         ticks++;
       }
-      return { ticks, x, touches: round.rally.touches };
+      return { ticks, x, rally: round.rally };
     };
-    const [calm, hot] = [fly(VOLLEY.calm), fly(100)];
-    expect(calm.ticks / hot.ticks).toBeCloseTo(VOLLEY.hottest, 1);
+    const [calm, hot] = VOLLEY.heat.pace.map(fly);
+    expect(calm.ticks / hot.ticks).toBeCloseTo(VOLLEY.heat.pace[1], 1);
     expect(Math.abs(calm.x - hot.x)).toBeLessThan(25);
-    expect(hot.touches).toBe(0);
+    expect(hot.rally).toMatchObject({ pace: 1, crossed: 0, half: undefined });
   });
 
   it('is a draw when overtime runs out level', () => {
@@ -152,8 +152,9 @@ describe('Sky Volley', () => {
     expect(round.score).toEqual([0, 0]);
   });
 
-  it('smashes the ball far faster than a bump, and credits the shooter', () => {
+  it('smashes a hot ball far faster than a bump, and credits the shooter', () => {
     const round = rally();
+    round.rally.crossed = VOLLEY.heat.crossings;
     round.players[0].position = vec(560, STANDING);
     round.ball!.position = vec(650, 800);
     round.ball!.velocity = vec(-200, 300);
@@ -242,10 +243,10 @@ describe('how the ball flies', () => {
     expect(speedAfter(1700)).toBeGreaterThan(VOLLEY.cruise);
   });
 
-  it.each([[false, 0], [true, 0], [true, 20]])('lands where the forecast says (dips %s, after %i touches)', (dips, touches) => {
+  it.each([[false, 1], [true, 1], [true, 1.4]])('lands where the forecast says (dips %s, at pace %d)', (dips, pace) => {
     // Off the ceiling on the way, and clear of everybody.
     const round = free(500, 400, { x: 100, y: -1300 }, dips);
-    round.rally.touches = touches;
+    round.rally.pace = pace;
     const path = forecast(round, round.ball!);
     const events = run(round, path.length - 1);
     const [point] = only(events, 'point');
@@ -267,6 +268,7 @@ describe('how the ball flies', () => {
 
   it('never leaves a hammer faster upwards than it may rise', () => {
     const round = rally();
+    round.rally.crossed = VOLLEY.heat.crossings;
     // Under the roof of the court it would be slower still.
     round.blocks = round.blocks.filter(({ y }) => y >= 0);
     round.players[0].position = vec(500, STANDING);
@@ -337,6 +339,52 @@ describe('how the ball flies', () => {
     expect(only(run(round, 1, [{ ...idle, move: 1 }]), 'touch')).toHaveLength(1);
     const path = forecast(round, round.ball!);
     expect(Number(path[path.length - 1].x > MIDDLE)).toBe(over);
+  });
+});
+
+describe('a rally heats the ball up', () => {
+  /** Seat 0 swings at a ball in front of them, that has crossed the net this often. */
+  function struck(crossed: number): State {
+    const round = rally();
+    round.players[0].position = vec(500, 600);
+    round.ball!.position = vec(560, 600);
+    round.ball!.velocity = vec();
+    Object.assign(round.rally, { crossed, half: 0 });
+    const events = run(round, 1, [{ ...shoot, aim: vec(1, 0.2) }]);
+    expect(only(events, 'touch')).toMatchObject([{ smash: true, heat: Math.min(1, crossed / VOLLEY.heat.crossings) }]);
+    return round;
+  }
+  const speedOf = ({ ball }: State) => Math.hypot(ball!.velocity.x, ball!.velocity.y);
+
+  it('makes smashes harder with every crossing, up to a point', () => {
+    const [cold, warm, hot, more] = [0, VOLLEY.heat.crossings / 2, VOLLEY.heat.crossings, 50].map(crossed => speedOf(struck(crossed)));
+    expect(warm).toBeGreaterThan(cold * 1.3);
+    expect(hot).toBeGreaterThan(warm * 1.2);
+    expect(more).toBeCloseTo(hot);
+  });
+
+  it('counts the ball getting over, but not the serve, nor touches on one side', () => {
+    const round = rally();
+    round.players.forEach(({ seat }) => { round.players[seat].position = vec(seat < 2 ? 40 : WIDTH - 40, STANDING); });
+    const send = (x: number, vx: number) => {
+      Object.assign(round.ball!, { position: vec(x, 400), velocity: vec(vx, 0) });
+      run(round, 15);
+      return round.rally.crossed;
+    };
+    expect(send(MIDDLE, -600)).toBe(0);
+    expect(send(500, 600)).toBe(0);
+    expect(send(MIDDLE - 80, 900)).toBe(1);
+    expect(send(1300, -600)).toBe(1);
+    expect(send(MIDDLE + 80, -900)).toBe(2);
+  });
+
+  it('does not speed up in the air, only from the next touch on', () => {
+    const round = rally();
+    Object.assign(round.ball!, { position: vec(MIDDLE - 80, 400), velocity: vec(900, 0) });
+    round.rally.half = 0;
+    run(round, 15);
+    expect(round.rally).toMatchObject({ crossed: 1, pace: 1 });
+    expect(struck(VOLLEY.heat.crossings).rally.pace).toBeCloseTo(VOLLEY.heat.pace[1]);
   });
 });
 

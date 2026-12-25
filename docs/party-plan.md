@@ -60,7 +60,7 @@ Four players, one life, last one standing. The mode most others borrow from.
 
 ### Sky Volley
 
-2v2 with a beach ball. Rallies get faster the longer they go. Land the ball on their floor. Bodies bump it, blasts smash it, hooks pull it, players stay on their half. Your teammate covers for you but leaves you the reachable balls. An idle player should almost never win.
+2v2 with a beach ball. Each time the ball crosses the net it heats up: smashes start weak and end up fierce, and the ball flies faster, until someone misses. Land the ball on their floor. Bodies bump it, blasts smash it, hooks pull it, players stay on their half. Your teammate covers for you but leaves you the reachable balls. An idle player should almost never win.
 
 ## Bots
 

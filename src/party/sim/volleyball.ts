@@ -1,5 +1,5 @@
 import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
-import { rallyPace } from './queries';
+import { rallyHeat, rallyPace } from './queries';
 import { roofOf } from './sides';
 import { DT, TILE, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
@@ -21,6 +21,12 @@ export function fly(round: Round, { velocity, dips }: Pick<Ball, 'velocity' | 'd
   const x = velocity.x - Math.sign(velocity.x) * over * VOLLEY.fade * time;
   return { move: scale(vec(x, velocity.y + drop / 2), time), speedAt: share => vec(x, velocity.y + drop * share) };
 }
+
+/** A number between a cold ball's and the hottest one's. */
+export const heated = (round: Round, [cold, hot]: readonly number[]): number => cold + (hot - cold) * rallyHeat(round);
+
+/** How fast a full hit sends the ball right now. */
+export const smashOf = (round: Round): number => VOLLEY.smash * heated(round, VOLLEY.heat.power);
 
 /** How a touch sends the ball off: never up into the roof, and only a smash that goes down dips. */
 export function launch(round: Round, { position }: Pick<Ball, 'position'>, { x, y }: Vec2, smash: boolean): Pick<Ball, 'velocity' | 'smashed' | 'dips'> {
@@ -49,7 +55,7 @@ export const netTop = ({ blocks }: Pick<Round, 'blocks'>): number => blocks.find
 /** Speed after a hit that sends it one way. The harder, the less of its own is left. */
 export function swatted(round: Round, { position, velocity }: Pick<Ball, 'position' | 'velocity'>, way: Vec2, strength: number): Vec2 {
   const lift = position.y < netTop(round) - 64 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
-  return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), VOLLEY.smash * strength));
+  return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), smashOf(round) * strength));
 }
 
 /** Follow the ball until it lands, one spot per tick. Players and their blasts are not in the picture. */
