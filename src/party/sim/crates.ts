@@ -42,8 +42,8 @@ export function stepCrates(round: State, spots: readonly number[]): void {
   });
 }
 
-/** Whoever has the bomb needs both hands for the hammer. */
-const busy = ({ rules, bomb }: State, { seat }: Body): boolean => rules.carrierOnly && bomb?.holder === seat;
+/** Whoever has the bomb needs both hands for passing it on. */
+const busy = ({ bomb }: State, { seat }: Body): boolean => bomb?.holder === seat;
 
 function open(round: State, taker: Body, { weapon, mod }: Crate): void {
   const keepsDiscs = weapon === 'boomerang' && mod !== undefined && taker.weapon === weapon;

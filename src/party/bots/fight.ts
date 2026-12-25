@@ -27,10 +27,10 @@ export function chooseTarget(round: Round, mind: Mind): void {
       rivals.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
       mind.target = rivals[0]?.seat;
     } else {
-      // Ice for another runner: that is who the bomb goes to next.
-      const icy = self.weapon === 'laser' ? against(round, seat).filter(({ seat: other, out }) => !out && other !== round.bomb!.holder) : [];
-      icy.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
-      mind.target = icy[0]?.seat ?? round.bomb.holder;
+      // Another runner: whoever gets hit is easier to catch, and hits do nothing to the carrier.
+      const runners = against(round, seat).filter(({ seat: other, out }) => !out && other !== round.bomb!.holder);
+      runners.sort((a, b) => distance(a.position, self.position) - distance(b.position, self.position));
+      mind.target = runners[0]?.seat ?? round.bomb.holder;
     }
     return;
   }

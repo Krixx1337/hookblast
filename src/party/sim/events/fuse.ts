@@ -29,7 +29,7 @@ function assignBomb(round: State): void {
   emit(round, { type: 'tag', seat: holder.seat, position: { ...holder.position } });
 }
 
-/** Bomb Tag: whoever carries the ticking bomb has a weapon to pass it on, a hammer unless the rules say otherwise, everyone else has a hook and their legs. */
+/** Bomb Tag: everyone has the same weapon, a hammer unless the rules say otherwise. Whoever carries the ticking bomb passes it on with a hit, and can't be hit themselves. */
 export const fuse: GameEvent = {
   countdown: COUNTDOWN_TICKS,
   epilogue(round) {

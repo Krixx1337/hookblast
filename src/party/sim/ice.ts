@@ -11,7 +11,7 @@ import type { Input, ModId, Player, Round, Seat } from './types';
 
 export const isFrozen = ({ ice, out }: Pick<Player, 'ice' | 'out'>): boolean => !!ice && !out;
 
-/** Just thawed or just back in, or hot from the bomb. Hits still throw them as usual. */
+/** Just thawed or just back in, or hot from the bomb. */
 export const cannotFreeze = (round: Pick<Round, 'tick' | 'bomb'>, { seat, ice, warmUntil = 0 }: Pick<Player, 'seat' | 'ice' | 'warmUntil'>): boolean =>
   !!ice || warmUntil > round.tick || round.bomb?.holder === seat;
 

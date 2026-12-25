@@ -80,7 +80,7 @@ it('applies old freeze settings to inherited weapons and crates', () => {
     { ...saved, mode: 'fuse', rules: { freeze: { by: [] } } },
   ]));
   const [fuse, dry] = notes.list().split('\n').map(line => started(line)[3] as Changes);
-  expect(fuse).toEqual({ loadout: ['hammer'], crates: { pool: [{ weapon: 'laser', weight: 1 }] } });
+  expect(fuse).toEqual({ loadout: ['hammer'], crates: { pool: [{ weapon: 'hammer', weight: 1 }, { weapon: 'laser', weight: 1 }] } });
   expect(dry.loadout).toEqual([{ weapon: 'grenade', mod: 'freeze' }]);
   expect(dry.crates && dry.crates.pool).toContainEqual({ weapon: 'laser', weight: 0.4 });
 });

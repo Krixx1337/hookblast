@@ -15,7 +15,7 @@ export interface Loot {
 export function lootFor(round: Round, self: Player): readonly Loot[] {
   const { weapon, mod, seat } = self;
   // Hands are free for one while somebody else has the bomb.
-  if (round.bomb) return round.bomb.holder !== seat && weapon === self.own.weapon ? round.crates : [];
+  if (round.bomb) return round.bomb.holder !== seat && !borrowed(self) ? round.crates : [];
   if (weapon !== 'grenade' && weapon !== 'boomerang') return borrowed(self) ? [] : round.crates.filter(crate => !sameKit(crate, self));
   const crates = weapon === 'grenade' ? round.crates : mod && borrowed(self) ? [] : round.crates.filter(crate => crate.weapon === 'boomerang' && crate.mod);
   const strays = round.shots.filter(shot => shot.stray && shot.owner !== seat && mayTake(round as State, self as Body, shot as Disc));

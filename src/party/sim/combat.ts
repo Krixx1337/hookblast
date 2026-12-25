@@ -62,9 +62,12 @@ export function blastFalloff(distance: number, { radius, core }: { radius: numbe
   return clamp((radius - distance) / (radius - core), 0, 1);
 }
 
-/** Where hits catch or take out, they do nothing to whoever just came back, and to nobody once it is decided. */
-export const untouchable = ({ rules: { strike }, over, tick }: State, { safeUntil = 0 }: Body): boolean =>
-  strike !== 'throw' && (over || safeUntil > tick);
+/**
+ * Where hits catch or take out, they do nothing to whoever just came back, and to nobody once it is decided. Nowhere do they
+ * do anything to whoever has the bomb, or everybody else would keep them away until it goes off.
+ */
+export const untouchable = ({ rules: { strike }, over, tick, bomb }: State, { seat, safeUntil = 0 }: Body): boolean =>
+  bomb?.holder === seat || strike !== 'throw' && (over || safeUntil > tick);
 
 /**
  * Every weapon's hit on a rival comes through here, and `Rules.strike` says what a solid one does. A throw goes further
@@ -82,7 +85,8 @@ export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, dire
     victim.taken ??= { by, how: weapon === 'boomerang' ? 'cut' : 'burst', ...(trick && { trick }) };
     return;
   }
-  const chill = chillOf(round, victim, mod);
+  // A hit that passes the bomb on throws like any other: ice would stop it short, and melt at once.
+  const chill = chillOf(round, victim, round.bomb?.holder === by ? undefined : mod);
   const force = chill === 'freeze' ? rules.freeze.push : chill ? rules.freeze.smash : 1;
   const power = hitPower(round, victim, weapon, mod) * strength * rules.knock * force;
   const wobble = physicsAt(round, victim.position, mod).hits[weapon].wobble * (0.35 + 0.65 * strength);
@@ -134,7 +138,7 @@ export function bowl(round: State, before: readonly Vec2[]): void {
     const thrower = player.tumble ? creditFor(round, player)?.by : undefined;
     if (thrower === undefined) continue;
     for (const other of alive(round)) {
-      if (other === player || !canHurt(round, thrower, other.seat)) continue;
+      if (other === player || !canHurt(round, thrower, other.seat) || round.bomb?.holder === other.seat) continue;
       const offset = sub(other.position, player.position);
       const direction = normalizeOrZero(offset);
       const approach = dot(sub(before[player.seat], before[other.seat]), direction);
