@@ -100,6 +100,8 @@ function burst(x: number, y: number): Graphics {
 
 /** The main pool, held up by an old friend. */
 export const raft: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0x6fe0ff, main: 0x24b4f0, dark: 0x1188cc, edge: 0x0d5c96 },
   brittle: [
     { light: 0xffffff, main: 0xfff3d8, dark: 0xf3c78e, edge: 0xb84a14 },

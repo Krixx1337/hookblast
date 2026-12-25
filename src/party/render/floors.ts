@@ -1,8 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
 import { DRIFT_FADE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import type { BrittleSkin, Vinyl } from './arenas/look';
+import type { ArenaLook, BrittleSkin, Vinyl } from './arenas/look';
+import { crust } from './crust';
 import type { History } from './history';
+import { madeOf } from './materials';
 import { Spring } from './spring';
 import { clamp01, gradient, mix, WHITE } from './style';
 import { teardown } from './teardown';
@@ -10,7 +12,7 @@ import { teardown } from './teardown';
 /** Every outer corner is this round, on whatever soft block. Half a tile at most, or thin floors would end in a point. */
 export const ROUND = 14;
 /** The dark line round everything. It lies inside the tiles, so they look as big as they are. */
-const RIM = 3.5;
+export const RIM = 3.5;
 /** Tough tiles are heavier: square shoulders where foam is round. */
 const TOUGH_ROUND = 5;
 /** How far a float reaches under whatever solid thing it is tied to. */
@@ -18,14 +20,11 @@ const TUCK = 9;
 /** Every so many cells one is pale, like the bands on a swim ring. */
 const BAND = 5;
 
-/** Chocolate, and about to fall. The same in every arena, so they only have to be learned once. */
-export const TOUGH: Vinyl = { light: 0xb8754a, main: 0x7d4527, dark: 0x522814, edge: 0x2b110a };
+/** About to fall. The same in every arena, so it only has to be learned once. */
 const HOT: Vinyl = { light: 0xffd36b, main: 0xff7a1a, dark: 0xdc3c10, edge: 0x6e1608 };
-/** What shows through a crack. */
-const FILLING = 0xfff3d2;
 
 /** One breakable cell, and what it touches while everything is whole. */
-interface Cell {
+export interface Cell {
   block: Block;
   left?: Block;
   right?: Block;
@@ -50,13 +49,13 @@ const WHOLE = 1;
 /** Joined to the cell before it. */
 const JOINED = 2;
 /** Nothing on top. */
-const BARE = 4;
+export const BARE = 4;
 /** Nothing below. */
-const HANGING = 8;
+export const HANGING = 8;
 const HEAVY = 16;
 const CRACKED = 32;
 /** About to fall: comes loose from its neighbours, so it can tremble without a redraw. */
-const SHAKING = 64;
+export const SHAKING = 64;
 /** Only cells of one kind join up. */
 const KIND = HEAVY | SHAKING;
 
@@ -121,7 +120,7 @@ export class Floors {
   private readonly spot = { x: 0, y: 0 };
 
   /** `end` is how wide the map is. */
-  constructor(blocks: readonly Block[], private readonly look: readonly [Vinyl, Vinyl], private readonly end: number, private readonly skinType: BrittleSkin = 'foam') {
+  constructor(blocks: readonly Block[], private readonly look: ArenaLook, private readonly end: number) {
     this.rows = rowsOf(blocks).map(cells => ({
       cells: cells.map((cell, i) => ({ ...cell, pale: i % BAND === (cells.length < 4 ? 1 : 2), state: -1 })), floats: [] as Float[],
     })).sort((a, b) => b.cells[0].block.y - a.cells[0].block.y);
@@ -182,7 +181,7 @@ export class Floors {
       const skin = root.addChild(new Graphics());
       root.position.set(first.x, first.y);
       rim.position.set(first.x, first.y);
-      draw(skin, rim, cells, ends, this.look, this.skinType);
+      draw(skin, rim, cells, ends, this.look);
       const bounce = new Spring(420, 11);
       const shaking = cells[0].state & SHAKING ? 0 : undefined;
       if (again && shaking === undefined) bounce.kick(7);
@@ -216,7 +215,7 @@ export function driftFade({ drift }: Pick<Block, 'drift'>, x: number, end: numbe
 }
 
 /** Calls back with the stretches of neighbouring cells that have a flag. */
-function stretches(cells: readonly Cell[], flag: number, draw: (from: number, to: number) => void): void {
+export function stretches(cells: readonly Cell[], flag: number, draw: (from: number, to: number) => void): void {
   for (let i = 0; i < cells.length; i++) {
     if (!(cells[i].state & flag)) continue;
     const from = i;
@@ -233,10 +232,46 @@ export function rounded(g: Graphics, x: number, y: number, w: number, h: number,
     .lineTo(x, y + a).quadraticCurveTo(x, y, x + a, y).closePath();
 }
 
-function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]: readonly [End, End], [pale, foam]: readonly [Vinyl, Vinyl], skinType: BrittleSkin): void {
+/** One stretch of floor for a skin to draw on. Its shape, rim and main colour are there already. */
+export interface Stretch {
+  cells: readonly Cell[];
+  /** Inside the rim, from the left edge of the first cell. Past the cells where it is tucked under something. */
+  from: number;
+  to: number;
+  tucked: readonly [left: boolean, right: boolean];
+  /** How round free corners are. */
+  r: number;
+  /** For bands now and then, and for everything else. Hot when it is about to fall. */
+  pale: Vinyl;
+  main: Vinyl;
+}
+
+/** How one skin is drawn. All of it stays inside the tiles, except for what hangs out of a tear. */
+interface TileArt {
+  plain(g: Graphics, stretch: Stretch): void;
+  /** Takes two hits: one raised slab per tile, on any map. */
+  tough(g: Graphics, stretch: Stretch): void;
+  /** The end at `x` beside a hole. `side` is where the hole is: -1 or 1. */
+  torn(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void;
+}
+
+const FOAM: TileArt = { plain: foamSkin, tough: chunks, torn: tatter };
+const SKINS: Record<BrittleSkin, TileArt> = {
+  foam: FOAM,
+  pastry: { plain: pastrySkin, tough: chunks, torn: tatter },
+  crate: { plain: crateSkin, tough: chunks, torn: tatter },
+  crystal: { plain: crystalSkin, tough: chunks, torn: tatter },
+  crust: { plain: crust, tough: chunks, torn: tatter },
+  // Never gets here: `Bamboo` draws it.
+  bamboo: FOAM,
+};
+
+function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]: readonly [End, End], look: ArenaLook): void {
   const { height: h, width: w } = cells[0].block;
   const heavy = !!(cells[0].state & HEAVY);
-  const main = cells[0].state & SHAKING ? HOT : heavy ? TOUGH : foam;
+  const { colors: [pale, own], split } = madeOf(cells[0].block, look);
+  const main = cells[0].state & SHAKING ? HOT : own;
+  const skin = SKINS[look.brittleSkin];
   const at = (i: number) => i * w;
   // Tied to something that never breaks: no round end there, it slips underneath.
   const [tuckLeft, tuckRight] = [left === 'tucked', right === 'tucked'];
@@ -264,15 +299,11 @@ function draw(g: Graphics, rim: Graphics, cells: readonly Cell[], [left, right]:
       .fill(gradient(bare ? main.light : main.main, main.main, main.main, hanging ? mix(main.main, main.dark, 0.8) : main.main));
   });
 
-  if (heavy) chunks(g, cells, main, [x0, x1]);
-  else if (skinType === 'pastry') pastrySkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
-  else if (skinType === 'crate') crateSkin(g, cells, [x0, x1], main);
-  else if (skinType === 'crystal') crystalSkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
-  else foamSkin(g, cells, [x0, x1], [tuckLeft, tuckRight], r, pale, main);
-  cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, h, block.id, main); });
+  skin[heavy ? 'tough' : 'plain'](g, { cells, from: x0, to: x1, tucked: [tuckLeft, tuckRight], r, pale, main });
+  cells.forEach(({ state, block }, i) => { if (state & CRACKED) crack(g, at(i), w, h, block.id, main, split); });
 
-  if (left === 'torn') tatter(g, rim, 0, h, -1, main);
-  if (right === 'torn') tatter(g, rim, to, h, 1, main);
+  if (left === 'torn') skin.torn(g, rim, 0, h, -1, main);
+  if (right === 'torn') skin.torn(g, rim, to, h, 1, main);
 }
 
 const rimOf = (end: End) => end === 'tucked' ? 0 : end === 'seam' ? RIM / 2 : RIM;
@@ -287,8 +318,8 @@ function segments(cells: readonly Cell[], draw: (from: number, to: number) => vo
   }
 }
 
-/** A slab of chocolate: one raised block per tile, so its weight shows and every tile can be counted. */
-function chunks(g: Graphics, cells: readonly Cell[], look: Vinyl, [from, to]: readonly [number, number]): void {
+/** Slabs of whatever it is, like chocolate: one raised block per tile, so its weight shows and every tile can be counted. */
+export function chunks(g: Graphics, { cells, from, to, main: look }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
   cells.forEach(({ state }, i) => {
     const [x, end] = [i ? i * w : Math.max(0, from), i < cells.length - 1 ? (i + 1) * w : Math.min(cells.length * w, to)];
@@ -303,15 +334,15 @@ function chunks(g: Graphics, cells: readonly Cell[], look: Vinyl, [from, to]: re
 }
 
 /** Split right through, wide enough to see from across the arena. */
-function crack(g: Graphics, x: number, w: number, h: number, id: number, look: Vinyl): void {
+function crack(g: Graphics, x: number, w: number, h: number, id: number, look: Vinyl, split: number): void {
   // Half of them lean the other way, so a cracked stretch doesn't look like a pattern.
   const at = ([px, py]: readonly [number, number]) => [x + (id % 2 ? 1 - px : px) * w, 1.25 + py * (h - 2.5)];
-  const split = [[0.14, 0], [0.7, 0], [0.62, 0.19], [0.97, 0.27], [0.68, 0.4], [0.82, 0.58], [0.56, 0.76], [0.68, 1], [0.32, 1], [0.24, 0.7], [0.44, 0.56], [0.34, 0.47], [0.03, 0.6], [0.26, 0.27]] as const;
-  g.poly(split.flatMap(at)).fill(FILLING).stroke({ color: look.edge, width: 2.5, join: 'round' });
+  const line = [[0.14, 0], [0.7, 0], [0.62, 0.19], [0.97, 0.27], [0.68, 0.4], [0.82, 0.58], [0.56, 0.76], [0.68, 1], [0.32, 1], [0.24, 0.7], [0.44, 0.56], [0.34, 0.47], [0.03, 0.6], [0.26, 0.27]] as const;
+  g.poly(line.flatMap(at)).fill(split).stroke({ color: look.edge, width: 2.5, join: 'round' });
 }
 
 /** Foam: welded cells with a pale band now and then, wet on top. */
-function foamSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+function foamSkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRight], r, pale, main }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
   const at = (i: number) => i * w;
   cells.forEach((cell, i) => {
@@ -353,7 +384,7 @@ function foamSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [num
 }
 
 /** Pastry: scalloped cream frosting drip along bare top edges and subtle sponge crumb layers underneath. */
-function pastrySkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+function pastrySkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRight], r, pale, main }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
   const at = (i: number) => i * w;
   const shaking = !!(cells[0].state & SHAKING);
@@ -422,7 +453,7 @@ function pastrySkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [n
 }
 
 /** Crate: slatted breakable wooden planks with diagonal cross-braces per cell. */
-function crateSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], main: Vinyl): void {
+function crateSkin(g: Graphics, { cells, from, to, main }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
   const at = (i: number) => i * w;
   cells.forEach(({ state, block }, i) => {
@@ -455,7 +486,7 @@ function crateSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [nu
 }
 
 /** Crystal: faceted translucent ice/glass segments with crisp internal fracture seams per cell. */
-function crystalSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [number, number], [tuckLeft, tuckRight]: readonly [boolean, boolean], r: number, pale: Vinyl, main: Vinyl): void {
+function crystalSkin(g: Graphics, { cells, from, to, tucked: [tuckLeft, tuckRight], r, pale, main }: Stretch): void {
   const { height: h, width: w } = cells[0].block;
   const at = (i: number) => i * w;
   // Alternating pale crystal tint on band cells (unless shaking hot).
@@ -507,7 +538,7 @@ function crystalSkin(g: Graphics, cells: readonly Cell[], [from, to]: readonly [
 }
 
 /** Where a float was torn: puckered skin and a few loose shreds. */
-function tatter(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
+export function tatter(g: Graphics, rim: Graphics, x: number, h: number, side: number, look: Vinyl): void {
   for (const [t, long, drop] of [[0.2, 9, -5], [0.52, 12, 2], [0.8, 7, 7]]) {
     const y = h * t;
     const shape = [x - side * 3, y - 4.5, x + side * long, y + drop, x - side * 3, y + 4.5];

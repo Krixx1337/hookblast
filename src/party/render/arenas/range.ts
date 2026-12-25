@@ -6,6 +6,7 @@ import { distant, PAST, sky } from './scenery';
 /** Tactical test hall. Matte steel-grey surfaces, soft studio-slate backdrop, and calibration arcs. */
 export const range: ArenaLook = {
   solidSkin: 'metal',
+  brittleSkin: 'foam',
   solid: { light: 0xf2f5fa, main: 0xd5dde8, dark: 0xa8b5c7, edge: 0x4b5a78 },
   brittle: [
     { light: 0xffd9bd, main: 0xf59d62, dark: 0xc97038, edge: 0x733816 },

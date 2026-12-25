@@ -3,29 +3,28 @@ import type { Texture } from 'pixi.js';
 import { effectOf, MODS } from '../sim/mods';
 import { BODY_RADIUS, FOOTBALL, PAINT, POWERS } from '../sim/tuning';
 import { middleOf } from '../sim/sides';
-import type { Block, Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
-import type { ArenaLook, Vinyl } from './arenas/look';
+import type { Round, RoundEvent, Seat, Shot, WeaponId } from '../sim/types';
+import type { ArenaLook } from './arenas/look';
 import type { BallView } from './ball';
 import { ART, BODY } from './frame';
 import type { View } from './camera/view';
 import { Blasts } from './blasts';
-import { Cuttings, isBamboo, isLog, THICK, THIN } from './bamboo';
+import { Cuttings } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
 import { LIGHT } from './floaty';
-import { TOUGH } from './floors';
 import type { Gummy } from './gummy';
 import { COLD } from './ice';
 import type { Goals } from './goals';
 import { Halves } from './halves';
 import type { Impacts } from './impacts';
+import { isLoad, madeOf, THICK, THIN, type Made } from './materials';
 import { paceOf, type MotionPlan } from './motion';
 import { Particles } from './particles';
 import { SLASH } from './slash';
 import { mix, TEAMS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { TimeWarp } from './time';
-import { WOOD } from './timber';
 import type { Water } from './water';
 import { MOD_COLORS, MUZZLE } from './weapons';
 
@@ -513,7 +512,7 @@ export class Effects {
     // It lands on its underside, not on every tile of it.
     const lowest = Math.max(...all.map(({ y, height }) => y + height));
     const parts = phase === 'land' ? all.filter(({ y, height }) => y + height > lowest - 2) : all;
-    const heavy = all.some(isLog);
+    const heavy = all.some(isLoad);
     if (phase === 'creak') {
       this.cast.camera.shake(0.16);
       this.say(round, 0, 'CREAK...', { x: position.x, y: position.y - 60 }, 0xffc27a, WORDS.small.size, WORDS.small.life);
@@ -523,8 +522,10 @@ export class Effects {
       if (heavy) this.warp.hit(700, 0.55);
     }
     const every = Math.max(1, Math.ceil(parts.length / 10));
-    parts.forEach(({ x, y, width, height }, i) => {
+    parts.forEach((part, i) => {
       if (i % every) return;
+      const { x, y, width, height } = part;
+      const made = madeOf(part, this.cast.arena);
       const count = Math.min(9, Math.max(2, Math.round(width / 40)));
       for (let n = 0; n < count; n++) {
         const at = x + width * (n + 0.5) / count;
@@ -534,8 +535,8 @@ export class Effects {
             look: 'puff', x: at, y: y + height, vx: side * (120 + Math.random() * 280), vy: -40 - Math.random() * 130, drag: 3.5,
             life: 0.55 + Math.random() * 0.25, size: 34, end: 12, color: 0xf1e3c8, alpha: 0.9,
           });
-          this.splinter(at, y + height, 420);
-        } else if (phase === 'creak') this.splinter(at, y + height, 170);
+          this.splinter(at, y + height, 420, made);
+        } else if (phase === 'creak') this.splinter(at, y + height, 170, made);
         else this.sparks.add({ look: 'streak', x: at, y, vy: -260, life: 0.3, size: 13, end: 4, long: 3.5, color: WHITE, alpha: 0.7, follow: true });
       }
       if (phase !== 'land' || i && i !== parts.length - 1) return;
@@ -543,10 +544,10 @@ export class Effects {
     });
   }
 
-  private splinter(x: number, y: number, speed: number): void {
+  private splinter(x: number, y: number, speed: number, { colors: [, { light, main }], debris }: Made): void {
     this.sparks.add({
-      look: 'shard', x, y, vx: spread(speed * 0.7), vy: -speed * (0.4 + Math.random() * 0.6), gravity: 1400, life: 0.5 + Math.random() * 0.2,
-      size: 20, end: 9, color: Math.random() < 0.5 ? WOOD.light : WOOD.main, angle: Math.random() * 6, spin: spread(15),
+      look: debris, x, y, vx: spread(speed * 0.7), vy: -speed * (0.4 + Math.random() * 0.6), gravity: 1400, life: 0.5 + Math.random() * 0.2,
+      size: 20, end: 9, color: Math.random() < 0.5 ? light : main, angle: Math.random() * 6, spin: spread(15),
     });
   }
 
@@ -708,14 +709,6 @@ export class Effects {
     }
   }
 
-  /** What a tile's pieces are made of. */
-  private stuff(block: Block): readonly [Vinyl, Vinyl] {
-    const { tough, load } = block;
-    if (load !== undefined) return [WOOD, WOOD];
-    if (isBamboo(block, this.cast.arena.garden)) return tough ? [THICK, THIN] : [THIN, THIN];
-    return tough ? [TOUGH, TOUGH] : this.cast.arena.brittle;
-  }
-
   /** Small chips straight off the top, and no ring: the tile is still there. */
   private crack(ids: readonly number[], round: Round): void {
     const each = Math.min(5, Math.max(2, Math.floor(20 / ids.length)));
@@ -723,14 +716,14 @@ export class Effects {
       const b = round.blocks.find(block => block.id === id);
       if (!b) continue;
       const [x, y] = [b.x + b.width / 2, b.y + 4];
-      const { main, light } = this.stuff(b)[1];
+      const { colors: [, { main, light }], split, debris } = madeOf(b, this.cast.arena);
       for (let i = 0; i < each; i++) {
         this.sparks.add({
-          look: 'shard', x: x + spread(b.width / 2), y, vx: spread(170), vy: -120 - Math.random() * 190, gravity: 1300,
+          look: debris, x: x + spread(b.width / 2), y, vx: spread(170), vy: -120 - Math.random() * 190, gravity: 1300,
           life: 0.4 + Math.random() * 0.2, size: 19, end: 9, color: i % 2 ? light : main, angle: Math.random() * 6, spin: spread(14),
         });
       }
-      this.sparks.add({ look: 'puff', x, y, vy: -40, life: 0.3, size: 14, end: 28, color: 0xfff3d2, alpha: 0.7 });
+      this.sparks.add({ look: 'puff', x, y, vy: -40, life: 0.3, size: 14, end: 28, color: split, alpha: 0.7 });
     }
   }
 
@@ -754,7 +747,7 @@ export class Effects {
       const b = round.blocks.find(block => block.id === id);
       if (!b) continue;
       const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-      const colors = this.stuff(b);
+      const { colors, debris } = madeOf(b, this.cast.arena);
       const upright = this.cast.blocks.upright(id);
       if (upright !== undefined) this.cuttings.add(b, upright, x < at.x || x === at.x && id % 2 ? -1 : 1);
       if (upright !== undefined) {
@@ -773,7 +766,7 @@ export class Effects {
         // Nobody hit it: it just drops, in a few big pieces.
         for (const side of [-1, 1]) {
           this.sparks.add({
-            look: 'shard', x: x + side * b.width / 4, y, vx: side * 30 + spread(30), vy: 40, gravity: 1500,
+            look: debris, x: x + side * b.width / 4, y, vx: side * 30 + spread(30), vy: 40, gravity: 1500,
             life: 0.75, size: 42, end: 26, color: colors[1].main, angle: Math.random() * 6, spin: side * 4,
           });
         }
@@ -785,7 +778,7 @@ export class Effects {
         const a = away + spread(0.9);
         const speed = 160 + Math.random() * 380;
         this.sparks.add({
-          look: 'shard', x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
+          look: debris, x: x + spread(b.width / 3), y: y + spread(b.height / 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 200,
           gravity: 1500, life: 0.5 + Math.random() * 0.3, size: 34, end: 14, color: colors[i % 2].main, angle: Math.random() * 6, spin: spread(16),
         });
       }

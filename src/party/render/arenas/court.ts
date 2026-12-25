@@ -7,6 +7,8 @@ const fans = [0xff7fae, 0xb2e36a, 0xb795f2, 0xffd75e, 0xff9f6e, 0x7fd6f2];
 
 /** Centre court. The stands are full of gummies. */
 export const court: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0xffe9b0, main: 0xf7cd80, dark: 0xdc9f54, edge: 0x94622e },
   brittle: [
     { light: 0xffffff, main: 0xeaf6ff, dark: 0xc3def5, edge: 0x5a86b5 },

@@ -6,6 +6,7 @@ import { distant, drift, PAST, rays, sky } from './scenery';
 /** Modern art atrium. Pale alabaster marble and vaulted skylights so paint and gummies pop with maximum contrast. */
 export const gallery: ArenaLook = {
   solidSkin: 'marble',
+  brittleSkin: 'foam',
   solid: { light: 0xffffff, main: 0xf4f2ed, dark: 0xd9d5cc, edge: 0x6f7588 },
   brittle: [
     { light: 0xffffff, main: 0xe9ecf2, dark: 0xc8d0de, edge: 0x667085 },

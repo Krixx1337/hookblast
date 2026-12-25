@@ -5,6 +5,7 @@ import { bulbs, distant, drift, hills, pool, sky, strings } from './scenery';
 
 /** The birthday party. The backdrop is one hazy blue, so cream, chocolate and all four gummies stand out. */
 export const cake: ArenaLook = {
+  solidSkin: 'vinyl',
   brittleSkin: 'pastry',
   // The plate: blue china, the one thing here nobody could eat.
   solid: { light: 0xa9bcff, main: 0x5673ec, dark: 0x3449bd, edge: 0x1a2468 },

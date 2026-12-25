@@ -5,6 +5,8 @@ import { distant, drift, hills, palm, pool, rays, sky } from './scenery';
 
 /** The jungle ride, early morning, still misty. */
 export const river: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0xff9a86, main: 0xf4574f, dark: 0xcf3344, edge: 0x8e1f36 },
   brittle: [
     { light: 0xfffbe8, main: 0xffefc8, dark: 0xf4d797, edge: 0xb27b3a },

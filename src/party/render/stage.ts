@@ -31,6 +31,7 @@ import { Impacts } from './impacts';
 import { Lasers } from './lasers';
 import { motionFor, type MotionChanges, type MotionPlan } from './motion';
 import { Marker } from './markers';
+import { chipsOf } from './materials';
 import { PaintView } from './paint';
 import { paletteOf, Ribbon } from './ribbons';
 import { Rope } from './ropes';
@@ -80,7 +81,7 @@ export class Stage {
   private readonly lasers;
   private readonly windup: Windup;
   private readonly slashes: Slashes;
-  private readonly danger = new DangerZones();
+  private readonly danger: DangerZones;
   private readonly floaty = new Floaty();
   private readonly grid = new Grid();
   private fading = false;
@@ -101,6 +102,7 @@ export class Stage {
     this.scenery = this.look.scenery();
     this.landmarks = this.look.landmarks?.(round);
     this.blocks = new Blocks(round, this.look);
+    this.danger = new DangerZones(chipsOf(this.look));
     this.paint = new PaintView(round, looks);
     this.sea = new Water(this.look.water, round.size, pastOf(round.size, cameraFor(round, this.look.camera, options.camera).zoom[0]));
     this.goals = new Goals(round);

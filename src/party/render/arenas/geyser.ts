@@ -5,6 +5,8 @@ import { cloud, distant, drift, hills, pool, rays, sky, sun } from './scenery';
 
 /** Hot springs under a sleepy volcano, late afternoon. */
 export const geyser: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0x74b2ff, main: 0x2f74f0, dark: 0x1c4fc4, edge: 0x143684 },
   brittle: [
     { light: 0xffffff, main: 0xe8f0ff, dark: 0xbccdf5, edge: 0x4c63b0 },

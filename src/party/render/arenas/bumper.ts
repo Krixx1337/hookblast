@@ -4,6 +4,8 @@ import { bulbs, distant, drift, palm, PAST, pool, rays, sky, strings, sun } from
 
 /** The arcade pier at sunset. */
 export const bumper: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0x5ce8df, main: 0x14b5bd, dark: 0x0c8398, edge: 0x0a566e },
   brittle: [
     { light: 0xffffff, main: 0xe3fbff, dark: 0xb4e6ef, edge: 0x3a8fa6 },

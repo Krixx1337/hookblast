@@ -6,6 +6,8 @@ import { cloud, distant, drift, hills, pool, sky, slide } from './scenery';
 
 /** The kids' splash zone, first thing in the morning. */
 export const playground: ArenaLook = {
+  solidSkin: 'vinyl',
+  brittleSkin: 'foam',
   solid: { light: 0x8fa6ff, main: 0x5a78f2, dark: 0x3d56cc, edge: 0x293a92 },
   brittle: [
     { light: 0xffffff, main: 0xfff3d6, dark: 0xf6dba6, edge: 0xb98341 },

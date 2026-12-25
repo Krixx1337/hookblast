@@ -4,8 +4,10 @@ import { ARENAS, createRound, step } from '../sim';
 import { masher } from '../sim/fixtures';
 import type { ArenaId, Block } from '../sim/types';
 import { arenaLook } from './arenas';
+import type { ArenaLook, BrittleSkin, LoadSkin, SolidSkin } from './arenas/look';
 import { Blocks } from './blocks';
 import { History } from './history';
+import { madeOf } from './materials';
 
 // Gradients paint themselves on a canvas, which there is none of here.
 beforeAll(() => {
@@ -49,6 +51,76 @@ it.each<[string, Partial<Block>, ArenaId?]>([
   const [minX, minY] = [Math.min(...boxes.map(box => box.minX)), Math.min(...boxes.map(box => box.minY))];
   const [maxX, maxY] = [Math.max(...boxes.map(box => box.maxX)), Math.max(...boxes.map(box => box.maxY))];
   expect([minX, minY, maxX, maxY].map(Math.round)).toEqual([320, 640, 480, 672]);
+});
+
+/** Every name once, or it doesn't compile. */
+const names = <T extends string>(all: Record<T, 0>) => Object.keys(all) as T[];
+const SOLID = names<SolidSkin>({ vinyl: 0, stone: 0, wood: 0, ice: 0, metal: 0, basalt: 0, marble: 0, turf: 0 });
+const BRITTLE = names<BrittleSkin>({ foam: 0, bamboo: 0, pastry: 0, crate: 0, crystal: 0, crust: 0 });
+const LOADS = names<LoadSkin>({ logs: 0, bell: 0 });
+
+/** Two rows of five tiles, as one drawing sees them. */
+function slabOf(look: Partial<ArenaLook>, extra: Partial<Block>) {
+  const round = createRound({ event: 'dry', arena: 'cake', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
+  round.blocks = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, kind: 'brittle', x: 320 + i % 5 * 32, y: 640 + Math.floor(i / 5) * 32, width: 32, height: 32, broken: false, ...extra }));
+  const blocks = new Blocks(round, { ...arenaLook('cake'), ...look });
+  const history = new History();
+  history.start(round);
+  blocks.update(round, history, 1, 0);
+  return drawings(blocks.view).filter(g => g.getBounds().width > 0);
+}
+
+it.each<[string, Partial<ArenaLook>, Partial<Block>, number?]>([
+  ...SOLID.map(solidSkin => [solidSkin, { solidSkin }, { kind: 'solid' }] as [string, Partial<ArenaLook>, Partial<Block>]),
+  ['stone without moss', { solidSkin: 'stone', moss: false }, { kind: 'solid' }], ['stone with snow', { solidSkin: 'stone', moss: 0xffffff }, { kind: 'solid' }],
+  ...BRITTLE.flatMap(brittleSkin => [{}, { tough: true }, { tough: true, cracked: true }].map(extra =>
+    // The joints of bamboo stick out a little.
+    [`${brittleSkin} ${Object.keys(extra).join(' ')}`, { brittleSkin }, extra, brittleSkin === 'bamboo' ? 5 : 0.5] as [string, Partial<ArenaLook>, Partial<Block>, number])),
+  // So does the rope round a load.
+  ...LOADS.flatMap(loadSkin => [{}, { tough: true }].map(extra => [`${loadSkin} ${Object.keys(extra).join()}`, { loadSkin }, { ...extra, load: 1 }, 5] as [string, Partial<ArenaLook>, Partial<Block>, number])),
+])('draws %s inside its tiles, without a gap', (_, look, extra, spare = 0.5) => {
+  const drawn = slabOf(look, extra);
+  const boxes = drawn.map(g => g.getBounds());
+  expect(Math.min(...boxes.map(box => box.minX))).toBeGreaterThanOrEqual(320 - spare);
+  expect(Math.min(...boxes.map(box => box.minY))).toBeGreaterThanOrEqual(640 - spare);
+  expect(Math.max(...boxes.map(box => box.maxX))).toBeLessThanOrEqual(480 + spare);
+  expect(Math.max(...boxes.map(box => box.maxY))).toBeLessThanOrEqual(704 + spare);
+  // Canes are round, with air between them, and the corners of anything else are too.
+  if (look.brittleSkin === 'bamboo') return;
+  for (let x = 320; x <= 480; x += 8) {
+    for (let y = 640; y <= 704; y += 8) {
+      if ((x < 336 || x > 464) && (y < 656 || y > 688)) continue;
+      const at = { x: Math.min(479, Math.max(321, x)), y: Math.min(703, Math.max(641, y)) };
+      expect(drawn.some(g => g.context.containsPoint(g.toLocal(at) as never)), `${at.x}, ${at.y}`).toBe(true);
+    }
+  }
+});
+
+/** How bright a colour looks, 0 to 255. */
+const glow = (color: number) => 0.3 * (color >> 16 & 255) + 0.59 * (color >> 8 & 255) + 0.11 * (color & 255);
+
+it.each(ARENAS.map(({ id }) => id))('makes tough floor and loads on %s darker than plain ones', id => {
+  for (const extra of [{}, { stem: 1 }, { load: 1 }]) {
+    const [plain, tough] = [false, true].map(tough => madeOf({ kind: 'brittle', tough, ...extra }, arenaLook(id)).colors[1]);
+    expect(glow(tough.main)).toBeLessThan(glow(plain.main) - 20);
+  }
+});
+
+it('draws every tile in the colour its pieces fly off in', () => {
+  for (const brittleSkin of BRITTLE) for (const loadSkin of LOADS) for (const tough of [false, true]) for (const extra of [{}, { stem: 1 }, { load: 1 }]) {
+    const look = { ...arenaLook('cake'), brittleSkin, loadSkin };
+    const { colors: [, { edge }] } = madeOf({ kind: 'brittle', tough, ...extra }, look);
+    const used = slabOf(look, { tough, ...extra }).flatMap(g => g.context.instructions.map(({ data }) => (data as { style: { color?: number } }).style?.color));
+    expect(used, `${brittleSkin} ${loadSkin} ${tough} ${JSON.stringify(extra)}`).toContain(edge);
+  }
+});
+
+it('lets a map choose its own tough colour, but never for bamboo or a load', () => {
+  const mine = { light: 1, main: 2, dark: 3, edge: 4 };
+  const look = { ...arenaLook('cake'), tough: mine };
+  expect(madeOf({ kind: 'brittle', tough: true }, look).colors).toEqual([mine, mine]);
+  expect(madeOf({ kind: 'brittle' }, look).colors).toBe(look.brittle);
+  for (const extra of [{ stem: 1 }, { load: 1 }]) expect(madeOf({ kind: 'brittle', tough: true, ...extra }, look).colors).not.toContain(mine);
 });
 
 /** Drawings that can be seen, without what never changes, ropes and the outlines of floor to come. */

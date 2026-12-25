@@ -6,8 +6,6 @@ import type { Vinyl } from './arenas/look';
 import type { Particles } from './particles';
 import { INK, mix, WHITE } from './style';
 
-/** Logs tied into one heavy thing. Brown on purpose: no bamboo and no stone is. */
-export const WOOD: Vinyl = { light: 0xe0a46a, main: 0xb06f3c, dark: 0x74421f, edge: 0x351a10 };
 const DANGER = 0xff3d2e;
 
 const beside = (a: Block, b: Block) => a.load === b.load && Math.abs(a.y - b.y) < 1.5 && Math.abs(a.x + a.width - b.x) < 1.5;
@@ -26,29 +24,34 @@ export function hungBy(block: Block, blocks: readonly Block[]): Hung {
   };
 }
 
-/** Logs from end to end, with cut faces where it ends and rope around them. */
-export function timber(g: Graphics, w: number, h: number, { left, right, straps }: Hung): void {
+/** Logs from end to end, with cut faces where it ends and rope around them. Tough ones have an iron hoop on every tile as well. */
+export function timber(g: Graphics, w: number, h: number, { left, right, straps }: Hung, look: Vinyl, tough = false): void {
   const count = Math.max(1, Math.round(h / TILE));
   const tall = h / count;
   for (let i = 0; i < count; i++) {
     const y = i * tall;
-    g.rect(0, y, w, tall).fill(WOOD.main).rect(0, y + tall * 0.62, w, tall * 0.38).fill(WOOD.dark).rect(0, y + tall * 0.12, w, tall * 0.17).fill(WOOD.light);
+    g.rect(0, y, w, tall).fill(look.main).rect(0, y + tall * 0.62, w, tall * 0.38).fill(look.dark).rect(0, y + tall * 0.12, w, tall * 0.17).fill(look.light);
     // Bark.
     for (let x = w < 60 ? 6 : 20 + (i % 2) * 17; x < w - 18; x += 43) g.moveTo(x, y + tall * 0.5).lineTo(x + 19, y + tall * 0.5);
-    g.stroke({ color: WOOD.edge, width: 2.4, alpha: 0.5, cap: 'round' });
-    if (i) g.moveTo(0, y).lineTo(w, y).stroke({ color: WOOD.edge, width: 3 });
+    g.stroke({ color: look.edge, width: 2.4, alpha: 0.5, cap: 'round' });
+    if (i) g.moveTo(0, y).lineTo(w, y).stroke({ color: look.edge, width: 3 });
   }
-  g.moveTo(0, 0).lineTo(w, 0).moveTo(0, h).lineTo(w, h).stroke({ color: WOOD.edge, width: 4, cap: 'round' });
+  g.moveTo(0, 0).lineTo(w, 0).moveTo(0, h).lineTo(w, h).stroke({ color: look.edge, width: 4, cap: 'round' });
   for (const [own, x] of [[left, 0], [right, w]] as const) {
     if (!own) continue;
     for (let i = 0; i < count; i++) {
       const y = (i + 0.5) * tall;
       const inside = x ? x - 6 : 6;
-      g.ellipse(inside, y, 7, tall / 2 - 1).fill(0xffdca6).stroke({ color: WOOD.edge, width: 3 });
-      g.ellipse(inside, y, 3, tall / 4).stroke({ color: WOOD.dark, width: 2 });
+      g.ellipse(inside, y, 7, tall / 2 - 1).fill(0xffdca6).stroke({ color: look.edge, width: 3 });
+      g.ellipse(inside, y, 3, tall / 4).stroke({ color: look.dark, width: 2 });
     }
   }
+  if (tough) for (let x = TILE / 2; x < w; x += TILE) hoop(g, x, h);
   for (let i = 0; i < straps; i++) strap(g, w * (i + 0.5) / straps, h);
+}
+
+function hoop(g: Graphics, x: number, h: number): void {
+  g.rect(x - 5, 0, 10, h).fill(0x2a2f3d).rect(x - 3, 2, 6, h - 4).fill(0x8b97ab).rect(x - 3, 2, 2, h - 4).fill(0xd3dbe8);
 }
 
 function strap(g: Graphics, x: number, h: number): void {
@@ -96,6 +99,9 @@ export class DangerZones {
   readonly view = new Graphics();
   private drawn = false;
 
+  /** `chips` is what trickles out of a load before it falls. */
+  constructor(private readonly chips: Vinyl) {}
+
   update(round: Round, time: number, dt: number, sparks: Particles): void {
     const g = this.view;
     if (this.drawn) g.clear();
@@ -124,7 +130,7 @@ export class DangerZones {
       const chip = Math.random() < 0.45;
       sparks.add({
         look: chip ? 'shard' : 'puff', x: x + Math.random() * w, y: from + 2, vx: Math.random() * 90 - 45, vy: 30, gravity: chip ? 900 : 220,
-        life: chip ? 0.6 : 0.5, size: chip ? 15 : 15, end: chip ? 8 : 5, color: chip ? WOOD.light : mix(WOOD.light, WHITE, 0.55), alpha: 0.9, angle: Math.random() * 6, spin: 6,
+        life: chip ? 0.6 : 0.5, size: chip ? 15 : 15, end: chip ? 8 : 5, color: chip ? this.chips.light : mix(this.chips.light, WHITE, 0.55), alpha: 0.9, angle: Math.random() * 6, spin: 6,
       });
     }
   }

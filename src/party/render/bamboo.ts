@@ -1,25 +1,14 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
-import { TRUNK } from '../sim/arenas/grid';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
-import type { Vinyl } from './arenas/look';
+import type { BrittleSkin, Vinyl } from './arenas/look';
 import { driftFade } from './floors';
 import type { History } from './history';
+import { isBamboo, THICK, THIN } from './materials';
 import { INK } from './style';
 
-/** Slim and lime, or fat and deep green: the same everywhere, so it only has to be learned once. */
-export const THIN: Vinyl = { light: 0xf6ffb0, main: 0xcfe858, dark: 0x8fb52a, edge: 0x3d5a14 };
-export const THICK: Vinyl = { light: 0x7fe08a, main: 0x2f9d55, dark: 0x14623d, edge: 0x082f24 };
 /** The inside, wherever it was cut. */
 const PITH = 0xfff6d6;
-
-/** Whether this is drawn as logs: whatever hangs there to come down, except for bamboo with something above it. */
-export const isLog = ({ kind, stem, load }: Pick<Block, 'kind' | 'stem' | 'load'>): boolean =>
-  (kind === 'solid' || kind === 'brittle') && load !== undefined && Math.abs(load) < TRUNK && stem === undefined;
-
-/** Whether this is drawn as bamboo: anything breakable in a garden, and whatever holds up a load anywhere. */
-export const isBamboo = (block: Pick<Block, 'kind' | 'stem' | 'load'>, garden = false): boolean =>
-  block.kind === 'brittle' && !isLog(block) && (garden || block.stem !== undefined || block.load !== undefined);
 
 /** How a piece ends: grown on into the next, against something solid, tied to its load, sliced off, or in the open. */
 export type End = 'joined' | 'butt' | 'tied' | 'cut' | 'open';
@@ -39,11 +28,11 @@ const over = (a: Block, b: Block) => near(a.y + a.height, b.y) && Math.min(a.x +
 const beside = (a: Block, b: Block) => near(a.x + a.width, b.x) && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > Math.min(a.height, b.height) / 2;
 
 /** Works out which way each piece grows, and its neighbours along the way. */
-export function stalksOf(blocks: readonly Block[], garden = false): Stalk[] {
+export function stalksOf(blocks: readonly Block[], skin: BrittleSkin): Stalk[] {
   const firm = blocks.filter(({ kind }) => kind !== 'anchor' && kind !== 'weight');
-  const like = (block: Block, other?: Block) => !!other && isBamboo(other, garden)
+  const like = (block: Block, other?: Block) => !!other && isBamboo(other, skin)
     && (other.stem === block.stem || block.stem !== undefined && other.load === block.stem || other.stem !== undefined && other.stem === block.load);
-  return blocks.filter(block => isBamboo(block, garden)).map(block => {
+  return blocks.filter(block => isBamboo(block, skin)).map(block => {
     const [above, below] = [firm.find(other => over(other, block)), firm.find(other => over(block, other))];
     const [left, right] = [firm.find(other => beside(other, block)), firm.find(other => beside(block, other))];
     const rows = Number(like(block, left)) + Number(like(block, right));
@@ -54,9 +43,9 @@ export function stalksOf(blocks: readonly Block[], garden = false): Stalk[] {
   });
 }
 
-export function endOf({ block, upright }: Stalk, next: Block | undefined, garden = false): End {
+export function endOf({ block, upright }: Stalk, next: Block | undefined, skin: BrittleSkin): End {
   if (!next) return 'open';
-  if (isBamboo(next, garden)) return next.broken ? 'cut' : 'joined';
+  if (isBamboo(next, skin)) return next.broken ? 'cut' : 'joined';
   // A load may be gone by now, or on its way down.
   const touching = !next.broken && (upright ? over(next, block) || over(block, next) : beside(next, block) || beside(block, next));
   if (!touching) return next.load !== undefined && next.load === block.stem ? 'cut' : 'open';
@@ -137,8 +126,8 @@ export class Bamboo {
   private time = 0;
 
   /** `end` is how wide the map is. */
-  constructor(blocks: readonly Block[], private readonly end: number, private readonly garden = false) {
-    this.pieces = stalksOf(blocks, garden).map(stalk => ({ ...stalk, art: this.view.addChild(new Graphics()), state: -1, phase: stalk.block.id * 2.4 }));
+  constructor(blocks: readonly Block[], private readonly end: number, private readonly skin: BrittleSkin) {
+    this.pieces = stalksOf(blocks, skin).map(stalk => ({ ...stalk, art: this.view.addChild(new Graphics()), state: -1, phase: stalk.block.id * 2.4 }));
   }
 
   /** Whether this piece stands. Undefined when it isn't bamboo. */
@@ -152,7 +141,7 @@ export class Bamboo {
       const { block, upright, art } = piece;
       art.visible = !block.broken;
       if (block.broken) continue;
-      const [before, after] = [endOf(piece, piece.before, this.garden), endOf(piece, piece.after, this.garden)];
+      const [before, after] = [endOf(piece, piece.before, this.skin), endOf(piece, piece.after, this.skin)];
       const state = ENDS.indexOf(before) + ENDS.indexOf(after) * 5 + (block.cracked ? 25 : 0) + (block.tough ? 50 : 0);
       if (state !== piece.state) {
         piece.state = state;

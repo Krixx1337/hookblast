@@ -6,7 +6,6 @@ import { distant, drift, hills, PAST, pool, sky, sun } from './scenery';
 /** The bamboo garden at dusk. Everything back here is dim, cool and upright, so bright gummies, floors and boomerangs stand out. */
 export const grove: ArenaLook = {
   // Cold grey stone is what lasts, warm green bamboo is what can be cut.
-  garden: true,
   solidSkin: 'stone',
   brittleSkin: 'bamboo',
   solid: { light: 0xc3cbdc, main: 0x8791aa, dark: 0x565f7d, edge: 0x232a45 },

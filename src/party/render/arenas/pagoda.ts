@@ -7,7 +7,6 @@ import { distant, drift, hills, pool, sky, sun } from './scenery';
 export const pagoda: ArenaLook = {
   solidSkin: 'stone',
   brittleSkin: 'bamboo',
-  garden: true,
   solid: { light: 0x9aa0b8, main: 0x5c627a, dark: 0x383d54, edge: 0x1b1e30 },
   brittle: [
     { light: 0xf4f7d8, main: 0xd9e3a8, dark: 0xaab878, edge: 0x546338 },
