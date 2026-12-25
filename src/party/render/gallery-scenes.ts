@@ -376,7 +376,31 @@ function bamboo(arena: ArenaId): Scene {
   };
 }
 
+/** 500, 800, 1200 and 1800 px/s, each by themselves and then launched. Right, up and down to the left in turn, round and round the screen. */
+function speed(): Scene {
+  const speeds = [500, 800, 1200, 1800].flatMap(pace => [pace, pace]);
+  const players = speeds.map((_, seat) => player(seat, 0, 0, { grounded: false, airJumpsUsed: seat >> 1 & 1 }));
+  const round = blank('playground', 'raft', players);
+  const { width, height } = round.size;
+  const EACH = 180;
+  return {
+    round, looks: players.map((_, seat) => SEAT_LOOKS[(seat >> 1) % 4]),
+    tick(t) {
+      const way = [{ x: 1, y: 0 }, { x: 0, y: -1 }, { x: -0.8, y: 0.6 }][Math.floor(t / EACH) % 3];
+      const first = t % EACH === 0;
+      players.forEach((p, seat) => {
+        const lane = (seat + 0.5) / players.length;
+        if (first) p.position = { x: way.y ? width * lane : width / 2, y: way.x && way.y ? height / 2 : way.x ? height * lane : height / 2 };
+        p.velocity = { x: way.x * speeds[seat], y: way.y * speeds[seat] };
+        p.aim = { x: way.x < 0 ? -1 : 1, y: 0 };
+        p.position = { x: (p.position.x + p.velocity.x / 60 + width) % width, y: (p.position.y + p.velocity.y / 60 + height) % height };
+      });
+      return first ? players.filter(({ seat }) => seat % 2).map(({ seat }) => ({ type: 'hit', seat, by: (seat + 2) % 8, power: 700, wobble: 0.3, weapon: 'grenade' })) : [];
+    },
+  };
+}
+
 export const scenes: Record<string, () => Scene> = {
-  moods, volley, finale, edges, tiles, boomerangs, bamboo: () => bamboo('grove'), 'bamboo:raft': () => bamboo('raft'),
+  moods, speed, volley, finale, edges, tiles, boomerangs, bamboo: () => bamboo('grove'), 'bamboo:raft': () => bamboo('raft'),
   ...Object.fromEntries((['raft', 'bumper', 'river', 'geyser', 'swing', 'cake', 'grove', 'court', 'playground'] as const).map(id => ['all:' + id, () => everything(id)])),
 };
