@@ -1,6 +1,6 @@
 import { MODS } from './mods';
 import { changed, PARTY, type Physics, type PhysicsChange } from './physics';
-import { CRATE, DRY_GRENADE, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
+import { CRATE, DRY_GRENADE, DRY_HAMMER, FREEZE, LOW_GRAVITY, PAINT } from './tuning';
 import type { EventId, Kit, Player, Round, RoundSetup, Seat, TwistId, WeaponId } from './types';
 
 /**
@@ -111,7 +111,7 @@ export const over = (rules: Changes = {}, more: Changes = {}): Changes => {
 };
 
 const MODES: Readonly<Record<EventId, Changes>> = {
-  dry: { spareJump: true, deadly: true, physics: { hits: { grenade: DRY_GRENADE } }, crates: { pool: [...CRATES.pool, { weapon: 'laser', mod: 'freeze', weight: 0.4 }], most: 1, first: [CRATE.calm, 0] } },
+  dry: { spareJump: true, deadly: true, physics: { hits: { grenade: DRY_GRENADE, hammer: DRY_HAMMER } }, crates: { pool: [...CRATES.pool, { weapon: 'laser', mod: 'freeze', weight: 0.4 }], most: 1, first: [CRATE.calm, 0] } },
   volley: {
     teams: true, shuffled: false, hurt: false, hook: false, bump: false, bowl: false, halves: true, loadout: ['hammer'], endless: true,
     crates: { pool: ['grenade'], most: 1, gap: [540, 180], from: 36, lasts: 360 },

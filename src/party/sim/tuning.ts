@@ -103,16 +103,20 @@ export const ORBIT = { radius: 80, enter: 90, speed: 17.5, ticks: 120, widen: 6 
 export const POWERS = { fan: 0.24, size: 2, slower: 0.8, blast: 230, core: 36, self: 640, bite: 80, strength: 1.4 };
 export const BALLOON = { speed: 1250, gravity: 900, radius: 10, life: 240, reload: 64, blast: 115, core: 36, push: 520 };
 
-/** Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. */
+/**
+ * Speed a hit adds: `base` on a fresh player, plus `gain` per point of wobble already collected. In Teeworlds a level
+ * hammer hit is always 538.
+ */
 export const HITS = {
   grenade: { base: 520, gain: 1350, wobble: 0.15 },
-  hammer: { base: 780, gain: 1350, wobble: 0.24 },
+  hammer: { base: 600, gain: 900, wobble: 0.18 },
   boomerang: { base: 460, gain: 1350, wobble: 0.15 },
   laser: { base: 520, gain: 1350, wobble: 0.15 },
   yank: { base: 720, gain: 1350, wobble: 0.18 },
 };
-/** Where rivals have to go in the water. With the usual ones, seven in ten steer back and the tide decides. */
+/** Where rivals have to go in the water. With the usual grenades, seven in ten steer back and the tide decides. */
 export const DRY_GRENADE = { base: 830, gain: 2160 };
+export const DRY_HAMMER = { base: 780, gain: 1350, wobble: 0.24 };
 /** From this share of a full hit on it catches or takes out, where hits do that. Below, a splash only throws. */
 export const SOLID = 0.5;
 /**

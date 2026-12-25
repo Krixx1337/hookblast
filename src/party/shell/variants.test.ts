@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRound } from '../sim';
 import { setup } from '../sim/fixtures';
-import { kitOf, problemWith, rulesOf, sameKit } from '../sim/rules';
+import { kitOf, physicsOf, problemWith, rulesOf, sameKit } from '../sim/rules';
 import type { State } from '../sim/state';
+import { DRY_HAMMER, HITS } from '../sim/tuning';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
-import { AXIS, cardOf, cardsFor, dealVariant, VARIANTS, type CardId } from './variants';
+import { AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, VARIANTS, type CardId } from './variants';
 
 describe('round variants', () => {
   it.each(MODES)('deals every %s card before any repeat, and never the same kind twice in a row', (mode) => {
@@ -86,4 +87,8 @@ describe('round variants', () => {
     expect(rules.loadout).toEqual(['grenade']);
     expect(rules.crates).toMatchObject({ pool: [{ weapon: 'grenade', mod: 'freeze' }], shots: 1 });
   });
+});
+
+it.each([['Layer Cake', CAKE_RULES], ['Bonk & Freeze', BONK_RULES]])('%s has the usual grenades, and the hammer of Last One Dry', (_, rules) => {
+  expect(physicsOf({ event: 'dry', rules }).hits).toMatchObject({ grenade: HITS.grenade, hammer: DRY_HAMMER });
 });

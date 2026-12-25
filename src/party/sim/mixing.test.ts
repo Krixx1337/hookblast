@@ -11,7 +11,7 @@ import { PARTY } from './physics';
 import { LEGACY_TWISTS, over, physicsOf, problemWith, rulesOf } from './rules';
 import { addShot, type State } from './state';
 import { crumbleBlocks, damageBlocks } from './terrain';
-import { CRATE, CRUMBLE_TICKS, DRY_GRENADE, LOW_GRAVITY, TILE, TIMBER } from './tuning';
+import { CRATE, CRUMBLE_TICKS, DRY_GRENADE, DRY_HAMMER, LOW_GRAVITY, TILE, TIMBER } from './tuning';
 import type { BotId, EventId, WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
@@ -133,7 +133,7 @@ describe('switches', () => {
 
   it('change physics too, but only what they name and never the size of a body', () => {
     expect(physicsOf({ event: 'fuse' })).toBe(PARTY);
-    expect(physicsOf({ event: 'dry' })).toEqual({ ...PARTY, hits: { ...PARTY.hits, grenade: { ...PARTY.hits.grenade, ...DRY_GRENADE } } });
+    expect(physicsOf({ event: 'dry' })).toEqual({ ...PARTY, hits: { ...PARTY.hits, grenade: { ...PARTY.hits.grenade, ...DRY_GRENADE }, hammer: DRY_HAMMER } });
     const { physics, rules } = createRound({ ...setup('fuse', 'dome'), rules: { physics: { move: { gravity: 500 }, grenade: { reload: 90 } } } });
     expect(physics).toEqual({ ...PARTY, move: { ...PARTY.move, gravity: 500 }, grenade: { ...PARTY.grenade, reload: 90 } });
     expect(rules).toEqual(rulesOf({ event: 'fuse' }));
