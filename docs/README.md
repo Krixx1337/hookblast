@@ -18,6 +18,7 @@ Start here. How to work in the code, with its commands and rules, is in [AGENTS.
 
 - [playtest-feedback.md](todo/playtest-feedback.md): what the owner said after playing, by mode
 - [scaling-modes.md](todo/scaling-modes.md): what stands in the way of 100 modes
+- [mixable-wins.md](todo/mixable-wins.md): plan to split up ways to win, so they can be combined
 - [weapons-plan.md](todo/weapons-plan.md): weapons still to build
 - [camera-plan.md](todo/camera-plan.md): what is left of the camera and map sizes
 
