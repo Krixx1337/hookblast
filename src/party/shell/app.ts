@@ -24,7 +24,7 @@ import { Notes } from './notes';
 import { PadPresses } from './padPresses';
 import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
 import { fillPrompts } from './prompts';
-import { resultCues, ringStack } from './ringStack';
+import { resultCues, ringStack, takeDue, type Cue } from './ringStack';
 import { rumblesFor } from './rumble';
 import * as screens from './screens';
 import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAction, type Level, type Settings, type Toggle } from './settings';
@@ -88,7 +88,7 @@ export class App {
   /** Points before the round that just ended, and who gained one. */
   private finished = { before: [] as number[], gained: [] as number[] };
   /** What the result still has to play. */
-  private cues: ReturnType<typeof resultCues> = [];
+  private cues: Cue[] = [];
   private podium = '';
   private readonly wait = new Waiting();
   private alpha = 0;
@@ -439,7 +439,8 @@ export class App {
     const { headline, line } = roundHeadline(cast, this.finished.gained, fixture, bounty);
     this.phase = 'result';
     this.timer = RESULT;
-    this.deaf = MASHING;
+    // Not before the points are in.
+    this.deaf = MASHING + 0.3;
     this.show('card', ringStack(headline, line, cast, this.finished.before, match.points));
     this.audio.ui('stroke', 0.55);
     this.cues = resultCues(this.finished.before, match.points);
@@ -450,7 +451,7 @@ export class App {
     if (this.cues.length === 0) return;
     const [motion] = this.layer('card').querySelector('.stander')?.getAnimations() ?? [];
     const now = motion ? Number(motion.currentTime) / 1000 : Infinity;
-    while (this.cues.length > 0 && this.cues[0].at <= now) this.audio.ui(this.cues.shift()!.sound, 0.45);
+    for (const { sound } of takeDue(this.cues, now)) this.audio.ui(sound, 0.45);
   }
 
   private leaveResult(): void {

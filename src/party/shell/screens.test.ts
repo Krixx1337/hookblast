@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { fakeCanvas } from '../render/fakeCanvas';
 import { castOf } from './cast';
 import { createMatch, type Fixture, type MatchMode } from './match';
+import { portrait } from './portrait';
 import { parseProfile } from './profile';
-import { resultCues, ringStack } from './ringStack';
+import { resultCues, ringStack, takeDue } from './ringStack';
 import { intro, title } from './screens';
 import { EVENTS, MIXES, TWISTS } from './words';
 
@@ -100,4 +101,45 @@ it('makes a sound for each ring as it lands, or one splash', () => {
   for (const { at } of cues) expect(html).toContain(`--at:${at.toFixed(2)}s`);
   expect(html).toContain(`--land:${cues[1].at}s`);
   expect(resultCues([1, 0, 0, 0], [1, 0, 0, 0]).map(({ sound }) => sound)).toEqual(['splash']);
+});
+
+it('plays each cue once when its time comes, and all of them when nothing moves', () => {
+  const cues = resultCues([1, 0, 0, 0], [3, 0, 0, 0]);
+  const [first, second] = [...cues];
+  expect(takeDue(cues, first.at - 0.01)).toEqual([]);
+  expect(takeDue(cues, first.at)).toEqual([first]);
+  expect(takeDue(cues, first.at)).toEqual([]);
+  expect(takeDue(cues, second.at)).toEqual([second]);
+  expect(takeDue(resultCues([1, 0, 0, 0], [3, 0, 0, 0]), Infinity)).toHaveLength(2);
+});
+
+/** The classes of everybody's stack. The cast is a cat, a blob, a bunny and a candy. */
+const stacks = (before: number[], after: number[], target?: number) => [...score(before, after, target).html.matchAll(/class="stander ([^"]+)"/g)].map(([, looks]) => looks.split(' '));
+
+it('keeps long ears under the bunting before and after the landing, until their owner wins', () => {
+  const bunny = (from: number, to: number, target?: number) => stacks([0, 0, from, 0], [0, 0, to, 0], target)[2];
+  expect(bunny(2, 3)).not.toContain('ducking');
+  expect(bunny(3, 4)).toContain('ducking');
+  expect(bunny(3, 4)).not.toContain('ducked');
+  expect(bunny(4, 4)).toEqual(expect.arrayContaining(['ducked', 'ducking']));
+  expect(bunny(4, 5)).toContain('ducked');
+  expect(bunny(4, 5)).not.toContain('ducking');
+  expect(bunny(7, 8, 10)).toContain('ducking');
+  expect(stacks([4, 0, 5, 0], [5, 0, 5, 0])[2]).toContain('ducking');
+});
+
+it('lets a leader who already had the crown keep it on', () => {
+  expect(stacks([3, 1, 0, 0], [4, 1, 0, 0])[0]).toContain('led');
+  expect(stacks([3, 3, 0, 0], [4, 3, 0, 0])[0]).not.toContain('led');
+});
+
+it('gives scorers, leaders and the rest a face each, and the sash the winners’ colours', () => {
+  const cast = castOf([]);
+  const { html } = score([1, 2, 3, 1], [2, 2, 3, 2]);
+  const face = (id: number, mood: Parameters<typeof portrait>[1]) => portrait(cast[id].look, mood).replace(/gradient-\d+/g, '');
+  const plain = html.replace(/gradient-\d+/g, '');
+  const faces = [...plain.matchAll(/<i class="now">(<svg class="gummy".*?<\/svg>)<\/i>/gs)].map(([, art]) => art);
+  expect(faces).toEqual([face(0, 'joy'), face(1, 'sulk'), face(2, 'scheming'), face(3, 'joy')]);
+  const sash = /class="sash" style="([^"]+)"/.exec(html)![1];
+  expect(sash.match(/#[0-9a-f]{6}/g)).toEqual(['#ff3f95', '#ffd829']);
 });

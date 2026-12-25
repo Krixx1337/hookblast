@@ -5,6 +5,7 @@ import { hex, tint } from './hud';
 import { POINTS_TO_WIN } from './match';
 import { portrait } from './portrait';
 import { CONFETTI, legend } from './screens';
+import type { CharacterId } from '../render/style';
 import type { Sound } from './sound/synth';
 
 /** The score between rounds. Every point is a swim ring under your gummy, and enough of them lift its head through the bunting. */
@@ -15,11 +16,14 @@ const LANDING = 0.89;
 const BETWEEN = 0.12;
 /** When everybody goes under after a round without a winner. */
 const DUNK = 0.42;
+const SPLASH = DUNK + 0.15;
 
 /** All in interface pixels. The tallest stack always gets this much room. */
 const ROOM = 270;
 /** From the top ring to the top of a head. */
 const HEAD = 100;
+/** How far ears that can fold reach over the top ring. */
+const EARS: Partial<Record<CharacterId, number>> = { bunny: 180, cat: 133 };
 /** How far a picture hangs below what it stands on: with its feet in a ring, or afloat without one. */
 const ON_RING = 17;
 const AFLOAT = 50;
@@ -30,11 +34,19 @@ const TILTS = [0, 2, -2.4, 1.5, -1.6];
 
 const landingOf = (index: number, gain: number): number => LANDING - (gain - 1 - index) * BETWEEN;
 
+export interface Cue { at: number; sound: Sound }
+
+/** Takes out what should have sounded by `now`, seconds into the screen. */
+export function takeDue(cues: Cue[], now: number): Cue[] {
+  const later = cues.findIndex(({ at }) => at > now);
+  return cues.splice(0, later < 0 ? cues.length : later);
+}
+
 /** What the screen sounds like, and how many seconds in. */
-export function resultCues(before: readonly number[], after: readonly number[]): { at: number; sound: Sound }[] {
+export function resultCues(before: readonly number[], after: readonly number[]): Cue[] {
   // Stacks that grow together land together.
   const gain = Math.max(...after.map((points, id) => points - before[id]));
-  if (gain <= 0) return [{ at: DUNK + 0.15, sound: 'splash' }];
+  if (gain <= 0) return [{ at: SPLASH, sound: 'splash' }];
   return Array.from({ length: gain }, (_, index) => ({ at: landingOf(index, gain), sound: 'rubber' }));
 }
 
@@ -87,6 +99,10 @@ export function ringStack(
   const winners = cast.filter((_, id) => after[id] > before[id]);
   const nobody = winners.length === 0;
 
+  const second = [...before].sort((a, b) => b - a)[1];
+  /** Long ears would reach the bunting before their owner has won. */
+  const ducks = (character: CharacterId, points: number) => (EARS[character] ?? 0) > (target - points) * pitch + HEAD;
+
   const people = cast.map(({ look }, id) => {
     const points = after[id];
     const gain = points - before[id];
@@ -99,7 +115,7 @@ export function ringStack(
       const flight = ring < before[id] ? '' : `;--at:${landingOf(ring - before[id], gain).toFixed(2)}s`;
       return `<i class="hoop${flight && ' new'}" style="bottom:${ring * pitch - 2}px;height:${pitch + 7}px;translate:${SHIFTS[turn]}px;rotate:${TILTS[(ring + id * 2) % TILTS.length]}deg${flight}">${STRIPES}</i>`;
     });
-    const looks = ['stander', look.character, gain && 'gained', nobody && 'dunked', !won && points >= target - 1 && 'ducking'].filter(Boolean).join(' ');
+    const looks = ['stander', look.character, gain && 'gained', nobody && 'dunked', ducks(look.character, before[id]) && 'ducked', !(won && sole) && ducks(look.character, points) && 'ducking', before[id] > second && 'led'].filter(Boolean).join(' ');
     // A gained ring lifts its gummy from where it sat before.
     const low = gain * pitch + (before[id] ? 0 : AFLOAT - ON_RING);
     const label = [`${look.name}: ${points} point${points === 1 ? '' : 's'}`, gain && `+${gain} this round`, sole && 'in the lead', news].filter(Boolean).join(', ');
@@ -111,7 +127,7 @@ export function ringStack(
   }).join('');
 
   const bunting = won ? 'broken' : best >= target - 1 ? 'shaken' : '';
-  return `<div class="result" style="--land:${LANDING}s;--dunk:${DUNK}s"><i class="swell back"></i>
+  return `<div class="result" style="--land:${LANDING}s;--dunk:${DUNK}s;--splash:${SPLASH}s"><i class="swell back"></i>
     <div class="surface">${heightSign(top, pitch, target)}
       <i class="bunting ${bunting}" style="bottom:${top - 36}px"></i><i class="bunting right ${bunting}" style="bottom:${top - 36}px"></i>${people}</div>
     <i class="swell"></i>${won ? CONFETTI : ''}${sash(headline, line, winners)}${legend('<k confirm> Next')}</div>`;
