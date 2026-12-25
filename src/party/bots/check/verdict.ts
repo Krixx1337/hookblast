@@ -19,8 +19,8 @@ const list = (tally: Tally, whole = Object.values(tally).reduce((a, b) => a + b,
 
 /** Seconds the middle round should last at least and at most, between normal bots. */
 const USUAL = [20, 45] as const;
-/** By mode, where that is different: one hit is quick, and a ball game runs on a clock. */
-const LENGTHS: Record<string, readonly [number, number]> = { boomerang: [16, 32], volley: [35, 75], football: [45, 75] };
+/** By mode, where that is different: one hit is quick, and football can go on until its clock runs out. */
+const LENGTHS: Record<string, readonly [number, number]> = { boomerang: [16, 32], football: [20, 50] };
 /** Share of those who are out that the rising water may take. */
 const TIDE = 0.25;
 
