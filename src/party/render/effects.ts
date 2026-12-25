@@ -150,7 +150,10 @@ export class Effects {
         }
         break;
       case 'hurry':
-        if (event.seconds > 3) this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4, 'Bigger splashes!');
+        if (event.seconds <= 3) break;
+        if (round.paint) this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4, 'Bigger splashes!');
+        // Over any "CAUGHT!" of the same moment.
+        else this.say(round, 2, 'LAST CATCH!', this.middle(0.3), 0xff5aa5, 60, 2, 'Nobody gets free!');
         break;
       case 'splash': return this.splash(event, round);
       case 'save':

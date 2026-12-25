@@ -3,6 +3,7 @@ import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
+import { finalCatch } from '../sim/queries';
 import { hasWeapon, isTeamEvent, rulesOf, sameKit } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
@@ -140,7 +141,7 @@ export class Hud {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       const seconds = Math.ceil((round.clock ?? 0) / 60);
       setText(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-      clock.classList.toggle('hurry', seconds <= 10);
+      clock.classList.toggle('hurry', finalCatch(round));
     }
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));

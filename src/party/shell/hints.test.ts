@@ -228,6 +228,20 @@ it('clears weapon tips after a swap, including after the last shot from a crate'
   expect(disc.run(1)).toBeUndefined();
 });
 
+it('only promises freedom while somebody can still get it', () => {
+  const caught = (left: number) => {
+    const { round, run } = game('dry');
+    Object.assign(round, { setup: { event: 'catch' }, clock: left * 60, water: undefined });
+    round.players[1].caught = { by: 0, tick: 0 };
+    return { round, run };
+  };
+  expect(caught(10).run(1)).toBeUndefined();
+  const { round, run } = caught(30);
+  expect(run(1)).toBe('caught');
+  round.clock = 10 * 60;
+  expect(run(1)).toBeUndefined();
+});
+
 it('keeps a momentary wobble tip visible for its full duration after a weapon swap', () => {
   const { round, run } = game();
   round.players[1].wobble = 0.6;
