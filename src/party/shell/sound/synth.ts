@@ -294,6 +294,8 @@ const RECIPES = {
     const glass = filter();
     return (t) => drive(1.2 * glass(noise(), 3800, 0.5).band * fall(t, 13) + [2093, 2794, 3520, 4186].reduce((sum, pitch, index) => sum + 0.4 * tone(t - index * 0.03, pitch) * fall(t - index * 0.03, 15), 0) + 0.7 * slide(t, 260, 80, 30) * fall(t, 22), 1.4) * rise(0.6 - t, 0.1);
   }),
+  // A swim ring landing on a swim ring: a thump, and wet rubber giving a little squeak.
+  rubber: plain(0.3, (t) => drive(1.3 * slide(t, 190, 56, 24) * fall(t, 14) + 0.5 * slide(t - 0.035, 640, 1280, 13) * (0.7 + 0.3 * tone(t, 68)) * rise(t - 0.035, 0.01) * fall(t - 0.035, 17), 1.7)),
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;
