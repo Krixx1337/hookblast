@@ -25,7 +25,7 @@ A party game with Teeworlds-style movement. Short rounds, one hook, one trigger,
 
 ## Modes
 
-Nine of them, all in Quick Play. Their names and goals are in `src/party/shell/words.ts`, how to win in `src/party/sim/events/`, and the ones mixed from others in `RECIPES` in `src/party/shell/match.ts`. What the owner thinks of each is in [playtest-feedback.md](todo/playtest-feedback.md).
+All of them are in Quick Play. Their names and goals are in `src/party/shell/words.ts`, how to win in `src/party/sim/events/`, and the ones mixed from others in `RECIPES` in `src/party/shell/match.ts`. What the owner thinks of each is in [playtest-feedback.md](todo/playtest-feedback.md).
 
 - **Don’t get knocked out or caught:** Last One Dry, Layer Cake, Bonk & Freeze, Boomerang, Bomb Tag, zCatch
 - **Two against two, with a ball:** Sky Volley, Hook Football

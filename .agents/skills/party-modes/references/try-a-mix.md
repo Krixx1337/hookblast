@@ -35,11 +35,13 @@ What it can't tell you by itself:
 - **Whether the bots play it at all.** They only know what they were taught, and
   waste grenades on people when `hurt` is off. Check first how often each weapon is used.
   If they ignore a piece, the numbers mean nothing: see [bots.md](bots.md).
+- **Whether one weapon wins.** With `"deal":"each"`, the report can say all is well while one
+  weapon takes three wins in four. It has no line for that, so say you didn't check.
 - **Length of `<event>@<arena>`.** It is judged by its event, so ignore a `look` for
   length there. With `"strike":"out"`, 16–32 s in the middle is right.
 - **`playground`** never ends on purpose. Compare its 150 s reports by play code.
 - In the `a round` line, `hook` counts every throw, also ones at the ceiling, and
-  `hit` counts hitting yourself.
+  `hit` counts hitting yourself. `out by blast` is a hit by any weapon.
 
 Bad numbers after a round or two of changes: drop the mix and say so. Most mixes
 pass, so of those pick the one you can explain in a sentence that fits no other

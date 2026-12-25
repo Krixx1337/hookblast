@@ -1,10 +1,13 @@
 # Add or change a map
 
-Read [map-design-lessons.md](../../../../docs/map-design-lessons.md) first.
+Read [map-design-lessons.md](../../../../docs/map-design-lessons.md) first, for the shapes. Its
+`solidRect`, `fallDeathY`, 2×2 minimum and `compile:maps` are only for Classic.
 
 A new one goes in `ArenaId` in `sim/types.ts`, `sim/arenas/<id>.ts` and its index,
 `render/arenas/index.ts` (a look, or borrow one), and `ARENAS` in `shell/words.ts`. Give
-it `alone: true` if it is only for its own recipe, or its event deals it too.
+it `alone: true` if it is only for its own recipe, or its event deals it too,
+also in Quick Play. What a layout can hold is in `sim/arenas/arena.ts`; `raft.ts` is the plain example.
+`sim/arenas.slow.test.ts` checks that every floor can be reached and that there is a way back from the sides.
 
 ## Size and camera
 
