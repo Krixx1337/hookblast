@@ -4,12 +4,12 @@ import { bulbs, distant, drift, hills, PAST, pool, sky, strings } from './scener
 
 /** The night carnival. Dark, so everything you can touch glows. */
 export const swing: ArenaLook = {
-  solidSkin: 'vinyl',
-  brittleSkin: 'foam',
-  solid: { light: 0xffe07a, main: 0xffb224, dark: 0xf07f16, edge: 0x8f3f12 },
+  solidSkin: 'wood',
+  brittleSkin: 'crate',
+  solid: { light: 0x8af0dc, main: 0x2fa89e, dark: 0x1c7480, edge: 0x0e2c4a },
   brittle: [
-    { light: 0xffffff, main: 0xfff0e0, dark: 0xf5ceb4, edge: 0xa65a4a },
-    { light: 0xffb9c6, main: 0xff8fa6, dark: 0xec6785, edge: 0x94304f },
+    { light: 0xffffff, main: 0xfff0d8, dark: 0xeec9a0, edge: 0x7a1f30 },
+    { light: 0xffeccf, main: 0xe8484e, dark: 0xb02840, edge: 0x5c1430 },
   ],
   raft: { light: 0x74ecff, main: 0x25bfe8, dark: 0x138fc4, edge: 0x0c5480 },
   water: { top: 0x2b6be8, deep: 0x101f6e, foam: 0xbfe6ff, far: 0x5b74c9 },

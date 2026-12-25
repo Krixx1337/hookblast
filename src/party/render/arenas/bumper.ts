@@ -4,12 +4,12 @@ import { bulbs, distant, drift, palm, PAST, pool, rays, sky, strings, sun } from
 
 /** The arcade pier at sunset. */
 export const bumper: ArenaLook = {
-  solidSkin: 'vinyl',
-  brittleSkin: 'foam',
-  solid: { light: 0x5ce8df, main: 0x14b5bd, dark: 0x0c8398, edge: 0x0a566e },
+  solidSkin: 'wood',
+  brittleSkin: 'crate',
+  solid: { light: 0x5cc8d8, main: 0x1f7f9c, dark: 0x145a7a, edge: 0x0b2f4c },
   brittle: [
-    { light: 0xffffff, main: 0xe3fbff, dark: 0xb4e6ef, edge: 0x3a8fa6 },
-    { light: 0xb0f5e6, main: 0x7de5d3, dark: 0x4fcabd, edge: 0x1c7f86 },
+    { light: 0xffeef0, main: 0xffc6c8, dark: 0xec98a2, edge: 0x935060 },
+    { light: 0xfffaf0, main: 0xffe6b0, dark: 0xf2bf80, edge: 0x935060 },
   ],
   raft: { light: 0x9db4ff, main: 0x5c7cf5, dark: 0x3b55cf, edge: 0x263a94 },
   water: { top: 0x6a5be0, deep: 0x33278f, foam: 0xffe6f2, far: 0xffc6d8 },

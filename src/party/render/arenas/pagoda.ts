@@ -5,9 +5,11 @@ import { distant, drift, hills, pool, sky, sun } from './scenery';
 
 /** Twilight temple spire. Deep indigo dusk, layered pagoda eaves, and warm paper-lantern motes. */
 export const pagoda: ArenaLook = {
-  solidSkin: 'stone',
+  // Dark red lacquer is what lasts, bamboo is what can be cut, bronze is what comes down.
+  solidSkin: 'wood',
   brittleSkin: 'bamboo',
-  solid: { light: 0x9aa0b8, main: 0x5c627a, dark: 0x383d54, edge: 0x1b1e30 },
+  loadSkin: 'bell',
+  solid: { light: 0xe2604c, main: 0x92262e, dark: 0x5c1626, edge: 0x260a18 },
   brittle: [
     { light: 0xf4f7d8, main: 0xd9e3a8, dark: 0xaab878, edge: 0x546338 },
     { light: 0xdff0c4, main: 0xb2cf86, dark: 0x82a35c, edge: 0x3f542a },

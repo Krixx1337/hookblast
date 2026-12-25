@@ -5,9 +5,9 @@ import { bulbs, distant, PAST, sky, strings } from './scenery';
 
 /** Night arcade stadium. Floodlight towers, glowing beams, and distant stadium stands. */
 export const pinpitch: ArenaLook = {
-  solidSkin: 'metal',
+  solidSkin: 'turf',
   brittleSkin: 'foam',
-  solid: { light: 0x6ed4c2, main: 0x2a8f88, dark: 0x195e61, edge: 0x0d333b },
+  solid: { light: 0x4cc48a, main: 0x2a9a76, dark: 0x57529c, edge: 0x14143c },
   brittle: [
     { light: 0xffd1e6, main: 0xff7fb8, dark: 0xd44a88, edge: 0x7a1c4a },
     { light: 0xfff0b3, main: 0xffc847, dark: 0xd4941e, edge: 0x7a4e0c },
