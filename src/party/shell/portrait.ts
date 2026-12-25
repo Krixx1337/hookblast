@@ -1,5 +1,5 @@
 import { graphicsContextToSvg, type GraphicsContext } from 'pixi.js';
-import { createBody } from '../render/characters';
+import { createBody, type Dangle } from '../render/characters';
 import { createFace } from '../render/face';
 import type { Mood } from '../render/feelings';
 import type { SeatLook } from '../render/style';
@@ -40,8 +40,10 @@ export function portrait(look: SeatLook, mood: Mood = 'ready'): string {
     const features = face.view.children.map((part) =>
       piece((part as unknown as { context: GraphicsContext }).context, part.x + 2, part.y));
     const feet = [-8, 8].map((x) => piece(foot, x, 12)).join('');
-    const back = dangles.map((part) => piece(part.halo, part.x, part.y)).join('') + piece(halo)
-      + dangles.map((part) => piece(part.context, part.x, part.y)).join('');
+    // Whatever stands up on top can be folded down by the styles.
+    const hung = (part: Dangle, art: GraphicsContext) => (part.y < -10
+      ? `<g transform="translate(${part.x} ${part.y})"><g class="ear${part.x < 0 ? ' left' : ''}">${piece(art)}</g></g>` : piece(art, part.x, part.y));
+    const back = dangles.map((part) => hung(part, part.halo)).join('') + piece(halo) + dangles.map((part) => hung(part, part.context)).join('');
     return `<svg class="gummy" viewBox="-44 -58 88 80" aria-hidden="true">${back}${feet}${piece(context)}${features.join('')}</svg>`;
   });
 }

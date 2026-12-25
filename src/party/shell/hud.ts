@@ -12,7 +12,7 @@ import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
 import type { Offer } from './waiting';
 
-const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+export const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color)};--shade:${hex(shade)}`;
 
 /** How close, in interface pixels, something has to come to a panel. */

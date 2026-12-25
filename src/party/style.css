@@ -3,13 +3,13 @@
 
 :root {
   --ink: #2a1c4a;
-  --navy: #1a2f6a;
   --yellow: #ffdf3d;
   --pink: #ff4f97;
   --green: #51b71c;
   --purple: #a56bff;
   --blue: #2f97f5;
   --bounce: cubic-bezier(.3, 1.7, .5, 1);
+  --water: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='60'%3E%3Cpath d='M-80 30Q-40 60 0 30T80 30 160 30 240 30 320 30 400 30V62H-80Z' fill='%230a57b8'/%3E%3C/svg%3E") 0 0 / 320px 60px repeat-x, linear-gradient(#0000 58px, #0a57b8 58px);
 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
 [hidden] { display: none !important }
@@ -99,14 +99,14 @@ kbd svg { height: 1.2em }
 
 #screen > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center }
 /* Sun rays over open water. Menus are a place in the park, not a panel over it. */
-#screen:not([data-screen=title]) > div { background: radial-gradient(circle at 50% 42%, #5bd0ff, #1f93ee 55%, #1571d6); overflow: hidden }
-#screen:not([data-screen=title]) > div::before {
+#screen:not([data-screen=title]) > div, .result { background: radial-gradient(circle at 50% 42%, #5bd0ff, #1f93ee 55%, #1571d6); overflow: hidden }
+#screen:not([data-screen=title]) > div::before, .result::before {
   content: ''; position: absolute; left: 50%; top: 42%; width: 3600px; height: 3600px; margin: -1800px; z-index: -1; animation: spin 60s linear infinite;
   background: repeating-conic-gradient(#ffffff24 0 10deg, #fff0 10deg 20deg); mask: radial-gradient(#000 10%, #0000 65%);
 }
 #screen:not([data-screen=title]) > div::after {
   content: ''; position: absolute; inset: auto 0 0; height: 120px; z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='60'%3E%3Cpath d='M-80 30Q-40 60 0 30T80 30 160 30 240 30 320 30 400 30V62H-80Z' fill='%230a57b8'/%3E%3C/svg%3E") 0 0 / 320px 60px repeat-x, linear-gradient(#0000 58px, #0a57b8 58px);
+  background: var(--water);
 }
 #screen > div { z-index: 0 }
 @keyframes spin { to { rotate: 1turn } }
@@ -115,7 +115,6 @@ kbd svg { height: 1.2em }
 .enter :nth-child(2 of .card, .slot) { animation-delay: .06s } .enter :nth-child(3 of .card, .slot) { animation-delay: .12s } .enter :nth-child(4 of .card, .slot) { animation-delay: .18s } .enter :nth-child(5 of .card, .slot) { animation-delay: .24s }
 .enter .row > *, .enter .level, .enter .panel > .big { animation: rise .4s .12s var(--bounce) backwards }
 @keyframes rise { from { translate: 0 420px; rotate: 8deg } }
-@keyframes arrive { from { opacity: 0; transform: translateY(14px) } }
 
 /* ---- Title ---- */
 
@@ -399,66 +398,83 @@ kbd svg { height: 1.2em }
 .place b { display: block; font-size: 33px; line-height: 1.1 } .place span { font-size: 21px }
 @keyframes pop-in { from { transform: scale(0) } }
 
-/* Between rounds, each point moves a swimmer one marker down the pool. */
-.result {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(ellipse at 50% 20%, #1766baba, #09245bed 85%); animation: arrive .2s;
+/* Between rounds every point is a swim ring under its gummy. Places are measured from the middle, so it fits any window. */
+.result { position: absolute; inset: 0; isolation: isolate; container-type: inline-size; animation: dawn .15s }
+@keyframes dawn { from { opacity: 0 } }
+/* The rings and their sounds wait for each other behind the pause menu. */
+#ui:has(#screen:not([hidden])) .result * { animation-play-state: paused !important }
+.surface { position: absolute; left: 50%; top: calc(50% + 244px) }
+.surface > *, .surface i, .hit, .rider, .crown { position: absolute }
+.swell { position: absolute; inset: calc(50% + 218px) -160px 0; z-index: 12; background: var(--water); animation: drift 7s ease-in-out infinite alternate }
+.swell.back { top: calc(50% + 210px); z-index: 2; filter: brightness(1.45); animation-delay: -5s }
+
+.sash {
+  position: absolute; z-index: 20; inset: calc(50% - 342px) -60px auto; height: 118px; rotate: -2deg; display: grid; place-content: center; justify-items: center;
+  border-block: 6px solid var(--ink); box-shadow: inset 0 8px 0 #fff6, inset 0 -9px 0 #0002, 0 8px 0 #0a3d8a55; animation: slam .36s var(--bounce);
 }
-.round-cheer { display: flex; align-items: center; justify-content: center; margin-bottom: 42px; animation: pop-in .35s var(--bounce) }
-.round-cheer .gummy { width: 108px; rotate: -9deg; filter: drop-shadow(0 5px 0 #09245b70) }
-.round-cheer .gummy + .gummy { margin-left: -28px; rotate: 8deg }
-.round-cheer > div { max-width: 760px; text-align: center }
-.round-cheer h2 { font-size: 52px; -webkit-text-stroke-width: 7px }
-.round-cheer p { margin-top: 10px; font-size: 20px; text-shadow: 0 2px 0 var(--navy) }
-.race { position: relative; margin-bottom: 28px }
-.goal {
-  position: absolute; top: 0; left: 50%; translate: -50% -50%; z-index: 1;
-  background: var(--ink); padding: 5px 22px 7px; border-radius: 22px; color: white; font-weight: 700; font-size: 18px;
+.sash p { margin-top: 7px; font-size: 23px; font-weight: 700; line-height: 1; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill }
+.sash i { rotate: -3deg } .sash i:nth-child(even) { rotate: 3deg; translate: 0 -2px }
+.result .legend { position: absolute; z-index: 21; right: 24px; bottom: 38px; font-weight: 700 }
+
+.height-sign { left: -588px; width: 112px; height: 480px; overflow: visible; font-weight: 700; text-anchor: middle; fill: var(--ink) }
+.height-sign .board { fill: var(--pink) } .height-sign .on-board { fill: white; font-size: 20px } .height-sign path:not([class]) { stroke: var(--ink); stroke-width: 5 }
+.bunting {
+  left: -470px; width: 548px; height: 36px; transform-origin: 0 0;
+  background: linear-gradient(var(--ink) 0 0) 0 0 / 100% 7px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 36'%3E%3Cg stroke='%232a1c4a' stroke-width='4' stroke-linejoin='round'%3E%3Cpath d='M6 4h36L24 34z' fill='%23ff4f97'/%3E%3Cpath d='M54 4h36L72 34z' fill='%23ffdf3d'/%3E%3Cpath d='M102 4h36l-18 30z' fill='white'/%3E%3Cpath d='M150 4h36l-18 30z' fill='%2351b71c'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 192px 36px round no-repeat;
 }
-.lanes { border: 5px solid var(--ink); border-radius: 28px; overflow: hidden; box-shadow: 0 7px 0 #09194980; background: #193872 }
-.lane { display: grid; grid-template-columns: 152px 1fr 102px; width: 960px; height: 84px; align-items: stretch }
-.lane + .lane { box-shadow: inset 0 2px #ffffff20 }
-.who, .lane > b { display: flex; align-items: center; font-weight: 700 }
-.who { gap: 7px; padding-left: 19px; font-size: 22px }
-.who::before { content: ''; width: 6px; height: 28px; border-radius: 4px; background: var(--gummy) }
-.lead-crown { width: 27px; rotate: 9deg }
-.lane > b { justify-content: flex-end; gap: 10px; padding-right: 20px; font-size: 36px }
-.lane.gained { background: linear-gradient(90deg, #ffe882, #ffbd38); color: var(--ink) }
-.lane.gained > b { animation: cheer .4s .65s var(--bounce) }
-.lane small { font-size: 16px; background: var(--ink); color: var(--yellow); padding: 2px 7px; border-radius: 16px }
-.water {
-  position: relative; padding: 0 46px; background:
-    radial-gradient(ellipse 20px 3px at 15% 30%, #ffffff44 48%, transparent 55%) 0 0 / 117px 65px,
-    radial-gradient(ellipse 12px 3px at 75% 82%, #ffffff50 48%, transparent 55%) 0 0 / 89px 61px,
-    linear-gradient(#1b9ddf, #41c5ee 55%, #28b4e6);
+.bunting.right { left: 78px; width: calc(50cqw - 64px); transform-origin: 100% 0 }
+.bunting.shaken { animation: shake .5s calc(var(--land) + .26s) }
+@keyframes shake { 20% { transform: translateY(-9px) } 40% { transform: translateY(7px) } 60% { transform: translateY(-6px) } 80% { transform: translateY(4px) } }
+.bunting.broken { transform: rotate(78deg); animation: snap .65s var(--land) cubic-bezier(.5, 0, .6, 1.3) backwards } .bunting.right.broken { transform: rotate(-78deg) }
+@keyframes snap { from { transform: none } }
+.result .confetti { z-index: 19 } .result .confetti i { animation-delay: calc(var(--land) + var(--d) / 4) }
+
+/* Its own place is on the waterline, so whatever it does, it does from there. */
+.stander { z-index: 5; animation: float 1.7s ease-in-out calc(var(--n) * -.43s) infinite }
+@keyframes float { 50% { transform: translateY(7px) rotate(1.3deg) } }
+.gained .body { animation: squash .42s var(--land) }
+@keyframes squash { 33% { transform: scale(1.09, .86) } 66% { transform: scale(.96, 1.06) } }
+.dunked .body { animation: dunk .9s calc(var(--dunk) + var(--n) * .07s) ease-in-out }
+@keyframes dunk { 35% { transform: translateY(96px) } 70% { transform: translateY(-14px) } }
+.hoop { left: -116px; width: 232px; overflow: hidden; border: 6.5px solid var(--ink); border-radius: 99px; background: var(--gummy) }
+.hoop svg { display: block; width: 100%; height: 100%; fill: white }
+.hoop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#fff9 0 0) 50% 12% / 80% 14% no-repeat, linear-gradient(#0000 70%, #0002 0) }
+.hoop.new { animation: fly-in .43s calc(var(--at) - .43s) cubic-bezier(.3, .2, .6, 1) backwards }
+@keyframes fly-in { from { transform: translate(calc(var(--from) * 62cqw), -330px) rotate(calc(var(--from) * 300deg)) } 82% { transform: translate(calc(var(--from) * 60px), -14px) } }
+.rider { left: -115px; width: 230px; height: 209px; transform-origin: 50% 88% }
+.stander:not(.gained, .dunked) .rider { animation: grumble .38s calc(var(--land) + var(--n) * .03s) }
+@keyframes grumble { 33% { transform: translateY(-22px) rotate(-5deg) } 66% { transform: rotate(3deg) } }
+.gained .rider { animation: hop-on .56s calc(var(--land) - .56s) backwards }
+@keyframes hop-on {
+  from { transform: translateY(var(--low)) }
+  20% { transform: translateY(var(--low)) scale(1.16, .78); animation-timing-function: cubic-bezier(.2, .7, .4, 1) }
+  68% { transform: translateY(-74px) scale(.92, 1.12); animation-timing-function: ease-in }
 }
-.lane:nth-child(even) .water { background-position: 45px 2px, 30px 5px, 0 0 }
-.gained .water { box-shadow: inset 0 0 0 3px #ffda4a, inset 0 0 32px #fff49599 }
-.lane + .lane .water::before {
-  content: ''; position: absolute; inset: -2px 0 auto; height: 4px; z-index: 1;
-  background: repeating-linear-gradient(90deg, #fff 0 11px, #1975c1 11px 22px);
+.rider > i { inset: 0 }
+.was { opacity: 0; animation: still-there var(--land) } .now { animation: not-yet var(--land) }
+@keyframes still-there { from, to { opacity: 1 } } @keyframes not-yet { from, to { opacity: 0 } }
+/* Long ears would reach the bunting a ring too early. */
+.bunny.ducking .ear { transform: rotate(102deg); animation: fold .3s var(--land) var(--bounce) backwards } .bunny.ducking .ear.left { transform: rotate(-102deg) }
+@keyframes fold { from { transform: none } }
+.crown { left: 84px; top: 38px; width: 62px; rotate: 8deg; fill: var(--yellow); stroke: var(--ink); stroke-width: 2.8; stroke-linejoin: round; animation: crowned .32s calc(var(--land) + .17s) cubic-bezier(.4, 0, .7, 1.25) backwards }
+.bunny .crown { top: 57px } .candy .crown { top: 48px }
+@keyframes crowned { from { transform: translateY(-420px) } }
+.result .impact { left: -105px; top: -105px; width: 210px; opacity: 0; animation: burst .3s calc(var(--land) - .03s) ease-out }
+@keyframes burst { from { transform: scale(.2); opacity: 1 } 45% { transform: scale(1.15); opacity: 1 } to { transform: scale(1.3) } }
+.news {
+  z-index: 16; padding: 3px 15px 5px; rotate: -5deg; white-space: nowrap; font-size: 19px; line-height: 1.45; color: var(--ink); background: var(--yellow);
+  border: 4px solid var(--ink); border-radius: 14px; animation: pop-in .3s calc(var(--land) + .26s) var(--bounce) backwards;
 }
-.course { position: relative; height: 100% }
-.course::after {
-  content: ''; position: absolute; inset: 0 -8px 0 auto; width: 16px;
-  background: repeating-conic-gradient(var(--navy) 0 25%, white 0 50%) 0 0 / 16px 16px; opacity: .85;
+.spurt { left: -9px; top: -19px; width: 18px; height: 18px; border: 3px solid var(--ink); border-radius: 50%; background: #dff7ff; opacity: 0; animation: spurt .62s calc(var(--dunk) + .15s + var(--n) * .07s) cubic-bezier(.2, .6, .5, 1) }
+@keyframes spurt { from { transform: scale(0); opacity: 1 } 50% { transform: translate(var(--x), var(--y)); opacity: 1 } to { transform: translate(calc(var(--x) * 1.5), 40px) scale(.6); opacity: 0 } }
+.plate {
+  top: 36px; z-index: 15; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 3px 20px 6px 22px; white-space: nowrap; font-size: 25px; font-weight: 700; color: var(--ink);
+  background: var(--gummy); border: 5px solid var(--ink); border-radius: 99px; box-shadow: inset 0 6px 0 #fff7, inset 0 -6px 0 #0002, 0 6px 0 var(--ink);
 }
-.course > i {
-  position: absolute; top: 50%; translate: -50% -50%; color: #07508a; font-size: 16px; font-weight: 700;
-  width: 28px; line-height: 24px; text-align: center; border: 2px solid #ffffff99; border-radius: 50%; background: #ffffff52;
-}
-.swim { position: absolute; inset: 0; z-index: 1; transform: translateX(calc(var(--to) * 100%)); pointer-events: none }
-.gained .swim { animation: swim .52s .13s ease-in-out backwards }
-.racer { position: absolute; width: 72px; left: 0; top: 50%; translate: -50% -60%; animation: paddle 1.65s ease-in-out infinite }
-.racer .ring { margin-top: -16%; border-width: 3px; box-shadow: inset 0 -4px #0002, 0 3px #0872ab66 }
-.gained .racer::before, .gained .racer::after {
-  content: ''; position: absolute; top: 80%; left: 8%; width: 9px; height: 9px; border-radius: 50%; background: white;
-  box-shadow: -10px 6px 0 -2px #bcfaff, 6px -9px 0 -2px white; opacity: 0; animation: spray .44s .53s ease-out;
-}
-.gained .racer::after { left: 84%; scale: -1 1 }
-@keyframes spray { 20% { opacity: 1 } to { transform: translate(-20px, -28px) scale(.5); opacity: 0 } }
-@keyframes swim { from { transform: translateX(calc(var(--from) * 100%)) } }
-@keyframes paddle { 50% { transform: translateY(3px) rotate(3deg) } }
+.plate.gained { animation: thump .42s var(--land) }
+@keyframes thump { 50% { transform: scale(1.32) rotate(-5deg) } }
+.plate b { display: grid; place-items: center; min-width: 34px; font-size: 48px; line-height: 50px; color: white; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill }
+.plate b i { position: static; grid-area: 1 / 1 }
 
 .podium > h2 { margin-top: 26px; font-size: 68px; animation: pop-in .45s var(--bounce) } .podium > p { font-size: 24px; font-weight: 700; margin-top: 10px }
 .stands { display: flex; align-items: flex-end; gap: 10px; height: 270px; margin-top: 0 }
@@ -492,11 +508,12 @@ kbd svg { height: 1.2em }
 .droplet { position: absolute; left: -12px; top: -12px; z-index: 8; width: 24px; height: 24px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 35% 30%, white 18%, #6fd3ff 24%) }
 
 @media (prefers-reduced-motion: reduce) {
-  .result, .result *, .result *::before, .result *::after { animation: none !important }
+  .result, .result::before, .result *, .result *::before, .result *::after { animation: none !important }
   #ui > .wipe, .droplet { display: none }
   .logo i, .wobbly i, .loafer, .break .big, .play, .swimmer, .swinger, .victim, .victim .gummy, .impact, .float, .confetti i, .waves i, #screen > div::before { animation: none }
 }
 
 /* Dev only: was that round fun? */
 .rating { position: absolute; z-index: 5; right: 16px; bottom: 14px; padding: 7px 16px; font-size: 19px; background: var(--ink); border-radius: 14px; pointer-events: none }
+#ui:has(.result) ~ .rating { inset: 14px 16px auto auto }
 .rating[hidden] { display: none } .rating kbd { margin-left: 10px }

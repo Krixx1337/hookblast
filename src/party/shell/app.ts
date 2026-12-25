@@ -24,6 +24,7 @@ import { Notes } from './notes';
 import { PadPresses } from './padPresses';
 import { countMatch, DIFFICULTIES, parseProfile, type Profile } from './profile';
 import { fillPrompts } from './prompts';
+import { resultCues, ringStack } from './ringStack';
 import { rumblesFor } from './rumble';
 import * as screens from './screens';
 import { clampLevel, DEFAULT_SETTINGS, parseSettings, type Action, type ButtonAction, type Level, type Settings, type Toggle } from './settings';
@@ -86,6 +87,8 @@ export class App {
   private timer = 0;
   /** Points before the round that just ended, and who gained one. */
   private finished = { before: [] as number[], gained: [] as number[] };
+  /** What the result still has to play. */
+  private cues: ReturnType<typeof resultCues> = [];
   private podium = '';
   private readonly wait = new Waiting();
   private alpha = 0;
@@ -177,7 +180,9 @@ export class App {
         if (this.timer <= 0) this.showResult();
         break;
       case 'result':
+        // Skipped, it stays quiet.
         if (this.timer <= 0) this.leaveResult();
+        else this.playCues();
         break;
       case 'over': break;
     }
@@ -435,9 +440,17 @@ export class App {
     this.phase = 'result';
     this.timer = RESULT;
     this.deaf = MASHING;
-    this.show('card', screens.result(headline, line, cast, this.finished.before, match.points));
+    this.show('card', ringStack(headline, line, cast, this.finished.before, match.points));
     this.audio.ui('stroke', 0.55);
-    if (this.finished.gained.length > 0) setTimeout(() => this.phase === 'result' && this.audio.ui('point', 0.4), 650);
+    this.cues = resultCues(this.finished.before, match.points);
+  }
+
+  /** On the clock of the picture, so a slow frame can't part them. Without motion everything has landed already. */
+  private playCues(): void {
+    if (this.cues.length === 0) return;
+    const [motion] = this.layer('card').querySelector('.stander')?.getAnimations() ?? [];
+    const now = motion ? Number(motion.currentTime) / 1000 : Infinity;
+    while (this.cues.length > 0 && this.cues[0].at <= now) this.audio.ui(this.cues.shift()!.sound, 0.45);
   }
 
   private leaveResult(): void {
