@@ -62,7 +62,7 @@ export class Effects {
   readonly callouts;
   readonly warp = new TimeWarp();
   /** Whose colour each player's trail wears: whoever sent them flying. */
-  private readonly sender: number[];
+  readonly sender: number[];
   private ballTrail: number | undefined;
   /** Tiles that shake, so their break looks like a fall and not like a hit. */
   private readonly crumbling = new Set<number>();
@@ -244,23 +244,16 @@ export class Effects {
     });
   }
 
-  /** Once per step: trails behind anything sent flying. */
+  /** Once per step: trails behind shots and the ball, and streaks around anybody sent flying. Their ribbon is a `Ribbon`. */
   trail(round: Round): void {
     for (const p of round.players) {
       if (p.out || !this.cast.gummies[p.seat].flying) continue;
-      const { x, y } = p.position;
-      for (const back of [0, 0.33, 0.67]) {
-        this.trails.add({
-          look: 'dot', x: x - p.velocity.x * back / 60, y: y - p.velocity.y * back / 60,
-          life: 0.42, size: 46, end: 12, color: this.sender[p.seat], alpha: 0.75,
-        });
-      }
-      if (round.tick % 2 === 0) {
-        this.trails.add({
-          look: 'streak', x: x + spread(30), y: y + spread(30), vx: p.velocity.x * 0.25, vy: p.velocity.y * 0.25,
-          life: 0.26, size: 13, end: 4, long: 5, color: WHITE, follow: true,
-        });
-      }
+      const { position: { x, y }, velocity } = p;
+      if (round.tick % 2) continue;
+      this.trails.add({
+        look: 'streak', x: x + spread(30), y: y + spread(30), vx: velocity.x * 0.25, vy: velocity.y * 0.25,
+        life: 0.26, size: 13, end: 4, long: 5, color: WHITE, follow: true,
+      });
     }
     for (const shot of round.shots) {
       const { kind, owner, position: { x, y } } = shot;

@@ -400,6 +400,32 @@ describe('blows and walls', () => {
   });
 });
 
+it('somebody thrown trails until they are out, in a bubble or in pieces', () => {
+  const gone: ((shot: ReturnType<typeof shoot>) => RoundEvent[])[] = [
+    ({ round }) => { round.players[1].out = { tick: 400, place: 4 }; return []; },
+    ({ round }) => { round.players[1].caught = { by: 0, tick: 400 }; return []; },
+    ({ round }) => [{ type: 'splash', seat: 1, by: 0, how: 'cut', position: round.players[1].position }],
+  ];
+  for (const go of gone) {
+    const shot = shoot(crewOf());
+    const { round, draw, place, stage } = shot;
+    const [, { ribbon }] = stage['actors'];
+    const fly = (...events: RoundEvent[]) => {
+      place(1, round.players[1].position.x + 20, 300);
+      draw(1, ...events);
+    };
+    round.players[1].velocity = { x: 1200, y: 0 };
+    fly({ type: 'fling', seat: 0, victim: 1, speed: 1200 });
+    for (let i = 0; i < 12; i++) fly();
+    expect(ribbon.view.visible).toBe(true);
+    expect(ribbon['attached']).toBe(true);
+    fly(...go(shot));
+    expect(ribbon['attached']).toBe(false);
+    for (let i = 0; i < 30; i++) fly();
+    expect(ribbon.view.visible).toBe(false);
+  }
+});
+
 it('drawing changes nothing about the round', () => {
   const round = createRound(setup('dry', 'grove', 3, 4));
   const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 1, flashes: true, followCamera: false }, new View());
