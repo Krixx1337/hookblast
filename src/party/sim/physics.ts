@@ -61,3 +61,10 @@ export function physicsAt({ physics, spell, tick, areas }: Pick<Round, 'physics'
   const change = mod && MODS[mod].change;
   return change ? mixed(numbers, change) : numbers;
 }
+
+/** How fast a spear flies, wound up this far. A click takes a few ticks too, so speed comes slowly at first, and a tap stays a tap. */
+export const paceOf = ({ speed, fast }: Physics['spear'], charge = 0): number => speed + (fast - speed) * charge ** 2;
+
+/** How many layers of breakable tiles a spear goes through, wound up this far. */
+export const layersOf = ({ pins, layers }: Physics['spear'], charge = 0): number =>
+  (charge < pins ? 0 : 1 + Math.floor((layers - 1) * (charge - pins) / (1 - pins) + 1e-6));

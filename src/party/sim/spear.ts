@@ -3,7 +3,7 @@ import { hit, hitPower, undercut, untouchable } from './combat';
 import { pushBall } from './events';
 import { dropHook } from './hooks';
 import { stagger } from './motion';
-import { physicsAt } from './physics';
+import { layersOf, physicsAt } from './physics';
 import { emit, type Body, type State } from './state';
 import { blockAt, crumbleBlocks, damageBlocks, isWeak, terrainOf, tilesNear } from './terrain';
 import { BODY_HALF, SWAT } from './tuning';
@@ -125,11 +125,10 @@ function pinTo(round: State, spear: Shot, victim: Body, { id, x, y }: Block): vo
 /** Through one more layer, if it has the force left and nothing `inTheWay` is too much for it. `near` goes too. */
 function smash(round: State, spear: Shot, inTheWay: readonly Block[], near: readonly Block[]): boolean {
   const { owner, position, velocity, charge = 0, smashed = 0 } = spear;
-  const { pins, layers, keen } = physicsAt(round, position).spear;
-  const most = charge < pins ? 0 : 1 + Math.floor((layers - 1) * (charge - pins) / (1 - pins) + 1e-6);
-  if (smashed >= most || !inTheWay.every(block => block.kind === 'brittle' && isWeak(block))) return false;
+  const numbers = physicsAt(round, position).spear;
+  if (smashed >= layersOf(numbers, charge) || !inTheWay.every(block => block.kind === 'brittle' && isWeak(block))) return false;
   spear.smashed = smashed + 1;
-  spear.velocity = scale(velocity, keen);
+  spear.velocity = scale(velocity, numbers.keen);
   undercut(round, [...new Set([...inTheWay, ...near.filter(isWeak)])], position, owner);
   return true;
 }

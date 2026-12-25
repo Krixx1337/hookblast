@@ -15,6 +15,7 @@ import { tilesOf } from './scene';
 import { orb } from './orb';
 import { choosePrey, snipe, snipeOf } from './snipe';
 import { floorAt } from './survey';
+import { heave, heaving } from './spear';
 import { flick, toss } from './toss';
 
 /** Pick somebody to go after. What a bot likes matters most, then grudges, and never three on one. */
@@ -80,7 +81,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   const sight = sights[0][target];
   const late = sights.length - 1;
 
-  if (free && wantsToGrab(round, mind, sight)) {
+  const lifting = self.weapon === 'spear' && self.charge !== undefined && heaving(mind);
+  if (free && !lifting && wantsToGrab(round, mind, sight)) {
     const spot = expect(round, sight, late + 5, mind.lead);
     const off = turnTo(mind, sub(spot, self.position), skill.turn);
     const ready = off < 0.05 && self.hook.phase === 'idle' && !self.previousHook;
@@ -95,7 +97,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
 
   const { weapon } = self;
   const tossing = weapon !== 'laser' && (self.charge !== undefined || !!mind.toss?.spinning || !!mind.toss?.tapping || noticed(round, mind) !== undefined);
-  const busy = weapon === 'laser' ? snipeOf(mind).firesAt !== undefined : weapon === 'boomerang' && tossing;
+  const busy = weapon === 'laser' ? snipeOf(mind).firesAt !== undefined : weapon === 'boomerang' && tossing || lifting;
   const gift = free && !busy ? wantedCrate(round, mind) : undefined;
   if (gift) {
     const off = turnTo(mind, sub(gift, self.position), skill.turn);
@@ -109,6 +111,8 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
   if (weapon === 'laser') return snipe(round, mind);
   if (weapon === 'boomerang') return toss(round, mind);
   if (weapon === 'yank') return orb(round, mind);
+  const big = weapon === 'spear' ? heave(round, mind) : undefined;
+  if (big) return big;
   const melee = weapon === 'hammer';
   const incoming = melee && !self.cooldown && skill.tricks > 0.3
     ? round.shots.find(({ kind, owner, position, age, resting }) => owner !== mind.seat && !mates(round, owner, mind.seat) && (!resting || kind === 'yank') && age > skill.reaction && distance(position, self.position) < hammer.range) : undefined;
@@ -118,7 +122,7 @@ export function fight(round: Round, mind: Mind, free: boolean): Pick<Input, 'aim
     return { aim: pointing(mind), fire: off < 0.55, hook: false };
   }
   const reach = distance(self.position, sight.position);
-  // They only tap a spear.
+  // A spear they don't wind up is a tap.
   const { speed } = weapon === 'spear' ? spear : grenade;
   const flight = speed > 0 ? reach / speed / DT : 0;
   let spot = expect(round, sight, late + (melee ? 2 : flight), mind.lead);

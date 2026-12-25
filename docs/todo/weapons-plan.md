@@ -52,7 +52,9 @@ Heavy, and thrown harder the longer you hold. Takes along whoever it hits, and a
 - **Gets them off:** any other hit, or a hook while they are pinned.
 - **A miss** sticks for 1.5 s and hurts nobody. A blast or hammer knocks it loose, and then it belongs to whoever did that.
 - **Where one hit is enough** it is a hit like any other. Balls just get hit hard.
-- **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, bots that charge it (they only tap now) and aim for the water, modifiers, a card.
+- **Bots:** tap up close, wind up for anybody further off, all the way when that ends in the water, and throw through breakable tiles. See `bots/spear.ts`.
+- **How strong, by bots:** 800 rounds of Last One Dry, everybody with a different weapon and no crates. The Spear wins 20% and gets 0.46 knockouts a round, where 25% is even. The Orb wins 25% and gets 0.74, the hammer 30% and 0.66. Bots that only tap the Spear win 14%.
+- **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, modifiers, a card.
 
 ### 2. Tow Rocket
 
