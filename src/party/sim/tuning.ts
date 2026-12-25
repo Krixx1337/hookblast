@@ -146,20 +146,31 @@ export const HOOK_GRAB_RADIUS = 30;
 
 /**
  * Gravity is the same all through a shot. Whatever speed along the court is over `cruise` fades, `fade` of it a second.
- * A smash falls `dip` times as hard, like topspin. No touch sends the ball up faster than `rise`, or it would live on the ceiling.
+ * A smash that goes down falls `dip` times as hard, like topspin. Everything that goes up shares one gravity, so its arc can be learned.
+ * A smash is `sweep` times as fast along the court, and down too when it goes down. That ends rallies, and how it rises stays the same.
+ * No touch sends the ball up faster than `rise`, or nearer to the roof than `gap`.
  */
 export const VOLLEY = {
-  seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
+  seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1500, fade: 1.5, dip: 1.3, sweep: 1.35, rise: 1350, gap: 8, sting: 1250, smash: 1750, pause: 55,
   /** How far above the net a serve hangs, over the middle. Lower where the roof is in the way. */
   serve: 374,
-  /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
-  calm: 2, heat: 0.2, hottest: 1.8,
+  /** A serve is thrown up at least this fast, and up to `more` faster. */
+  toss: { least: 300, more: 80 },
+  /**
+   * The ball heats up each time it crosses the net, and is as hot as it gets after `crossings`, until someone misses.
+   * Pairs are for a cold and for the hottest ball: `power` is the share of `smash` that hits have, and `pace` how much
+   * faster it flies along the same arc from the next touch on. Its fall gets heavier by the square of that.
+   */
+  heat: { crossings: 4, power: [0.6, 1.2], pace: [1, 1.4] },
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
   bounce: { side: 0.85, ceiling: 0.5, net: 0.35, top: 0.8 },
-  /** A bump sends the ball up at `lift`, and a ball coming in faster than `usual` adds `live` of the rest. A slower one takes some off. */
-  bump: { lift: 1000, usual: 1000, live: 0.2, least: 800, most: 1250 },
-  /** Landing on the ball. Your own fall makes it up to `more` harder, all of it from `full` px/s on, at the same angle. */
-  spike: { x: 1200, y: 520, more: 0.3, full: 900 },
+  /**
+   * Bodies only play the ball softly, however fast it or they come: power is for weapons. It pops up at `lift`, and goes
+   * `way` px/s towards the net, up to `side` more to the side it was met on, and `run` of the player's own speed.
+   */
+  bump: { lift: 900, way: 220, side: 250, run: 0.3 },
+  /** Landing on the ball only nudges it: this fast towards the net and down, with the same `run`. */
+  nudge: { x: 250, y: 150 },
   /** Players who hit the curtain above the net faster than `least` keep `back` of it, the other way. */
   curtain: { least: 350, back: 0.7 },
 };

@@ -162,9 +162,14 @@ export type HookTarget =
   | { kind: 'block'; block: Block; position: Vec2; distance: number }
   | { kind: 'player'; seat: Seat; position: Vec2; distance: number };
 
-/** How much faster than at the serve the volleyball flies in this rally. */
-export const rallyPace = (round: Round): number =>
-  Math.min(VOLLEY.hottest, 1 + Math.max(0, ((round as Partial<State>).rally?.touches ?? 0) - VOLLEY.calm) * VOLLEY.heat);
+/** How often the volleyball crossed the net in this rally, as far as that makes it hotter. */
+export const crossingsOf = (round: Round): number => Math.min(VOLLEY.heat.crossings, (round as Partial<State>).rally?.crossed ?? 0);
+
+/** How hot this rally has made the volleyball, 0 to 1. */
+export const rallyHeat = (round: Round): number => crossingsOf(round) / VOLLEY.heat.crossings;
+
+/** How much faster than at the serve the volleyball flies. That never changes in the air, or its arc would bend. */
+export const rallyPace = (round: Round): number => (round as Partial<State>).rally?.pace ?? 1;
 
 /** What a hook thrown now would catch, with everyone standing still. */
 export function hookTarget(round: Round, seat: Seat, aim: Vec2): HookTarget | undefined {

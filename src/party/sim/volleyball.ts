@@ -1,5 +1,6 @@
 import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
-import { rallyPace } from './queries';
+import { rallyHeat, rallyPace } from './queries';
+import { roofOf } from './sides';
 import { DT, TILE, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
 
@@ -12,13 +13,27 @@ export const courtOf = (round: Round, r = VOLLEY.radius): RectCollisionWorld =>
   })));
 
 /** One tick through free air: where it gets to, and the speed it has a `share` of the way there. */
-export function fly(round: Round, { velocity, smashed }: Pick<Ball, 'velocity' | 'smashed'>): { move: Vec2; speedAt(share: number): Vec2 } {
+export function fly(round: Round, { velocity, dips }: Pick<Ball, 'velocity' | 'dips'>): { move: Vec2; speedAt(share: number): Vec2 } {
   const time = DT * rallyPace(round);
-  const drop = VOLLEY.gravity * (smashed ? VOLLEY.dip : 1) * time;
+  const drop = VOLLEY.gravity * (dips ? VOLLEY.dip : 1) * time;
   // Only speed along the court fades. Touching the fall would look like gravity letting go.
   const over = Math.max(0, Math.abs(velocity.x) - VOLLEY.cruise);
   const x = velocity.x - Math.sign(velocity.x) * over * VOLLEY.fade * time;
   return { move: scale(vec(x, velocity.y + drop / 2), time), speedAt: share => vec(x, velocity.y + drop * share) };
+}
+
+/** A number between a cold ball's and the hottest one's. */
+export const heated = (round: Round, [cold, hot]: readonly number[]): number => cold + (hot - cold) * rallyHeat(round);
+
+/** How fast a full hit sends the ball right now. */
+export const smashOf = (round: Round): number => VOLLEY.smash * heated(round, VOLLEY.heat.power);
+
+/** How a touch sends the ball off: never up into the roof, and only a smash that goes down dips. */
+export function launch(round: Round, { position }: Pick<Ball, 'position'>, { x, y }: Vec2, smash: boolean): Pick<Ball, 'velocity' | 'smashed' | 'dips'> {
+  const room = Math.max(0, position.y - VOLLEY.radius - VOLLEY.gap - roofOf(round));
+  const rise = Math.min(VOLLEY.rise, Math.sqrt(2 * VOLLEY.gravity * room));
+  const dips = smash && y > 0;
+  return { velocity: vec(x * (smash ? VOLLEY.sweep : 1), Math.max(y * (dips ? VOLLEY.sweep : 1), -rise)), smashed: smash, dips };
 }
 
 export const isFloor = (round: Round, { normal, point }: SegmentHit): boolean =>
@@ -40,15 +55,15 @@ export const netTop = ({ blocks }: Pick<Round, 'blocks'>): number => blocks.find
 /** Speed after a hit that sends it one way. The harder, the less of its own is left. */
 export function swatted(round: Round, { position, velocity }: Pick<Ball, 'position' | 'velocity'>, way: Vec2, strength: number): Vec2 {
   const lift = position.y < netTop(round) - 64 && way.y > 0.15 ? 0 : -0.28 * Math.abs(way.x);
-  return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), VOLLEY.smash * strength));
+  return add(scale(velocity, 1 - strength), scale(normalizeOrZero(vec(way.x, way.y + lift)), smashOf(round) * strength));
 }
 
 /** Follow the ball until it lands, one spot per tick. Players and their blasts are not in the picture. */
-export function forecast(round: Round, ball: Pick<Ball, 'position' | 'velocity' | 'smashed'>, court = courtOf(round), longest = 240): Vec2[] {
+export function forecast(round: Round, ball: Pick<Ball, 'position' | 'velocity' | 'dips'>, court = courtOf(round), longest = 240): Vec2[] {
   const spots = [ball.position];
   let { position, velocity } = ball;
   while (spots.length < longest) {
-    const { move, speedAt } = fly(round, { velocity, smashed: ball.smashed });
+    const { move, speedAt } = fly(round, { velocity, dips: ball.dips });
     const wall = court.castSegment(position, add(position, move));
     const share = wall?.fraction ?? 1;
     position = add(position, scale(move, share));

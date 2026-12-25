@@ -100,7 +100,12 @@ export interface State extends Round {
   /** Tick a broken block grows back, where the rules let it. */
   regrow: { block: number; at: number }[];
   /** Volley: this rally, and where players stood before this tick. */
-  rally: { touches: number; last?: Seat; stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[] };
+  rally: {
+    touches: number; last?: Seat;
+    /** Which half the ball is on, how often it changed that, and how fast it flies since the last touch. */
+    half?: Team; crossed: number; pace: number;
+    stillAt: Vec2; stillTicks: number; overtime: number; starts: Vec2[];
+  };
   pitch?: Pitch;
   /** Ticks played on because they were level when time was up. */
   golden?: number;

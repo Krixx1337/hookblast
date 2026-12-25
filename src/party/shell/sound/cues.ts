@@ -209,8 +209,14 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight }
       : [cue('bop', 0.45, event.position, { priority: 2, rate: 1.1 })];
     case 'touch': {
       const force = share(event.power, 200, 1200);
+      // The football has none.
+      const { heat = 0.5 } = event;
       return event.smash
-        ? [cue('smash', 0.75, event.position, { priority: 3, rate: 1.1 - force * 0.2 })]
+        // In a hot rally it cracks higher and louder, and the hottest one booms.
+        ? [
+            cue('smash', 0.6 + 0.3 * heat, event.position, { priority: 3, rate: 1.1 - force * 0.2 + heat * 0.3 }),
+            ...(heat === 1 ? [cue('boom', 0.3, event.position, { priority: 3, rate: 1.2 })] : []),
+          ]
         : [cue('bop', 0.35 + 0.25 * force, event.position, { priority: 2, rate: 1.1 - force * 0.15 })];
     }
     case 'ball-bounce': return [cue('bop', 0.14 + 0.3 * share(event.power, 80, 900), event.position, { rate: 0.85, gap: 0.06 })];

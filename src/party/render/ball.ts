@@ -1,12 +1,12 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { rallyPace } from '../sim/queries';
+import { crossingsOf, rallyPace } from '../sim/queries';
 import { DT, FOOTBALL, VOLLEY } from '../sim/tuning';
 import type { Ball, Round } from '../sim/types';
 import { forecast } from '../sim/volleyball';
 import { paceOf, type MotionPlan } from './motion';
 import { Spring } from './spring';
-import { clamp01, INK, WHITE } from './style';
+import { clamp01, INK, mix, WHITE } from './style';
 
 const R = 30;
 
@@ -21,6 +21,9 @@ function beachBall(): Graphics {
   return g.circle(-5, -6, 6).fill(WHITE).stroke({ color: INK, width: 1.6 }).circle(0, 0, R).stroke({ color: INK, width: 3.5 });
 }
 
+/** Its glow after each time over the net, from warm to blazing. */
+const GLOWS = [0xffe04d, 0xffb52e, 0xff8a1f, 0xff5a2b, 0xff2f6d, 0xd63bff];
+
 export class BallView {
   readonly view = new Container();
   readonly shadow = new Graphics().ellipse(0, 0, 40, 7).fill({ color: INK, alpha: 0.6 })
@@ -28,8 +31,11 @@ export class BallView {
   /** Where a smash comes down, closing in as it gets there. */
   readonly target = new Graphics();
   private landing: { at: Vec2; tick: number; from: number } | undefined;
-  /** Gets warmer as a rally speeds up. */
-  private readonly heat = new Graphics().circle(0, 0, R + 15).fill({ color: 0xff8a1f, alpha: 0.55 }).circle(0, 0, R + 8).fill({ color: 0xffe04d, alpha: 0.9 });
+  /** One step hotter each time over the net, as the next hit will be. */
+  private readonly heat = new Container();
+  private readonly halo = new Graphics().circle(0, 0, R + 15).fill({ color: WHITE, alpha: 0.55 });
+  private readonly core = new Graphics().circle(0, 0, R + 8).fill({ color: WHITE, alpha: 0.9 });
+  private crossed = 0;
   /** Turned back upright inside `view`, which points where the ball flies so it can stretch that way. */
   private readonly upright = new Container();
   private readonly shine = new Graphics().ellipse(-11, -17, 8, 4.5).fill({ color: WHITE, alpha: 0.85 });
@@ -38,6 +44,7 @@ export class BallView {
 
   constructor() {
     this.spinning.addChild(beachBall());
+    this.heat.addChild(this.halo, this.core);
     this.upright.addChild(this.heat, this.spinning, this.shine);
     this.view.addChild(this.upright);
   }
@@ -61,6 +68,7 @@ export class BallView {
     this.aim(round);
     if (!ball) return;
     const waiting = round.tick < ball.servedAt;
+    this.warm(round, time);
     const s = this.squash.advance(dt) * 0.5 + (waiting ? Math.sin(time * 9) * 0.06 : 0);
     const { fuse } = ball;
     // In the net it swells and shakes until it bursts.
@@ -75,7 +83,6 @@ export class BallView {
     this.view.scale.set(1 + long, 1 - long * stretch.thin);
     this.upright.rotation = -way;
     this.upright.scale.set(size * (1 - s), size * (1 + s));
-    this.heat.alpha = clamp01((pace - 1) / (VOLLEY.hottest - 1));
     this.spinning.rotation = ball.spin;
     const floor = floorUnder(round, at);
     const height = Math.max(0, Math.min(1, (floor - at.y) / 520));
@@ -83,6 +90,20 @@ export class BallView {
     // Wide and faint while high, tight and dark when about to land.
     this.shadow.scale.set(1.25 - height * 0.55);
     this.shadow.alpha = 1 - height * 0.55;
+  }
+
+  private warm(round: Round, time: number): void {
+    const crossed = round.setup.event === 'volley' ? crossingsOf(round) : 0;
+    if (crossed > this.crossed) this.squash.kick(-7);
+    this.crossed = crossed;
+    this.heat.visible = crossed > 0;
+    if (!crossed) return;
+    const heat = crossed / VOLLEY.heat.crossings;
+    const color = GLOWS[Math.min(GLOWS.length, Math.ceil(heat * GLOWS.length)) - 1];
+    this.halo.tint = color;
+    this.core.tint = mix(color, WHITE, 0.35);
+    this.heat.alpha = 0.5 + 0.5 * heat;
+    this.heat.scale.set(0.9 + 0.25 * heat + (heat === 1 ? Math.sin(time * 14) * 0.06 : 0));
   }
 
   private aim(round: Round): void {

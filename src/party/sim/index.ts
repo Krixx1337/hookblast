@@ -47,7 +47,7 @@ export function createRound(setup: RoundSetup): Round {
     water: arena.water, score: [0, 0], splashes: setup.drivers.map(() => 0), events: [], strikes: [], over: false, winners: [],
     // Spread neighbouring seeds apart, or they pick the same variants.
     random: Math.imul(setup.seed + 1, 0x9e3779b1), nextId: 1, spawns: [], returns: [], nextCrate: 0, crateSpots: [], pendulums: [], jets: [], regrow: [],
-    rally: { touches: 0, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
+    rally: { touches: 0, crossed: 0, pace: 1, stillAt: vec(), stillTicks: 0, overtime: 0, starts: [] },
   };
   const layout = arena.build(() => random(round));
   for (const place of layout.blocks) round.blocks.push({ ...place, id: round.nextId++, broken: false });
