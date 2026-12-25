@@ -165,15 +165,16 @@ it.each([
 /** CCharacter::FireWeapon (src/game/server/entities/character.cpp), hammer_strength 1. It adds this much, however often. */
 const theirHammer = (way: Vec2): Vec2 => scale(add(scale(normalizeOrZero(add(normalizeOrZero(way), vec(0, -1.1))), 10), vec(0, -1)), 50);
 
-/** The speed a real swing at somebody standing next to you gives them. */
-function bonk(wobble: number, event: 'playground' | 'dry' = 'playground'): number {
+/** A real swing at somebody standing next to you: the speed it gives them, and how much wobblier they get. */
+function swingAt(wobble: number, event: 'playground' | 'dry' = 'playground'): { power: number; more: number } {
   const round = room([vec(300, 606), vec(360, 606)], undefined, event) as State;
   Object.assign(round.players[0], { weapon: 'hammer' });
   round.players[1].wobble = wobble;
   const [hit] = only(run(round, 1, [shoot]), 'hit');
   expect(hit).toMatchObject({ seat: 1, weapon: 'hammer' });
-  return hit.power;
+  return { power: hit.power, more: hit.wobble - wobble };
 }
+const bonk = (...at: Parameters<typeof swingAt>): number => swingAt(...at).power;
 
 /** Ours is different on purpose: hits build up, so the first is about theirs and the later ones are not. */
 it('a hammer hits a fresh rival a little harder than Teeworlds, and a wobbly one a lot', () => {
@@ -183,9 +184,11 @@ it('a hammer hits a fresh rival a little harder than Teeworlds, and a wobbly one
   expect(bonk(0) / theirs).toBeLessThan(1.15);
   expect(bonk(0.5) / theirs).toBeCloseTo(1050 / 538, 1);
   expect(bonk(1) / theirs).toBeCloseTo(1500 / 538, 1);
+  expect(swingAt(0).more).toBeCloseTo(0.18);
 });
 
 it('Last One Dry has a harder hammer, to get people into the water', () => {
   expect(bonk(0, 'dry')).toBe(780);
   expect(bonk(1, 'dry')).toBe(2130);
+  expect(swingAt(0, 'dry').more).toBeCloseTo(0.24);
 });

@@ -94,12 +94,9 @@ export function lunge({ velocity, aim, grounded }: Pick<Body, 'velocity' | 'aim'
   if (aim.y < 0.25 && velocity.y > 0) velocity.y *= 0.45;
   // A small hop, so that the floor doesn't eat it.
   if (grounded) velocity.y -= 140;
-  const push = { x: aim.x * power * (grounded ? 1.45 : 1), y: aim.y * power };
-  const way = normalizeOrZero(push);
-  const { x, y } = scale(way, clamp(cap - dot(velocity, way), 0, length(push)));
-  // Neither sideways nor up and down goes over it either, or swings at a slant would still stack up.
-  velocity.x = pull(velocity.x, x, cap);
-  velocity.y = pull(velocity.y, y, cap);
+  // Sideways and up apart, like a hook's pull, so a swing right after a jump still closes the gap.
+  velocity.x = pull(velocity.x, aim.x * power * (grounded ? 1.45 : 1), cap);
+  velocity.y = pull(velocity.y, aim.y * power, cap);
 }
 
 export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {

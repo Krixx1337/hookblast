@@ -3,7 +3,9 @@ import { expect, it } from 'vitest';
 import { begin, perform, rehearse, type Move } from '../bots/moves';
 import { block } from './arenas/arena';
 import { idle, room, run, shoot } from './fixtures';
+import { lunge } from './motion';
 import type { State } from './state';
+import { HAMMER } from './tuning';
 import type { Input, ModId } from './types';
 import { deal } from './weapons';
 
@@ -73,6 +75,25 @@ it('from a standstill it is a small hop and a step, and bigger on the ground', (
   expect(air.x).toBeGreaterThan(240);
   expect(air.x).toBeLessThan(290);
   expect(ground.x).toBeGreaterThan(air.x * 1.2);
+});
+
+/** What one swing makes of a speed. */
+const swing = (velocity: Vec2, aim: Vec2, grounded = false): Vec2 => {
+  const body = { velocity: { ...velocity }, aim, grounded };
+  lunge(body, HAMMER);
+  return body.velocity;
+};
+
+it('pushes harder off the ground, as the floor eats some of it', () => {
+  expect(swing(vec(), vec(1, 0)).x).toBe(250);
+  expect(swing(vec(), vec(1, 0), true)).toEqual(vec(362.5, -140));
+});
+
+it('closes the gap at a slant right after a jump or in a fall, and never goes over the cap up either', () => {
+  const slant = Math.SQRT1_2;
+  expect(swing(vec(0, -660), vec(slant, -slant))).toEqual(vec(250 * slant, -660));
+  expect(swing(vec(0, 1200), vec(slant, slant))).toEqual(vec(250 * slant, 1200));
+  expect(swing(vec(0, -500), vec(0, -1)).y).toBe(-CAP);
 });
 
 it('a strong hammer goes clearly farther, standing or running', () => {

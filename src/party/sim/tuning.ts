@@ -54,7 +54,7 @@ export const CRUMBLE_TICKS = 45;
  * everybody within `reach`. Only where it hits, or within `core`, does it catch or take out.
  */
 export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, shots: 3, stick: 90, reach: 210, core: 60 };
-/** A swing adds `lunge` the way it goes, but only up to a speed of `lungeCap`, or running and swinging would stack up. */
+/** A swing adds `lunge` the way it goes, but only up to `lungeCap` sideways and as much up or down, or running and swinging would stack up. */
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 250, lungeCap: 600 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
