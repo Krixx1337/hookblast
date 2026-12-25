@@ -1,6 +1,7 @@
 import { vec } from '@hookblast/physics';
 import { expect, it } from 'vitest';
 import type { Disc } from './boomerangs';
+import { hitPower } from './combat';
 import { FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { MODS } from './mods';
 import { changed, PARTY, physicsAt } from './physics';
@@ -59,6 +60,15 @@ it('applies a kit after round, spell and area physics when firing', () => {
   expect(physicsAt(round, player.position, 'quick').hammer).toMatchObject({ lunge: 230, reload: quick });
   run(round, 1, [shoot]);
   expect(player.reload).toBe(quick);
+});
+
+it.each([['fuse', 600, 900], ['dry', 780, 1350]] as const)('a strong hammer hits half as hard again as the usual one in %s', (event, base, gain) => {
+  const round = room([vec(500, 606), vec(560, 606)], [FLOOR], event);
+  for (const wobble of [0, 1]) {
+    const victim = { ...round.players[1], wobble };
+    expect(hitPower(round, victim, 'hammer')).toBeCloseTo(base + gain * wobble);
+    expect(hitPower(round, victim, 'hammer', 'strong')).toBeCloseTo(1.5 * (base + gain * wobble));
+  }
 });
 
 it('uses the laser reach at the firing spot', () => {

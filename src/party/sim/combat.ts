@@ -2,6 +2,7 @@ import { add, applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, typ
 import { batAway, type Disc } from './boomerangs';
 import { pushBall } from './events';
 import { chillOf, freeze, smashIce } from './ice';
+import { MODS } from './mods';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt, mates } from './rules';
@@ -54,7 +55,7 @@ export function creditFor(round: State, victim: Body): Credit | undefined {
 /** The speed one full-strength hit adds. */
 export function hitPower(round: State, { position, wobble }: Pick<Body, 'position' | 'wobble'>, weapon: WeaponId, mod?: ModId): number {
   const { base, gain } = physicsAt(round, position, mod).hits[weapon];
-  return base + gain * wobble;
+  return (base + gain * wobble) * (mod && MODS[mod].harder || 1);
 }
 
 export function blastFalloff(distance: number, { radius, core }: { radius: number; core: number }): number {
