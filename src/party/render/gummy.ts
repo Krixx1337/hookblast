@@ -182,6 +182,8 @@ export class Gummy {
   }
 
   jump(): void { this.squash.kick(5); }
+  /** All jelly at once, also where nothing stretches, like in a bubble. */
+  jolt(): void { this.squash.kick(-8); }
   /** `along` is how fast it goes on sideways: a flat landing is a landing too. */
   land(speed: number, along = 0): void { this.squash.kick(-Math.min(9, (speed + 0.3 * Math.max(0, Math.abs(along) - 500)) / 95)); }
   /** Flat against something on that side. */

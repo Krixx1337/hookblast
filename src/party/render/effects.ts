@@ -872,7 +872,7 @@ export class Effects {
     const { looks, gummies } = this.cast;
     const mine = this.human(seat, by);
     const name = (look: SeatLook) => look.tag ?? look.name;
-    gummies[seat].hit(900);
+    gummies[seat].jolt();
     this.blasts.add('impact', position, 95, looks[by].color, 0.22, this.glare);
     this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
     this.cast.camera.shake(mine ? 0.5 : 0.25);

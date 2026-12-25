@@ -436,6 +436,22 @@ describe('in the real simulation', () => {
       expect(since).toBe(30);
     }
   });
+
+  it('whoever is caught jiggles in their bubble', () => {
+    const { round, gummy, next } = duel('laser', 'catch');
+    // Everybody breathes from a random moment on.
+    gummy['time'] = 0;
+    const talls: ReturnType<typeof shapeOf>[] = [];
+    let events: readonly RoundEvent[] = [];
+    for (let i = 0; i < 60 && !events.some(({ type }) => type === 'caught'); i++) events = next(i > 5 ? fire : idle);
+    expect(round.players[1].caught).toBeDefined();
+    for (let i = 0; i < 90; i++) {
+      next();
+      talls.push(shapeOf(gummy['body']));
+    }
+    expect(Math.max(...talls.map(({ long, thin }) => long / thin))).toBeGreaterThan(1.15);
+    expect(talls.at(-1)!.long / talls.at(-1)!.thin).toBeLessThan(1.06);
+  });
 });
 
 it('somebody thrown trails until they are out, in a bubble or in pieces', () => {
