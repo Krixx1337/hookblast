@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENAS, createRound } from '../sim';
-import { createMatch, MODES, outcomeOf, POINTS_TO_WIN, targetFor, type Fixture, type Match, type Turns } from './match';
+import { createMatch, FAMILY, MODES, outcomeOf, POINTS_TO_WIN, targetFor, type Fixture, type Match, type Turns } from './match';
+import type { VariantMode } from './variants';
 import { lineUp, random } from './random';
 
 const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
@@ -19,17 +20,18 @@ function award(match: Match, fixture: Fixture, winners: readonly number[], bount
 const play = (match: Match, rounds: number) => Array.from({ length: rounds }, () => match.next());
 
 describe('Quick Play', () => {
-  const nameOf = ({ mix, event }: Fixture) => mix ?? event;
+  const nameOf = ({ mix, event }: Fixture): VariantMode => (mix ?? event) as VariantMode;
   const ALL = [...MODES].sort();
   const all = ALL.length;
 
   it('plays every mode before any comes back, and never two of a kind in a row', () => {
+    expect(all).toBe(18);
     const openers = new Set<string>();
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 4 * all);
       openers.add(nameOf(rounds[0]));
       for (let turn = 0; turn < 4 * all; turn += all) expect(rounds.slice(turn, turn + all).map(nameOf).sort()).toEqual(ALL);
-      const kinds = rounds.map(({ event }) => (event === 'volley' || event === 'football' ? 'teams' : event));
+      const kinds = rounds.map((fixture) => FAMILY[nameOf(fixture)]);
       expect(kinds.some((kind, i) => kind === kinds[i + 1])).toBe(false);
     }
     expect(openers.size).toBeGreaterThan(5);
@@ -57,11 +59,22 @@ describe('Quick Play', () => {
       expect(twist).toBeUndefined();
       expect(variant).toBeUndefined();
       if (!mix) expect(rules).toBeUndefined();
-      if (mix === 'boomerang') expect([arena, rules?.strike]).toEqual(['grove', 'out']);
-      if (mix === 'cake') expect(arena).toBe('cake');
+      if (mix === 'boomerang') {
+        expect(['grove', 'pagoda']).toContain(arena);
+        expect(rules?.strike).toBe('out');
+      }
+      if (mix === 'cake') expect(['cake', 'cupcakes']).toContain(arena);
       if (mix === 'splash') expect(rules).toMatchObject({ goal: { counts: 'splashes' }, deadly: false });
       if (mix === 'paint') expect(rules).toEqual({ strike: 'out', away: 60 });
       if (mix === 'bonk') expect(rules).toMatchObject({ loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
+      if (mix === 'joust') expect(['towers', 'pier', 'bumper', 'swing', 'raft', 'factory']).toContain(arena);
+      if (mix === 'ricochet') expect(['range', 'prism', 'dome', 'bumper']).toContain(arena);
+      if (mix === 'moon') expect(['moonpool', 'towers', 'swing', 'geyser', 'volcano', 'skyline']).toContain(arena);
+      if (mix === 'duos') expect(['raft', 'pier', 'towers', 'bumper', 'icebox', 'factory']).toContain(arena);
+      if (mix === 'mayhem') expect(['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory']).toContain(arena);
+      if (mix === 'meteor') expect(arena).toBe('volcano');
+      if (mix === 'kicker') expect(['skyline', 'moonpool', 'towers', 'swing', 'raft']).toContain(arena);
+      if (mix === 'vortex') expect(['raft', 'bumper', 'pier', 'geyser', 'glacier', 'logjam']).toContain(arena);
     }
   });
 
@@ -136,12 +149,12 @@ describe('seating', () => {
       for (const { seats } of rounds) expect([...seats].sort()).toEqual([0, 1, 2, 3]);
     }
   });
-  it('plays Bomb Tag on five maps by turns and rotates seats evenly', () => {
+  it('plays Bomb Tag on its maps by turns and rotates seats evenly', () => {
     const rounds = play(createMatch('fuse', 3), 8);
-    expect(new Set(rounds.slice(0, 5).map(({ arena }) => arena)).size).toBe(5);
+    expect(new Set(rounds.map(({ arena }) => arena)).size).toBe(8);
     for (const { event, arena, twist } of rounds) {
       expect(event).toBe('fuse');
-      expect(['dome', 'bumper', 'swing', 'towers', 'grove']).toContain(arena);
+      expect(['dome', 'ratrace', 'bumper', 'swing', 'towers', 'grove', 'pagoda', 'factory']).toContain(arena);
       expect(twist).toBeUndefined();
     }
     for (let id = 0; id < 4; id += 1) {
@@ -276,9 +289,14 @@ it('never keeps score in the playground', () => {
   expect(match.next().variant).toBeUndefined();
 });
 
-it('plays Layer Cake on its own map only, and nowhere else', () => {
-  expect(play(createMatch('cake', 3), 6).map(({ event, arena }) => `${event} ${arena}`)).toEqual(Array(6).fill('dry cake'));
-  for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena, mix }) => arena === 'cake' && !mix)).toBe(false);
+it('plays Layer Cake on its own maps only, and nowhere else', () => {
+  const rounds = play(createMatch('cake', 3), 6);
+  for (const { event, arena } of rounds) {
+    expect(event).toBe('dry');
+    expect(['cake', 'cupcakes']).toContain(arena);
+  }
+  expect(new Set(rounds.map(({ arena }) => arena))).toEqual(new Set(['cake', 'cupcakes']));
+  for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena, mix }) => (arena === 'cake' || arena === 'cupcakes') && !mix)).toBe(false);
 });
 
 it('throws instead of popping in the icy rounds of Paint Fight, or nobody would freeze', () => {

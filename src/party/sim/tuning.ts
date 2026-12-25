@@ -258,3 +258,10 @@ export const OFFSTAGE = 420;
 
 /** What the volcano throws: `warn` ticks of notice, then `speed` pixels a tick. Its blast is like `BLAST`. */
 export const METEOR = { warn: 78, speed: 24, radius: 135, core: 36, bite: 60 };
+
+/** Recoil impulse (`kick` mod) added opposite aim on fire, per weapon. */
+export const KICK = { grenade: 420, hammer: 360, boomerang: 380, laser: 560, spear: 480 } as const;
+/** Default conveyor belt surface speed (px/s). */
+export const BELT = { speed: 260 };
+/** Directional launch pad (`spring`): launch speed for players, balls, and shots. */
+export const SPRING = { speed: 1180, ball: 1300, shot: 950, cooldown: 10 };

@@ -12,7 +12,7 @@ import { alive, emit, random, type Body, type State } from './state';
 import { blockAt, damageBlocks, free, isWeak, supportOf, terrainOf, tilesNear } from './terrain';
 import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, SWAT } from './tuning';
 import { type Player, type Round, type Seat, type Shot, type Trick } from './types';
-import { arm, equip } from './weapons';
+import { applyKick, arm, equip } from './weapons';
 
 /** A boomerang out there, with what only the simulation needs to know. Its owner never changes: whoever steals one gets it in hand. */
 export interface Disc extends Shot {
@@ -105,7 +105,7 @@ export function keepHand(round: State, player: Body): void {
 /** Their last one is gone: the next one takes a while, and a crate weapon without throws is used up. */
 function bereft(round: State, owner: Body): void {
   if (owner.hand || discOf(round, owner.seat)) return;
-  owner.cooldown = owner.reload = owner.ammo === Infinity ? BOOMERANG.fresh : BOOMERANG.reload;
+  owner.cooldown = owner.reload = Math.round((owner.ammo === Infinity ? BOOMERANG.fresh : BOOMERANG.reload) * (owner.mod === 'quick' ? 0.65 : 1));
   if (owner.ammo <= 0) arm(round, owner);
 }
 
@@ -147,7 +147,7 @@ export function throwDisc(round: State, player: Body): void {
     round.shots.push(disc);
   }
   player.hand = Math.max(0, (player.hand ?? 1) - 1);
-  if (player.hand) player.cooldown = player.reload = BOOMERANG.next;
+  if (player.hand) player.cooldown = player.reload = Math.round(BOOMERANG.next * (player.mod === 'quick' ? 0.65 : 1));
 }
 
 export function slash(round: State, player: Body): void {
@@ -156,8 +156,9 @@ export function slash(round: State, player: Body): void {
   player.safeUntil = undefined;
   player.slashAt = round.tick;
   player.swing = { aim, struck: [] };
-  player.cooldown = player.reload = SLASH.lead + SLASH.ticks + SLASH.rest;
+  player.cooldown = player.reload = SLASH.lead + SLASH.ticks + Math.round(SLASH.rest * (player.mod === 'quick' ? 0.65 : 1));
   emit(round, { type: 'slash', seat: player.seat, position: { ...player.position }, aim: { ...aim } });
+  applyKick(round, player, 'boomerang', aim, player.mod);
 }
 
 /** Whether a swing this way covers a spot, with nothing solid in between. `size` is how big the thing there is. */
@@ -344,7 +345,8 @@ function meetWall(round: State, disc: Disc, { position, normal }: BallisticImpac
   disc.banked = true;
   disc.hunting = disc.curve = undefined;
   // Tiles give a little: straight at them it bounces back instead of dropping.
-  if (into > BOOMERANG.headOn && !tile || disc.bounces > BOOMERANG.bounces || !normal.x && !normal.y) drop(round, disc);
+  const maxBounces = BOOMERANG.bounces + (effectOf(disc.mod) === 'bounce' ? 2 : 0);
+  if (into > BOOMERANG.headOn && !tile || disc.bounces > maxBounces || !normal.x && !normal.y) drop(round, disc);
   else emit(round, { type: 'boomerang', seat: disc.owner, action: 'bounce', position: { ...position } });
 }
 
@@ -539,7 +541,7 @@ function strikeBall(round: State, disc: Disc, from: Vec2): void {
   if (passing) return;
   // One that circles sends it outwards.
   const way = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(ball.position, disc.orbiting ? round.players[disc.owner].position : disc.position));
-  pushBall(round, { by: cutterOf(disc), weapon: 'boomerang', way, strength: between(...SWAT.throw, disc.charge!) });
+  pushBall(round, { by: cutterOf(disc), weapon: 'boomerang', way: effectOf(disc.mod) === 'pull' ? scale(way, -1) : way, strength: between(...SWAT.throw, disc.charge!) });
 }
 
 /** A swing cuts the tile it is aimed at, just as a throw would. */
@@ -576,7 +578,7 @@ function slashBall(round: State): void {
     const { seat, position, swing } = player;
     if (!swing || swing.batted || !cuts(round, player) || !inSwing(round, position, swing.aim, ball.position, ball.radius)) continue;
     swing.batted = true;
-    pushBall(round, { by: seat, weapon: 'boomerang', way: swing.aim, strength: SWAT.slash });
+    pushBall(round, { by: seat, weapon: 'boomerang', way: effectOf(player.mod) === 'pull' ? scale(swing.aim, -1) : swing.aim, strength: SWAT.slash });
     // One use, as for a rival.
     player.ammo -= 1;
     player.hand = Math.min(player.hand!, player.ammo);

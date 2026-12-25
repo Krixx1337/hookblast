@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { REGROW_TICKS, TILE } from '../sim/tuning';
+import { BELT, DT, REGROW_TICKS, TILE } from '../sim/tuning';
 import type { Block, Round, Size } from '../sim/types';
 import type { ArenaLook, Vinyl } from './arenas/look';
 import { Bamboo, isBamboo, isLog } from './bamboo';
@@ -100,6 +100,85 @@ function net(g: Graphics, w: number, h: number) {
   g.roundRect(0, 0, w, 16, 7).fill(HOOKABLE).stroke({ color: INK, width: 3, alignment: 1 });
 }
 
+/** Launch pads are electric lime-green everywhere, distinct from pink bumpers and pastel foam. */
+const SPRING_PAD: Vinyl = { light: 0xb6ff5c, main: 0x39d944, dark: 0x169939, edge: 0x0d5422 };
+/** Conveyor belt chevron spacing in pixels. */
+const BELT_STEP = 24;
+
+/** Static metallic/rubber housing of a conveyor belt. Animated chevrons are drawn on `tread`. */
+function beltTrack(g: Graphics, w: number, h: number) {
+  const r = Math.min(10, h / 2);
+  g.roundRect(0, 0, w, h, r).fill(gradient(0x556078, 0x343d52, 0x202636));
+  g.roundRect(4, 4, Math.max(2, w - 8), Math.max(2, h - 8), Math.max(2, r - 3)).fill(0x1b202e);
+  g.roundRect(8, 2.5, Math.max(0, w - 16), 2.5, 1.25).fill({ color: WHITE, alpha: 0.35 });
+  const rollerR = Math.min(7, Math.max(3, h * 0.26));
+  if (w >= h * 1.5) {
+    for (const cx of [h / 2, w - h / 2]) {
+      g.circle(cx, h / 2, rollerR).fill(0x8e9bb5).stroke({ color: INK, width: 2 });
+      g.circle(cx, h / 2, rollerR * 0.35).fill(0x283044);
+    }
+  }
+  g.roundRect(0, 0, w, h, r).stroke({ color: INK, width: 3.5, alignment: 1 });
+}
+
+/** Animated scrolling chevrons showing the conveyor belt's direction and speed. */
+function beltTread(g: Graphics, w: number, h: number, speed: number, time: number) {
+  g.clear();
+  if (!speed) return;
+  const dir = Math.sign(speed);
+  const pad = Math.min(w * 0.25, Math.max(10, h * 0.65));
+  const inner = w - pad * 2;
+  if (inner <= 4) return;
+  const halfH = Math.min(7, Math.max(3, h * 0.26));
+  const back = Math.min(6, halfH);
+  const cy = h / 2;
+  const phase = ((time * speed) % BELT_STEP + BELT_STEP) % BELT_STEP;
+  let drew = false;
+  for (let x = pad + phase - BELT_STEP; x <= w - pad + BELT_STEP; x += BELT_STEP) {
+    const tipX = x + dir * back * 0.5;
+    const tailX = x - dir * back * 0.5;
+    if (Math.min(tipX, tailX) < pad - 1 || Math.max(tipX, tailX) > w - pad + 1) continue;
+    g.moveTo(tailX, cy - halfH).lineTo(tipX, cy).lineTo(tailX, cy + halfH);
+    drew = true;
+  }
+  if (drew) g.stroke({ color: HOOKABLE, width: 3, cap: 'round', join: 'round' });
+}
+
+/** Directional launch pad: bright lime-green plate with coiled spring accent and bold chevrons facing `springDir`. */
+function springPad(g: Graphics, w: number, h: number, rawDir?: Vec2) {
+  const r = Math.min(ROUND, Math.min(w, h) * 0.4);
+  const len = rawDir ? Math.hypot(rawDir.x, rawDir.y) : 0;
+  const dx = len > 1e-6 ? rawDir!.x / len : 0;
+  const dy = len > 1e-6 ? rawDir!.y / len : -1;
+  const px = -dy;
+  const py = dx;
+
+  g.roundRect(0, 0, w, h, r).fill(gradient(SPRING_PAD.light, SPRING_PAD.main, SPRING_PAD.main, SPRING_PAD.dark));
+  // Subtle coiled spring zigzag bar along the rear half of the pad.
+  const thin = Math.min(w, h);
+  const span = Math.min(w, h) * 0.32;
+  const count = Math.max(1, Math.round(Math.max(w, h) / (TILE * 2.5)));
+  const alongX = w >= h;
+  const arm = Math.min(9, thin * 0.28);
+  const back = Math.min(6, thin * 0.2);
+  const drawChevron = (cx: number, cy: number, shift: number) => {
+    const tx = cx + dx * shift;
+    const ty = cy + dy * shift;
+    g.moveTo(tx - dx * back - px * arm, ty - dy * back - py * arm)
+      .lineTo(tx, ty)
+      .lineTo(tx - dx * back + px * arm, ty - dy * back + py * arm);
+  };
+  for (let i = 0; i < count; i++) {
+    const cx = alongX ? w * (i + 0.5) / count : w / 2;
+    const cy = alongX ? h / 2 : h * (i + 0.5) / count;
+    // Double chevron stays strictly inside the pad.
+    drawChevron(cx, cy, span * 0.45);
+    drawChevron(cx, cy, -span * 0.15);
+  }
+  g.stroke({ color: WHITE, width: thin < TILE * 1.5 ? 3.5 : 4.5, cap: 'round', join: 'round' });
+  g.roundRect(0, 0, w, h, r).stroke({ color: SPRING_PAD.edge, width: 4, alignment: 1 });
+}
+
 function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Block[], size: Size): void {
   const { width: w, height: h } = block;
   if (isLog(block)) {
@@ -114,6 +193,8 @@ function paint(g: Graphics, block: Block, look: ArenaLook, blocks: readonly Bloc
     case 'raft': return raft(g, w, h, look.raft);
     case 'weight': return weight(g, w, h);
     case 'net': return net(g, w, h);
+    case 'belt': return beltTrack(g, w, h);
+    case 'spring': return springPad(g, w, h, block.springDir);
     // Floors draws these.
     case 'brittle': return;
     default: block.kind satisfies never;
@@ -124,6 +205,8 @@ interface View {
   root: Container; art: Graphics; squash: Spring; key: string;
   /** Loads: seconds it has been creaking. */
   creaking: number;
+  /** Conveyor belts: animated chevron overlay redrawn as the belt scrolls. */
+  tread?: Graphics;
 }
 
 export class Blocks {
@@ -170,7 +253,9 @@ export class Blocks {
       const { load } = block;
       if (block.kind === 'brittle' && !isLog(block) || isFixed(block)) continue;
       let view = this.views.get(block.id);
-      const key = block.kind + block.width + 'x' + block.height + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
+      const key = block.kind + block.width + 'x' + block.height
+        + (block.springDir ? `@${block.springDir.x.toFixed(2)},${block.springDir.y.toFixed(2)}` : '')
+        + (load === undefined ? '' : (block.cracked ? 'c' : '') + (block.falling ? 'f' : '') + broken);
       if (!view || view.key !== key) {
         if (view) teardown(view.root);
         view = this.create(block, round, key);
@@ -179,10 +264,13 @@ export class Blocks {
       history.at('b' + block.id, block, alpha, spot);
       view.root.position.set(spot.x + block.width / 2, spot.y + block.height / 2);
       if (block.drift) view.root.alpha = driftFade(block, spot.x, round.size.width);
-      if (block.kind === 'bumper') {
+      if (block.kind === 'belt' && view.tread) {
+        beltTread(view.tread, block.width, block.height, block.beltSpeed ?? BELT.speed, (round.tick + alpha) * DT);
+      }
+      if (block.kind === 'bumper' || block.kind === 'spring') {
         const s = view.squash.advance(dt);
         const thin = Math.min(block.width, block.height);
-        // Long bumpers bulge by pixels, not by proportion.
+        // Long bumpers and springs bulge by pixels, not by proportion.
         view.root.scale.set(1 + s * 0.42 * thin / block.width, 1 + s * 0.42 * thin / block.height);
       }
       if (block.pivot) this.rope(block.pivot, spot, block, view);
@@ -229,7 +317,9 @@ export class Blocks {
     art.position.set(-block.width / 2, -block.height / 2);
     paint(art, block, this.look, round.blocks, round.size);
     if (block.load !== undefined) lash(art, block.height, hungBy(block, round.blocks));
-    return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0 };
+    const tread = block.kind === 'belt' ? root.addChild(new Graphics()) : undefined;
+    if (tread) tread.position.set(-block.width / 2, -block.height / 2);
+    return { root, art, squash: new Spring(520, 13), key, creaking: this.views.get(block.id)?.creaking ?? 0, tread };
   }
 
   private rope(pivot: Vec2, at: Vec2, block: Block, view: View): void {

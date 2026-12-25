@@ -61,6 +61,8 @@ export function mirror(layout: Layout, { cols }: Pick<Tiles, 'cols'>): Layout {
       ...place, x: width - place.x - place.width, ...(place.velocity && { velocity: { x: -place.velocity.x, y: place.velocity.y } }),
       ...(place.drift && { drift: { ...place.drift, raft: -place.drift.raft, at: place.drift.length - place.drift.at - place.width } }),
       ...(place.stem && { stem: -place.stem }), ...(place.load && { load: -place.load }),
+      ...(place.beltSpeed !== undefined && { beltSpeed: -place.beltSpeed }),
+      ...(place.springDir && { springDir: { x: -place.springDir.x, y: place.springDir.y } }),
     })),
     spawns: layout.spawns.map(({ x, y }) => ({ x: width - x, y })),
     returns: layout.returns?.map(({ x, y }) => ({ x: width - x, y })),

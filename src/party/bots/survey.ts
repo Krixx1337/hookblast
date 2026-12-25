@@ -11,7 +11,7 @@ export interface Floor {
   velocity?: Vec2;
 }
 
-const STANDABLE = new Set<Block['kind']>(['solid', 'brittle', 'raft']);
+const STANDABLE = new Set<Block['kind']>(['solid', 'brittle', 'raft', 'belt', 'spring']);
 const surveys = new WeakMap<Round, { tick: number; floors: Floor[] }>();
 
 /** Every floor above the water with room to stand on it. Shared by all bots in a tick. */

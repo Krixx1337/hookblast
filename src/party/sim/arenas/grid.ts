@@ -1,5 +1,5 @@
-import type { Vec2 } from '@hookblast/physics';
-import { DRIFT_FADE, TILE } from '../tuning';
+import { length, normalizeOrZero, type Vec2 } from '@hookblast/physics';
+import { BELT, DRIFT_FADE, TILE } from '../tuning';
 import type { Block, Drift } from '../types';
 import { block, mirror, type Layout, type Place, type Tiles } from './arena';
 
@@ -33,6 +33,16 @@ export const slab = (col: number, row: number, cols: number, rows = 2): Place =>
 
 /** Something to hook in open air. */
 export const hold = (col: number, row: number): Place => box('anchor', col, row, 1, 1);
+
+/** Conveyor belt that carries anything resting on its top surface horizontally. */
+export const belt = (col: number, row: number, w: number, speed = BELT.speed): Place =>
+  ({ ...box('belt', col, row, w, 1), beltSpeed: speed });
+
+/** Directional launch pad that flings players and balls along `dir`. */
+export const spring = (col: number, row: number, w = 2, h = 1, dir: Vec2 = { x: 0, y: -1 }): Place => ({
+  ...box('spring', col, row, w, h),
+  springDir: length(dir) > 1e-6 ? normalizeOrZero(dir) : { x: 0, y: -1 },
+});
 
 /** Standing in the middle of a tile's top edge. */
 export const on = (col: number, row: number): Vec2 => ({ x: (col + 0.5) * TILE, y: row * TILE - 15 });

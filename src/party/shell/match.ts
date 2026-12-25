@@ -3,7 +3,9 @@ import { isGone } from '../sim/queries';
 import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId } from '../sim/types';
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
-import { BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, PAINT_RULES, SPLASH_RULES, type VariantMode } from './variants';
+import {
+  BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES, PAINT_RULES, RICOCHET_RULES, SPLASH_RULES, VORTEX_RULES, type VariantMode,
+} from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
 export type Contestant = number;
@@ -17,21 +19,41 @@ interface Recipe {
 
 /** Modes mixed from what is already there: how to win, on which maps, with which switches turned. */
 const RECIPES = {
-  cake: { event: 'dry', arenas: ['cake'], rules: CAKE_RULES },
+  cake: { event: 'dry', arenas: ['cake', 'cupcakes'], rules: CAKE_RULES },
   bonk: { event: 'dry', rules: BONK_RULES },
-  boomerang: { event: 'dry', arenas: ['grove'], rules: BOOMERANG_RULES },
+  boomerang: { event: 'dry', arenas: ['grove', 'pagoda'], rules: BOOMERANG_RULES },
   splash: { event: 'dry', rules: SPLASH_RULES },
   paint: { event: 'paint', rules: PAINT_RULES },
+  joust: { event: 'dry', arenas: ['towers', 'pier', 'bumper', 'swing', 'raft', 'factory'], rules: JOUST_RULES },
+  ricochet: { event: 'dry', arenas: ['range', 'prism', 'dome', 'bumper'], rules: RICOCHET_RULES },
+  moon: { event: 'dry', arenas: ['moonpool', 'towers', 'swing', 'geyser', 'volcano', 'skyline'], rules: MOON_RULES },
+  duos: { event: 'dry', arenas: ['raft', 'pier', 'towers', 'bumper', 'icebox', 'factory'], rules: DUOS_RULES },
+  mayhem: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory'], rules: MAYHEM_RULES },
+  meteor: { event: 'dry', arenas: ['volcano'], rules: METEOR_RULES },
+  kicker: { event: 'dry', arenas: ['skyline', 'moonpool', 'towers', 'swing', 'raft'], rules: KICKER_RULES },
+  vortex: { event: 'dry', arenas: ['raft', 'bumper', 'pier', 'geyser', 'glacier', 'logjam'], rules: VORTEX_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;
 export type MatchMode = 'quick' | MixId | EventId;
 
 /** What Quick Play deals. Every one comes up before any comes back. */
-export const MODES: readonly VariantMode[] = ['dry', 'cake', 'bonk', 'boomerang', 'splash', 'volley', 'football', 'fuse', 'catch', 'paint'];
+export const MODES: readonly VariantMode[] = [
+  'dry', 'cake', 'bonk', 'boomerang', 'splash', 'joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'kicker', 'vortex',
+  'volley', 'football', 'fuse', 'catch', 'paint',
+];
+
+/** Gameplay family of each mode, so Quick Play never deals two of the same kind in a row. */
+export const FAMILY: Readonly<Record<VariantMode, 'knockout' | 'duel' | 'score' | 'teams' | 'tag'>> = {
+  dry: 'knockout', cake: 'knockout', meteor: 'knockout', moon: 'knockout',
+  bonk: 'duel', boomerang: 'duel', joust: 'duel', kicker: 'duel', vortex: 'duel',
+  splash: 'score', ricochet: 'score', mayhem: 'score', paint: 'score',
+  volley: 'teams', football: 'teams', duos: 'teams',
+  fuse: 'tag', catch: 'tag',
+};
 
 /** Maps made for something else that an event is fun on too. */
-const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove'] };
+const GUESTS: Partial<Record<EventId, readonly ArenaId[]>> = { fuse: ['bumper', 'swing', 'towers', 'grove', 'pagoda', 'factory'] };
 
 /** What comes up next: modes under `quick`, maps under their mode, variants under `variant:<mode>`. */
 export type Turns = Partial<Record<MatchMode | `variant:${VariantMode}`, string[]>>;
@@ -197,13 +219,9 @@ function arenasOf(mode: MatchMode): readonly ArenaId[] {
   return recipe?.arenas ?? [...ARENAS.filter(({ event, alone }) => event === of && !alone).map(({ id }) => id), ...GUESTS[of] ?? []];
 }
 
-/** Too much of the same in a row: two fights to stay dry, or two ball games. */
+/** Too much of the same in a row: two knockouts, two duels, two score chases, two team games, or two tag rounds. */
 function alike(a: VariantMode, b: VariantMode): boolean {
-  const kind = (mode: VariantMode) => {
-    const event = recipeOf(mode)?.event ?? mode as EventId;
-    return isTeamEvent(event) ? 'teams' : event;
-  };
-  return kind(a) === kind(b);
+  return FAMILY[a] === FAMILY[b];
 }
 
 /** Everything once before any of it comes back. */

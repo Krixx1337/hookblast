@@ -1,8 +1,9 @@
 import { add, clamp, clampLength, dot, length, scale, sub, type Rect, type Vec2 } from '@hookblast/physics';
 import { blastFalloff } from './combat';
+import { springDirOf } from './hazards/springs';
 import { floorOf, middleOf, roofOf } from './sides';
-import { BALL_BLAST, DT, FOOTBALL } from './tuning';
-import type { Round } from './types';
+import { BALL_BLAST, BELT, DT, FOOTBALL, SPRING } from './tuning';
+import type { Block, Round } from './types';
 
 /** How the football flies. Bots use the same code to see where it is going. */
 export interface Flying {
@@ -14,33 +15,50 @@ export interface Flying {
 const REST = 45;
 
 /** What the ball bounces off. Like bodies, it passes anchors. */
-export const wallsOf = (round: Round): Rect[] => round.blocks.filter(({ kind, broken }) => !broken && kind !== 'anchor');
+export const wallsOf = (round: Round): Block[] => round.blocks.filter(({ kind, broken }) => !broken && kind !== 'anchor');
 
-/** Push the ball out of the walls, round corners included. Returns the hardest knock, and whether it is on a floor. */
-function meetWalls(ball: Flying, walls: readonly Rect[]): { power: number; rolling: boolean } {
+type Wall = Rect & Partial<Pick<Block, 'kind' | 'beltSpeed' | 'springDir'>>;
+
+/** Push the ball out of the walls, round corners included. Returns the hardest knock, whether it is on a floor, and any belt surface speed. */
+function meetWalls(ball: Flying, walls: readonly Wall[]): { power: number; rolling: boolean; belt: number } {
   let power = 0;
   let rolling = false;
-  for (const { x, y, width, height } of walls) {
+  let belt = 0;
+  for (const wall of walls) {
+    const { x, y, width, height } = wall;
     const near = { x: clamp(ball.position.x, x, x + width), y: clamp(ball.position.y, y, y + height) };
     const offset = sub(ball.position, near);
     const gap = length(offset);
     if (gap >= FOOTBALL.radius || gap === 0) continue;
     const normal = scale(offset, 1 / gap);
     ball.position = add(near, scale(normal, FOOTBALL.radius));
-    if (normal.y < -0.9) rolling = true;
+    if (wall.kind === 'spring') {
+      const dir = springDirOf(wall);
+      const along = dot(ball.velocity, dir);
+      if (along < SPRING.ball * 0.85) {
+        ball.velocity.x += dir.x * (SPRING.ball - along);
+        ball.velocity.y += dir.y * (SPRING.ball - along);
+        power = Math.max(power, SPRING.ball);
+      }
+      continue;
+    }
+    if (normal.y < -0.9) {
+      rolling = true;
+      if (wall.kind === 'belt') belt = wall.beltSpeed ?? BELT.speed;
+    }
     const into = -dot(ball.velocity, normal);
     if (into <= 0) continue;
     power = Math.max(power, into);
     ball.velocity = add(ball.velocity, scale(normal, into * (into < REST ? 1 : 1 + FOOTBALL.bounce)));
   }
-  return { power, rolling };
+  return { power, rolling, belt };
 }
 
 /**
  * One tick of flight, in steps far smaller than the ball so it cannot pass through anything. `meet` runs
  * in every step with the share of the tick gone by. Returns the hardest knock against a wall.
  */
-export function rollBall(ball: Flying, walls: readonly Rect[], meet?: (share: number) => void): number {
+export function rollBall(ball: Flying, walls: readonly Wall[], meet?: (share: number) => void): number {
   ball.velocity = clampLength({ x: ball.velocity.x * 0.998, y: ball.velocity.y * 0.998 + FOOTBALL.gravity * DT }, FOOTBALL.fastest);
   const steps = Math.max(1, Math.ceil(length(ball.velocity) * DT / 10));
   let power = 0;
@@ -51,6 +69,10 @@ export function rollBall(ball: Flying, walls: readonly Rect[], meet?: (share: nu
     const met = meetWalls(ball, walls);
     power = Math.max(power, met.power);
     rolling ||= met.rolling;
+    if (met.belt) {
+      ball.position.x += met.belt * (DT / steps);
+      meetWalls(ball, walls);
+    }
   }
   if (rolling) ball.velocity.x *= 0.992;
   return power;

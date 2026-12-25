@@ -9,6 +9,7 @@ const edge = { color: INK, width: 2.4, join: 'round' } as const;
 
 export const MOD_COLORS: Readonly<Record<ModId, number>> = {
   freeze: COLD, strong: 0xff5d9d, big: 0xb18aff, quick: 0xffe45c, triple: 0x67ffc2, bomb: 0xff8750,
+  kick: 0xff4455, bounce: 0x52ff4d, pull: 0x4d88ff,
 };
 
 /** A wooden spear with a steel tip, pointing right. The tip is `x` from its middle. */
@@ -30,7 +31,7 @@ const boomerangs = new Map<string, GraphicsContext>();
  */
 export function boomerangArt(color: number, x = 0, mod?: ModId): GraphicsContext {
   const effect = effectOf(mod);
-  const shape = effect === 'freeze' ? undefined : effect;
+  const shape = effect === 'triple' || effect === 'giant' || effect === 'bomb' ? effect : undefined;
   const key = `${color} ${x} ${shape}`;
   let g = boomerangs.get(key);
   if (g) return g;

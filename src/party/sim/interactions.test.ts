@@ -8,7 +8,7 @@ import { bare } from './paint';
 import { PARTY } from './physics';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
-import { POWERS, SLASH, TILE } from './tuning';
+import { BOOMERANG, POWERS, SLASH, TILE } from './tuning';
 import type { EventId, ModId, RoundEvent, WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
@@ -113,13 +113,56 @@ const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
   }),
   big: weapon => weapon === 'hammer'
     ? { ...TRIALS.rival, rival: vec(670, 626) }
-    : { ...TRIALS.rival, rival: RIVAL, at: vec(590, 555) },
+    : weapon === 'grenade'
+      ? { ...TRIALS.rival, worked: (_, events) => events.some(event => event.type === 'blast' && event.owner === 0 && event.radius > PARTY.blast.radius) }
+      : weapon === 'spear'
+        ? {
+          ...TRIALS.tile,
+          at: vec(592, 630),
+          places: [block('brittle', 576, 608, TILE), block('brittle', 576, 576, TILE), block('solid', 608, 576, TILE)],
+          worked: (_, events) => events.some(event => event.type === 'break' && event.blocks.length > 1),
+        }
+        : { ...TRIALS.rival, rival: RIVAL, at: vec(590, 555) },
   quick: weapon => ({
     ...TRIALS.rival,
-    worked: ({ players }) => weapon !== 'boomerang' && players[0].reload > 0 && players[0].reload < PARTY[weapon].reload,
+    worked: ({ players }) => players[0].reload > 0 && players[0].reload < (weapon === 'boomerang' ? BOOMERANG.reload : PARTY[weapon].reload),
   }),
-  triple: () => ({ ...TRIALS.rival, worked: ({ shots }) => shots.filter(({ owner }) => owner === 0).length === 3 }),
+  triple: weapon => ({
+    ...TRIALS.rival,
+    worked: ({ shots }, events) => weapon === 'laser'
+      ? events.filter(event => event.type === 'beam' && event.seat === 0).length === 3
+      : shots.filter(({ owner }) => owner === 0).length === 3,
+  }),
   bomb: () => ({ ...TRIALS.rival, worked: (_, events) => events.some(event => event.type === 'blast' && event.owner === 0 && event.radius === POWERS.blast) }),
+  kick: () => ({
+    event: 'playground',
+    at: vec(1500, 626),
+    worked: ({ players }, events) => events.some(event => event.type === 'fire' && event.seat === 0) && players[0].velocity.x < -100,
+  }),
+  bounce: weapon => weapon === 'laser'
+    ? {
+      event: 'playground',
+      at: vec(640, 626),
+      places: [block('solid', 640, 480, TILE, 160), block('solid', 400, 480, TILE, 160)],
+      worked: (_, events) => events.some(event => event.type === 'beam' && event.seat === 0 && event.points.length > 3),
+    }
+    : weapon === 'boomerang'
+      ? {
+        event: 'playground',
+        at: vec(600, 560),
+        places: [block('solid', 600, 400, TILE, 240), block('solid', 400, 400, TILE, 240), block('solid', 400, 368, 232, TILE)],
+        worked: ({ shots }) => shots.some(shot => shot.kind === 'boomerang' && !shot.resting && (shot.bounces ?? 0) >= 3),
+      }
+      : {
+        event: 'playground',
+        at: vec(640, 610),
+        places: [block('solid', 640, 480, TILE, 160)],
+        worked: (_, events) => events.some(event => event.type === 'bounce'),
+      },
+  pull: () => ({
+    ...TRIALS.rival,
+    worked: ({ players }, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.by === 0) && players[1].velocity.x < 0,
+  }),
 };
 
 describe.each(Object.keys(MODS) as ModId[])('the %s modifier', mod => {

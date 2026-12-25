@@ -37,7 +37,7 @@ it.each([
 });
 
 it.each([
-  '?play=dry&rules={"loadout":[{"weapon":"grenade","mod":"triple"}]}', '?play=catch&rules={"loadout":[{"weapon":"laser","mod":"freeze"}]}',
+  '?play=dry&rules={"loadout":[{"weapon":"laser","mod":"bomb"}]}', '?play=catch&rules={"loadout":[{"weapon":"laser","mod":"freeze"}]}',
   '?play=chess', '?play=dry&map=moon', '?play=dry&seed=x', '?play=dry&rules=', '?play=dry&rules={', '?play=dry&rules=[]', '?play=dry&rules=null',
   ...['{"loadout":[]}', '{"loadout":"hammer"}', '{"loadout":null}', '{"deal":"some"}', '{"oneHit":true}', '{"strike":"maybe"}', '{"knock":"2"}', '{"crates":5}', '{"crates":true}',
     '{"crates":{"pool":[]}}', '{"crates":{"first":5}}', '{"crates":{"mots":1}}',

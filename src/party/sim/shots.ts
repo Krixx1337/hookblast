@@ -1,11 +1,12 @@
 import {
-  distance, dot, nearestOn, normalizeOrZero, RectCollisionWorld, scale, stepBallistic, sub,
+  add, distance, dot, nearestOn, normalizeOrZero, RectCollisionWorld, scale, stepBallistic, sub,
   type BallisticStepResult, type DynamicCircleCollider, type Vec2,
 } from '@hookblast/physics';
 import { stepBoomerangs } from './boomerangs';
 import { explode } from './combat';
 import { popBalloon } from './ducks';
 import { bounceSpeed } from './hazards/bumpers';
+import { effectOf } from './mods';
 import { physicsAt } from './physics';
 import { mates } from './rules';
 import { outOfHalf } from './sides';
@@ -31,8 +32,10 @@ export type Fired = 'grenade' | 'spear';
 export const isFired = (kind: Shot['kind']): kind is Fired => kind === 'grenade' || kind === 'spear';
 
 /** A grenade or a spear as it is fired: from the middle of the body, so a shot at your feet always hits the floor. */
-export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId, kind: Fired = 'grenade'): Shot =>
-  ({ id: -1, kind, owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod)[kind].speed), age: 0, fresh: true, ...(mod && { mod }) });
+export const grenadeFrom = (round: Round, owner: Seat, position: Vec2, aim: Vec2, mod?: ModId, kind: Fired = 'grenade'): Shot => ({
+  id: -1, kind, owner, position: { ...position }, velocity: scale(normalizeOrZero(aim), physicsAt(round, position, mod)[kind].speed),
+  age: 0, fresh: true, ...(effectOf(mod) === 'bounce' && { bounces: 1 }), ...(mod && { mod }),
+});
 
 /** Where a shot going this way passes nearest to the first player it hits. */
 function struckOn(from: Vec2, to: Vec2, radius: number, targets: readonly DynamicCircleCollider[]): Vec2 | undefined {
@@ -78,12 +81,17 @@ export function flyShot(round: State, shot: Shot, targets: readonly DynamicCircl
   if (struck) return true;
   if (impact?.kind === 'terrain') {
     const bumper = blockAt(round, impact.position, 'bumper');
-    if (!bumper) {
+    if (bumper) {
+      bounce(shot, impact.normal);
+      emit(round, { type: 'bounce', block: bumper.id, position: { ...impact.position }, strength: Math.hypot(shot.velocity.x, shot.velocity.y) });
+    } else if (shot.bounces && shot.bounces > 0 && (shot.kind === 'grenade' || shot.kind === 'spear')) {
+      ricochet(shot, impact.normal, shot.kind === 'spear' ? 0.88 : 0.85);
+      shot.bounces -= 1;
+      emit(round, { type: 'bounce', block: blockAt(round, impact.position)?.id ?? -1, position: { ...impact.position }, strength: Math.hypot(shot.velocity.x, shot.velocity.y) });
+    } else {
       if (shot.kind === 'spear') shot.wall = { ...impact.normal };
       return true;
     }
-    bounce(shot, impact.normal);
-    emit(round, { type: 'bounce', block: bumper.id, position: { ...impact.position }, strength: Math.hypot(shot.velocity.x, shot.velocity.y) });
   } else if (impact) return true;
   if (round.water !== undefined && falling && shot.position.y >= round.water) {
     shot.position.y = round.water;
@@ -97,6 +105,12 @@ function bounce(shot: Shot, normal: Vec2): void {
   const into = -dot(shot.velocity, normal);
   shot.velocity = sub(shot.velocity, scale(normal, -(into + bounceSpeed(into, 380))));
   shot.position = sub(shot.position, scale(normal, -0.6));
+}
+
+function ricochet(shot: Shot, normal: Vec2, keep: number): void {
+  const reflected = sub(shot.velocity, scale(normal, 2 * dot(shot.velocity, normal)));
+  shot.velocity = scale(reflected, keep);
+  shot.position = add(shot.position, scale(normal, 0.6));
 }
 
 /** Everything a shot can hit. Balls have a number below zero. */

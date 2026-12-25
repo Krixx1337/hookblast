@@ -5,8 +5,8 @@ import { createMatch, POINTS_TO_WIN, type Fixture, type MatchMode } from './matc
 import { portrait } from './portrait';
 import { parseProfile } from './profile';
 import { resultCues, ringStack, takeDue } from './ringStack';
-import { intro, title } from './screens';
-import { EVENTS, MIXES, TWISTS } from './words';
+import { intro, modes, title } from './screens';
+import { EVENTS, MIXES, MODES as MODE_CARDS, TWISTS } from './words';
 
 fakeCanvas();
 
@@ -25,6 +25,19 @@ it('introduces a mixed mode by its own name and goal, and any other by its event
   expect(card('boomerang')).not.toContain(EVENTS.dry.goal);
   expect(card('dry')).toContain(EVENTS.dry.goal);
   expect(card('cake')).toContain(MIXES.cake.name);
+  for (const mix of ['joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'kicker', 'vortex'] as const) {
+    const html = card(mix);
+    expect(html).toContain(MIXES[mix].name);
+    expect(html).toContain(MIXES[mix].goal);
+  }
+});
+
+it('renders featured Quick Play & Playground plus all 18 modes in the mode menu', () => {
+  const html = modes('joust', 'normal', []);
+  expect(html.match(/data-do="start"/g)).toHaveLength(MODE_CARDS.length);
+  expect(html.match(/class="card featured-card mode /g)).toHaveLength(2);
+  expect(html.match(/class="card mode /g)).toHaveLength(18);
+  expect(html).toContain('class="card mode joust first"');
 });
 
 it('calls a decider a showdown in every mode', () => {

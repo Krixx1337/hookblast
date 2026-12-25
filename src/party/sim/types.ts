@@ -13,9 +13,14 @@ export interface Size { width: number; height: number }
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';
-export type ArenaId = 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers' | 'cake' | 'grove' | 'court' | 'dome' | 'pitch' | 'range' | 'canvas' | 'playground';
+export type ArenaId =
+  | 'raft' | 'bumper' | 'river' | 'geyser' | 'swing' | 'volcano' | 'pier' | 'icebox' | 'towers'
+  | 'moonpool' | 'logjam' | 'glacier' | 'skyline' | 'factory'
+  | 'cake' | 'cupcakes' | 'grove' | 'pagoda'
+  | 'court' | 'atoll' | 'dome' | 'ratrace' | 'pitch' | 'pinpitch' | 'range' | 'prism' | 'canvas' | 'gallery'
+  | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'spear';
-export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb';
+export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb' | 'kick' | 'bounce' | 'pull';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
 /** The move behind a knockout, for the callout. */
@@ -94,7 +99,7 @@ export interface Player extends CharacterState, Kit {
 }
 
 /** `anchor` and `weight` can be hooked. Nobody can stand on an anchor for long: it is small or out of the way. */
-export type BlockKind = 'solid' | 'brittle' | 'anchor' | 'bumper' | 'raft' | 'weight' | 'net';
+export type BlockKind = 'solid' | 'brittle' | 'anchor' | 'bumper' | 'raft' | 'weight' | 'net' | 'belt' | 'spring';
 
 /** Floor that drifts off the map and comes back on the other side. Every block of one raft has the same `raft`. */
 export interface Drift {
@@ -136,6 +141,10 @@ export interface Block extends Rect {
   /** Coming down, after `creaksUntil`. Whoever is under it is crushed. */
   creaksUntil?: number;
   falling?: boolean;
+  /** Conveyor belt (`belt`): surface speed along x in px/s (positive = right, negative = left). */
+  beltSpeed?: number;
+  /** Launch pad (`spring`): unit vector pointing the launch direction. */
+  springDir?: Vec2;
 }
 
 export interface Shot {
@@ -173,6 +182,8 @@ export interface Shot {
   orbiting?: boolean;
   /** Boomerangs: how hard it bends by itself, −1 to 1. Positive is clockwise on screen. */
   curve?: number;
+  /** Remaining terrain ricochets for `bounce`-modded grenades and spears. */
+  bounces?: number;
   mod?: ModId;
 }
 

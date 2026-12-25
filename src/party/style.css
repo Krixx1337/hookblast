@@ -187,13 +187,23 @@ kbd svg { height: 1.2em }
 .card .art, .slot .art { width: 190px; margin: auto }
 .card.is-focused { transform: translateY(-12px) rotate(-1.5deg) scale(1.05); outline: 7px solid white }
 .card.is-focused .art { animation: bob 1s ease-in-out infinite }
-.modes .cards { gap: 18px 16px; flex-wrap: wrap; justify-content: center; width: 1240px; margin-top: 18px }
-.modes .heading { margin-top: 22px }
-.modes .card { width: 192px; height: 212px; padding: 10px 10px 16px }
-.modes .card .art { width: 124px }
-.modes .card b { font-size: 23px }
-.modes .card small { font-size: 15px }
-.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.bonk { --fill: #2f9fe0 } .mode.boomerang { --fill: #c42f4b } .mode.splash { --fill: #1fa8d8 } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
+.modes .heading { margin-top: 12px; font-size: 46px }
+.modes .featured { display: flex; justify-content: center; gap: 18px; margin-top: 10px }
+.modes .featured-card {
+  width: 440px; height: 58px; padding: 6px 24px; border-radius: 30px; flex-direction: row; justify-content: flex-start; gap: 16px; text-align: left;
+  box-shadow: inset 0 -7px 0 #0002, inset 0 5px 0 #fff6, 0 6px 0 var(--ink);
+}
+.modes .featured-card .art { width: 54px; margin: 0; flex-shrink: 0 }
+.modes .featured-card .copy { display: flex; flex-direction: column; gap: 1px }
+.modes .featured-card b { font-size: 24px; line-height: 1.05 }
+.modes .featured-card small { font-size: 14px; min-height: 0 }
+.modes .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 14px; width: 1232px; margin-top: 12px }
+.modes .card:not(.featured-card) { width: auto; height: 146px; padding: 7px 8px 10px; border-radius: 26px; gap: 2px; box-shadow: inset 0 -9px 0 #0002, inset 0 6px 0 #fff6, 0 7px 0 var(--ink) }
+.modes .card:not(.featured-card) .art { width: 80px }
+.modes .card:not(.featured-card) b { font-size: 19px; line-height: 1.05; -webkit-text-stroke: 4px var(--ink) }
+.modes .card:not(.featured-card) small { font-size: 13px; line-height: 1.15; min-height: 30px }
+.modes .card.is-focused { transform: translateY(-6px) rotate(-1.2deg) scale(1.04); outline: 6px solid white }
+.mode.quick { --fill: #ff9a1f } .mode.dry { --fill: var(--pink) } .mode.cake { --fill: #a8653c } .mode.bonk { --fill: #2f9fe0 } .mode.boomerang { --fill: #c42f4b } .mode.splash { --fill: #1fa8d8 } .mode.joust { --fill: #d97706 } .mode.ricochet { --fill: #8b3dff } .mode.moon { --fill: #4f46e5 } .mode.duos { --fill: #22a66f } .mode.mayhem { --fill: #e85d04 } .mode.meteor { --fill: #b91c1c } .mode.kicker { --fill: #65a30d } .mode.vortex { --fill: #6d28d9 } .mode.volley { --fill: #17b8a6 } .mode.fuse { --fill: #ff5b37 } .mode.football { --fill: #3bab3a } .mode.catch { --fill: #3f7bff } .mode.paint { --fill: #e0439f } .mode.playground { --fill: var(--purple) }
 .ink { stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; fill: none }
 .ink.yellow { fill: var(--yellow) } .ink.white { fill: white } .ink.red { fill: #ff4557 } .ink.blue { fill: #43b7ff } .ink.green { fill: #7ddb2b } .ink.dark { fill: #3b2d63 }
 .spray { fill: none; stroke: white; stroke-width: 6; stroke-linecap: round }
@@ -207,8 +217,11 @@ kbd svg { height: 1.2em }
 .level.is-focused { transform: scale(1.07); outline: 5px solid white }
 .crew { position: absolute; right: 44px; top: 34px; display: flex; gap: 14px; font-weight: 700 }
 .crew .gummy { width: 62px } .crew span { text-align: center }
-.modes .crew { top: 10px; font-size: 17px } .modes .crew .gummy { width: 52px }
-.modes .cards + .legend { margin-top: 48px }
+.modes .levels { margin: 12px 0 8px; font-size: 20px }
+.modes .level { width: 164px; padding: 5px 0 7px; border-radius: 20px }
+.modes .level small { font-size: 13px }
+.modes .crew { top: 6px; right: 32px; font-size: 16px } .modes .crew .gummy { width: 46px }
+.modes .cards + .legend { margin-top: 28px }
 
 .gummy-card { --fill: color-mix(in srgb, var(--gummy) 45%, #fff); height: 350px }
 .gummy-card .art { width: 232px; margin-bottom: 14px }
@@ -385,7 +398,7 @@ kbd svg { height: 1.2em }
   background: repeating-linear-gradient(90deg, #0000 0 172px, #0002 172px 176px, #fff3 176px 180px), linear-gradient(#fff7, #fff0 22%, #0000 70%, #0003), var(--fill);
   box-shadow: inset 0 9px 0 #fff6, inset 0 -10px 0 #0002; animation: slam .38s var(--bounce);
 }
-.intro.dry { --fill: var(--pink) } .intro.cake { --fill: #a8653c } .intro.bonk { --fill: #2f9fe0 } .intro.boomerang { --fill: #c42f4b } .intro.splash { --fill: #1fa8d8 } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.catch { --fill: #3f7bff } .intro.paint { --fill: #e0439f } .intro.showdown { --fill: #ee3150 }
+.intro.dry { --fill: var(--pink) } .intro.cake { --fill: #a8653c } .intro.bonk { --fill: #2f9fe0 } .intro.boomerang { --fill: #c42f4b } .intro.splash { --fill: #1fa8d8 } .intro.joust { --fill: #d97706 } .intro.ricochet { --fill: #8b3dff } .intro.moon { --fill: #4f46e5 } .intro.duos { --fill: #22a66f } .intro.mayhem { --fill: #e85d04 } .intro.meteor { --fill: #b91c1c } .intro.kicker { --fill: #65a30d } .intro.vortex { --fill: #6d28d9 } .intro.volley { --fill: #17b8a6 } .intro.fuse { --fill: #ff5b37 } .intro.football { --fill: #35b44a } .intro.catch { --fill: #3f7bff } .intro.paint { --fill: #e0439f } .intro.showdown { --fill: #ee3150 }
 .banner h2 { font-size: 112px } .banner p { font-size: 29px; font-weight: 700; margin-top: 14px; text-shadow: 0 2px 0 #0006 }
 .variant-badge {
   display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 7px 24px 9px;

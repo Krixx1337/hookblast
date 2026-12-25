@@ -7,7 +7,7 @@ export const oneThrowMod = ({ weapon, mod }: Kit): boolean => weapon === 'boomer
 
 /** Tap to slash, hold to wind up and let go to throw. With an empty hand, a press calls back all that are out. */
 export const boomerang: Weapon = {
-  reload: () => BOOMERANG.reload,
+  reload: (_, mod) => mod === 'quick' ? Math.round(BOOMERANG.reload * 0.65) : BOOMERANG.reload,
   shots: BOOMERANG.shots,
   returnsAmmo: true,
   hold(round, player, pressed) {
@@ -30,7 +30,8 @@ export const boomerang: Weapon = {
       slash(round, player);
     } else if (player.trigger === 'down' && !player.cooldown) {
       if (player.charge === undefined) player.woundAt = round.tick;
-      player.charge = player.charge === undefined ? 0 : Math.min(1, player.charge + 1 / BOOMERANG.windUp);
+      const windUp = player.mod === 'quick' ? Math.round(BOOMERANG.windUp * 0.65) : BOOMERANG.windUp;
+      player.charge = player.charge === undefined ? 0 : Math.min(1, player.charge + 1 / windUp);
     }
     return false;
   },

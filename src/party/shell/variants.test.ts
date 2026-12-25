@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createRound } from '../sim';
 import { setup } from '../sim/fixtures';
+import { changed, PARTY } from '../sim/physics';
 import { kitOf, physicsOf, problemWith, rulesOf, sameKit } from '../sim/rules';
 import type { State } from '../sim/state';
 import { DRY_HAMMER, HITS } from '../sim/tuning';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
-import { AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, VARIANTS, type CardId } from './variants';
+import {
+  AXIS, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES,
+  RICOCHET_RULES, VARIANTS, VORTEX_RULES, type CardId, type VariantMode,
+} from './variants';
 
 describe('round variants', () => {
   it.each(MODES)('deals every %s card before any repeat, and never the same kind twice in a row', (mode) => {
@@ -91,4 +95,71 @@ describe('round variants', () => {
 
 it.each([['Layer Cake', CAKE_RULES], ['Bonk & Freeze', BONK_RULES]])('%s has the usual grenades, and the hammer of Last One Dry', (_, rules) => {
   expect(physicsOf({ event: 'dry', rules }).hits).toMatchObject({ grenade: HITS.grenade, hammer: DRY_HAMMER });
+});
+
+describe('expanded surprise cards and new mode recipes', () => {
+  const NEW_MODES = [
+    ['joust', JOUST_RULES],
+    ['ricochet', RICOCHET_RULES],
+    ['moon', MOON_RULES],
+    ['duos', DUOS_RULES],
+    ['mayhem', MAYHEM_RULES],
+    ['meteor', METEOR_RULES],
+    ['kicker', KICKER_RULES],
+    ['vortex', VORTEX_RULES],
+  ] as const;
+
+  it('defines all 46 surprise cards with valid physics and spell changes', () => {
+    const ids = Object.keys(AXIS) as CardId[];
+    expect(ids).toHaveLength(46);
+    for (const id of ids) {
+      const { rules } = cardOf(id);
+      if (rules?.physics) expect(() => changed(PARTY, rules.physics!), id).not.toThrow();
+      if (rules?.spells) expect(() => changed(PARTY, rules.spells!.change), id).not.toThrow();
+    }
+  });
+
+  it.each(NEW_MODES)('validates %s base rules and deck balance', (name, base) => {
+    const mode = name as VariantMode;
+    expect(problemWith('dry', base)).toBeUndefined();
+    expect(() => physicsOf({ event: 'dry', rules: base })).not.toThrow();
+
+    const deck = VARIANTS[mode];
+    const names = deck.map((id) => cardOf(id).name);
+    expect(new Set(names).size).toBe(names.length);
+
+    const counts = { loadout: 0, crates: 0, world: 0 };
+    for (const id of deck) counts[AXIS[id]] += 1;
+    for (const [axis, count] of Object.entries(counts)) {
+      expect(count, `${mode} ${axis}`).toBeLessThanOrEqual(Math.floor(deck.length / 2));
+    }
+
+    const cards = cardsFor(mode, 'dry', base);
+    expect(cards.map(({ id }) => id)).toEqual(deck);
+    for (const { id, rules: changes, twist } of cards) {
+      expect(problemWith('dry', changes ?? {}), `${mode}:${id}`).toBeUndefined();
+      expect(() => physicsOf({ event: 'dry', rules: changes }), `${mode}:${id}`).not.toThrow();
+      expect(
+        twist !== undefined || JSON.stringify(rulesOf({ event: 'dry', rules: changes })) !== JSON.stringify(rulesOf({ event: 'dry', rules: base })) || changes?.physics !== undefined,
+        `${mode}:${id}`,
+      ).toBe(true);
+      const { crates, deal, loadout } = rulesOf({ event: 'dry', rules: changes });
+      if (AXIS[id] === 'crates') expect(crates, `${mode}:${id}`).toBeDefined();
+      if (!crates) continue;
+      if (deal === 'same') for (const own of loadout) expect(crates.pool.some((entry) => !sameKit(kitOf(entry), kitOf(own))), `${mode}:${id}`).toBe(true);
+    }
+
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const turns: Turns = {};
+      const next = random(seed);
+      const dealt: CardId[] = [];
+      for (let round = 0; round < deck.length * 3; round += 1) {
+        const { variant } = dealVariant(mode, 'dry', base, turns, next);
+        dealt.push(deck.find((id) => cardOf(id).name === variant!.name)!);
+      }
+      dealt.slice(1).forEach((id, at) => expect(id).not.toBe(dealt[at]));
+      const kinds = dealt.map((id) => AXIS[id]);
+      expect(kinds.slice(1).filter((kind, at) => kind === kinds[at]), `${mode} seed ${seed}`).toEqual([]);
+    }
+  });
 });

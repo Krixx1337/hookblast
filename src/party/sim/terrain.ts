@@ -3,7 +3,7 @@ import {
 } from '@hookblast/physics';
 import { loosen, squeeze } from './hazards/timber';
 import { emit, type Body, type State } from './state';
-import { BODY_HALF, BODY_RADIUS, CRUMBLE_TICKS, DT } from './tuning';
+import { BELT, BODY_HALF, BODY_RADIUS, CRUMBLE_TICKS, DT } from './tuning';
 import type { Block, Round, Seat } from './types';
 
 /** Whole tiles as few big rectangles, so mass costs little however many tiles it has. */
@@ -25,7 +25,7 @@ function joined(blocks: readonly Block[]): Rect[] {
 }
 
 /** What bodies and falling timber stop at. */
-export const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net']);
+export const SOLID = new Set<Block['kind']>(['solid', 'brittle', 'bumper', 'raft', 'net', 'belt', 'spring']);
 
 /**
  * What each thing collides with. Bodies pass anchors and weights, so an anchor is never a place to
@@ -242,6 +242,18 @@ export function moveBlocks(round: State): void {
       }
     }
   } else refreshTerrain(round);
+
+  // Conveyor belts stay put, carrying whoever stands on their top surface horizontally.
+  if (round.blocks.some(({ kind, broken }) => kind === 'belt' && !broken)) {
+    const terrain = terrainOf(round);
+    for (const player of round.players) {
+      if (player.out || player.velocity.y < -1) continue;
+      const support = supportOf(round, player.position);
+      if (support?.kind !== 'belt') continue;
+      const speed = support.beltSpeed ?? BELT.speed;
+      if (speed) player.position = terrain.moveBox(player.position, { x: speed, y: 0 }, BODY_HALF, DT).position;
+    }
+  }
 }
 
 /** Push a body out of any block that moved into it, the shortest way that is really open. */

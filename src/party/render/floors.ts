@@ -67,7 +67,7 @@ const onTop = (a: Block, b: Block) => near(a.y + a.height, b.y) && Math.min(a.x 
 
 /** Groups breakable cells into rows, left to right. */
 export function rowsOf(blocks: readonly Block[]): Omit<Cell, 'state' | 'pale'>[][] {
-  const floor = blocks.filter(({ kind }) => kind === 'brittle' || kind === 'solid' || kind === 'raft');
+  const floor = blocks.filter(({ kind }) => kind === 'brittle' || kind === 'solid' || kind === 'raft' || kind === 'belt' || kind === 'spring');
   const cells = floor.filter(({ kind }) => kind === 'brittle').map(block => ({
     block,
     left: floor.find(other => beside(other, block)), right: floor.find(other => beside(block, other)),

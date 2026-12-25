@@ -29,10 +29,10 @@ class ShotView {
   private readonly tinted: Graphics;
 
   constructor(kind: keyof typeof art, private readonly colors: readonly number[], mod?: ModId) {
-    if (kind === 'grenade' && mod) {
+    if ((kind === 'grenade' || kind === 'spear') && mod) {
       const glow = this.view.addChild(new Graphics(modGlow));
       glow.tint = MOD_COLORS[mod];
-      glow.scale.set(0.9);
+      glow.scale.set(kind === 'spear' ? 0.8 : 0.9);
     }
     this.tinted = new Graphics(art[kind].tinted);
     this.view.addChild(this.tinted, new Graphics(art[kind].plain));
@@ -44,7 +44,8 @@ class ShotView {
     this.tinted.tint = this.colors[shot.owner];
     // Shots start in the middle of the body, so they grow as they clear the muzzle.
     const grow = Math.min(1, 0.3 + shot.age / 4);
-    this.view.scale.set(SIZE * grow);
+    const big = effectOf(shot.mod) === 'giant' ? (kind === 'spear' ? 1.25 : 1.35) : 1;
+    this.view.scale.set(SIZE * grow * big);
     if (kind === 'balloon') {
       this.view.rotation = Math.atan2(v.y, v.x) + Math.PI / 2;
       const wave = Math.sin(time * 22 + shot.id) * 0.14;
@@ -54,7 +55,7 @@ class ShotView {
       this.view.rotation = Math.atan2(y, x);
       // It shivers for a moment once it is stuck.
       if (shot.resting) this.view.rotation += Math.sin(shot.age * 1.6) * 0.16 * Math.max(0, 1 - shot.age / 18);
-      else if (shot.carrying) this.view.scale.set(SIZE);
+      else if (shot.carrying) this.view.scale.set(SIZE * big);
     } else {
       this.view.rotation = time * (v.x < 0 ? -1 : 1) * 11;
     }

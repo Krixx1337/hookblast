@@ -7,7 +7,7 @@ import { draw } from './pools';
 import { kitOf, sameKit, type CrateRules } from './rules';
 import { alive, emit, random, type Body, type State } from './state';
 import { supportOf, terrainOf } from './terrain';
-import { BODY_HALF, CRATE, DT, SIDE_MARGIN } from './tuning';
+import { BELT, BODY_HALF, CRATE, DT, SIDE_MARGIN } from './tuning';
 import type { Crate } from './types';
 import { equip } from './weapons';
 import { oneThrowMod } from './weapons/boomerang';
@@ -114,8 +114,9 @@ function fall(round: State, crate: Crate): void {
   const world = terrainOf(round).bodies;
   // supportOf measures from a player's centre to their feet.
   const feet = { x: crate.position.x, y: crate.position.y + CRATE.radius - 14 };
-  const carrier = supportOf(round, feet)?.velocity;
-  const moved = world.moveBox(crate.position, { x: carrier?.x ?? 0, y: CRATE.fallSpeed }, half, DT);
+  const support = supportOf(round, feet);
+  const carrierX = (support?.velocity?.x ?? 0) + (support?.kind === 'belt' ? (support.beltSpeed ?? BELT.speed) : 0);
+  const moved = world.moveBox(crate.position, { x: carrierX, y: CRATE.fallSpeed }, half, DT);
   crate.position = moved.position;
   if (crate.falling && moved.grounded) emit(round, { type: 'crate', id: crate.id, action: 'land', position: { ...crate.position } });
   crate.falling = !moved.grounded;

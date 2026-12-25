@@ -108,6 +108,16 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'fire' && event.weapon === 'spear' && (event.charge ?? 0) > 0.5 && by(event, people),
   },
   {
+    id: 'kick', text: 'Recoil blasts you backward — shoot away to fly!',
+    when: settled(0.5),
+    available: ({ round, people }) => people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'kick'),
+  },
+  {
+    id: 'pull', text: 'Your shots pull rivals in — drag them off!',
+    when: settled(0.5),
+    available: ({ round, people }) => round.rules.hurt && people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'pull'),
+  },
+  {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
     when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => isGone(round.players[seat])),
@@ -157,7 +167,7 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'wobble', text: 'Wobbly! Hits launch you farther',
-    when: ({ round, people }) => people.some((seat) => !round.players[seat].out && round.players[seat].wobble > 0.5),
+    when: ({ round, people }) => round.rules.strike === 'throw' && people.some((seat) => !round.players[seat].out && round.players[seat].wobble > 0.5),
   },
   {
     id: 'haul', text: 'Hold <k hook> to reel in, release to fling',

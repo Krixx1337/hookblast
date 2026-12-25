@@ -18,9 +18,9 @@ it('every bot keeps its temper for the match: in any seat, any mode and the deci
   const match = createMatch('quick', 5);
   const seats = new Set<number>();
   let last: Fixture;
-  const styles = Array.from({ length: 13 }, (_, i) => {
+  const styles = Array.from({ length: 19 }, (_, i) => {
     // Everybody has five now.
-    if (i === 12) match.points.fill(5);
+    if (i === 18) match.points.fill(5);
     last = match.next();
     const round = start(cast, last);
     seats.add(last.seats.indexOf(1));

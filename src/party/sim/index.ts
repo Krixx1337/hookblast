@@ -9,6 +9,7 @@ import { EVENTS } from './events';
 import { hookBall } from './events/football';
 import { hookVolleyball } from './events/volley';
 import { bouncePlayers } from './hazards/bumpers';
+import { stepSprings } from './hazards/springs';
 import { createGeyser, stepGeysers } from './hazards/geysers';
 import { stepTimber } from './hazards/timber';
 import { bumpWeights, swingWeights, weightRect } from './hazards/weights';
@@ -130,6 +131,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   const sweeps = movePlayers(round, chosen);
   bowl(round, before);
   bouncePlayers(round, before);
+  stepSprings(round);
   bumpWeights(round);
   reelCrates(round, sweeps);
   hookVolleyball(round, sweeps);

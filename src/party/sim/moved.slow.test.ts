@@ -16,7 +16,7 @@ const ROOM = [30, 200];
  * Here something does get as far as the sides, so they are further away: rafts drift there, and on the canvas bots lead a
  * fast rival to a spot past the end of the floor. When another map starts to fail near a side, it belongs here too.
  */
-const MORE_ROOM: Partial<Record<ArenaId, readonly number[]>> = { river: [150, 300], canvas: [100, 200] };
+const MORE_ROOM: Partial<Record<ArenaId, readonly number[]>> = { river: [150, 300], logjam: [150, 300], canvas: [100, 200] };
 
 /** Bots stand and shoot by where the goals and the sides of the court are, and those did move. Here hands on buttons have to do. */
 const BY_THE_SIDES = ['football', 'volley'];

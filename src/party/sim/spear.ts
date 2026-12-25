@@ -26,8 +26,8 @@ const between = (tap: number, full: number, { charge = 0 }: Shot): number => tap
 const lost = (round: State, { position, owner }: Shot): boolean => position.y >= (round.water ?? Infinity) || outOfHalf(round, position.x, owner);
 
 /** What it hit in flight. */
-function struckBy(round: State, { owner, position }: Shot): Seat | 'ball' | undefined {
-  const { radius } = physicsAt(round, position).spear;
+function struckBy(round: State, { owner, position, mod }: Shot): Seat | 'ball' | undefined {
+  const { radius } = physicsAt(round, position, mod).spear;
   const [rival] = alive(round).filter(({ seat, position: at }) => canHurt(round, owner, seat) && distance(at, position) < HURT_RADIUS + radius)
     .sort((a, b) => distance(a.position, position) - distance(b.position, position));
   if (rival) return rival.seat;
@@ -46,7 +46,7 @@ function stick(round: State, spear: Shot): boolean {
 }
 
 /** Keep a stuck one where it is, also on something that moves. False once its time is up, or what it is stuck to is gone. */
-export function hang(round: State, spear: Shot, lasts = physicsAt(round, spear.position).spear.stick): boolean {
+export function hang(round: State, spear: Shot, lasts = physicsAt(round, spear.position, spear.mod).spear.stick): boolean {
   const { stuckTo } = spear;
   spear.age += 1;
   if (stuckTo) {
@@ -66,7 +66,7 @@ export function landSpear(round: State, spear: Shot): void {
   if (struck === 'ball') pushBall(round, { by: owner, weapon: 'spear', way, strength: between(...SWAT.spear, spear) });
   else if (struck !== undefined) skewer(round, spear, round.players[struck], way);
   else {
-    const { graze, cut } = physicsAt(round, position).spear;
+    const { graze, cut } = physicsAt(round, position, spear.mod).spear;
     const { wall } = spear;
     const tile = wall && -(way.x * wall.x + way.y * wall.y) >= graze && blockAt(round, position, 'brittle');
     if (tile && smash(round, spear, [tile], tilesNear(round, position, cut))) {
@@ -82,11 +82,11 @@ export function landSpear(round: State, spear: Shot): void {
 }
 
 function skewer(round: State, spear: Shot, victim: Body, way: Vec2): void {
-  const { least, most, weak } = physicsAt(round, victim.position).spear;
+  const { least, most, weak } = physicsAt(round, victim.position, spear.mod).spear;
   const strength = between(weak, 1, spear);
-  const speed = clamp(hitPower(round, victim, 'spear') * round.rules.knock * strength, least, most);
+  const speed = clamp(hitPower(round, victim, 'spear', spear.mod) * round.rules.knock * strength, least, most);
   const takes = round.rules.strike === 'throw' && !untouchable(round, victim);
-  hit(round, victim, spear.owner, 'spear', way, strength);
+  hit(round, victim, spear.owner, 'spear', way, strength, { mod: spear.mod });
   if (!takes) return;
   dropHook(round, victim);
   victim.charge = victim.swing = undefined;
@@ -115,7 +115,7 @@ export function carry(round: State): void {
 export function haul(round: State, spear: Shot): boolean {
   if (!holds(round, spear)) return false;
   const victim = round.players[spear.carrying!.seat];
-  const { carry, far, pin, pins, keep, headOn, cut } = physicsAt(round, victim.position).spear;
+  const { carry, far, pin, pins, keep, headOn, cut } = physicsAt(round, victim.position, spear.mod).spear;
   if (spear.resting) {
     if (!hang(round, spear, pin) || terrainOf(round).bodies.overlapsBox(spear.position, BODY_HALF)) return false;
     victim.position = { ...spear.position };
@@ -161,7 +161,7 @@ function pinTo(round: State, spear: Shot, victim: Body, { id, x, y }: Block): vo
 /** Through one more layer, if it has the force left and nothing `inTheWay` is too much for it. `near` goes too. */
 function smash(round: State, spear: Shot, inTheWay: readonly Block[], near: readonly Block[]): boolean {
   const { owner, position, velocity, charge = 0, smashed = 0 } = spear;
-  const numbers = physicsAt(round, position).spear;
+  const numbers = physicsAt(round, position, spear.mod).spear;
   if (smashed >= layersOf(numbers, charge) || !inTheWay.every(block => block.kind === 'brittle' && isWeak(block))) return false;
   spear.smashed = smashed + 1;
   spear.velocity = scale(velocity, numbers.keen);
@@ -170,9 +170,9 @@ function smash(round: State, spear: Shot, inTheWay: readonly Block[], near: read
 }
 
 /** Only the one tile it is in, and only after a hard throw. A tough one cracks first. */
-function shake(round: State, { owner, position, stuckTo, charge = 0 }: Shot): void {
+function shake(round: State, { owner, position, stuckTo, charge = 0, mod }: Shot): void {
   const tile = round.blocks.find(({ id, kind, broken }) => id === stuckTo?.block && kind === 'brittle' && !broken);
-  if (!tile || charge < physicsAt(round, position).spear.pins || tile.crumbleAt !== undefined) return;
+  if (!tile || charge < physicsAt(round, position, mod).spear.pins || tile.crumbleAt !== undefined) return;
   if (!isWeak(tile)) return void damageBlocks(round, [tile], position, owner);
   crumbleBlocks(round, [tile]);
   tile.loosenedBy = owner;

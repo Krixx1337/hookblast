@@ -1,7 +1,8 @@
 import { add, dot, normalizeOrZero, RectCollisionWorld, scale, sub, vec, type SegmentHit, type Vec2 } from '@hookblast/physics';
+import { springDirOf } from './hazards/springs';
 import { rallyHeat, rallyPace } from './queries';
 import { roofOf } from './sides';
-import { DT, TILE, VOLLEY } from './tuning';
+import { BELT, DT, SPRING, TILE, VOLLEY } from './tuning';
 import type { Ball, Round } from './types';
 
 /** How the volleyball flies. The round, the bots and the landing marker all use this, so they always agree. */
@@ -43,10 +44,19 @@ export const isFloor = (round: Round, { normal, point }: SegmentHit): boolean =>
 export function rebound(round: Round, velocity: Vec2, { normal, point }: SegmentHit): Vec2 {
   const { side, ceiling, net, top } = VOLLEY.bounce;
   const near = VOLLEY.radius + 1;
-  const inNet = round.blocks.some(({ kind, x, y, width, height }) => kind === 'net'
+  const hit = round.blocks.find(({ broken, kind, x, y, width, height }) => !broken && kind !== 'anchor'
+    && point.x > x - near && point.x < x + width + near && point.y > y - near && point.y < y + height + near);
+  if (hit?.kind === 'spring') {
+    const dir = springDirOf(hit);
+    const along = dot(velocity, dir);
+    if (along < SPRING.ball * 0.85) return add(velocity, scale(dir, SPRING.ball - along));
+  }
+  const inNet = hit?.kind === 'net' || round.blocks.some(({ kind, x, y, width, height }) => kind === 'net'
     && point.x > x - near && point.x < x + width + near && point.y > y - near && point.y < y + height + near);
   const keep = normal.y < -0.5 ? top : normal.y > 0.5 ? ceiling : inNet ? net : side;
-  return sub(velocity, scale(normal, (1 + keep) * dot(normal, velocity)));
+  const bounced = sub(velocity, scale(normal, (1 + keep) * dot(normal, velocity)));
+  if (normal.y < -0.5 && hit?.kind === 'belt') bounced.x += (hit.beltSpeed ?? BELT.speed) * 0.5;
+  return bounced;
 }
 
 /** How high the net is. Where there is none, as high as on the court. */

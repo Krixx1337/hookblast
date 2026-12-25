@@ -52,13 +52,18 @@ export function title(me: Contender, others: readonly Contender[], stats: Stats)
 }
 
 export function modes(chosen: MatchMode, difficulty: Difficulty, humans: readonly Human[]): string {
-  const cards = MODES.map(({ mode, name, line }) =>
+  const featured = MODES.filter(({ mode }) => mode === 'quick' || mode === 'playground');
+  const grid = MODES.filter(({ mode }) => mode !== 'quick' && mode !== 'playground');
+  const featuredCards = featured.map(({ mode, name, line }) =>
+    button('start', `<span class="art">${ICONS[mode]}</span><span class="copy"><b>${name}</b><small>${line}</small></span>`,
+      `card featured-card mode ${mode} ${mode === chosen ? 'first' : ''}`, mode)).join('');
+  const cards = grid.map(({ mode, name, line }) =>
     button('start', `<span class="art">${ICONS[mode]}</span><b>${name}</b><small>${line}</small>`, `card mode ${mode} ${mode === chosen ? 'first' : ''}`, mode)).join('');
   const crew = humans.length > 1
     ? `<div class="crew">${castOf(humans).slice(0, humans.length).map(({ look }) => `<span style="${tint(look)}">${portrait(look, 'joy')}${look.name}</span>`).join('')}</div>` : '';
   const levels = humans.length === 4 ? '' : `<div class="levels"><span>Bots</span>${DIFFICULTIES.map((level) =>
     button('difficulty', `<b>${DIFFICULTY_NAMES[level].name}</b><small>${DIFFICULTY_NAMES[level].line}</small>`, `level ${level} ${level === difficulty ? 'chosen' : ''}`, level)).join('')}</div>`;
-  return `<div class="modes">${heading('Pick your splash')}${crew}<div class="cards">${cards}</div>${levels}
+  return `<div class="modes">${heading('Pick your splash')}${crew}<div class="featured">${featuredCards}</div><div class="cards">${cards}</div>${levels}
     ${legend('<k confirm> Dive in', '<k back> Back')}</div>`;
 }
 
