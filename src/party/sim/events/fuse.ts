@@ -1,9 +1,8 @@
-import { distance } from '@hookblast/physics';
 import { isOut } from '../comeback';
 import { goOut } from '../out';
-import { borrowed, mates } from '../rules';
+import { borrowed } from '../rules';
 import { alive, emit, random, type Body, type State } from '../state';
-import { BODY_RADIUS, COUNTDOWN_TICKS, FUSE } from '../tuning';
+import { COUNTDOWN_TICKS, FUSE } from '../tuning';
 import { arm } from '../weapons';
 import type { GameEvent } from '.';
 import { float } from './dry';
@@ -50,7 +49,7 @@ export const fuse: GameEvent = {
       }
     }
 
-    // 2. Active bomb ticking, carrier speed boost, and passing it on.
+    // 2. Active bomb ticking, and passing it on.
     const { bomb } = round;
     if (bomb) {
       const holder = round.players[bomb.holder];
@@ -58,20 +57,15 @@ export const fuse: GameEvent = {
         assignBomb(round);
       } else {
         if (bomb.cooldown > 0) bomb.cooldown -= 1;
-        // Slight speed boost for the bomb carrier so chasing feels great.
-        if (Math.abs(holder.velocity.x) > 40) {
-          holder.velocity.x += Math.sign(holder.velocity.x) * FUSE.holderBoost;
-        }
-        // Pass by a hit with what the holder has in hand, or close body tag.
+        // Only a hit with what the holder has in hand passes it on.
         if (bomb.cooldown <= 0) {
           const bonks = round.events.flatMap(event =>
             (event.type === 'hit' && event.weapon === holder.weapon && event.by === bomb.holder && event.seat !== bomb.holder && !round.players[event.seat].out ? [event] : []));
           // One blast can hit several: it goes to whoever got the most of it.
           const hardest = bonks.filter(({ power }) => power === Math.max(...bonks.map(bonk => bonk.power)));
           const bonked = hardest[hardest.length > 1 ? Math.floor(random(round) * hardest.length) : 0];
-          const tagged = bonked ? round.players[bonked.seat]
-            : alive(round).find(other => other.seat !== bomb.holder && !mates(round, bomb.holder, other.seat) && distance(other.position, holder.position) < BODY_RADIUS * 2.25);
-          if (tagged) {
+          if (bonked) {
+            const tagged = round.players[bonked.seat];
             bomb.holder = tagged.seat;
             handOver(round, tagged);
             bomb.cooldown = FUSE.lock;

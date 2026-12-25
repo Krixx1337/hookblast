@@ -2,7 +2,7 @@ import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
 import { popBalloon } from './ducks';
-import { FLOOR, only, room, run, setup } from './fixtures';
+import { FLOOR, only, room, run, setup, shoot } from './fixtures';
 import { tallyOf } from './rules';
 import { against } from './queries';
 import type { State } from './state';
@@ -52,16 +52,16 @@ describe.each(['dry', 'fuse'] as const)('%s in pairs', event => {
   });
 });
 
-it('the bomb jumps to a rival who gets touched, not to a partner', () => {
-  const holderNextTo = (seat: Seat) => {
+it('the bomb goes to a rival who gets hit, not to a partner', () => {
+  const holderAfterHitting = (seat: Seat) => {
     const round = pairs('fuse');
     round.bomb = { holder: 0, fuse: 600, fuseMax: 600, cooldown: 0 };
     round.players[seat].position = vec(SPOTS[0].x + BODY_RADIUS * 2, 605);
-    run(round, 2);
+    run(round, 1, [shoot]);
     return round.bomb.holder;
   };
-  expect(holderNextTo(1)).toBe(0);
-  expect(holderNextTo(2)).toBe(2);
+  expect(holderAfterHitting(1)).toBe(0);
+  expect(holderAfterHitting(2)).toBe(2);
 });
 
 it('zCatch ends when a whole pair is caught, whoever did it', () => {

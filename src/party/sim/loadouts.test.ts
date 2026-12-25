@@ -100,8 +100,8 @@ describe('a dealt kit', () => {
     expect(fired()).toEqual([1]);
     run(round, 60);
     expect(fired()).toEqual([]);
-    round.players[2].position = vec(520, 605);
-    run(round, 1);
+    round.players[2].position = vec(round.players[0].position.x + 85, 605);
+    run(round, 1, [shoot]);
     expect(round.bomb).toMatchObject({ holder: 2 });
     expect(round.players[2]).toMatchObject({ weapon: 'grenade', ammo: Infinity });
   });

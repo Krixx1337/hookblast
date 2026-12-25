@@ -39,6 +39,39 @@ describe('Bomb Tag (fuse)', () => {
     expect(ticks).toBe(FUSE.lock);
   });
 
+  it('is not passed on by a touch', () => {
+    const round = room([vec(300, 606), vec(329, 606), vec(900, 606)], undefined, 'fuse');
+    round.bomb = { holder: 0, fuse: 600, fuseMax: 600, cooldown: 0 };
+    expect(only(run(round, 30), 'tag')).toEqual([]);
+    expect(round.bomb.holder).toBe(0);
+  });
+
+  it('throws whoever gets the bomb as far as the same hit without it', () => {
+    const flight = (keeps: boolean) => {
+      const round = room([vec(300, 606), vec(385, 606), vec(1500, 606)], undefined, 'fuse');
+      round.bomb = { holder: 0, fuse: 600, fuseMax: 600, cooldown: 0 };
+      run(round, 1, [shoot]);
+      expect(round.bomb.holder).toBe(1);
+      if (!keeps) round.bomb.holder = 2;
+      return Array.from({ length: 30 }, () => {
+        run(round, 1);
+        return { ...round.players[1].position };
+      });
+    };
+    expect(flight(true)).toEqual(flight(false));
+  });
+
+  it('lets the bomb carrier run no faster than anybody else', () => {
+    const speed = (holder: number) => {
+      const round = room([vec(300, 606), vec(900, 200), vec(1500, 200)], undefined, 'fuse');
+      round.bomb = { holder, fuse: 600, fuseMax: 600, cooldown: 0 };
+      run(round, 20, [{ ...idle, move: 1 }]);
+      return round.players[0].velocity.x;
+    };
+    expect(speed(1)).toBeGreaterThan(400);
+    expect(speed(0)).toBe(speed(1));
+  });
+
   it('gives nobody but the bomb carrier a swing, until the bomb is theirs', () => {
     const round = room([vec(300, 606), vec(385, 606), vec(900, 606)], undefined, 'fuse');
     round.bomb = { holder: 2, fuse: 600, fuseMax: 600, cooldown: 0 };

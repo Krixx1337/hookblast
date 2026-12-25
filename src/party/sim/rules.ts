@@ -195,6 +195,7 @@ export function problemWith(event: EventId, rules: Changes): string | undefined 
   if (event === 'catch' && (strike !== 'catch' || !hurt)) return 'zCatch needs hits that catch';
   if (event !== 'catch' && strike === 'catch') return 'only zCatch can catch players';
   if (event !== 'fuse' && carrierOnly) return 'only Bomb Tag has a carrier';
+  if (event === 'fuse' && !hurt) return 'Bomb Tag needs hits to pass the bomb on';
 
   if (practice && event !== 'playground' && event !== 'football' && event !== 'volley') return 'only the playground and the ball games can be practised';
 

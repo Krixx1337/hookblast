@@ -318,6 +318,7 @@ describe('mix checks', () => {
     expect(problemWith('catch', { strike: 'out' })).toMatch(/needs hits that catch/);
     expect(problemWith('catch', { hurt: false })).toMatch(/needs hits that catch/);
     expect(problemWith('dry', { carrierOnly: true })).toMatch(/only Bomb Tag/);
+    expect(problemWith('fuse', { hurt: false })).toMatch(/needs hits to pass/);
   });
 
   it('checks every kit in both pools, and their weights', () => {

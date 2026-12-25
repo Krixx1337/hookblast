@@ -95,6 +95,7 @@ Small and sure things first, one at a time, each played before the next:
 - [x] Both locks are 45 ticks now (`FUSE.lock`), so every hit with the bomb's own weapon passes it. No need for a dull "clonk".
 - [x] A big "PASSED!", a sound and a rumble for whoever got rid of it.
 - [x] The bomb flies from one to the other, is out while it is locked, and sits above the head instead of on the face.
+- [x] Only a hit passes it, never a touch, and the carrier moves like everybody else. The old speed boost had no limit and also threw a new carrier 28% further.
 
 ### Little to do without the bomb
 
