@@ -189,7 +189,8 @@ export const FUSE = {
  */
 export const PAINT = { seconds: 30, hurry: 600, splash: 100, lateSplash: 145, knock: 1.3, wobble: 1, soak: 500, drop: 160 };
 export const LASER = { reload: 48, reach: 1500, bounces: 1 };
-export const CATCH = { seconds: 75, safeTicks: 70, rope: 58 };
+/** For the last `final` seconds nobody is freed any more: whoever catches a catcher takes over everyone they had. */
+export const CATCH = { seconds: 45, final: 15, safeTicks: 70, rope: 58 };
 
 /**
  * Being frozen, in ticks and shares. The hit that freezes throws at `push` of its strength, the next one at `smash`,

@@ -7,7 +7,7 @@ import { flyShot, grenadeFrom, isFired, shotTargets, shotNumbers } from './shots
 import { mates } from './rules';
 import type { State } from './state';
 import { blockAt, shareTerrain, supportOf, terrainOf } from './terrain';
-import { BODY_RADIUS, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, VOLLEY } from './tuning';
+import { BODY_RADIUS, CATCH, DT, HOOK_GRAB_RADIUS, HURT_RADIUS, MUZZLE, TICK_RATE, VOLLEY } from './tuning';
 import type { Block, Round, Seat, Shot } from './types';
 
 export { dropOf, holdersOf, loadOver, type Drop, type Overhead } from './hazards/timber';
@@ -40,6 +40,9 @@ export const standingOn = (round: Round, seat: Seat): Block | undefined => suppo
 /** zCatch: everyone this player has caught, first one first. */
 export const catchesOf = (round: Round, seat: Seat): Seat[] => round.players
   .filter(({ caught }) => caught?.by === seat).sort((a, b) => a.caught!.tick - b.caught!.tick).map(player => player.seat);
+
+/** zCatch: time is running out, and nobody is freed any more. */
+export const finalCatch = ({ setup, clock }: Round): boolean => setup.event === 'catch' && clock !== undefined && clock <= CATCH.final * TICK_RATE;
 
 export interface ShotTrace {
   /** Where it goes off or the forecast stops, and after how many ticks. */
