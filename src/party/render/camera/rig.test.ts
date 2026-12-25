@@ -106,6 +106,15 @@ describe('another shot', () => {
     expect(film('follow', { you: { x: 100, y: 500 } }, 30).x).toBeCloseTo(100, 6);
   });
 
+  it('is there at once while paused', () => {
+    const { rig, view, film } = set();
+    film('follow', { you: { x: 250, y: 500 } }, 10);
+    const map = { size: REACH, pane: view.pane, plan: DEFAULTS, close: 1, crowd: [], loose: [] };
+    rig.advance(0, 'map', map);
+    expect(view.focus.x).toBe(WIDTH / 2);
+    expect(film('map').x).toBe(WIDTH / 2);
+  });
+
   it('starts in place at the chosen zoom', () => {
     expect(set().film('follow', { you: { x: 400, y: 500 }, close: 0.7 })).toMatchObject({ x: 400, y: 500, zoom: 0.7 });
   });
@@ -115,7 +124,7 @@ describe('the last knockout', () => {
   const size = { width: WIDTH * 3, height: 1620 };
   const far = { x: 5000, y: 1500 };
 
-  it('is in view in every shot, while it moves closer, and then lets go', () => {
+  it('is in view in every shot, while it moves closer, and stays there', () => {
     for (const [id, what] of [['follow', { you: { x: 300, y: 500 } }], ['group', { crowd: [{ x: 700, y: 800 }] }], ['map', {}]] as const) {
       const { rig, film } = set();
       const before = film(id, { size, ...what }, 60);
@@ -124,7 +133,8 @@ describe('the last knockout', () => {
       expect(far.x > left + 80 && far.x < right - 80 && far.y > top + 80 && far.y < bottom - 80, id).toBe(true);
       expect(zoom / before.zoom).toBeCloseTo(1.16, 1);
       const after = film(id, { size, ...what }, 120);
-      for (const key of ['x', 'y', 'zoom'] as const) expect(after[key]).toBeCloseTo(before[key], 3);
+      expect(after.zoom).toBeCloseTo(before.zoom, 3);
+      expect(far.x < after.right - 80 && far.y < after.bottom - 80, id).toBe(true);
     }
   });
 

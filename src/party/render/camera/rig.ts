@@ -20,6 +20,8 @@ export class Rig {
   private left = 0;
   private subject?: Vec2;
   private lean = 0;
+  /** How far it went to the last knockout. It stays there until the next round, instead of swinging back behind the result. */
+  private gone = 0;
   private trauma = 0;
   private time = 0;
 
@@ -32,6 +34,7 @@ export class Rig {
   /** The last knockout, or nothing for an end without one. */
   look(at: Readonly<Vec2> | undefined): void {
     this.subject = at && { x: at.x, y: at.y };
+    this.gone = 0;
   }
 
   /** `drama` is 1 during the last knockout, then goes back to 0. `strength` is how much shake people want. */
@@ -45,6 +48,7 @@ export class Rig {
     this.taken = { id, pose };
     const { x, y, zoom } = pose;
     this.lean += (drama - this.lean) * ease(9, dt);
+    this.gone = Math.max(this.gone, this.lean);
     const push = 1 + PUSH * this.lean;
     const { size, pane } = scene;
     const { subject = { x, y } } = this;
@@ -61,7 +65,8 @@ export class Rig {
     this.left = Math.max(0, this.left - dt / GLIDE);
     if (taken && taken.id !== id) {
       Object.assign(gap, { x: taken.pose.x - pose.x, y: taken.pose.y - pose.y, span: pose.zoom / taken.pose.zoom });
-      this.left = 1;
+      // Paused, whoever changes a setting wants to see it now, and not slide while they play.
+      this.left = dt ? 1 : 0;
     }
     const share = this.left * this.left * (3 - 2 * this.left);
     return { x: pose.x + gap.x * share, y: pose.y + gap.y * share, zoom: pose.zoom / (1 + (gap.span - 1) * share) };
@@ -77,6 +82,6 @@ export class Rig {
     const low = Math.min(at - half, 0, spot < 0 ? spot - AROUND : 0);
     const high = Math.max(at + half, end, spot > end ? spot + AROUND : end);
     const seen = clamp(clamp(close, spot - near + AROUND, spot + near - AROUND), low + near, high - near);
-    return close + (seen - close) * this.lean;
+    return close + (seen - close) * this.gone;
   }
 }

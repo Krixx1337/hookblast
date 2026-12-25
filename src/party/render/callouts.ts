@@ -89,6 +89,8 @@ export function findSpot(want: Box, busy: readonly Box[], edges: Frame): { x: nu
 interface Live { word: Text; line?: Text; box: Box; age: number; life: number; size: number; tilt: number; rank: number }
 
 const LIMIT = 4;
+/** Words start up to this far above what they are about. */
+const ABOVE = 110;
 const LINE = 16 * ART;
 /** Words start below the score. */
 const SCORES = 84 * ART;
@@ -117,7 +119,7 @@ export class Callouts {
     const others = this.live.filter(other => other.rank >= rank).map(({ box }) => box);
     const spot = findSpot({ x: at.x - w / 2, y: at.y - h / 2, w, h }, [...people, ...others], this.edges);
     const { left, top, right, bottom } = this.sight;
-    const unseen = at.x < left || at.x > right || at.y < top || at.y > bottom;
+    const unseen = at.x < left || at.x > right || at.y < top - ABOVE || at.y > bottom;
     if (rank === 0 && (unseen || !spot.clear || this.live.length >= LIMIT)) {
       for (const text of [word, line]) if (text) this.store(text);
       return;

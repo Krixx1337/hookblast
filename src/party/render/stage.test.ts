@@ -194,6 +194,13 @@ describe('what used to go wrong', () => {
     expect(word.x).toBeLessThan(right);
   });
 
+  it('keeps small words about somebody at the top of the view', () => {
+    const { place, draw, stage } = shoot([one, two, ...castOf([]).slice(2)]);
+    place(2, 1000, 60);
+    draw(1, { type: 'freeze', seat: 2, by: 3, position: { x: 1000, y: 60 } });
+    expect(stage.effects.callouts.view.children).toHaveLength(1);
+  });
+
   it('opens up for people off the sides wherever water takes you out', () => {
     for (const event of ['dry', 'fuse'] as const) {
       const { place, draw } = shoot([one, two, ...castOf([]).slice(2)], { event });

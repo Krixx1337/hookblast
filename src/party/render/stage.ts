@@ -127,7 +127,7 @@ export class Stage {
     this.history.start(round);
     // Already in place, for whatever happens before the first picture.
     this.place(round, 1, 0);
-    this.shoot(round, 0);
+    this.shoot(round, 1, 0);
   }
 
   /** By seat: name tags, and the arrows for whoever is out of view. */
@@ -158,7 +158,7 @@ export class Stage {
     this.sea.update(simulated.water, world, this.rising);
     this.place(simulated, alpha, world);
     warp.advance(dt);
-    this.shoot(simulated, dt);
+    this.shoot(simulated, alpha, dt);
     // The mouse points through where the view is now.
     const aims = aim?.();
     const round = aimedNow(simulated, aims);
@@ -207,7 +207,7 @@ export class Stage {
   }
 
   /** Moves the view. */
-  private shoot(round: Round, dt: number): void {
+  private shoot(round: Round, alpha: number, dt: number): void {
     const { actors, camera, effects, options, screen, screen: { focus, offset }, view } = this;
     const { players, size } = round;
     const { pane } = screen;
@@ -217,7 +217,7 @@ export class Stage {
     camera.advance(dt, shotFor(plan, !!solo, size, pane), {
       size, pane, plan, close: options.zoom ?? 1, you: solo && actors[solo.seat].at,
       crowd: players.map(player => (crowd.includes(player) ? actors[player.seat].at : undefined)),
-      ball: plan.ball ? round.ball?.position : undefined,
+      ball: plan.ball && round.ball ? this.history.at('ball', round.ball.position, alpha, { x: 0, y: 0 }) : undefined,
       loose: plan.sides ? players.filter(({ out }) => !out).map(({ seat }) => actors[seat].at) : [],
     }, effects.warp.drama, options.shake);
     view.pivot.set(focus.x, focus.y);
