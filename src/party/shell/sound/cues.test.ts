@@ -41,6 +41,12 @@ describe('cues', () => {
     expect(fallen.volume).toBeLessThan(broken.volume);
   });
 
+  it('pops once, softly, for all the floor about to grow back', () => {
+    const pop = cues({ type: 'regrow', blocks: [7, 8, 9] });
+    expect(pop).toHaveLength(1);
+    expect(pop[0].volume).toBeLessThan(cues({ type: 'break', blocks: [7], position: at, by: 0 })[0].volume);
+  });
+
   it('puts you in the middle while the screen follows you, wherever you are', () => {
     const jump = (sight: { left: number; right: number }) => cuesFor({ type: 'jump', seat: 0, air: false }, round(), { ...listeners, sight })[0].pan;
     // The person stands at 100.

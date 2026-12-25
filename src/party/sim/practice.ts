@@ -38,6 +38,7 @@ export function stepPractice(round: State): void {
     arm(round, player);
     return Object.assign(player, { trigger: 'spent' as const });
   });
+  // At once, without an outline first.
   for (const entry of round.regrow) entry.at = round.tick;
   EVENTS[round.setup.event].again?.(round);
 }

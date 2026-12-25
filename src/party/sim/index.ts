@@ -16,6 +16,7 @@ import { hookRivals } from './hooks';
 import { isFrozen, restrain, stepIce } from './ice';
 import { movePlayers } from './motion';
 import { referee, startClock, stepClock } from './referee';
+import { stepDrift } from './hazards/drift';
 import { stepRegrow } from './regrow';
 import { physicsOf, rulesOf } from './rules';
 import { stepPractice } from './practice';
@@ -96,6 +97,7 @@ export function step(publicRound: Round, inputs: readonly (Input | undefined)[])
   stepSpells(round);
   const arena = arenaOf(round.setup.arena);
   arena.update?.(round);
+  stepDrift(round);
   dropCrumbled(round);
   stepTimber(round);
   swingWeights(round);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import type { Block, BlockKind } from '../sim/types';
-import { edgeFade, endOf, pieces, refresh, rowsOf } from './floors';
+import { driftFade, endOf, pieces, refresh, rowsOf } from './floors';
 
 let ids = 0;
 const cell = (column: number, row = 0, kind: BlockKind = 'brittle'): Block =>
@@ -75,26 +75,19 @@ describe('floors', () => {
     expect(refresh(cells)).toBe(false);
   });
 
-  it('has faded every float of the river before any of it jumps back round, and never what stands still', () => {
+  it('keeps every raft whole on the map, and has it faded before any of it jumps back round', () => {
     const round = createRound({ event: 'dry', arena: 'river', seed: 1, difficulty: 'normal', drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
-    const rows = rowsOf(round.blocks).map(row => row.map(cell => ({ ...cell, state: -1 })));
-    const fade = (row: typeof rows[number], [from, to]: [number, number]) => {
-      const [first, last] = [row[from].block, row[to - 1].block];
-      return edgeFade(first.x, last.x + last.width - first.x, row.length * first.width, round.size.width, first.velocity?.x);
-    };
     let jumps = 0;
     for (let tick = 0; tick < 1500; tick++) {
-      const before = rows.map(row => {
-        refresh(row);
-        return pieces(row).map(piece => ({ cells: row.slice(...piece).map(({ block }) => ({ block, x: block.x })), alpha: fade(row, piece) }));
-      });
+      const before = round.blocks.map(({ x }) => x);
       step(round, []);
-      for (const { cells, alpha } of before.flat()) {
-        if (!cells[0].block.velocity) expect(alpha).toBe(1);
-        if (!cells.some(({ block, x }) => Math.abs(block.x - x) > 500)) continue;
+      round.blocks.forEach((block, i) => {
+        const alpha = driftFade(block, block.x, round.size.width);
+        if (block.x + block.width > 0 && block.x < round.size.width) expect(alpha).toBe(1);
+        if (Math.abs(block.x - before[i]) < 500) return;
         jumps++;
-        expect(alpha).toBeLessThan(0.1);
-      }
+        for (const x of [before[i], block.x]) expect(driftFade(block, x, round.size.width)).toBeLessThan(0.1);
+      });
     }
     expect(jumps).toBeGreaterThan(5);
   });

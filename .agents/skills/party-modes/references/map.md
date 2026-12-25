@@ -24,6 +24,10 @@ also in Quick Play. What a layout can hold is in `sim/arenas/arena.ts`; `raft.ts
 - `tough` and `crumbleAt` are options of `brittle`.
 - `stem` holds up whatever has the same number as `load`. Build both with `hung()` and
   `bamboo()` in `sim/arenas/grid.ts`, never over a start.
+- **Drifting rafts:** `lane(row, offset, speed)` from `gridOf` in `sim/arenas/grid.ts`, on a map of any
+  width; `river.ts` is the example. Not for stems and loads. Bots leave a raft before it gets to the edge.
+- **Solid means visible.** Whatever can be stood on is fully drawn while it is on the map, and floor that is about to go
+  or come back says so first: it shakes, creaks or shows an outline. `render/blocks.test.ts` checks the first half on every map.
 - **Keep solid blocks 32 px thick.** Only lasers check line of sight to the body, so
   grenades and balloons hit people through a platform thinner than about 24 px.
 

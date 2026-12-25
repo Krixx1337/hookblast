@@ -6,6 +6,7 @@ import { hit } from './combat';
 import { isGone } from './queries';
 import { over, problemWith, rulesOf, type Changes, type Goal } from './rules';
 import type { State } from './state';
+import { REGROW_TICKS } from './tuning';
 import type { EventId, Seat } from './types';
 
 /** What ends a round and who wins it, by `rules.goal`. The modes' own goals are tested with the modes. */
@@ -126,6 +127,23 @@ it('broken floor grows back in any mode that says so', () => {
     run(round, 32);
     expect(round.blocks.at(-1)!.broken).toBe(!regrow);
   }
+});
+
+it('shows where floor is about to grow back before it is solid, and waits for whoever is in the way', () => {
+  const round = playing({ seconds: 30 }, { regrow: 100 });
+  const tile = { ...FLOOR, kind: 'brittle' as const, id: 99, x: 900, y: 200, width: 32, height: 32, broken: true };
+  round.blocks.push(tile);
+  expect(only(run(round, 100 - REGROW_TICKS), 'regrow')).toEqual([]);
+  expect(only(run(round, 1), 'regrow')).toEqual([{ type: 'regrow', blocks: [99] }]);
+  expect(tile).toMatchObject({ broken: true, growAt: round.tick + REGROW_TICKS });
+  run(round, REGROW_TICKS - 1);
+  expect(tile.broken).toBe(true);
+  round.players[0].position = { x: 916, y: 190 };
+  run(round, 1);
+  expect(tile.broken).toBe(true);
+  round.players[0].position = { x: 300, y: 600 };
+  expect(only(run(round, 1), 'regrow')).toEqual([]);
+  expect(tile).toMatchObject({ broken: false, growAt: undefined });
 });
 
 it('refuses goals that cannot work', () => {

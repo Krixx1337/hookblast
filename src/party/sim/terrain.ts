@@ -180,6 +180,7 @@ export function mendBlock(block: Block): void {
   block.broken = false;
   block.cracked = undefined;
   block.crumbleAt = undefined;
+  block.growAt = undefined;
   block.creaksUntil = undefined;
   block.falling = undefined;
 }

@@ -1,6 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
-import { TILE } from '../tuning';
-import type { Block } from '../types';
+import { DRIFT_FADE, TILE } from '../tuning';
+import type { Block, Drift } from '../types';
 import { block, mirror, type Layout, type Place, type Tiles } from './arena';
 
 /** Arenas are built on a grid. Everything here is counted in tiles, from the top left. */
@@ -60,6 +60,23 @@ export function gridOf(size: Tiles) {
     });
   }
 
+  /**
+   * Long rafts in a row, evenly spaced, that drift off one side and come back on the other. Every other one is made of
+   * planks and breaks. A minus flows left. One lane to a row, and `length` and `gap` are in tiles.
+   */
+  function lane(row: number, offset: number, speed: number, { length = 10, gap = 5, rush }: { length?: number; gap?: number; rush?: Drift['rush'] } = {}): Place[] {
+    const spacing = length + gap;
+    // Enough to fill the map, with room at both ends to be out of sight before they jump.
+    const rafts = Math.ceil((size.cols + length + 2 * DRIFT_FADE / TILE) / spacing);
+    const lap = rafts * spacing * TILE;
+    const whole = { length: length * TILE, lap, past: (lap - (size.cols + length) * TILE) / 2, ...(rush && { rush }) };
+    return Array.from({ length: rafts }, (_, i) => {
+      const col = offset + (i - 1) * spacing;
+      return (i % 2 ? mass(col, row, length, 2) : [box('raft', col, row, length, 2)])
+        .map((place): Place => ({ ...place, velocity: { x: speed, y: 0 }, drift: { ...whole, raft: row * 100 + i, at: place.x - col * TILE } }));
+    }).flat();
+  }
+
   /** One of these layouts, either way round, with its tiles in reading order and none twice. */
   function pick(layouts: readonly (() => Layout)[], roll: () => number): Layout {
     const chosen = layouts[Math.floor(roll() * layouts.length)]();
@@ -68,5 +85,5 @@ export function gridOf(size: Tiles) {
     return { ...layout, blocks: [...blocks.values()].sort((a, b) => a.y - b.y || a.x - b.x) };
   }
 
-  return { both, bamboo, pick };
+  return { both, bamboo, lane, pick };
 }

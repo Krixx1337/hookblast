@@ -3,7 +3,7 @@ import { TRUNK } from '../sim/arenas/grid';
 import { TILE } from '../sim/tuning';
 import type { Block } from '../sim/types';
 import type { Vinyl } from './arenas/look';
-import { edgeFade } from './floors';
+import { driftFade } from './floors';
 import type { History } from './history';
 import { INK } from './style';
 
@@ -164,7 +164,7 @@ export class Bamboo {
       if (block.load !== undefined) history.at('b' + block.id, block, alpha, spot);
       else if (block.velocity) {
         history.at('b' + block.id, block, alpha, spot);
-        art.alpha = edgeFade(spot.x, block.width, block.width, this.end, block.velocity.x);
+        art.alpha = driftFade(block, spot.x, this.end);
       } else [spot.x, spot.y] = [block.x, block.y];
       const creaks = !block.falling && block.creaksUntil !== undefined && block.creaksUntil > tick;
       const shake = block.crumbleAt !== undefined || creaks ? 2 : 0;

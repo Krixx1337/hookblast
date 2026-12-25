@@ -1,6 +1,7 @@
 import { BrowserAdapter, Container, DOMAdapter, Graphics } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { ARENAS, createRound } from '../sim';
+import { ARENAS, createRound, step } from '../sim';
+import { masher } from '../sim/fixtures';
 import type { ArenaId, Block } from '../sim/types';
 import { arenaLook } from './arenas';
 import { Blocks } from './blocks';
@@ -49,3 +50,35 @@ it.each<[string, Partial<Block>, ArenaId?]>([
   const [maxX, maxY] = [Math.max(...boxes.map(box => box.maxX)), Math.max(...boxes.map(box => box.maxY))];
   expect([minX, minY, maxX, maxY].map(Math.round)).toEqual([320, 640, 480, 672]);
 });
+
+/** Drawings that can be seen, without what never changes, ropes and the outlines of floor to come. */
+const seen = (children: readonly Container[]): Graphics[] => children.flatMap(child => {
+  if (!child.visible || child.alpha < 0.99) return [];
+  return child instanceof Graphics ? [child] : seen(child.children as Container[]);
+});
+
+it.each(ARENAS.map(({ id }) => id))('shows what is solid on %s, and nothing that is not, all round long', id => {
+  const round = createRound({ event: 'dry', arena: id, seed: 3, difficulty: 'normal', rules: { regrow: 90 }, drivers: [0, 1, 2, 3].map(() => ({ kind: 'human' })) });
+  const blocks = new Blocks(round, arenaLook(id));
+  const history = new History();
+  history.start(round);
+  const hands = [1, 2, 3, 4].map(masher);
+  while (!round.over && round.tick < 1500) {
+    step(round, hands.map(hand => hand()));
+    history.observe(round);
+    if (round.tick % 25) continue;
+    blocks.update(round, history, 1, 1 / 60);
+    const boxes = seen(blocks.view.children.filter(child => !(child instanceof Graphics))).map(g => g.getBounds());
+    // Shaking floor is a few pixels off.
+    const drawn = ({ x, y, width, height }: Block) => boxes.some(box => box.minX <= x + 6 && box.maxX >= x + width - 6 && box.minY <= y + 6 && box.maxY >= y + height - 6);
+    const { width: end, height: bottom } = round.size;
+    const whole = round.blocks.filter(({ broken }) => !broken);
+    const over = (a: Block, b: Block) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    for (const block of round.blocks) {
+      const { x, y, width, height, kind, broken, velocity } = block;
+      if (x + width <= 0 || x >= end || y + height <= 0 || y >= bottom || kind === 'solid' && !velocity) continue;
+      if (!broken) expect(drawn(block), `${kind} ${block.id} at ${x},${y}, tick ${round.tick}`).toBe(true);
+      else if (!whole.some(other => over(other, block))) expect(drawn(block), `broken ${block.id}, tick ${round.tick}`).toBe(false);
+    }
+  }
+}, 20_000);
