@@ -36,7 +36,7 @@ export const HURT_RADIUS = 28;
 export const TILE = 32;
 
 /** The 3-2-1 before a round. */
-export const COUNTDOWN_TICKS = 120;
+export const COUNTDOWN_TICKS = 90;
 
 /** Grenades leave the hand this far ahead of the middle of the body, so a rival right in front doesn't set them off inside the shooter. */
 export const MUZZLE = 21;
