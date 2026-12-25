@@ -35,6 +35,9 @@ export interface Played {
   score: [number, number];
   /** Seconds until the first one was out, and who. */
   first?: { at: number; seat: number };
+  /** Seconds each seat sat out, and the longest that anybody did in one go. Caught in a bubble counts too. */
+  sat: number[];
+  wait: number;
   /** Everything that happened, by what it is, and by whose doing. */
   seen: Tally;
   by: Tally[];
@@ -102,11 +105,17 @@ export function play(fixture: Fixture): Played {
   /** What everybody last had out of a crate, and until when a hit with it still counts: shots land after the kit is gone. */
   const lent: ({ weapon: WeaponId; until: number } | undefined)[] = [];
   const idled: Tally = {};
+  const sat = names.map(() => 0);
+  const sitting = names.map(() => 0);
+  let wait = 0;
   const began = performance.now();
   while (!round.over && round.tick < LONGEST) {
     if (who !== 'bots') inputs[0] = imitate(who, round, 0);
     step(round, inputs);
     for (const { seat, position, out, caught } of round.players) {
+      sitting[seat] = out || caught ? sitting[seat] + 1 : 0;
+      if (sitting[seat]) sat[seat] += 1 / 60;
+      wait = Math.max(wait, sitting[seat] / 60);
       const camp = camps[seat];
       if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
       else if (round.tick - camp.since === STILL.ticks && (seat || who !== 'idle')) {
@@ -152,7 +161,7 @@ export function play(fixture: Fixture): Played {
   hash.update(JSON.stringify([round.tick, round.winners, round.score, seen, how, tricks, round.players.map(({ position, velocity }) => [position, velocity])]));
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, tempers: names.map((name, seat) => (name === 'bots' ? rolled(seedOf(round, seat)) : undefined)), score: [round.score[0], round.score[1]],
-    tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }),
+    tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }), sat, wait,
     seen, by, how, owns: round.players.map(({ own }) => own.weapon), worked, gifts, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };

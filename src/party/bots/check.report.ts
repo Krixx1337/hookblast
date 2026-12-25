@@ -30,6 +30,9 @@ const HELP = `Plays rounds without a screen, several at a time, and says how the
   --set temper.range.low=200                  the least or most (.high) a bot can roll; temper.range=300 gives it to all of them
                                               ${TRAITS.join(' ')}
 
+"wait 15/27s, 21% of the time": the longest anybody sat out, or in a bubble, in the middle round and in one of the slowest tenth, and how
+much of all players' time went that way. docs/pacing.md says how to read it.
+
 "temper slash 12/38%" at the end of a line: bots with a slash in the lower half of what they can roll win 12%, in the upper half 38%.
 25% is fair between bots, also in teams, who share a win. The line only says what is more than luck, the details say all of it.
 32 rounds only show the worst of it, so "even" means little without --full.

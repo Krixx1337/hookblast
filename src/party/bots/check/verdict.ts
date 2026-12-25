@@ -23,6 +23,9 @@ const USUAL = [20, 45] as const;
 const LENGTHS: Record<string, readonly [number, number]> = { boomerang: [16, 32], football: [20, 50] };
 /** Share of those who are out that the rising water may take. */
 const TIDE = 0.25;
+/** Seconds that hardly any round should go past, and the share that may. See docs/pacing.md. */
+const LONG = 60;
+const FEW = 0.1;
 
 export interface Verdict {
   /** Broken: more rounds won't change that. */
@@ -48,6 +51,8 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
   const [least, most] = LENGTHS[mode.split('@')[0]] ?? USUAL;
   if (plain && (middle < least * 0.7 || middle > most * 1.4)) broken.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
   else if (plain && (middle < least || middle > most)) odd.push(`middle round ${middle.toFixed(0)}s, wanted ${least}-${most}s`);
+  const long = rounds.filter(({ seconds }) => seconds > LONG).length;
+  if (plain && long > count * FEW) odd.push(`over ${LONG}s ${percent(long, count)}`);
   const out = merge(rounds.map(({ how }) => how));
   const all = Object.values(out).reduce((a, b) => a + b, 0);
   if (plain && (out.tide ?? 0) > all * TIDE) odd.push(`tide ${percent(out.tide, all)}`);
@@ -87,10 +92,18 @@ function winsOf(rounds: readonly Played[]): string {
 
 const spread = (values: readonly number[]) => [0.1, 0.5, 0.9].map(share => at(values, share).toFixed(0)).join('/') + 's';
 
+/** The longest anybody sat out in the middle round and in a slow one, and how much of the time players spent that way. */
+export function waits(rounds: readonly Played[]): string {
+  const longest = rounds.map(({ wait }) => wait);
+  const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+  const share = percent(sum(rounds.flatMap(({ sat }) => sat)), sum(rounds.map(({ seconds, sat }) => seconds * sat.length)));
+  return at(longest, 1) ? `wait ${[0.5, 0.9].map(part => at(longest, part).toFixed(0)).join('/')}s, ${share} of the time` : 'no waiting';
+}
+
 /** One line: enough to compare by. */
 export function line(rounds: readonly Played[]): string {
   const seconds = rounds.map(one => one.seconds);
-  return `${spread(seconds).padEnd(10)} longest ${at(seconds, 1).toFixed(0).padStart(3)}s  ties ${percent(rounds.filter(({ tie }) => tie).length, rounds.length).padStart(3)}  ${winsOf(rounds)}temper ${uneven(rounds)}  [${fingerprint(rounds)}]`;
+  return `${spread(seconds).padEnd(10)} longest ${at(seconds, 1).toFixed(0).padStart(3)}s  over ${LONG}s ${percent(seconds.filter(one => one > LONG).length, seconds.length).padStart(3)}  ${waits(rounds).padEnd(29)}  ties ${percent(rounds.filter(({ tie }) => tie).length, rounds.length).padStart(3)}  ${winsOf(rounds)}temper ${uneven(rounds)}  [${fingerprint(rounds)}]`;
 }
 
 /** What players did with their weapons and with crates, a round. */

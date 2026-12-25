@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { play, type Fixture } from './check/play';
 import { playAll } from './check/pool';
 import { byTemper, uneven, type Rolled } from './check/tempers';
-import { fingerprint, judge } from './check/verdict';
+import { fingerprint, judge, waits } from './check/verdict';
 
 const FIXTURES = [1, 2, 3, 4].map((seed): Fixture => ({ event: 'dry', arena: 'raft', seed, level: 'normal', who: 'bots' }));
 
@@ -52,6 +52,18 @@ it('says which half of a trait wins, and only complains when it is more than luc
   expect(uneven(Array.from({ length: 40 }, (_, i) => won(i % 4, [eager, eager, calm, calm])))).toBe('even');
 });
 
+it('says how long players sat out, also in a bubble', () => {
+  const dry = play(FIXTURES[0]);
+  // Everybody but the winner sat out from when they fell in, and the first of them the longest.
+  expect(dry.wait).toBeCloseTo(dry.seconds - dry.first!.at, 1);
+  expect(dry.sat[dry.first!.seat]).toBeCloseTo(dry.wait, 5);
+  for (const winner of dry.winners) expect(dry.sat[winner]).toBe(0);
+  expect(play({ ...FIXTURES[0], event: 'catch', arena: 'range' }).wait).toBeGreaterThan(0);
+  const rounds = [2, 4, 6].map(wait => ({ ...dry, seconds: 20, wait, sat: [wait, 0, 0, 0] }));
+  expect(waits(rounds)).toBe('wait 4/4s, 5% of the time');
+  expect(waits(rounds.map(one => ({ ...one, wait: 0, sat: [0, 0, 0, 0] })))).toBe('no waiting');
+});
+
 it('rounds that never end are broken, and luck is not', () => {
   const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 }, gifts: {} };
   const rounds = Array.from({ length: 32 }, (_, i) => ({ ...round, winners: [i % 7 % 4] }));
@@ -65,5 +77,7 @@ it('rounds that never end are broken, and luck is not', () => {
   expect(opened({}, { crate: 3 })).toEqual(['nobody opened a crate']);
   const lasting = (seconds: number, mode: string) => { const { broken, odd } = judge(rounds.map(one => ({ ...one, seconds })), mode, true); return [broken.length, odd.length]; };
   expect([lasting(8, 'dry'), lasting(17, 'dry'), lasting(17, 'boomerang'), lasting(40, 'volley'), lasting(60, 'football'), lasting(60, 'dry@raft')]).toEqual([[1, 0], [0, 1], [0, 0], [0, 0], [0, 1], [0, 1]]);
+  const slow = (count: number) => judge(rounds.map((one, i) => (i < count ? { ...one, seconds: 61 } : one)), 'dry', true).odd;
+  expect([slow(3), slow(8)]).toEqual([[], ['over 60s 25%']]);
   expect(judge(rounds.map(one => ({ ...one, how: { blast: 1, tide: 1 } })), 'dry', true).odd).toEqual(['tide 50%']);
 });
