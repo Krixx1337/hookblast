@@ -143,7 +143,7 @@ describe('crate weapons', () => {
     expect(round.players[1].velocity.x).toBeGreaterThan(550);
     expect(round.players[1].velocity.x).toBeLessThan(900);
     expect(round.players[2].velocity.x).toBe(0);
-    expect(round.players[0].velocity.x).toBeGreaterThan(250);
+    expect(round.players[0].velocity.x).toBeGreaterThan(180);
     expect(round.shots.find(({ id }) => id === 99)).toMatchObject({ owner: 0 });
     const after = run(round, 34, [shoot]);
     expect(only(after, 'fire').map(({ weapon }) => weapon)).toEqual(['hammer']);

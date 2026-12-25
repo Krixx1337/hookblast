@@ -1,6 +1,6 @@
 import { distance, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
 import { influence } from './combat';
-import { hookPasses, stagger, type Sweep } from './motion';
+import { hookPasses, pull, stagger, type Sweep } from './motion';
 import { physicsAt } from './physics';
 import { mates } from './rules';
 import { alive, emit, type Body, type State } from './state';
@@ -116,10 +116,4 @@ export function heave(pulls: readonly Pull[]): void {
     body.velocity.x = pull(body.velocity.x, x, limit);
     body.velocity.y = pull(body.velocity.y, y, limit);
   }
-}
-
-/** The rope speeds a body up to drag speed, and never slows one that is already faster. */
-function pull(speed: number, change: number, limit: number): number {
-  if (change < 0) return speed < -limit ? speed : Math.max(-limit, speed + change);
-  return speed > limit ? speed : Math.min(limit, speed + change);
 }

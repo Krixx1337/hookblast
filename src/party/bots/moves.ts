@@ -2,7 +2,7 @@ import { clamp, distance, length, normalizeOrZero, scale, sub, type Vec2 } from 
 import { blastFalloff } from '../sim/combat';
 import { cannotFreeze, inFrost } from '../sim/ice';
 import { bouncePlayers } from '../sim/hazards/bumpers';
-import { movePlayers } from '../sim/motion';
+import { lunge, movePlayers } from '../sim/motion';
 import { physicsAt } from '../sim/physics';
 import { floorUnder } from '../sim/queries';
 import { flyShot, grenadeFrom } from '../sim/shots';
@@ -122,8 +122,7 @@ export function rehearse(round: Round, seat: Seat, begun: Run, turn: number, hor
     if (body.cooldown) body.cooldown--;
     if (input.fire) {
       if (body.weapon === 'hammer') {
-        if (body.aim.y < 0.25 && body.velocity.y > 0) body.velocity.y *= 0.45;
-        push(body, scale(body.aim, physicsAt(stage, body.position, body.mod).hammer.lunge));
+        lunge(body, physicsAt(stage, body.position, body.mod).hammer);
       } else if (body.weapon === 'grenade') {
         shot = grenadeFrom(stage, seat, body.position, body.aim, body.mod);
       }

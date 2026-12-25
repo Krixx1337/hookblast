@@ -1,6 +1,7 @@
-import { applyImpulse, dot, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { dot, length, normalizeOrZero, sub } from '@hookblast/physics';
 import { deflect, hit } from '../combat';
 import { pushBall } from '../events';
+import { lunge } from '../motion';
 import { physicsAt, type Physics } from '../physics';
 import { canHurt, mates } from '../rules';
 import { alive, type Body, type State } from '../state';
@@ -46,13 +47,6 @@ export const hammer: Weapon = {
       if (shot.owner === player.seat || mates(round, shot.owner, player.seat) || length(offset) > range + 20) continue;
       if (dot(normalizeOrZero(offset), player.aim) > Math.cos(halfAngle * 1.25)) deflect(shot, player.seat, player.aim);
     }
-    // Snappy forward lunge so melee bonks can close the gap.
-    if (player.aim.y < 0.25 && player.velocity.y > 0) player.velocity.y *= 0.45;
-    const lunge = scale(player.aim, tuning.lunge);
-    if (player.grounded) {
-      lunge.x *= 1.45;
-      lunge.y -= 140;
-    }
-    applyImpulse(player, lunge);
+    lunge(player, tuning);
   },
 };

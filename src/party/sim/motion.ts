@@ -2,7 +2,7 @@ import {
   add, clamp, distance, dot, length, movingCircleContact, nearestOn, normalizeOrZero, scale, stepCharacter, sub,
   type PhysicsTuning, type Vec2,
 } from '@hookblast/physics';
-import { physicsAt } from './physics';
+import { physicsAt, type Physics } from './physics';
 import { alive, emit, type Body, type State } from './state';
 import { blockAt, terrainOf, type Terrain } from './terrain';
 import { BODY_HALF, DT, SKY, STAGGER, TUNING } from './tuning';
@@ -81,6 +81,25 @@ function tuningFor(player: Body, move: Readonly<PhysicsTuning>, { slide, glide }
 /** Weak air control for a while, by how fast the push was. */
 export function stagger(player: Body, power: number, most = STAGGER.most): void {
   player.tumble = Math.max(player.tumble, Math.round(clamp((power - STAGGER.from) / STAGGER.per, 0, most)));
+}
+
+/** Speeds a body up to a limit, and never slows one that is already faster. */
+export function pull(speed: number, change: number, limit: number): number {
+  if (change < 0) return speed < -limit ? speed : Math.max(-limit, speed + change);
+  return speed > limit ? speed : Math.min(limit, speed + change);
+}
+
+/** The snappy step forward of a hammer swing, so that it can close the gap. Bots rehearse with it too. */
+export function lunge({ velocity, aim, grounded }: Pick<Body, 'velocity' | 'aim' | 'grounded'>, { lunge: power, lungeCap: cap }: Physics['hammer']): void {
+  if (aim.y < 0.25 && velocity.y > 0) velocity.y *= 0.45;
+  // A small hop, so that the floor doesn't eat it.
+  if (grounded) velocity.y -= 140;
+  const push = { x: aim.x * power * (grounded ? 1.45 : 1), y: aim.y * power };
+  const way = normalizeOrZero(push);
+  const { x, y } = scale(way, clamp(cap - dot(velocity, way), 0, length(push)));
+  // Neither sideways nor up and down goes over it either, or swings at a slant would still stack up.
+  velocity.x = pull(velocity.x, x, cap);
+  velocity.y = pull(velocity.y, y, cap);
 }
 
 export function movePlayers(round: State, inputs: readonly Input[]): Sweep[] {
