@@ -53,7 +53,8 @@ it('says which half of a trait wins, and only complains when it is more than luc
 });
 
 it('rounds that never end are broken, and luck is not', () => {
-  const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 }, gifts: {} };
+  // Only what counts here, not how that one round happened to go.
+  const round = { ...play(FIXTURES[0]), over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 }, gifts: {}, seen: {} };
   const rounds = Array.from({ length: 32 }, (_, i) => ({ ...round, winners: [i % 7 % 4] }));
   expect(judge(rounds, 'dry', true)).toEqual({ broken: [], odd: [] });
   expect(judge(rounds.map(one => ({ ...one, winners: [2] })), 'dry', true).odd).toContain('seat 2 wins 100%');
