@@ -142,6 +142,58 @@ describe('in flight', () => {
     expect(actions([...run(round, 1, [shoot]), ...run(round, 60)])).toEqual(['recall', 'catch']);
   });
 
+  it('keeps its momentum when called, more of it the harder it was thrown', () => {
+    const carry = (ticks: number) => {
+      const round = duel([vec(300, 606), far], undefined, 'dry', { ...MODE, hurt: false });
+      toss(round, ticks);
+      run(round, 8);
+      const { x } = discOf(round, 0)!.position;
+      let furthest = x;
+      const speeds = [length(discOf(round, 0)!.velocity)];
+      run(round, 1, [shoot]);
+      while (discOf(round, 0)) {
+        const { position, velocity } = discOf(round, 0)!;
+        furthest = Math.max(furthest, position.x);
+        speeds.push(velocity.x);
+        run(round, 1);
+      }
+      // Never a sudden change: no tick takes more than the pull allows.
+      for (let i = 1; i < speeds.length; i++) expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(BOOMERANG.pull / 60 + 1);
+      return furthest - x;
+    };
+    expect(carry(FULL)).toBeGreaterThan(150);
+    expect(carry(FULL)).toBeLessThan(230);
+    expect(carry(LIGHT)).toBeLessThan(carry(FULL) * 0.6);
+  });
+
+  it('cannot be taken back right after the throw, held on or not', () => {
+    for (const held of [shoot, idle]) {
+      const round = duel([vec(300, 606), far]);
+      toss(round, FULL);
+      expect(actions([...run(round, 1, [shoot]), ...run(round, 12, [held])])).toEqual(['recall']);
+      expect(discOf(round, 0)!.position.x).toBeGreaterThan(400);
+    }
+  });
+
+  it('comes faster when called on its way back, once', () => {
+    const home = (call: boolean) => {
+      const round = duel([vec(300, 606), far], undefined, 'dry', { ...MODE, hurt: false });
+      toss(round, FULL);
+      while (!discOf(round, 0)!.homing) run(round, 1);
+      if (call) expect(actions([...run(round, 1, [shoot]), ...run(round, 1), ...run(round, 1, [shoot])])).toEqual(['recall']);
+      while (discOf(round, 0)) run(round, 1);
+      return round.tick;
+    };
+    expect(home(true)).toBeLessThan(home(false) - 5);
+  });
+
+  it('still hits the wall it was flying at when it is called too late', () => {
+    const round = duel([vec(300, 606), far], [FLOOR, block('solid', 700, 0, 40, 620)]);
+    toss(round, FULL);
+    run(round, 10);
+    expect(actions([...run(round, 1, [shoot]), ...run(round, 20)])).toEqual(['recall', 'drop']);
+  });
+
   it('stays away when the way back is shut', () => {
     const wall = block('solid', 600, 300, 40, 320);
     const round = duel([vec(300, 606), far], [FLOOR, wall]);

@@ -104,8 +104,9 @@ it('bots see one coming, the better ones more often', () => {
 });
 
 it.each(['paint', 'football'] as const)('bots know what to do with one from a crate in %s', event => {
+  const rounds = 12;
   let throws = 0;
-  for (let seed = 0; seed < 4; seed++) {
+  for (let seed = 0; seed < rounds; seed++) {
     const round = createRound({
       event, arena: event === 'paint' ? 'canvas' : 'pitch', seed, difficulty: 'normal', drivers: BOTS.map(bot => ({ kind: 'bot', bot })),
     }) as State;
@@ -113,7 +114,7 @@ it.each(['paint', 'football'] as const)('bots know what to do with one from a cr
     for (const player of round.players) equip(player, 'boomerang');
     throws += only(run(round, 600), 'fire').filter(({ weapon }) => weapon === 'boomerang').length;
   }
-  expect(throws).toBeGreaterThan(16);
+  expect(throws).toBeGreaterThan(rounds * 4);
 });
 
 it.each(['easy', 'normal', 'hard'] as const)('bots on %s finish a round in Bamboo Grove, the same way every time', difficulty => {

@@ -1,4 +1,4 @@
-import { add, distance, dot, normalizeOrZero, sub, type Vec2 } from '@hookblast/physics';
+import { add, distance, dot, length, normalizeOrZero, scale, sub, type Vec2 } from '@hookblast/physics';
 import { inSight } from '../sim/beam';
 import { discOf, flyingBombs, type Disc } from '../sim/boomerangs';
 import { canHurt } from '../sim/rules';
@@ -46,6 +46,8 @@ export interface Toss {
   /** Which trip home it has thought about, and whether it holds on to make it circle. */
   trip?: number;
   spinning: boolean;
+  /** Whether it calls the one coming by itself, to have it sooner. */
+  hurries?: boolean;
   /** Which time round it swung in on a rope with. */
   swooped?: number;
   /** When it lets go of the circling one. */
@@ -261,7 +263,10 @@ function follow(round: Round, mind: Mind, disc: Disc): Hands {
     if (state.trip !== disc.turnAt) {
       state.trip = disc.turnAt;
       state.spinning = circles(round, mind);
+      state.hurries = roll(mind) < odds(HABITS.hurry, skill);
     }
+    // A tap makes it come faster. Held on, it would circle.
+    if (state.hurries && !disc.called && disc.homing && distance(disc.position, self.position) > ORBIT.enter + 200) return { aim, fire: !last.fire, hook: false };
     return { aim, fire: state.spinning && (last.fire || distance(disc.position, self.position) < ORBIT.enter + 200), hook: false };
   }
   state.spinning = false;
@@ -273,7 +278,9 @@ function follow(round: Round, mind: Mind, disc: Disc): Hands {
     fire = round.tick >= state.callAt + (clear ? 0 : 110);
     if (fire) state.callAt = round.tick + 60;
   } else if (state.sly && spot && disc.age > skill.reaction && clear) {
-    fire = distance(spot, disc.position) > 60 && offLine(spot, disc.position, self.position) < 45;
+    // Called now, it still flies this much further before it turns round.
+    const turn = add(disc.position, scale(disc.velocity, length(disc.velocity) / BOOMERANG.pull / 2));
+    fire = distance(spot, turn) > 60 && offLine(spot, turn, self.position) < 45 && inSight(round, disc.position, turn);
   }
   return { aim, fire: fire && !last.fire, hook: false };
 }

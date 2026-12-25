@@ -139,7 +139,7 @@ const HINTS: readonly Hint[] = [
   },
   {
     id: 'recall', text: 'Press <k fire> again to recall',
-    when: (moment) => settled(0)(moment) && thrown(moment, ({ age, returning, orbiting }) => age > 20 && !returning && !orbiting),
+    when: (moment) => settled(0)(moment) && thrown(moment, ({ age, returning, orbiting }) => age > 12 && !returning && !orbiting),
     available: throwing,
     done: (event, people) => did(event, people, 'recall'),
   },
