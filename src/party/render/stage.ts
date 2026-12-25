@@ -35,7 +35,7 @@ import { PaintView } from './paint';
 import { paletteOf, Ribbon } from './ribbons';
 import { Rope } from './ropes';
 import { shotView } from './shots';
-import { Slashes, Tracks } from './slash';
+import { Slashes } from './slash';
 import { DangerZones } from './timber';
 import { clamp01, SEAT_LOOKS, TEAMS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
@@ -80,7 +80,6 @@ export class Stage {
   private readonly lasers;
   private readonly windup: Windup;
   private readonly slashes: Slashes;
-  private readonly tracks: Tracks;
   private readonly danger = new DangerZones();
   private readonly floaty = new Floaty();
   private readonly grid = new Grid();
@@ -123,7 +122,6 @@ export class Stage {
     this.lasers = new Lasers(looks);
     this.windup = new Windup(looks);
     this.slashes = new Slashes(looks);
-    this.tracks = new Tracks(looks);
     this.veil = new Veil(round);
 
     // Humans go on top of bots, and the first human on top of everyone.
@@ -131,7 +129,7 @@ export class Stage {
     this.view.addChild(
       this.scenery.view, this.shade, ...(this.landmarks ? [this.landmarks.view] : []), this.floaty.view, this.sea.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [this.goals.view] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
-      this.effects.blasts.view, this.effects.cuttings.view, layer(order.map(a => a.ribbon.view)), this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.effects.blasts.view, this.effects.cuttings.view, layer(order.map(a => a.ribbon.view)), this.effects.trails.view, this.lasers.strings, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.sea.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
     );
@@ -191,7 +189,6 @@ export class Stage {
     const at = (seat: number) => actors[seat].at;
     this.windup.draw(round, at, this.time);
     this.slashes.draw(round, at, alpha);
-    this.tracks.draw(round, at, this.time);
     this.danger.update(round, this.time, world, sparks);
     this.shots.update(round.shots, (view, shot) => {
       history.at('s' + shot.id, shot.position, alpha, this.spot);

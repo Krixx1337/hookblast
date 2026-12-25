@@ -287,8 +287,8 @@ export class Effects {
   }
 
   /**
-   * A solid ribbon on the way out, beads on the way back, nothing on the floor. It wears the colour of whoever sent it last,
-   * and a bent throw leaves a long one with a white core, so the bend shows.
+   * A solid ribbon, thin and pale on the way back, nothing on the floor. It wears the colour of whoever sent it last. A bent
+   * throw leaves a longer one, so the bend shows, and one that circles draws its circle with it.
    */
   private ribbon({ owner, sentBy = owner, position: { x, y }, velocity: v, charge = 0, returning, resting, orbiting, curve = 0, mod }: Shot, tick: number): void {
     if (resting) return;
@@ -298,27 +298,10 @@ export class Effects {
     if (effect === 'bomb' && tick % 2 === 0) {
       this.trails.add({ look: 'star', x: x + spread(8), y: y - 12, vx: spread(60), vy: -90, life: 0.3, size: 20, end: 5, color: tick % 4 ? 0xffe23d : 0xff6a2a, spin: 8 });
     }
-    if (orbiting) {
-      this.trails.add({ look: 'dot', x, y, life: 0.16, size: 44 * big, end: 14, color, alpha: 0.5 });
-      if (tick % 3) return;
-      // Sparks off the blade, straight on.
-      return this.trails.add({ look: 'streak', x, y, vx: v.x * 0.35 + spread(120), vy: v.y * 0.35 + spread(120), drag: 4, life: 0.24, size: 11, end: 3, long: 2.4, color: 0xfff3b0, follow: true });
-    }
-    if (sentBy !== owner) {
-      this.trails.add({ look: 'dot', x, y, life: 0.34, size: 46 * big, end: 8, color, alpha: 0.85 });
-      if (tick % 3 === 0) this.trails.add({ look: 'star', x, y, life: 0.4, size: 34, end: 10, color, spin: 7 });
-      return;
-    }
-    if (returning) {
-      if (tick % 3 === 0) this.trails.add({ look: 'ring', x, y, life: 0.42, size: 34, end: 12, color: 0xffe45c });
-      if (tick % 3 === 0) this.trails.add({ look: 'dot', x, y, life: 0.42, size: 22, end: 6, color });
-      return;
-    }
-    const bent = Math.abs(curve);
-    for (const back of [0, 0.5]) {
-      this.trails.add({ look: 'dot', x: x - v.x * back / 60, y: y - v.y * back / 60, life: 0.26 + 0.16 * charge + 0.3 * bent, size: 40 * big, end: 6, color, alpha: 0.85 });
-    }
-    if (bent > 0.2) this.trails.add({ look: 'dot', x, y, life: 0.3 + 0.35 * bent, size: 13 * big, end: 7, color: WHITE });
+    if (orbiting) return this.trails.add({ look: 'dot', x, y, life: 0.26, size: 44 * big, end: 14, color, alpha: 0.5 });
+    if (sentBy !== owner) return this.trails.add({ look: 'dot', x, y, life: 0.34, size: 46 * big, end: 8, color, alpha: 0.85 });
+    const shape = returning ? { life: 0.26, size: 24 * big, color: mix(color, WHITE, 0.45) } : { life: 0.26 + 0.16 * charge + 0.3 * Math.abs(curve), size: 40 * big, color };
+    for (const back of [0, 0.5]) this.trails.add({ look: 'dot', x: x - v.x * back / 60, y: y - v.y * back / 60, end: 6, alpha: 0.85, ...shape });
   }
 
   confetti(at: Vec2, count: number, colors: readonly number[]): void {
