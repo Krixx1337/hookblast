@@ -158,8 +158,9 @@ describe('sea and backdrop reach as far as the view does, in any window and on a
     }
   });
 
-  it('for group and map, also with people off the sides, and while it goes to the last knockout', () => {
-    for (const shared of ['group', 'map'] as const) for (const size of SIZES) for (const window of WINDOWS) for (const zoom of shared === 'group' ? [0.5, 0.25] : [0.5]) {
+  const cases = (['group', 'map'] as const).flatMap(shared => SIZES.map(size => ({ shared, size, name: `${size.width} × ${size.height}` })));
+  it.each(cases)('for $shared on $name, also with people off the sides, and while it goes to the last knockout', ({ shared, size }) => {
+    for (const window of WINDOWS) for (const zoom of shared === 'group' ? [0.5, 0.25] : [0.5]) {
       for (const [one, other] of [[0.2, 0.8], [-1, 0.5], [0.5, 2], [-1, 2]]) {
         const shot = shoot(crewOf(), { followCamera: false, window, size, camera: { shared, zoom: [zoom, 1] } });
         const at = (share: number) => (share < 0 ? -420 : share > 1 ? size.width + 420 : size.width * share);
