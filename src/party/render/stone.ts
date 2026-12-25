@@ -13,15 +13,16 @@ const rollAt = (x: number, y: number) => {
   return () => { const v = Math.sin(x * 12.9 + y * 4.7 + ++n * 78.2) * 43758.5; return v - Math.floor(v); };
 };
 
-/** Whole boulders, mortared together, with moss on top. Nobody would try to cut that. Blocks that touch are one wall, exactly as big as what you collide with. */
-export function stone(g: Graphics, blocks: readonly Box[], look: Vinyl, size: Size, court = false): void {
+/** Whole boulders, mortared together, with moss on top unless the map has none. Nobody would try to cut that. Blocks that touch are one wall, exactly as big as what you collide with. */
+export function stone(g: Graphics, blocks: readonly Box[], look: Vinyl, size: Size, court = false, green: number | false = MOSS): void {
   if (!blocks.length) return;
   const { cover, loops } = shapeOf(blocks, size);
   fill(g, loops, mix(look.main, look.dark, 0.6));
-  boulders(g, cover, look);
+  boulders(g, cover, look, green);
   if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b, size.width / 2);
   edge(g, loops, look.edge);
-  for (const { sides } of loops) for (const side of sides) if (side.a.y === side.b.y && side.b.x - side.a.x >= 50) moss(g, side);
+  if (green === false) return;
+  for (const { sides } of loops) for (const side of sides) if (side.a.y === side.b.y && side.b.x - side.a.x >= 50) moss(g, side, green);
 }
 
 /** Angular volcanic stone slabs (like stone boulders without moss) with subtle warm/dark crevice lines. */
@@ -80,7 +81,7 @@ function slabs(g: Graphics, cover: Cover, look: Vinyl): void {
 }
 
 /** A course in every row of tiles, from one end of the wall to the other. */
-function boulders(g: Graphics, cover: Cover, look: Vinyl): void {
+function boulders(g: Graphics, cover: Cover, look: Vinyl, green: number | false): void {
   const { xs, ys } = cover;
   for (let row = 0; row < ys.length - 1; row++) {
     const [y, tall] = [ys[row], ys[row + 1] - ys[row]];
@@ -96,7 +97,7 @@ function boulders(g: Graphics, cover: Cover, look: Vinyl): void {
         const tint = mix(look.main, roll() > 0.5 ? look.light : look.dark, 0.15 + roll() * 0.3);
         g.roundRect(x + 2.5, y + 2.5, wide - 5, tall - 5, Math.min(11, wide * 0.3)).fill(tint);
         if (wide > 30) g.moveTo(x + 11, y + 7).lineTo(x + wide - 14, y + 7).stroke({ color: look.light, width: 3, alpha: 0.75, cap: 'round' });
-        if (roll() > 0.72) g.ellipse(x + wide * 0.55, y + tall * 0.62, 9, 4.5).fill({ color: MOSS, alpha: 0.75 });
+        if (roll() > 0.72 && green !== false) g.ellipse(x + wide * 0.55, y + tall * 0.62, 9, 4.5).fill({ color: green, alpha: 0.75 });
         x += wide;
       }
     }
@@ -104,7 +105,7 @@ function boulders(g: Graphics, cover: Cover, look: Vinyl): void {
 }
 
 /** Hangs over the edge in tufts, and never sticks out above what you stand on. */
-function moss(g: Graphics, { a, b, from, to }: Side): void {
+function moss(g: Graphics, { a, b, from, to }: Side, green: number): void {
   const roll = rollAt(a.x, a.y);
   const y = a.y;
   if (from) g.moveTo(a.x, y + ROUND).quadraticCurveTo(a.x, y, a.x + ROUND, y);
@@ -117,6 +118,6 @@ function moss(g: Graphics, { a, b, from, to }: Side): void {
     g.quadraticCurveTo((x + next) / 2, y + 11 + roll() * 13, next, y + (next === a.x && from ? ROUND : 7));
     x = next;
   }
-  g.closePath().fill(MOSS).stroke({ color: 0x1f4a3c, width: 2.4, alpha: 0.8, alignment: 1, join: 'round' });
-  g.roundRect(a.x + 12, y + 2.8, b.x - a.x - 24, 2.6, 1.3).fill({ color: mix(MOSS, WHITE, 0.5), alpha: 0.8 });
+  g.closePath().fill(green).stroke({ color: mix(green, 0x042725, 0.7), width: 2.4, alpha: 0.8, alignment: 1, join: 'round' });
+  g.roundRect(a.x + 12, y + 2.8, b.x - a.x - 24, 2.6, 1.3).fill({ color: mix(green, WHITE, 0.5), alpha: 0.8 });
 }
