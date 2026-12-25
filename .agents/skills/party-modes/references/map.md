@@ -7,7 +7,9 @@ A new one goes in `ArenaId` in `sim/types.ts`, `sim/arenas/<id>.ts` and its inde
 a dedicated `ArenaLook` in `render/arenas/<id>.ts` + `render/arenas/index.ts` (avoid borrowing
 an unrelated look), and `ARENAS` in `shell/words.ts`. Set `solidSkin` and `brittleSkin` on
 `ArenaLook` (`render/arenas/look.ts`) to match the environment while keeping permanent solids
-and breakable tiles unmistakably distinct. Give it `alone: true` if it is only for its own recipe,
+and breakable tiles unmistakably distinct. The layout only says what a tile does; how tough tiles, loads
+and moss look is `tough`, `loadSkin` and `moss` there. What a skin's pieces, cracks and sound are is in
+`render/materials.ts`, and its drawing in `SKINS` in `render/floors.ts`. Give it `alone: true` if it is only for its own recipe,
 or its event deals it too, also in Quick Play. What a layout can hold is in `sim/arenas/arena.ts`;
 `raft.ts` is the plain example. `sim/arenas.slow.test.ts` checks that every floor can be reached
 and that there is a way back from the sides.
