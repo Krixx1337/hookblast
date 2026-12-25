@@ -123,6 +123,41 @@ function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true,
 }
 const crewOf = () => [you, ...castOf([]).slice(1)];
 
+describe('words', () => {
+  const position = { x: 1000, y: 500 };
+  const hit = (seat: number, by: number): RoundEvent => ({ type: 'hit', seat, by, power: 900, wobble: 0, weapon: 'hammer' });
+  const said = (crew: readonly Contender[], ...events: RoundEvent[]) => {
+    const { draw, stage } = shoot(crew);
+    draw(1, ...events);
+    return stage.effects.callouts['live'].map(({ word: { text }, size, life }) => ({ text, size, life }));
+  };
+
+  it('are bigger and stay longer about you than about bots, and in between with several people', () => {
+    const out = (seat: number, by: number): RoundEvent => ({ type: 'splash', seat, by, how: 'burst', position });
+    const [[mine], [theirs], [crowd]] = [said(crewOf(), out(1, 0)), said(crewOf(), out(2, 3)), said([one, two, ...castOf([]).slice(2)], out(1, 0))];
+    expect(mine.size).toBeGreaterThan(crowd.size);
+    expect(crowd.size).toBeGreaterThan(theirs.size);
+    expect(mine.life).toBeGreaterThan(theirs.life);
+    expect(mine.life).toBeLessThan(1);
+  });
+
+  it('come one to a hit, about the biggest thing it did', () => {
+    const at = { position };
+    expect(said(crewOf(), { type: 'smash', seat: 1, by: 0, ...at }, hit(1, 0)).map(({ text }) => text)).toEqual(['SMASH!']);
+    expect(said(crewOf(), hit(1, 0), { type: 'freeze', seat: 1, by: 0, ...at }).map(({ text }) => text)).toEqual(['FROZEN!']);
+    expect(said(crewOf(), hit(1, 0), { type: 'tag', seat: 1, by: 0, ...at }).map(({ text }) => text)).toEqual(['PASSED!']);
+    expect(said(crewOf(), hit(0, 1), { type: 'tag', seat: 0, by: 1, ...at }).map(({ text }) => text)).toEqual(['YOU’RE IT!']);
+    // Somebody else's hit in the same step keeps its own.
+    expect(said(crewOf(), hit(1, 0), { type: 'smash', seat: 2, by: 0, ...at })).toHaveLength(2);
+  });
+
+  it('name what you picked up, not what bots did', () => {
+    const pickup = (seat: number): RoundEvent => ({ type: 'pickup', seat, weapon: 'laser', position } as RoundEvent);
+    expect(said(crewOf(), pickup(0)).map(({ text }) => text)).toEqual(['LASER!']);
+    expect(said(crewOf(), pickup(1))).toEqual([]);
+  });
+});
+
 it('the mouse points at what is under it, in every shot', () => {
   const shots = [shoot(crewOf()), shoot(crewOf(), { followCamera: false }), shoot(crewOf(), { followCamera: false, size: { width: WIDTH * 3, height: 1620 } })];
   for (const { draw, view, place } of shots) {

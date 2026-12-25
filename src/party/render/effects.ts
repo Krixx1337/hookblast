@@ -35,6 +35,17 @@ const FOAM = 0xe4f8ff;
 const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB' };
 /** How fast somebody has to go along the floor to kick up dust. Runners never do. */
 const SKID = { from: 520, full: 1300 };
+/** What can come out of a single hit, the most important first. Only that one gets a word. */
+const OUTCOMES: readonly RoundEvent['type'][] = ['splash', 'caught', 'tag', 'smash', 'freeze', 'hit'];
+/** How big and how long words are: big about people who play here, small about anybody else. */
+const WORDS = {
+  knockout: { mine: { size: 46, life: 0.8 }, others: { size: 26, life: 0.55 } },
+  small: { size: 24, life: 0.5 },
+  /** With several people nearly every word is about one of them. */
+  crowd: 36,
+};
+/** How long news for everybody stays, in seconds. */
+const NEWS = 1.2;
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -143,7 +154,8 @@ export class Effects {
         const { mod, seat, weapon } = event;
         const name = mod ? `${MODS[mod].name.toUpperCase()} ${weaponNames[weapon]}` : weaponNames[weapon];
         this.pop(where(seat), mod ? MOD_COLORS[mod] : 0xffe23d, 10, 300);
-        this.say(round, 0, `${name}!`, this.above(seat, round), looks[seat].color, looks[seat].tag ? 28 : 22, 0.9);
+        // What everybody else holds is on their badge.
+        if (looks[seat].tag) this.say(round, 0, `${name}!`, this.above(seat, round), looks[seat].color, 28, 0.8);
         break;
       }
       case 'paint':
@@ -154,33 +166,32 @@ export class Effects {
           this.pop(event.position, color, big ? 34 : 24, big ? 800 : 640);
           this.sparks.add({ look: 'ring', x: event.position.x, y: event.position.y, life: 0.35, size: 40, end: PAINT[event.how] * 2, color });
           // A burst comes with words of its own.
-          if (!big) this.say(round, tag ? 1 : 0, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ART }, color, tag ? 40 : 28, 0.8);
+          if (!big) this.mention(round, !!tag, 'SPLAT!', { x: event.position.x, y: event.position.y - 55 * ART }, color, 40);
         }
         break;
       case 'hurry':
         if (event.seconds === 0) {
-          this.say(round, 2, 'ALL LEVEL!', this.middle(0.3), 0xffdf3d, 60, 2, 'Whoever gets ahead wins!');
+          this.say(round, 2, 'ALL LEVEL!', this.middle(0.3), 0xffdf3d, 60, NEWS);
           break;
         }
         if (event.seconds <= 3) break;
-        if (round.paint) this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4, 'Bigger splashes!');
         // Over any "CAUGHT!" of the same moment.
-        else if (round.rules.goal.counts !== 'held') this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, 1.4);
-        else this.say(round, 2, 'LAST CATCH!', this.middle(0.3), 0xff5aa5, 60, 2, 'Nobody gets free!');
+        if (round.rules.goal.counts === 'held') this.say(round, 2, 'LAST CATCH!', this.middle(0.3), 0xff5aa5, 60, NEWS);
+        else this.say(round, 1, 'Last ten!', this.middle(0.3), 0xff5aa5, 50, NEWS);
         break;
       case 'splash': return this.splash(event, round);
       case 'save':
-        this.say(round, looks[event.seat].tag ? 1 : 0, this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32, 1);
+        this.mention(round, this.human(event.seat), this.callouts.pick('save'), this.above(event.seat, round), looks[event.seat].color, 32);
         break;
       case 'tide':
         if (event.phase !== 'warning') break;
-        this.say(round, 1, this.callouts.pick('rising'), { x: this.middle().x, y: (round.water ?? round.size.height) - 70 * ART }, 0x8fe9ff, 46, 1.9);
+        this.say(round, 1, this.callouts.pick('rising'), { x: this.middle().x, y: (round.water ?? round.size.height) - 70 * ART }, 0x8fe9ff, 46, NEWS);
         camera.shake(0.35);
         break;
       case 'spell': {
         const middle = this.middle(0.3);
-        if (event.phase === 'warning') this.say(round, 1, 'Getting lighter...', middle, LIGHT, 44, 1.6);
-        if (event.phase === 'start') this.say(round, 1, 'LOW GRAVITY!', middle, LIGHT, 54, 1.4);
+        if (event.phase === 'warning') this.say(round, 1, 'Getting lighter...', middle, LIGHT, 44, NEWS);
+        if (event.phase === 'start') this.say(round, 1, 'LOW GRAVITY!', middle, LIGHT, 54, NEWS);
         if (event.phase === 'fading') this.say(round, 1, 'Heavy again...', middle, LIGHT, 40, 1.1);
         break;
       }
@@ -217,7 +228,7 @@ export class Effects {
         gummies[event.seat].hit(500);
         sparks.add({ look: 'ring', x, y, life: 0.45, size: 30, end: 190, color: looks[event.seat].color });
         this.pop({ x, y }, looks[event.seat].color, 9, 320);
-        this.say(round, 1, 'FREE!', this.above(event.seat, round), looks[event.seat].color, looks[event.seat].tag ? 40 : 28, 0.9);
+        this.mention(round, this.human(event.seat), 'FREE!', this.above(event.seat, round), looks[event.seat].color, 40);
         break;
       }
       case 'freeze': return this.freeze(event, round);
@@ -342,9 +353,31 @@ export class Effects {
     return { x, y: y - 34 - 44 * ART };
   }
 
-  private say(round: Round, rank: Callout['rank'], word: string, at: Vec2, color: number, size: number, life: number, line?: string): void {
+  /** Whether something bigger came out of the same hit, which then has the word. */
+  private outdone(type: RoundEvent['type'], seat: Seat, { events }: Round): boolean {
+    const bigger = OUTCOMES.slice(0, OUTCOMES.indexOf(type));
+    return events.some(event => bigger.includes(event.type) && 'seat' in event && event.seat === seat);
+  }
+
+  private get crowded(): boolean {
+    return this.cast.looks.filter(({ tag }) => tag).length > 1;
+  }
+
+  /** Somebody is out, caught or has the bomb. Without people in it, only where there is room. */
+  private announce(round: Round, mine: boolean, word: string, at: Vec2, color: number): void {
+    const { size, life } = WORDS.knockout[mine ? 'mine' : 'others'];
+    this.say(round, mine ? 2 : 0, word, at, color, mine && this.crowded ? WORDS.crowd : size, life);
+  }
+
+  /** Anything smaller. `size` is for people who play here. */
+  private mention(round: Round, mine: boolean, word: string, at: Vec2, color: number, size: number, rank: Callout['rank'] = 1): void {
+    if (mine) this.say(round, rank, word, at, color, this.crowded ? Math.min(size, WORDS.crowd) : size, 0.8);
+    else this.say(round, 0, word, at, color, WORDS.small.size, WORDS.small.life);
+  }
+
+  private say(round: Round, rank: Callout['rank'], word: string, at: Vec2, color: number, size: number, life: number): void {
     const around = round.players.map(({ position }) => position);
-    this.callouts.show({ word, line, at, color: mix(color, WHITE, 0.25), size, life, rank }, around);
+    this.callouts.show({ word, at, color: mix(color, WHITE, 0.25), size, life, rank }, around);
   }
 
   private dust({ x, y }: Vec2, count: number, speed: number): void {
@@ -466,7 +499,7 @@ export class Effects {
     const mine = this.human(seat, rivals ?? seat);
     this.cast.camera.shake(mine ? 0.4 : 0.2);
     this.warp.hit(mine ? 900 : 600, mine ? 0.9 : 0.35);
-    this.say(round, tag ? 1 : 0, 'PARRY!', { x: at.x, y: at.y - 66 }, color, mine ? 40 : 28, 0.75);
+    this.mention(round, mine, 'PARRY!', { x: at.x, y: at.y - 66 }, color, 40, tag ? 1 : 0);
   }
 
   private timber({ load, phase, blocks: ids, position }: Of<'timber'>, round: Round): void {
@@ -477,7 +510,7 @@ export class Effects {
     const heavy = all.some(isLog);
     if (phase === 'creak') {
       this.cast.camera.shake(0.16);
-      this.say(round, 0, 'CREAK...', { x: position.x, y: position.y - 60 }, 0xffc27a, 28, 0.8);
+      this.say(round, 0, 'CREAK...', { x: position.x, y: position.y - 60 }, 0xffc27a, WORDS.small.size, WORDS.small.life);
     }
     if (phase === 'land') {
       this.cast.camera.shake(heavy ? 0.7 : 0.2);
@@ -564,7 +597,7 @@ export class Effects {
         gummies[seat].jump();
         sparks.add({ look: 'ring', x: owner.x, y: owner.y - 6, life: 0.24, size: 130, end: 30, color });
         this.pop(owner, 0xffe23d, 8, 300);
-        return this.say(round, 0, 'YOINK!', this.above(seat, round), color, looks[seat].tag ? 34 : 24, 0.8);
+        return this.mention(round, this.human(seat), 'YOINK!', this.above(seat, round), color, 34, 0);
     }
   }
 
@@ -580,7 +613,7 @@ export class Effects {
     }
     this.cast.camera.shake(0.28);
     this.warp.hit(500, 0.6);
-    this.say(round, 0, 'CLANG!', { x: at.x, y: at.y - 60 }, 0xffe45c, 30, 0.7);
+    this.say(round, 0, 'CLANG!', { x: at.x, y: at.y - 60 }, 0xffe45c, WORDS.small.size, WORDS.small.life);
   }
 
   private blast(at: Vec2, radius: number, weapon: WeaponId | 'balloon', color: number, round: Round): void {
@@ -650,9 +683,10 @@ export class Effects {
     }
     if (power < 380) return;
     this.pop({ x, y }, looks[by].color, 5, 330);
+    if (this.outdone('hit', seat, round)) return;
     const words = weapon === 'body' ? 'body' : 'hit';
     if (words === 'body' || power > 550 && (mine || Math.random() < 0.35)) {
-      this.say(round, 0, this.callouts.pick(words), { x, y: y - 74 }, looks[by].color, mine ? 40 : 28, 0.7);
+      this.mention(round, mine, this.callouts.pick(words), { x, y: y - 74 }, looks[by].color, 40, 0);
     }
   }
 
@@ -662,13 +696,13 @@ export class Effects {
     this.pop({ x, y }, WHITE, 8, 260);
     this.shards({ x, y }, 5, 220);
     if (mine) this.cast.camera.shake(0.2);
-    this.say(round, this.cast.looks[seat].tag ? 1 : 0, 'FROZEN!', this.above(seat, round), COLD, mine ? 34 : 24, 0.8);
+    if (!this.outdone('freeze', seat, round)) this.mention(round, mine, 'FROZEN!', this.above(seat, round), COLD, 34, this.human(seat) ? 1 : 0);
   }
 
-  private shatter({ seat, position }: Of<'smash'>, round: Round): void {
+  private shatter({ seat, by, position }: Of<'smash'>, round: Round): void {
     this.shards(position, 16, 620);
     this.sparks.add({ look: 'ring', x: position.x, y: position.y, life: 0.3, size: 40, end: 170, color: WHITE });
-    this.say(round, 0, 'SMASH!', this.above(seat, round), COLD, this.cast.looks[seat].tag ? 38 : 28, 0.8);
+    if (!this.outdone('smash', seat, round)) this.mention(round, this.human(seat, by), 'SMASH!', this.above(seat, round), COLD, 38, 0);
   }
 
   private shards({ x, y }: Vec2, count: number, speed: number): void {
@@ -792,16 +826,16 @@ export class Effects {
     else if (round.water !== undefined) this.plunge(x, round, 1.15);
     else this.confetti(position, 22, [loser.color, 0xffdf3d, 0xff5a26]);
     this.cast.camera.shake(0.7);
-    this.warp.hit(this.human(seat, by ?? seat) ? 1200 : 700, 0.7);
-    const name = (look: SeatLook) => look.tag ?? look.name;
+    const mine = this.human(seat, by ?? seat);
+    this.warp.hit(mine ? 1200 : 700, 0.7);
     if (!high && round.water === undefined) {
-      this.say(round, 2, 'BOOM!', { x, y: position.y - 90 }, 0xff6b35, 56, 1.5, `${name(loser)} blew up!`);
+      this.announce(round, mine, 'BOOM!', { x, y: position.y - 90 }, 0xff6b35);
       return;
     }
-    const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : how === 'cut' ? `${name(loser)} fell apart` : how === 'crush' ? `${name(loser)} looked up too late` : `${name(loser)} fell in`;
     const sea = round.water ?? round.size.height;
     const list: keyof typeof words = how === 'cut' ? trick ?? 'cut' : how;
-    this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 118 * ART : sea - 170 * ART }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
+    // A bounty changes the score, so it is news whoever takes it.
+    this.announce(round, mine || bounty, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 80 * ART : sea - 130 * ART }, bounty ? 0xffdf3d : winner.color);
     if (bounty) this.confetti({ x, y: sea - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
   }
 
@@ -863,19 +897,16 @@ export class Effects {
   private caught({ seat, by, position }: Of<'caught'>, round: Round): void {
     const { looks, gummies } = this.cast;
     const mine = this.human(seat, by);
-    const name = (look: SeatLook) => look.tag ?? look.name;
     gummies[seat].jolt();
     this.blasts.add('impact', position, 95, looks[by].color, 0.22, this.glare);
     this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
     this.cast.camera.shake(mine ? 0.5 : 0.25);
     this.warp.hit(1000, mine ? 0.8 : 0.35);
-    this.say(round, mine ? 2 : 1, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ART }, looks[by].color, mine ? 48 : 32, 1.1, `${name(looks[by])} got ${name(looks[seat])}`);
+    this.announce(round, mine, this.callouts.pick('caught'), { x: position.x, y: position.y - 60 * ART }, looks[by].color);
   }
 
-  private goal({ team, seat, own }: Of<'point'>, round: Round): void {
-    const named = (who: Seat) => this.cast.looks[who].tag ?? this.cast.looks[who].name;
-    const line = seat !== undefined ? `${named(seat)} scored!` : own !== undefined ? `Own goal by ${named(own)}` : undefined;
-    this.say(round, 2, 'GOAL!', this.middle(0.36), TEAMS[team], 110, 1.5, line);
+  private goal({ team, own }: Of<'point'>, round: Round): void {
+    this.say(round, 2, own === undefined ? 'GOAL!' : 'OWN GOAL!', this.middle(0.36), TEAMS[team], 110, NEWS);
     this.cast.camera.shake(0.35);
   }
 
@@ -921,8 +952,10 @@ export class Effects {
       }
       if (this.human(by)) {
         this.pop(from, looks[by].color, 12, 380);
-        this.say(round, 2, 'PASSED!', { x: from.x, y: from.y - 70 * ART }, 0x5dff8f, 54, 1, 'Now run!');
-        if (!mine) this.cast.camera.shake(0.4);
+        if (!mine) {
+          this.announce(round, true, 'PASSED!', { x: from.x, y: from.y - 70 * ART }, 0x5dff8f);
+          this.cast.camera.shake(0.4);
+        }
       }
     }
     this.sparks.add({ look: 'ring', x, y, life: mine ? 0.4 : 0.25, size: 30, end: mine ? 240 : 120, color: mine ? 0xff3b30 : 0xffdf3d });
@@ -931,10 +964,10 @@ export class Effects {
       this.pop({ x, y }, 0xff3b30, 14, 440);
       this.cast.camera.shake(0.55);
       this.warp.hit(950, 0.75);
-      this.say(round, 2, 'YOU’RE IT!', { x, y: y - 70 * ART }, 0xff3b30, 56, 1.15, 'Pass the bomb!');
+      this.announce(round, true, 'YOU’RE IT!', { x, y: y - 70 * ART }, 0xff3b30);
     } else {
       this.pop({ x, y }, 0xff5a26, 7, 300);
-      this.say(round, 1, 'TAGGED!', { x, y: y - 55 * ART }, this.cast.looks[seat].color, 30, 0.75);
+      if (by === undefined || !this.human(by)) this.announce(round, false, 'TAGGED!', { x, y: y - 55 * ART }, this.cast.looks[seat].color);
     }
   }
 
@@ -948,6 +981,6 @@ export class Effects {
     this.pop({ x, y }, color, 9, 420);
     this.cast.camera.shake(0.45);
     this.warp.hit(power, 0.7);
-    this.say(round, 1, this.callouts.pick('smash'), { x, y: y - 50 * ART }, color, 36, 0.8);
+    this.mention(round, this.human(seat), this.callouts.pick('smash'), { x, y: y - 50 * ART }, color, 36);
   }
 }

@@ -83,6 +83,10 @@ describe('callouts', () => {
     expect(spot.x + want.w <= player.x || spot.x >= player.x + player.w || spot.y + want.h <= player.y || spot.y >= player.y + player.h).toBe(true);
   });
 
+  it('are two words at most', () => {
+    expect(Object.values(words).flat().filter(word => word.split(' ').length > 2)).toEqual([]);
+  });
+
   it('stay below the score and inside the window, and own up when there is no room', () => {
     const corner = findSpot({ ...want, x: 1250, y: 0 }, [], edges);
     expect(corner).toEqual({ x: 1080, y: 80, clear: true });
