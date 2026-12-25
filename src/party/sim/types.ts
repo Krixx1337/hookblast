@@ -198,8 +198,10 @@ export interface Ball {
   spin: number;
   /** Frozen until this tick, before a serve. */
   servedAt: number;
-  /** Volley: the last touch was a smash, so it falls harder. */
+  /** Volley: the last touch was a smash. */
   smashed?: boolean;
+  /** Volley: that smash went down, so it falls harder. */
+  dips?: boolean;
   /** Football: it is in the net and blows up at tick `at`. `force` is how hard it was shot, 0 to 1. */
   fuse?: { at: number; force: number; team: Team };
 }

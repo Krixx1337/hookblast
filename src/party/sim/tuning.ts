@@ -146,14 +146,16 @@ export const HOOK_GRAB_RADIUS = 30;
 
 /**
  * Gravity is the same all through a shot. Whatever speed along the court is over `cruise` fades, `fade` of it a second.
- * A smash falls `dip` times as hard, like topspin. No touch sends the ball up faster than `rise`, or it would live on the ceiling.
+ * A smash that goes down falls `dip` times as hard, like topspin. Everything that goes up shares one gravity, so its arc can be learned.
+ * A smash is `sweep` times as fast along the court, and down too when it goes down. That ends rallies, and how it rises stays the same.
+ * No touch sends the ball up faster than `rise`, or nearer to the roof than `gap`.
  */
 export const VOLLEY = {
-  seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1000, fade: 1.5, dip: 1.3, rise: 1350, sting: 1250, smash: 1750, pause: 55,
+  seconds: 45, overtime: 15, points: 3, radius: 36, gravity: 1300, cruise: 1500, fade: 1.5, dip: 1.3, sweep: 1.35, rise: 1350, gap: 8, sting: 1250, smash: 1750, pause: 55,
   /** How far above the net a serve hangs, over the middle. Lower where the roof is in the way. */
   serve: 374,
-  /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. */
-  calm: 2, heat: 0.2, hottest: 1.8,
+  /** Every touch after the first `calm` ones makes the ball fly this much faster along the same arc, until someone misses. Its fall gets heavier by the square of that. */
+  calm: 2, heat: 0.1, hottest: 1.4,
   /** Share of its speed the ball keeps off the side walls, the ceiling, the sides of the net, and the top of anything. */
   bounce: { side: 0.85, ceiling: 0.5, net: 0.35, top: 0.8 },
   /** A bump sends the ball up at `lift`, and a ball coming in faster than `usual` adds `live` of the rest. A slower one takes some off. */

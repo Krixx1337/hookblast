@@ -5,7 +5,7 @@ import { aimAt, rallyPace, orbOf } from '../sim/queries';
 import { middleOf } from '../sim/sides';
 import type { Body, State } from '../sim/state';
 import type { Input, Player, Round, Seat } from '../sim/types';
-import { courtOf, forecast, netTop, swatted } from '../sim/volleyball';
+import { courtOf, forecast, launch, netTop, swatted } from '../sim/volleyball';
 import { pointing, turnTo } from './hand';
 import { mindOf, roll, wander, type Mind } from './mind';
 import { steer } from './moves';
@@ -158,8 +158,8 @@ function carries(round: Round, seat: Seat, way: Vec2, tick: number, strength: nu
   const i = Math.min(path.length - 2, Math.round(tick));
   if (i < 0 || !homeSide(round, seat, path[i].x)) return false;
   const position = path[i];
-  const { x, y } = swatted(round, { position, velocity: scale(sub(path[i + 1], position), 1 / DT / rallyPace(round)) }, way, strength);
-  const flight = forecast(round, { position, velocity: vec(x, Math.max(y, -VOLLEY.rise)), smashed: strength > 0.5 }, wallsOf(round));
+  const hit = swatted(round, { position, velocity: scale(sub(path[i + 1], position), 1 / DT / rallyPace(round)) }, way, strength);
+  const flight = forecast(round, { position, ...launch(round, { position }, hit, strength > 0.5) }, wallsOf(round));
   return !homeSide(round, seat, flight[flight.length - 1].x);
 }
 

@@ -4,7 +4,7 @@ import { createRound, step } from '.';
 import { idle, only, room, run, setup, shoot, sizeOf } from './fixtures';
 import type { State } from './state';
 import { DT, HOLD_TICKS, VOLLEY } from './tuning';
-import { forecast } from './volleyball';
+import { forecast, launch } from './volleyball';
 
 const { width: WIDTH } = sizeOf('court');
 const MIDDLE = WIDTH / 2;
@@ -212,18 +212,18 @@ describe('Sky Volley', () => {
 
 describe('how the ball flies', () => {
   /** A rally with everybody out of the way. */
-  function free(x: number, y: number, velocity: { x: number; y: number }, smashed = false): State {
+  function free(x: number, y: number, velocity: { x: number; y: number }, dips = false): State {
     const round = rally();
     round.players.forEach(({ seat }) => { round.players[seat].position = vec(seat < 2 ? 40 : WIDTH - 40, STANDING); });
-    Object.assign(round.ball!, { position: vec(x, y), velocity: { ...velocity }, smashed });
+    Object.assign(round.ball!, { position: vec(x, y), velocity: { ...velocity }, dips });
     return round;
   }
 
   it.each([[0, 0], [300, -1000], [1700, 200], [1200, -1300], [1500, 1300]])('gravity pulls just as hard at %i,%i', (x, y) => {
-    for (const smashed of [false, true]) {
-      const round = free(400, 500, { x, y }, smashed);
+    for (const dips of [false, true]) {
+      const round = free(400, 500, { x, y }, dips);
       step(round, []);
-      expect(round.ball!.velocity.y - y).toBeCloseTo(VOLLEY.gravity * DT * (smashed ? VOLLEY.dip : 1));
+      expect(round.ball!.velocity.y - y).toBeCloseTo(VOLLEY.gravity * DT * (dips ? VOLLEY.dip : 1));
     }
   });
 
@@ -239,9 +239,9 @@ describe('how the ball flies', () => {
     expect(speedAfter(1700)).toBeGreaterThan(VOLLEY.cruise);
   });
 
-  it.each([[false, 0], [true, 0], [true, 20]])('lands where the forecast says (smashed %s, after %i touches)', (smashed, touches) => {
+  it.each([[false, 0], [true, 0], [true, 20]])('lands where the forecast says (dips %s, after %i touches)', (dips, touches) => {
     // Off the ceiling on the way, and clear of everybody.
-    const round = free(500, 400, { x: 100, y: -1300 }, smashed);
+    const round = free(500, 400, { x: 100, y: -1300 }, dips);
     round.rally.touches = touches;
     const path = forecast(round, round.ball!);
     const events = run(round, path.length - 1);
@@ -270,6 +270,34 @@ describe('how the ball flies', () => {
     round.ball!.smashed = false;
     const events = run(round, 8, [{ ...shoot, aim: vec(0, -1) }]);
     expect(only(events, 'touch')[0]).toMatchObject({ smash: true, power: VOLLEY.rise });
+  });
+
+  it.each([[-1, false], [0.6, true]])('dips after a smash only when that goes down (aim %d)', (y, dips) => {
+    const round = rally();
+    round.players[0].position = vec(500, 500);
+    round.ball!.position = vec(560, 500);
+    round.ball!.velocity = vec();
+    const events = run(round, 8, [{ ...shoot, aim: vec(1, y) }]);
+    expect(only(events, 'touch')[0]).toMatchObject({ smash: true });
+    expect(round.ball).toMatchObject({ smashed: true, dips });
+  });
+
+  it('sweeps a smash along the court without changing how it rises, and drives one that goes down at the same angle', () => {
+    const round = free(500, 800, { x: 0, y: 0 });
+    const sent = (x: number, y: number, smash: boolean) => launch(round, round.ball!, vec(x, y), smash).velocity;
+    expect(sent(800, -900, false)).toEqual(vec(800, -900));
+    expect(sent(800, -900, true)).toEqual(vec(800 * VOLLEY.sweep, -900));
+    const down = sent(800, 400, true);
+    expect(down.x).toBeCloseTo(800 * VOLLEY.sweep);
+    expect(down.y / down.x).toBeCloseTo(0.5);
+  });
+
+  it.each([850, 500, 200, 60])('stays off the roof when smashed straight up from %i', y => {
+    const round = free(500, y, { x: 0, y: 0 });
+    Object.assign(round.ball!, launch(round, round.ball!, vec(0, -5000), true));
+    const top = Math.min(...forecast(round, round.ball!).map(spot => spot.y));
+    expect(top).toBeGreaterThanOrEqual(VOLLEY.radius);
+    expect(top).toBeLessThanOrEqual(y);
   });
 
   it('bumps a hard ball higher than a soft one', () => {

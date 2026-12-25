@@ -10,7 +10,7 @@ import { hookPasses, stagger, type Sweep } from '../motion';
 import { rallyPace } from '../queries';
 import { BALL_BLAST, BODY_RADIUS, COUNTDOWN_TICKS, HOLD_TICKS, TICK_RATE, VOLLEY } from '../tuning';
 import type { Team, WeaponId } from '../types';
-import { courtOf, fly, isFloor, netTop, rebound, swatted } from '../volleyball';
+import { courtOf, fly, isFloor, launch, netTop, rebound, swatted } from '../volleyball';
 import type { GameEvent, Push } from '.';
 
 /** Which way a team attacks. */
@@ -124,12 +124,10 @@ function bump(round: State, player: Body, fraction: number): void {
 }
 
 /** Everything that sends the ball somewhere goes through here, and takes it off any hook. */
-function touch(round: State, seat: number, { x, y }: Vec2, smash: boolean, weapon?: WeaponId): void {
+function touch(round: State, seat: number, way: Vec2, smash: boolean, weapon?: WeaponId): void {
   const ball = round.ball!;
   letGo(round);
-  const velocity = ball.velocity = vec(x, Math.max(y, -VOLLEY.rise));
-  ball.smashed = smash;
-  const { position } = ball;
+  const { position, velocity } = Object.assign(ball, launch(round, ball, way, smash));
   round.rally.touches += 1;
   round.rally.last = seat;
   emit(round, { type: 'touch', seat, position: { ...position }, power: length(velocity), smash, ...(weapon && { weapon }) });
