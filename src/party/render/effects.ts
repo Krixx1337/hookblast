@@ -800,8 +800,7 @@ export class Effects {
     }
     const line = bounty ? `${name(winner)} claimed +1 bounty!` : credited ? `${name(winner)} got ${name(loser)}` : how === 'cut' ? `${name(loser)} fell apart` : how === 'crush' ? `${name(loser)} looked up too late` : `${name(loser)} fell in`;
     const sea = round.water ?? round.size.height;
-    const back = how === 'cut' && this.thrown(by, position, round)?.returning;
-    const list: keyof typeof words = how === 'cut' ? trick ?? (back ? 'back' : 'cut') : how;
+    const list: keyof typeof words = how === 'cut' ? trick ?? 'cut' : how;
     this.say(round, 2, bounty ? 'BOUNTY!' : this.callouts.pick(list), { x, y: high ? position.y - 118 * ART : sea - 170 * ART }, bounty ? 0xffdf3d : winner.color, 60, 1.7, line);
     if (bounty) this.confetti({ x, y: sea - 60 }, 18, [0xffdf3d, WHITE, winner.color]);
   }

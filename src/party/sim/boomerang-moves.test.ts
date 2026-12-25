@@ -331,12 +331,13 @@ describe('circling', () => {
 
   it('is only caught after a tap', () => {
     const round = duel([vec(500, 606), far]);
-    put(round, vec(560, 606), vec(800, 0));
+    put(round, vec(570, 606), vec());
     expect(actions([...run(round, 5, [shoot]), ...run(round, 10)])).toEqual(['recall', 'orbit', 'catch']);
   });
 
   it('meets a rival throw, which knocks both away, and so does a slash', () => {
     const { round, disc } = orbiting();
+    disc.angle = 0;
     const throwAt = put(round, vec(620, 500), vec(-1200, 0), 1);
     const events = run(round, 8, [shoot]);
     expect(actions(events, 1)).toContain('clash');
@@ -345,6 +346,8 @@ describe('circling', () => {
     expect(disc.orbiting).toBeUndefined();
 
     const cut = orbiting();
+    // Above the floor, and on its way down to them.
+    cut.disc.angle = -0.7;
     Object.assign(cut.round.players[1], { position: vec(640, 500), swing: { aim: vec(-1, 0), struck: [] }, slashAt: cut.round.tick });
     const met = run(cut.round, 6, [shoot]);
     expect(actions(met)).toContain('clash');
@@ -504,7 +507,7 @@ describe('specials', () => {
     toss(round);
     expect(discOf(round, 0)!.mod).toBe('big');
     expect(round.players[0].mod).toBeUndefined();
-    run(round, 100);
+    run(round, 160);
     toss(round);
     expect(mine(round, 0).some(({ mod }) => mod)).toBe(false);
   });

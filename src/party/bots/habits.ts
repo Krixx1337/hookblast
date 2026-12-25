@@ -57,6 +57,9 @@ export const HABITS = {
   /** Steering by where the boomerang is, and calling it back into somebody's back. */
   sly: { base: 0, tricks: 0.6 },
 
+  /** Calling one that is coming back by itself, so that it comes faster. */
+  hurry: { base: 0.3, tricks: 0.6 },
+
   /** Letting it circle with somebody this near, and with somebody a bit further off. */
   circleNear: { base: 0.35, tricks: 0.6 },
   nearWithin: 380,

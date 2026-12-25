@@ -58,18 +58,25 @@ export const YANK = { speed: 700, gravity: 0, radius: 12, reload: 30, life: 90, 
 export const HAMMER = { reload: 32, range: 135, halfAngle: 1.05, lunge: 250, lungeCap: 600 };
 /** Thrown at `slow` for `near` ticks after the shortest wind-up, up to `fast` for `far` ticks after winding up for `windUp`. */
 export const BOOMERANG = {
-  reload: 38, shots: 3, radius: 22, windUp: 42, slow: 800, fast: 1420, near: 25, far: 54,
+  reload: 38, shots: 3, radius: 22, windUp: 42, slow: 800, fast: 1420,
+  /** The range of the lightest and the hardest throw, in ticks at full speed. It slows down early enough to turn round there. */
+  near: 25, far: 54,
   /** Radians per second it turns towards the owner's aim. */
   bend: 1.3,
-  /** The way back: its speed, how quickly it gets there, and ticks before it gives up. */
-  back: 1250, pull: 0.12, patience: 240, catchRadius: 40,
+  /**
+   * The way back. It keeps its momentum: `turn` px/s² slow it down by itself, and `pull` once it was called or heads home.
+   * Then it comes at `back` px/s, or `called`. After `patience` ticks it gives up.
+   */
+  turn: 3000, pull: 5000, back: 1100, called: 1350, patience: 240, catchRadius: 40,
+  /** Ticks one whose owner is gone flies on after it would have turned. */
+  coast: 12,
   /** How far from its middle it cuts: as far as its spinning edge looks. `radius` is for two that meet. */
   reach: 31,
   /** How squarely it has to meet a wall to count as a bounce, and to drop on the spot. 1 is head-on. */
   graze: 0.25, headOn: 0.97,
   /** Bounces it survives before it drops. */
   bounces: 2,
-  /** Ticks until it turns back after getting knocked away, and until it can hit the same player again. */
+  /** Its range after getting knocked away, in ticks like those of a throw, and until it can hit the same player again. */
   knocked: 14, again: 30,
   /** Ticks away from the ball until the next touch counts as another pass. */
   pass: 10,
@@ -94,9 +101,9 @@ export const PARRY = { halfAngle: 1.3, faster: 1.25, least: 1200, most: 2000, fl
 /**
  * Curveballs. Radians the aim turned over the last `window` ticks before letting go: nothing up to `still`, all of
  * it from `full` on. One tick counts for `snap` at most. `spin` is how fast it bends at first, in radians per
- * second, fading out over the flight. From `shows` radians on a hit counts as one by a curve.
+ * second, fading out over `lasts` times the way out. From `shows` radians on a hit counts as one by a curve.
  */
-export const CURVE = { window: 5, still: 0.3, full: 1, snap: 0.5, spin: 8, shows: 0.4 };
+export const CURVE = { window: 5, still: 0.3, full: 1, snap: 0.5, spin: 8, lasts: 1.3, shows: 0.4 };
 /** Circling the owner: `radius`, caught from `enter` away, radians per second, and ticks until it is caught. After a squeeze it widens by `widen` a tick. */
 export const ORBIT = { radius: 80, enter: 90, speed: 17.5, ticks: 120, widen: 6 };
 /** `fan` is the angle between the three of a triple. A giant is `size` times as big. A bomb's `blast`, `core`, `self` and `bite` are as in `BLAST`. */
