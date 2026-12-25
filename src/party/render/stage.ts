@@ -178,7 +178,7 @@ export class Stage {
     this.backdrop(round);
     this.landmarks?.update?.(this.time, screen.sight, screen.focus);
     this.areas.update(round.areas, (view, area) => view.update(area, this.time));
-    this.frost.update(round.frost, (view, zone) => view.update(zone, this.time));
+    this.frost.update(round.frost, (view, zone) => view.update(zone, this.time, round.frost, round.size));
     this.blocks.update(round, history, alpha, world);
     this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);

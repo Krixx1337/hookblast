@@ -111,14 +111,15 @@ describe.each(DRY)('getting around %s', id => {
   });
 });
 
-it('has frost of 2 × 2 tiles or more under everything on blocker, and nowhere to fall out of the map', () => {
+it('has nothing but frost around the room on blocker, never less than 2 × 2 tiles of it, and a floor far below', () => {
   for (const round of layoutsOf('blocker')) {
-    for (const { width, height } of round.frost) expect(Math.min(width, height)).toBeGreaterThanOrEqual(2 * TILE);
-    for (let x = -1500; x <= round.size.width + 1500; x += TILE) {
-      const floor = floorUnder(round, { x, y: 31 * TILE });
-      if (floor && floor.block.y === 36 * TILE) expect(inFrost(round, { x, y: floor.block.y - BODY_HALF.y }), `${x}`).toBe(true);
-      expect(floorUnder(round, { x, y: 22 * TILE }), `${x}`).toBeDefined();
+    const { width, height } = round.size;
+    for (const zone of round.frost) expect(Math.min(zone.width, zone.height)).toBeGreaterThanOrEqual(2 * TILE);
+    for (let x = -1500; x <= width + 1500; x += TILE) {
+      for (const y of [0, height, height + 500]) expect(inFrost(round, { x, y }), `${x}, ${y}`).toBe(true);
+      expect(floorUnder(round, { x, y: height }), `${x}`).toBeDefined();
     }
+    for (let y = 0; y <= height; y += TILE) for (const x of [0, width]) expect(inFrost(round, { x, y }), `${x}, ${y}`).toBe(true);
   }
 });
 

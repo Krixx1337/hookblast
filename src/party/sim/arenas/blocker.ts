@@ -1,26 +1,30 @@
 import { TILE } from '../tuning';
 import type { Frost } from '../types';
 import type { Arena } from './arena';
-import { gridOf, on, over, slab } from './grid';
+import { on, over, slab } from './grid';
 
 const SIZE = { cols: 72, rows: 38 };
-const { both } = gridOf(SIZE);
 
 const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost, 'id'> =>
   ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
 
-/** How far the side pits go on past the picture. Nobody gets knocked further, and a wall out there makes sure. */
+/** The frost around the room goes on this far past the map. Nobody gets knocked further, and walls out there make sure. */
 const PAST = 60;
-const BOTTOM = [slab(-PAST, 36, SIZE.cols + PAST * 2), slab(-PAST - 1, -16, 1, 54), slab(SIZE.cols + PAST, -16, 1, 54)];
-/** One bed for all the pits, so that it can rise as one. Its top is far enough down to hook out before touching it. */
-const BED = frost(-PAST, 31, SIZE.cols + PAST * 2, 5);
-/** It goes up past the sky, or its top would be the one place that frost never reaches. */
-const ROOF = slab(20, -16, 32, 19);
+const [TOP, DEPTH] = [-20, 80];
+/** Far below the picture, so that whoever drops out of the room sinks out of sight. */
+const CATCH = [slab(-PAST, TOP + DEPTH, SIZE.cols + PAST * 2), slab(-PAST - 1, TOP, 1, DEPTH + 2), slab(SIZE.cols + PAST, TOP, 1, DEPTH + 2)];
 
 /**
- * A DDNet Blocker-inspired map for hammer + hook blocking: four pillars, two wide pits and a narrow one in the middle.
- * There is no water. Every gap in the floor is a deep pit with frost at the bottom, the sides are open with a long one
- * each, and whoever lands in one is stuck.
+ * Where the air ends, in tiles. Half a tile in: the edge runs through the middle of the tiles around the room, so there is
+ * never a strip without frost behind them, and nobody freezes by touching them from inside.
+ */
+const ROOM = { left: 15.5, right: 56.5, top: 10.5, bottom: 28.5 };
+/** Everything under the shelf is frost too, right from its end. */
+const SHELF = { left: 38, top: 23.5 };
+
+/**
+ * A room out of a DDNet block map, for hammer + hook blocking: a floor on the left, a shelf on the right and a drop
+ * between them, under a ceiling with two gaps. There is no water and nothing around it but frost.
  */
 export const blocker: Arena = {
   id: 'blocker',
@@ -29,9 +33,20 @@ export const blocker: Arena = {
   alone: true,
   size: SIZE,
   build: () => ({
-    blocks: [...BOTTOM, ROOF, ...both([slab(11, 13, 12), slab(10, 23, 10, 13), slab(28, 23, 6, 13)])],
-    frost: [frost(22, 3, 28, 2), BED],
-    spawns: [on(14, 23), on(31, 23), on(16, 13), on(40, 23), on(57, 23), on(55, 13)],
-    crates: over(15, 31, 40, 56),
+    blocks: [
+      ...CATCH,
+      slab(15, 28, 18, 1),
+      slab(38, 23, 19, 1),
+      // The ceiling is the same on both sides, with a bit of wall down from each corner. Below that the sides are open.
+      slab(15, 10, 12, 1), slab(32, 10, 8, 1), slab(45, 10, 12, 1),
+      slab(15, 11, 1, 4), slab(56, 11, 1, 4),
+    ],
+    frost: [
+      frost(-PAST, TOP, PAST + ROOM.left, DEPTH), frost(ROOM.right, TOP, PAST + SIZE.cols - ROOM.right, DEPTH),
+      frost(ROOM.left, TOP, ROOM.right - ROOM.left, ROOM.top - TOP), frost(ROOM.left, ROOM.bottom, ROOM.right - ROOM.left, TOP + DEPTH - ROOM.bottom),
+      frost(SHELF.left, SHELF.top, ROOM.right - SHELF.left, ROOM.bottom - SHELF.top),
+    ],
+    spawns: [on(18, 28), on(23, 28), on(29, 28), on(42, 23), on(48, 23), on(53, 23)],
+    crates: over(28, 30, 41, 43),
   }),
 };

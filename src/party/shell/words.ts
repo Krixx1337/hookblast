@@ -30,7 +30,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   meteor: { name: 'Meteor Shower', goal: 'Dodge falling meteors and shove rivals into the lava.' },
   kicker: { name: 'Recoil Duel', goal: 'Every shot kicks you back. Shoot to fly and blast rivals in!' },
   vortex: { name: 'Vortex Pull', goal: 'Every shot pulls rivals in. Drag them straight over the edge!' },
-  blocker: { name: 'Blocker', goal: 'Hook and bonk rivals into the freeze pits!' },
+  blocker: { name: 'Blocker', goal: 'Hook and bonk rivals into the freeze!' },
 };
 
 export const YARD_NAMES: Readonly<Record<Yard, string>> = { playground: 'Playground', football: 'Football', volley: 'Volleyball' };
@@ -50,7 +50,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'meteor', name: 'Meteor Shower', line: 'Watch the sky. Stay dry.' },
   { mode: 'kicker', name: 'Recoil Duel', line: 'Shoot to fly. Blast rivals.' },
   { mode: 'vortex', name: 'Vortex Pull', line: 'Pull them close. Drop them.' },
-  { mode: 'blocker', name: 'Blocker', line: 'Drop them in the freeze pits.' },
+  { mode: 'blocker', name: 'Blocker', line: 'Throw them in the freeze.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Pass the bomb or go boom.' },
   { mode: 'football', name: 'Hook Football', line: 'Two on two, two goals.' },
@@ -90,7 +90,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   prism: { name: 'Hall of Mirrors', twist: 'Bank your lasers. Hook the gaps' },
   canvas: { name: 'The Canvas', twist: 'Nothing breaks. Everything stains' },
   gallery: { name: 'The Studio', twist: 'Paint the atrium. Own the pillars' },
-  blocker: { name: 'Blossom Block', twist: 'No water. Every gap is a freeze pit' },
+  blocker: { name: 'Blossom Block', twist: 'Everything outside the room is freeze' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };
 

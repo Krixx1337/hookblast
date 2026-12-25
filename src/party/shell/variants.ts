@@ -178,8 +178,9 @@ export const VORTEX_RULES: Changes = {
 
 /** Frost puts people out here, not water. So it rises in place of the tide, and time is up once it has reached every floor. */
 export const BLOCKER_RULES: Changes = {
-  loadout: ['hammer'], endless: true, crates: false, deadly: false, goal: { seconds: 45 },
-  freeze: { hold: true, ticks: 180, safe: 60, rises: 23 },
+  // The frost is close on every side, so a hit is a push and not a launch.
+  loadout: ['hammer'], endless: true, crates: false, deadly: false, knock: 0.4, goal: { seconds: 45 },
+  freeze: { hold: true, ticks: 180, safe: 60, rises: 28 },
 };
 
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */

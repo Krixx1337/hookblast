@@ -67,7 +67,12 @@ function raise(round: State): void {
     const step = Math.min(Math.max(0, zone.y), RISING_FROST.speed * DT);
     zone.y -= step;
     zone.height += step;
+    // It takes over whatever frost it grows into, so that they never overlap.
+    for (const other of round.frost) {
+      if (other !== zone && other.x >= zone.x && other.x + other.width <= zone.x + zone.width) other.height = Math.min(other.height, zone.y - other.y);
+    }
   }
+  round.frost = round.frost.filter(({ height }) => height > 0);
 }
 
 /** Once a tick, before anybody acts: ice melts, and frost catches whoever is in it. */

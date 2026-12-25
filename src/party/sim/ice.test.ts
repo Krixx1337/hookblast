@@ -210,6 +210,16 @@ describe('frost', () => {
     expect(round.frost[1].y + round.frost[1].height).toBeCloseTo(996);
   });
 
+  it('takes over the frost it rises into instead of overlapping it', () => {
+    const round = icy({ freeze: { rises: 1 } });
+    round.frost = [{ id: 97, x: 64, y: 860, width: 64, height: 40 }, { id: 98, x: 500, y: 860, width: 64, height: 40 }, { id: 99, x: 0, y: 900, width: 200, height: 96 }];
+    run(round, round.startsAt + 60 - round.tick + 40);
+    expect(round.frost[0].y + round.frost[0].height).toBeCloseTo(round.frost[2].y);
+    expect(round.frost[1].height).toBe(40);
+    run(round, 60);
+    expect(round.frost.map(({ id }) => id)).toEqual([98, 99]);
+  });
+
   it('ends the round once every rival is stuck in frost when freeze.hold is on', () => {
     const round = icy({ freeze: { hold: true } }, 'dry', [{ x: 300, y: 605 }, { x: 960, y: 605 }]);
     round.frost = [{ ...zone, y: 560 }];
