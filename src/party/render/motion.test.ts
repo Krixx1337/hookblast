@@ -262,7 +262,7 @@ describe('the ball', () => {
       const velocity = towards(degrees, speed);
       const round = room([{ x: 300, y: 300 }], undefined, 'football');
       const ball: Ball = round.ball = { position: { x: 600, y: 300 }, velocity, radius: 30, spin: 0, servedAt: 0 };
-      const view = new BallView();
+      const view = new BallView('football');
       view.update(ball, round, ball.position, 0, DT, MOTION);
       const long = 0.2 * Math.min(1, Math.max(0, (Math.hypot(velocity.x, velocity.y) - 800) / 1400));
       expect(view.view.scale.x).toBeCloseTo(1 + long, 10);

@@ -2,7 +2,7 @@ import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
 import { crossingsOf, rallyPace } from '../sim/queries';
 import { DT, FOOTBALL, VOLLEY } from '../sim/tuning';
-import type { Ball, Round } from '../sim/types';
+import type { Ball, EventId, Round } from '../sim/types';
 import { forecast } from '../sim/volleyball';
 import { paceOf, type MotionPlan } from './motion';
 import { Spring } from './spring';
@@ -10,16 +10,36 @@ import { clamp01, INK, mix, WHITE } from './style';
 
 const R = 30;
 
-export const BALL_COLORS = [0xff3f63, WHITE, 0xffcb2e, WHITE, 0x2f8cff, WHITE];
+const BEACH = [0xff3f63, WHITE, 0xffcb2e, WHITE, 0x2f8cff, WHITE];
 
 function beachBall(): Graphics {
   const g = new Graphics();
-  BALL_COLORS.forEach((color, i) => {
+  BEACH.forEach((color, i) => {
     const a = i * Math.PI / 3;
     g.moveTo(-5, -6).arc(0, 0, R, a, a + Math.PI / 3).closePath().fill(color);
   });
   return g.circle(-5, -6, 6).fill(WHITE).stroke({ color: INK, width: 1.6 }).circle(0, 0, R).stroke({ color: INK, width: 3.5 });
 }
+
+/** A few big patches, so it still reads from far away and shows its spin. */
+function football(): Graphics {
+  const g = new Graphics().circle(0, 0, R).fill(WHITE);
+  const turn = Math.PI * 2 / 5;
+  const wide = 0.3;
+  const spot = (r: number, a: number) => [Math.cos(a) * r, Math.sin(a) * r] as const;
+  const angles = Array.from({ length: 5 }, (_, i) => i * turn - Math.PI / 2);
+  for (const a of angles) {
+    g.moveTo(...spot(9, a)).lineTo(...spot(22, a)).moveTo(...spot(25, a + wide)).lineTo(...spot(25, a + turn - wide)).stroke({ color: INK, width: 2 });
+    g.moveTo(...spot(R, a - wide)).arc(0, 0, R, a - wide, a + wide).lineTo(...spot(24, a + wide)).lineTo(...spot(21, a)).lineTo(...spot(24, a - wide)).closePath().fill(INK);
+  }
+  return g.poly(angles.flatMap(a => spot(11, a))).fill(INK).circle(0, 0, R).stroke({ color: INK, width: 3.5 });
+}
+
+/** How a ball looks, and the colours it bursts into. */
+interface BallSkin { draw(): Graphics; colors: readonly number[] }
+const BEACH_BALL: BallSkin = { draw: beachBall, colors: BEACH };
+/** By mode, where it isn't the beach ball. */
+const SKINS: Partial<Record<EventId, BallSkin>> = { football: { draw: football, colors: [WHITE, INK, WHITE] } };
 
 /** Its glow after each time over the net, from warm to blazing. */
 const GLOWS = [0xffe04d, 0xffb52e, 0xff8a1f, 0xff5a2b, 0xff2f6d, 0xd63bff];
@@ -42,8 +62,13 @@ export class BallView {
   private readonly squash = new Spring(620, 15);
   private readonly spinning = new Container();
 
-  constructor() {
-    this.spinning.addChild(beachBall());
+  /** What it bursts into. */
+  readonly colors: readonly number[];
+
+  constructor(event: EventId) {
+    const { draw, colors } = SKINS[event] ?? BEACH_BALL;
+    this.colors = colors;
+    this.spinning.addChild(draw());
     this.heat.addChild(this.halo, this.core);
     this.upright.addChild(this.heat, this.spinning, this.shine);
     this.view.addChild(this.upright);
