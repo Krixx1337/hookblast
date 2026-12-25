@@ -43,7 +43,7 @@ export const MUZZLE = 21;
 /** A grenade's blast as balls feel it. Both ball games are tuned to this. */
 export const BALL_BLAST = { radius: 150, core: 36 };
 /** How hard hits send a ball, next to a hammer's 1. A boomerang goes from the shortest wind-up to the longest. */
-export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.45 } as const;
+export const SWAT = { hammer: 1, slash: 0.75, throw: [0.6, 0.9], laser: 0.7 } as const;
 /** How long a blast stays on screen. */
 export const BLAST_TICKS = 16;
 /** How long floor shakes before it falls by itself. */
