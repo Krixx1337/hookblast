@@ -1,4 +1,5 @@
 import { add, type Played, type Tally } from './play';
+import { byWeapon } from './shares';
 import { byTemper, uneven } from './tempers';
 
 const ORDER = (a: number, b: number) => a - b;
@@ -71,6 +72,8 @@ export function judge(rounds: readonly Played[], mode: string, plain: boolean): 
     const wins = rounds.filter(({ winners }) => winners.includes(seat)).length;
     if ((rounds[0].names[0] in NOT_BOTS ? seat > 0 : true) && unfair(wins, count, share)) odd.push(`seat ${seat} wins ${percent(wins, count)}`);
   }
+  const skewed = byWeapon(rounds).filter(({ lucky }) => !lucky);
+  if (skewed.length) odd.push(`wins with ${skewed.map(({ text }) => text).join('  ')}, 25% is fair`);
   return { broken, odd };
 }
 
@@ -110,13 +113,8 @@ export function line(rounds: readonly Played[]): string {
 export function used(rounds: readonly Played[]): string {
   const each = (tally: Tally) => Object.entries(tally).map(([weapon, times]) => `${weapon} ${(times / rounds.length).toFixed(1)}`).join(' ');
   const opened = openedOf(rounds);
-  // Where players were dealt different ones, no weapon should win much more than its share.
-  const mixed = rounds.filter(({ owns }) => new Set(owns).size > 1);
-  const wins: Tally = {};
-  const dealt: Tally = {};
-  for (const { owns, winners } of mixed) owns.forEach((weapon, seat) => { add(dealt, weapon); add(wins, weapon, winners.includes(seat) ? 1 / winners.length : 0); });
-  const luck = mixed.length ? `  wins with ${Object.keys(dealt).map(weapon => `${weapon} ${percent(wins[weapon], dealt[weapon])}`).join(' ')}` : '';
-  return `hits: ${each(workOf(rounds))}${opened ? `  crates ${(opened / rounds.length).toFixed(1)}: ${each(giftsOf(rounds))}` : ''}${luck}`;
+  const wins = byWeapon(rounds);
+  return `hits: ${each(workOf(rounds))}${opened ? `  crates ${(opened / rounds.length).toFixed(1)}: ${each(giftsOf(rounds))}` : ''}${wins.length ? `  wins with ${wins.map(({ text }) => text).join(' ')}` : ''}`;
 }
 
 /** Everything about one kind of round. */
@@ -144,6 +142,8 @@ export function details(rounds: readonly Played[]): string {
   }
   const work = Object.entries(workOf(rounds));
   if (work.length > 1) out.push(`hit a rival or the ball, a round: ${work.map(([weapon, times]) => `${weapon} ${(times / count).toFixed(1)}`).join('  ')}`);
+  const wins = byWeapon(rounds);
+  if (wins.length) out.push(`wins by weapon dealt: ${wins.map(({ text }) => text).join('  ')}   25% is fair`);
   out.push(`a round: ${Object.entries(seen).sort((a, b) => b[1] - a[1]).map(([key, value]) => `${key} ${(value / count).toFixed(1)}`).join('  ')}`);
   out.push(`wins by temper, low/high half: ${byTemper(rounds)}`);
   // Between bots, the line above says it all.

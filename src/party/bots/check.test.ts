@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { play, type Fixture } from './check/play';
 import { playAll } from './check/pool';
+import { byWeapon } from './check/shares';
 import { byTemper, uneven, type Rolled } from './check/tempers';
-import { fingerprint, judge, waits } from './check/verdict';
+import { details, fingerprint, judge, waits } from './check/verdict';
 
 const FIXTURES = [1, 2, 3, 4].map((seed): Fixture => ({ event: 'dry', arena: 'raft', seed, level: 'normal', who: 'bots' }));
 
@@ -50,6 +51,29 @@ it('says which half of a trait wins, and only complains when it is more than luc
   expect(uneven(rigged.map(one => won(0, one.tempers as Rolled[], [0, 1])))).toBe(uneven(rigged));
   expect(byTemper([...rigged, won(0, [calm, calm, calm, eager], [])])).toBe(byTemper(rigged));
   expect(uneven(Array.from({ length: 40 }, (_, i) => won(i % 4, [eager, eager, calm, calm])))).toBe('even');
+});
+
+it('says which weapon wins, and only complains when it is more than luck', () => {
+  const round = play({ ...FIXTURES[0], rules: { loadout: [{ weapon: 'laser', mod: 'freeze' }, 'laser'], deal: 'each', endless: true, crates: false } });
+  expect([...round.owns].sort()).toEqual(['freeze laser', 'freeze laser', 'laser', 'laser']);
+  const owns = ['freeze laser', 'laser', 'freeze laser', 'laser'];
+  const won = (winners: number[], dealt = owns) => ({ ...round, over: true, tie: false, stood: false, seconds: 30, how: { blast: 3 }, worked: {}, gifts: {}, seen: {}, owns: dealt, winners });
+  const of = (count: number, winner: (i: number) => number[]) => Array.from({ length: count }, (_, i) => won(winner(i)));
+  const texts = (rounds: ReturnType<typeof of>) => byWeapon(rounds).map(({ text }) => text);
+  // The freezing ones win three rounds in four, in either seat.
+  const rigged = of(80, i => [i % 4 === 3 ? 1 + i % 8 % 3 % 2 * 2 : i % 2 * 2]);
+  expect(texts(rigged)).toEqual(['freeze laser 38%', 'laser 13%']);
+  expect(judge(rigged, 'dry', true).odd).toContain('wins with freeze laser 38%  laser 13%, 25% is fair');
+  expect(details(rigged)).toContain('wins by weapon dealt: freeze laser 38%  laser 13%');
+  const fair = of(80, i => [i % 4]);
+  expect(texts(fair)).toEqual(['freeze laser 25%', 'laser 25%']);
+  expect(judge(fair, 'dry', true).odd).toEqual([]);
+  // A shared win counts for two halves, and a round that nobody won or where all had the same says nothing.
+  expect(texts(of(8, () => [0, 1]))).toEqual(['freeze laser 25%', 'laser 25%']);
+  expect(texts([...fair, won([]), won([0], ['laser', 'laser', 'laser', 'laser'])])).toEqual(texts(fair));
+  expect(byWeapon([won([0], ['laser', 'laser', 'laser', 'laser'])])).toEqual([]);
+  // A person wins or loses for other reasons than the weapon.
+  expect(texts(fair.map(one => ({ ...one, names: ['idle', 'bots', 'bots', 'bots'], winners: [0] })))).toEqual(['freeze laser 0%', 'laser 0%']);
 });
 
 it('says how long players sat out, also in a bubble', () => {

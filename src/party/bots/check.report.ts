@@ -37,6 +37,9 @@ much of all players' time went that way. docs/pacing.md says how to read it.
 25% is fair between bots, also in teams, who share a win. The line only says what is more than luck, the details say all of it.
 32 rounds only show the worst of it, so "even" means little without --full.
 
+"wins by weapon dealt: laser 38%  hammer 12%": the same, by what a bot was dealt, where they weren't all dealt the same. What it
+picked up from crates doesn't count.
+
 The [code] at the end only changes when play or its events did.
 Whether it is fun, only a person can say.`;
 

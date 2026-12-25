@@ -42,8 +42,8 @@ export interface Played {
   seen: Tally;
   by: Tally[];
   how: Tally;
-  /** What everybody was dealt. */
-  owns: WeaponId[];
+  /** What everybody was dealt, with its modifier: `freeze laser`. */
+  owns: string[];
   /** How often each weapon players were dealt did something to a rival or the ball. */
   worked: Partial<Record<WeaponId, number>>;
   /** The same for what they got out of crates. Only those that were opened. */
@@ -162,7 +162,7 @@ export function play(fixture: Fixture): Played {
   return {
     map: `${fixture.arena} ${round.blocks.length}`, seconds: since(), over: round.over, names, tempers: names.map((name, seat) => (name === 'bots' ? rolled(seedOf(round, seat)) : undefined)), score: [round.score[0], round.score[1]],
     tie: round.over && round.winners.length !== (round.rules.teams ? 2 : 1), winners: [...round.winners], ...(first && { first }), sat, wait,
-    seen, by, how, owns: round.players.map(({ own }) => own.weapon), worked, gifts, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
+    seen, by, how, owns: round.players.map(({ own }) => `${own.mod ? `${own.mod} ` : ''}${own.weapon}`), worked, gifts, tricks, stood, idled, ticks: round.tick, print: hash.digest('hex').slice(0, 8), thinking,
     ...(brittle.length && { broken: brittle.filter(({ broken }) => broken).length / brittle.length }),
   };
 }
