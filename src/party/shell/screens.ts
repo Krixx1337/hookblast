@@ -8,7 +8,7 @@ import type { Human } from './couch';
 import { GAUGES, shareOf, type Gauge } from './gauge';
 import { tint } from './hud';
 import type { Device } from './input';
-import { POINTS_TO_WIN, type Contestant, type Fixture, type MatchMode, type Yard } from './match';
+import type { Contestant, Fixture, Match, MatchMode, Yard } from './match';
 import { ICONS, IMPACT, LOGO, WAVES, wobbly } from './art';
 import { portrait } from './portrait';
 import { DIFFICULTIES, type Stats } from './profile';
@@ -141,11 +141,11 @@ export function pause(mode: MatchMode, points: readonly number[], cast: readonly
 }
 
 /** `first` is the first time this event comes up in a match, which explains the goal. */
-export function intro({ event, arena, seats, decider, twist, mix, variant }: Fixture, cast: readonly Contender[], points: readonly number[], first: boolean): string {
+export function intro({ event, arena, seats, decider, twist, mix, variant }: Fixture, cast: readonly Contender[], { points, target }: Pick<Match, 'points' | 'target'>, first: boolean): string {
   const face = (id: Contestant) => `<span class="mini" style="${tint(cast[id].look)}">${portrait(cast[id].look, 'scheming')}<small>${cast[id].look.name}</small></span>`;
   const versus = '<em>vs</em>';
   const teamEvent = isTeamEvent(event);
-  const close = points.flatMap((value, id) => (value === POINTS_TO_WIN - 1 ? [id] : []));
+  const close = points.flatMap((value, id) => (value === target - 1 ? [id] : []));
   let faces = close.length > 0 ? `<em class="alert">Match point</em>${close.map(face).join('')}` : '';
   if (decider) faces = decider.map(face).join(versus);
   else if (teamEvent) faces = `${seats.slice(0, 2).map(face).join('')}${versus}${seats.slice(2).map(face).join('')}`;

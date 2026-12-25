@@ -37,6 +37,11 @@ const isMix = (mode: MatchMode): mode is MixId => mode in RECIPES;
 const recipeOf = (mode: MatchMode): Recipe | undefined => (isMix(mode) ? RECIPES[mode] : undefined);
 
 export const POINTS_TO_WIN = 4;
+/** Whoever tries the game for the first time gets to a podium, and a rematch, sooner. */
+const FIRST_MATCH = 3;
+
+/** `played` counts matches alone. Nobody counts those on a couch, so they are never the first. */
+export const targetFor = (people: number, played: number): number => (people === 1 && played === 0 ? FIRST_MATCH : POINTS_TO_WIN);
 
 export interface Fixture {
   event: EventId;
@@ -74,6 +79,8 @@ export const YARDS: Readonly<Record<Yard, Pick<Fixture, 'event' | 'arena' | 'rul
 
 export interface Match {
   readonly mode: MatchMode;
+  /** How many points win it. */
+  readonly target: number;
   readonly points: number[];
   /** Everything played so far, the current round last. */
   readonly fixtures: readonly Fixture[];
@@ -86,7 +93,7 @@ export interface Match {
 /** Every pair of partners, each shown by its left team. */
 const TEAMS: readonly (readonly [Contestant, Contestant])[] = [[0, 1], [0, 2], [0, 3]];
 
-export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, turns: Turns = {}, vary = true): Match {
+export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, turns: Turns = {}, vary = true, target = POINTS_TO_WIN): Match {
   const next = random(seed);
   // Changing a variant deck doesn't reroll maps, seats or round seeds.
   const nextVariant = random(~seed);
@@ -113,11 +120,11 @@ export function createMatch(mode: MatchMode, seed: number, opening?: ArenaId, tu
 
   const leaders = (): Contestant[] => {
     const best = Math.max(...points);
-    return best < POINTS_TO_WIN ? [] : points.flatMap((value, id) => (value === best ? [id] : []));
+    return best < target ? [] : points.flatMap((value, id) => (value === best ? [id] : []));
   };
 
   return {
-    mode, points, fixtures,
+    mode, target, points, fixtures,
     get champion() { return champion; },
     next() {
       const tied = mode === 'playground' ? [] : leaders();

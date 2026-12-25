@@ -9,7 +9,7 @@ import { TICK_RATE } from '../sim/tuning';
 import type { Round } from '../sim/types';
 import type { Contender } from './cast';
 import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
-import { POINTS_TO_WIN, type Contestant, type Fixture } from './match';
+import type { Contestant, Fixture, Match } from './match';
 import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
@@ -66,7 +66,7 @@ export class Hud {
     this.pickers = find('pickers');
   }
 
-  startRound(cast: readonly Contender[], fixture: Fixture, points: readonly number[]): void {
+  startRound(cast: readonly Contender[], fixture: Fixture, { points, target }: Pick<Match, 'points' | 'target'>): void {
     const { event, seats } = fixture;
     const { practice } = rulesOf(fixture);
     this.seats = seats;
@@ -75,8 +75,8 @@ export class Hud {
     const teamEvent = isTeamEvent(event);
     const order = teamEvent ? seats : [...seats].sort((a, b) => a - b);
     this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
-      const pips = Array.from({ length: POINTS_TO_WIN }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
-      const matchPoint = points[id] === POINTS_TO_WIN - 1 ? 'match-point' : '';
+      const pips = Array.from({ length: target }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
+      const matchPoint = points[id] === target - 1 ? 'match-point' : '';
       const team = teamEvent ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>

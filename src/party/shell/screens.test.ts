@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { fakeCanvas } from '../render/fakeCanvas';
 import { castOf } from './cast';
-import { createMatch, type Fixture, type MatchMode } from './match';
+import { createMatch, POINTS_TO_WIN, type Fixture, type MatchMode } from './match';
 import { portrait } from './portrait';
 import { parseProfile } from './profile';
 import { resultCues, ringStack, takeDue } from './ringStack';
@@ -16,7 +16,7 @@ it('links to Classic and the source from the title', () => {
   expect(html.match(/href="[^"]+"/g)).toEqual(['href="/classic.html"', 'href="https://github.com/Krixx1337/hookblast"']);
 });
 
-const card = (mode: MatchMode, extra: Partial<Fixture> = {}, first = true) => intro({ ...createMatch(mode, 7).next(), ...extra }, castOf([]), [0, 0, 0, 0], first);
+const card = (mode: MatchMode, extra: Partial<Fixture> = {}, first = true) => intro({ ...createMatch(mode, 7).next(), ...extra }, castOf([]), { points: [0, 0, 0, 0], target: POINTS_TO_WIN }, first);
 
 it('introduces a mixed mode by its own name and goal, and any other by its event’s', () => {
   const { name, goal } = MIXES.boomerang;
@@ -42,7 +42,7 @@ it('names the change on later rounds and keeps the badge on legacy twists', () =
   expect(card('dry', { twist: 'moon' })).toContain(`<b>★ ${TWISTS.moon.name}</b><span>${TWISTS.moon.line}</span>`);
 });
 
-const score = (before: number[], after: number[], target?: number) => {
+const score = (before: number[], after: number[], target = POINTS_TO_WIN) => {
   const html = ringStack('Photo finish!', 'A point each.', castOf([]), before, after, target);
   const count = (pattern: RegExp) => html.match(pattern)?.length ?? 0;
   return { html, count, rings: count(/class="hoop/g), crowns: count(/class="crown"/g), broken: count(/bunting (right )?broken/g), shaken: count(/bunting (right )?shaken/g) };
@@ -57,6 +57,14 @@ it('marks scorers separately from tied match leaders and shows the bounty bonus'
   expect(html).toContain('aria-label="Pip: 2 points, +2 this round"');
   expect(html).toContain('aria-label="Zest: 3 points, Match point!"');
   expect(html).toContain('aria-label="First to 4"');
+});
+
+it('shows how far a shorter match goes', () => {
+  const { html, count } = score([1, 0, 1, 0], [2, 0, 1, 0], 3);
+  expect(html).toContain('aria-label="First to 3"');
+  expect(count(/class="news"[^>]*>Match point!/g)).toBe(1);
+  expect(intro(createMatch('dry', 7).next(), castOf([]), { points: [2, 0, 0, 0], target: 3 }, false)).toContain('Match point');
+  expect(intro(createMatch('dry', 7).next(), castOf([]), { points: [2, 0, 0, 0], target: 4 }, false)).not.toContain('Match point');
 });
 
 it('crowns only a leader who is alone at the top', () => {
@@ -87,7 +95,7 @@ it('breaks the bunting for a winner, and only shakes it for a tie that needs a d
   expect(tie.html).not.toContain('class="confetti"');
 });
 
-it.each([[[3, 0, 0, 0], [5, 0, 0, 0], 4], [[4, 0, 0, 0], [6, 0, 0, 0], 5], [[5, 9, 0, 0], [5, 10, 0, 0], 5], [[8, 0, 0, 0], [9, 0, 0, 0], 10]])('shows every point and fits the tallest stack: %j to %j of %i', (before, after, target) => {
+it.each([[[1, 0, 0, 0], [3, 0, 0, 0], 3], [[3, 0, 0, 0], [5, 0, 0, 0], 4], [[4, 0, 0, 0], [6, 0, 0, 0], 5], [[5, 9, 0, 0], [5, 10, 0, 0], 5], [[8, 0, 0, 0], [9, 0, 0, 0], 10]])('shows every point and fits the tallest stack: %j to %j of %i', (before, after, target) => {
   const { html, rings } = score(before, after, target);
   expect(rings).toBe(after.reduce((sum, points) => sum + points));
   const tops = [...html.matchAll(/class="hoop[^"]*" style="bottom:([\d.-]+)px;height:([\d.]+)px/g)].map(([, bottom, height]) => Number(bottom) + Number(height));

@@ -2,7 +2,6 @@ import type { Mood } from '../render/feelings';
 import { IMPACT, wobbly } from './art';
 import type { Contender } from './cast';
 import { hex, tint } from './hud';
-import { POINTS_TO_WIN } from './match';
 import { portrait } from './portrait';
 import { CONFETTI, legend } from './screens';
 import type { CharacterId } from '../render/style';
@@ -88,7 +87,7 @@ function heightSign(line: number, pitch: number, target: number): string {
 
 /** `before` and `after` are the points around this round. */
 export function ringStack(
-  headline: string, line: string, cast: readonly Contender[], before: readonly number[], after: readonly number[], target = POINTS_TO_WIN,
+  headline: string, line: string, cast: readonly Contender[], before: readonly number[], after: readonly number[], target: number,
 ): string {
   const best = Math.max(...after);
   const pitch = ROOM / Math.max(target, best);
