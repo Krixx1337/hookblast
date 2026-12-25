@@ -105,7 +105,6 @@ export class Effects {
         const by = where(event.seat);
         gummies[event.victim].hit(400, { x: by.x - x, y: by.y - y });
         this.pop({ x, y }, looks[event.seat].color, 8, 260);
-        sparks.add({ look: 'ring', x, y, life: 0.28, size: 100, end: 40, color: looks[event.seat].color });
         break;
       }
       case 'fling':
