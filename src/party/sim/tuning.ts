@@ -132,7 +132,7 @@ export const HIT_LIFT = 0.4;
  * their speed. `daze` is the share of it that counts as a hit for losing air control. `rest` is how many ticks
  * apart those two have to be, or tapping the hook would stack them up.
  */
-export const FLING = { gain: 0.6, daze: 0.5, rest: 45 };
+export const FLING = { gain: 0.25, daze: 0.5, rest: 45 };
 /** Hooking works as in Teeworlds: a hold lasts this long, and then you may hook again right away. */
 export const HOLD_TICKS = 72;
 /** Before the same player can hook the football again. */

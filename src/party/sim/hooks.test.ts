@@ -37,6 +37,8 @@ describe('hooking rivals', () => {
       return only(run(round, 1), 'fling')[0].speed;
     });
     expect(wobbly).toBeCloseTo(fresh * (1 + FLING.gain), 0);
+    // Noticeable, but still about the throw it was.
+    expect(wobbly / fresh).toBeCloseTo(1.25, 1);
   });
 
   it('ends by itself, and can start again right away', () => {
