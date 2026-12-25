@@ -1,7 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { BrowserAdapter, DOMAdapter, Graphics } from 'pixi.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ARENAS } from '../sim/arenas';
 import { TILE } from '../sim/tuning';
-import { outlines, type Loop } from './solids';
+import type { Block } from '../sim/types';
+import { bell } from './bell';
+import { outlines, wood, type Loop } from './solids';
+import { turf } from './turf';
+
+// Gradients paint themselves on a canvas, which there is none of here.
+beforeAll(() => {
+  const context = { createLinearGradient: () => ({ addColorStop() {} }), fillRect() {}, translate() {}, rotate() {}, scale() {} };
+  DOMAdapter.set({ ...BrowserAdapter, createCanvas: () => ({ getContext: () => context }) as never });
+});
+afterAll(() => DOMAdapter.set(BrowserAdapter));
+
+const LOOK = { light: 4, main: 3, dark: 2, edge: 1 };
 
 const box = (col: number, row: number, cols: number, rows: number) => ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
 const corners = ({ sides }: Loop) => sides.map(({ a }) => [a.x / TILE, a.y / TILE]);
@@ -55,4 +68,28 @@ it('every map is laid out in whole tiles', () => {
       expect(off, id).toEqual([]);
     }
   }
+});
+
+it.each([['wood', wood], ['turf', turf]] as const)('keeps %s inside the blocks, wherever they are', (_, draw) => {
+  for (let col = 0; col < 24; col++) for (const [cols, rows] of [[1, 1], [2, 1], [5, 2], [9, 1], [1, 6], [2, 9]]) {
+    const { x, y, width, height } = box(col, col + 1, cols, rows);
+    const g = new Graphics();
+    draw(g, [{ x, y, width, height }], LOOK, { width: 1920, height: 1920 });
+    const { minX, minY, maxX, maxY } = g.getBounds();
+    expect([minX, minY, maxX, maxY].map(at => Math.round(at) + 0), `${col}: ${cols}x${rows}`).toEqual([x, y, x + width, y + height]);
+  }
+});
+
+it('leaves the rest of a bell as it was when a tile breaks and the others fall', () => {
+  const tiles = Array.from({ length: 30 }, (_, i): Block => ({ id: i, kind: 'brittle', load: 1, tough: true, broken: false, ...box(4 + i % 10, 4 + Math.floor(i / 10), 1, 1) }));
+  const drawn = (tile: Block) => {
+    const g = new Graphics();
+    bell(g, tile, tiles, LOOK);
+    return JSON.stringify(g.context.instructions.map(({ data }) => (data as { path: { instructions: unknown } }).path.instructions));
+  };
+  const before = drawn(tiles[25]);
+  for (const i of [0, 9, 10, 20, 29]) tiles[i].broken = true;
+  for (const tile of tiles) if (!tile.broken) tile.y += 100;
+  expect(drawn(tiles[25])).toBe(before);
+  expect(drawn(tiles[21])).not.toBe(drawn(tiles[22]));
 });

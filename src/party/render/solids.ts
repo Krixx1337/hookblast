@@ -99,7 +99,7 @@ function trace(cover: Cover): Loop[] {
 }
 
 /** The same colour, seen right through. */
-const clear = (color: number) => `#${color.toString(16).padStart(6, '0')}00`;
+export const clear = (color: number) => `#${color.toString(16).padStart(6, '0')}00`;
 
 const long = ({ a, b }: Side) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
 
@@ -240,7 +240,7 @@ export function stripe(g: Graphics, a: Point, b: Point, half: number): void {
 }
 
 /** Deterministic 0..1 hash for surface details so blocks never flicker or differ across redraws. */
-function hash(a: number, b: number): number {
+export function hash(a: number, b: number): number {
   const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
   return v - Math.floor(v);
 }
@@ -276,83 +276,94 @@ function bevelShade(g: Graphics, loops: readonly Loop[], look: Vinyl, topAlpha =
   }
 }
 
-/** Warm horizontal deck planks with staggered vertical butt joints, subtle grain highlights, and dark nail dots along seams. */
+/** Boards are this long, unless the shape ends first. */
+const BOARD = TILE * 7;
+
+/**
+ * Broad painted boards, a tile across. They lie along floors and stand up in walls, with nails only where two
+ * of them meet, so a big one stays calm. Blocks that touch are one structure.
+ */
 export function wood(g: Graphics, blocks: readonly Box[], look: Vinyl, size: Size, court = false): void {
   if (!blocks.length) return;
   const { cover, loops } = shapeOf(blocks, size);
-  fill(g, loops, look.main);
-  const plankSpan = TILE * 3;
-  spans(cover, (x0, x1, y0, y1, col0, col1, row) => {
-    const tall = y1 - y0;
-    const count = tall >= 28 ? 2 : 1;
-    const ph = tall / count;
-    const outL = !cover.has(col0 - 1, row);
-    const outR = !cover.has(col1, row);
-    const outT = !cover.has(col0, row - 1);
-    const outTR = !cover.has(col1 - 1, row - 1);
-    const outB = !cover.has(col0, row + 1);
-    const outBR = !cover.has(col1 - 1, row + 1);
-    for (let p = 0; p < count; p++) {
-      const py = y0 + p * ph;
-      const band = Math.round(py / 16);
-      const stagger = ((band % 3) + 3) % 3 * TILE;
-      let x = x0;
-      while (x < x1 - 0.5) {
-        const nextJoint = Math.floor((x - stagger) / plankSpan + 1) * plankSpan + stagger;
-        const next = Math.min(x1, nextJoint);
-        const w = next - x;
-        const h = hash(band, Math.floor((x - stagger) / plankSpan));
-        const tint = h > 0.5 ? mix(look.main, look.light, (h - 0.5) * 0.34) : mix(look.main, look.dark, (0.5 - h) * 0.32);
-        if (w > 4 && ph > 4) {
-          const rx = x === x0 && outL ? x + 2 : x + 0.5;
-          const rx1 = next === x1 && outR ? next - 2 : next - 0.5;
-          const ry = p === 0 && outT ? py + 2 : py + 0.5;
-          const ry1 = p === count - 1 && outB ? py + ph - 2 : py + ph - 0.5;
-          const [rw, rh] = [rx1 - rx, ry1 - ry];
-          if (rw > 1 && rh > 1) {
-            const cr = Math.min(ROUND - 2, rw / 2, rh / 2);
-            rounded(g, rx, ry, rw, rh, [
-              x === x0 && p === 0 && outL && outT ? cr : 0,
-              next === x1 && p === 0 && outR && outTR ? cr : 0,
-              next === x1 && p === count - 1 && outR && outBR ? cr : 0,
-              x === x0 && p === count - 1 && outL && outB ? cr : 0,
-            ]).fill(tint);
-          }
-        }
-        // Subtle grain highlight line inside each plank.
-        if (w > 20 && ph > 8) {
-          const gy = py + ph * (0.3 + h * 0.35);
-          const inset = Math.min(10, w * 0.2);
-          g.moveTo(x + inset, gy).lineTo(next - inset, gy).stroke({ color: look.light, width: 1.5, alpha: 0.35, cap: 'round' });
-        }
-        // Interior vertical butt joint + dark nail dots on both sides.
-        if (next < x1 - 2 && next > x0 + 2) {
-          g.moveTo(next, py + 1).lineTo(next, py + ph - 1).stroke({ color: look.edge, width: 2, alpha: 0.55 });
-          if (ph >= 10) {
-            for (const ny of [py + ph * 0.32, py + ph * 0.68]) {
-              if (next - 5 > x0 + 3) g.circle(next - 5, ny, 1.6).fill({ color: look.edge, alpha: 0.72 });
-              if (next + 5 < x1 - 3) g.circle(next + 5, ny, 1.6).fill({ color: look.edge, alpha: 0.72 });
-            }
-          }
-        }
-        x = next;
-      }
-      // Horizontal seam between planks (skip very top outer line so edge() owns it).
-      if (p > 0) g.moveTo(x0 + 3, py).lineTo(x1 - 3, py).stroke({ color: look.edge, width: 1.6, alpha: 0.48 });
-    }
-  });
-  // Horizontal seam between tile rows where two rows meet.
   const { xs, ys } = cover;
-  for (let row = 1; row < ys.length - 1; row++) {
-    const y = ys[row];
+  fill(g, loops, look.main);
+  const lying = ys.map((_, row) => xs.map((_, col) => cover.has(col, row) && cover.wide(col, row, size.height)));
+  const seam = { color: look.edge, width: 2.4, alpha: 0.5 };
+  /** One run of boards, end to end, over these cells. */
+  const run = (col0: number, row0: number, col1: number, row1: number, flat: boolean) => {
+    const [x0, y0, x1, y1] = [xs[col0], ys[row0], xs[col1 + 1], ys[row1 + 1]];
+    const [from, to, near, far] = flat ? [x0, x1, y0, y1] : [y0, y1, x0, x1];
+    const lane = Math.round(near / TILE);
+    const start = hash(lane, flat ? 1 : 2) * BOARD;
+    const at = (along: number, across: number) => flat ? [along, across] as const : [across, along] as const;
+    /** Round where the shape is. */
+    const corner = (col: number, row: number, dx: number, dy: number) => cover.has(col + dx, row) || cover.has(col, row + dy) ? 0 : Math.min(ROUND, (x1 - x0) / 2, (y1 - y0) / 2);
+    const corners = [corner(col0, row0, -1, -1), corner(col1, row0, 1, -1), corner(col1, row1, 1, 1), corner(col0, row1, -1, 1)];
+    for (let a = from; a < to;) {
+      let b = Math.min(to, (Math.floor((a - start) / BOARD + 1e-6) + 1) * BOARD + start);
+      // No stubs.
+      if (b - a < TILE * 1.5) b = Math.min(to, b + BOARD);
+      if (to - b < TILE * 1.5) b = to;
+      const roll = hash(lane * 3 + 1, Math.round(a / TILE));
+      const [x, y] = at(a, near);
+      const [w, h] = flat ? [b - a, far - near] : [far - near, b - a];
+      const [first, last] = [a === from, b === to];
+      rounded(g, x, y, w, h, flat
+        ? [first ? corners[0] : 0, last ? corners[1] : 0, last ? corners[2] : 0, first ? corners[3] : 0]
+        : [first ? corners[0] : 0, first ? corners[1] : 0, last ? corners[2] : 0, last ? corners[3] : 0])
+        .fill(mix(look.main, roll > 0.5 ? look.light : look.dark, Math.abs(roll - 0.5) * 0.36));
+      const [wide, long] = [far - near, b - a];
+      if (wide >= 20 && long > 40) {
+        // Two lines of grain, and now and then a knot between them.
+        for (const [side, inset] of [[0.34, 12 + roll * 26], [0.7, 30 - roll * 18]]) {
+          const [p, q, middle] = [at(a + inset, near + wide * side), at(b - inset - 8, near + wide * side), at((a + b) / 2, near + wide * side + 3 - roll * 6)];
+          g.moveTo(...p).quadraticCurveTo(...middle, ...q).stroke({ color: look.dark, width: 2, alpha: 0.55, cap: 'round' });
+        }
+        if (roll > 0.72 && long > TILE * 3) {
+          const [kx, ky] = at(a + long * (0.3 + roll * 0.3), near + wide * 0.52);
+          g.ellipse(kx, ky, flat ? 6 : 3.4, flat ? 3.4 : 6).fill({ color: look.dark, alpha: 0.8 });
+        }
+      }
+      if (!last) {
+        g.moveTo(...at(b, near + 1)).lineTo(...at(b, far - 1)).stroke(seam);
+        for (const side of [-7, 7]) for (const part of [0.28, 0.72]) g.circle(...at(b + side, near + wide * part), 2).fill({ color: look.edge, alpha: 0.7 });
+      }
+      a = b;
+    }
+  };
+  for (let row = 0; row < ys.length - 1; row++) {
     for (let col = 0; col < xs.length - 1; col++) {
-      if (!cover.has(col, row - 1) || !cover.has(col, row)) continue;
-      const x0 = xs[col];
-      while (col + 1 < xs.length - 1 && cover.has(col + 1, row - 1) && cover.has(col + 1, row)) col++;
-      g.moveTo(x0 + 3, y).lineTo(xs[col + 1] - 3, y).stroke({ color: look.edge, width: 1.6, alpha: 0.48 });
+      if (!lying[row][col]) continue;
+      const first = col;
+      while (lying[row][col + 1]) col++;
+      run(first, row, col, row, true);
     }
   }
-  bevelShade(g, loops, look, 0.55, 0.75);
+  const standing = (col: number, row: number) => cover.has(col, row) && !lying[row][col];
+  for (let col = 0; col < xs.length - 1; col++) {
+    for (let row = 0; row < ys.length - 1; row++) {
+      if (!standing(col, row)) continue;
+      const first = row;
+      while (standing(col, row + 1)) row++;
+      run(col, first, col, row, false);
+    }
+  }
+  // Between boards side by side, and where lying ones run into standing ones.
+  const joint = (x: number, y: number, toX: number, toY: number) => g.moveTo(x, y).lineTo(toX, toY).stroke(seam);
+  /** They stop short of the outline. */
+  const short = (col: number, row: number) => cover.has(col, row) ? 0 : 2;
+  for (let row = 0; row < ys.length - 1; row++) {
+    for (let col = 0; col < xs.length - 1; col++) {
+      if (!cover.has(col, row)) continue;
+      const flat = lying[row][col];
+      if (cover.has(col, row + 1) && (flat || lying[row + 1][col])) joint(xs[col] + short(col - 1, row), ys[row + 1], xs[col + 1] - short(col + 1, row), ys[row + 1]);
+      if (cover.has(col + 1, row) && !(flat && lying[row][col + 1])) joint(xs[col + 1], ys[row] + short(col, row - 1), xs[col + 1], ys[row + 1] - short(col, row + 1));
+    }
+  }
+  bevelShade(g, loops, look, 0.45, 0.8);
+  // Fresh varnish.
+  for (const { sides } of loops) for (const { a, b } of sides) if (b.x - a.x > ROUND * 3) g.roundRect(a.x + ROUND, a.y + 6, b.x - a.x - ROUND * 2, 3, 1.5).fill({ color: mix(look.light, WHITE, 0.6), alpha: 0.75 });
   if (court) for (const { sides } of loops) for (const { a, b } of sides) stripe(g, a, b, size.width / 2);
   edge(g, loops, look.edge);
 }
