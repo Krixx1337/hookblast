@@ -15,7 +15,12 @@ describe('bots and ice', () => {
     const [bot] = round.players;
     freeze(round, bot, 1);
     const during: RoundEvent[] = [];
-    while (bot.ice && !bot.out) { step(round, []); during.push(...round.events); }
+    while (!bot.out) {
+      step(round, []);
+      // In the tick it thaws it may already act again.
+      if (!bot.ice) break;
+      during.push(...round.events);
+    }
     expect(only(during, 'fire').filter(({ seat }) => seat === 0)).toEqual([]);
   });
 
