@@ -84,6 +84,8 @@ export interface State extends Round {
   returns: Vec2[];
   /** By seat: since when a dummy has been far away from everybody. */
   astray?: (number | undefined)[];
+  /** By seat: since when a dummy has been standing still. */
+  still?: (number | undefined)[];
   nextCrate: number;
   /** Tick of the next warning that physics will change. */
   nextSpell?: number;

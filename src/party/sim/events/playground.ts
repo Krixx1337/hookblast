@@ -1,4 +1,4 @@
-import { distance, type Vec2 } from '@hookblast/physics';
+import { distance, length, type Vec2 } from '@hookblast/physics';
 import { forgetInfluences } from '../combat';
 import { putBack } from '../comeback';
 import { sendHome } from '../hazards/timber';
@@ -17,6 +17,7 @@ export const playground: GameEvent = {
     forgetInfluences(round);
     regrow(round);
     fetchDummies(round);
+    calmDummies(round);
   },
 };
 
@@ -41,6 +42,20 @@ function fetchDummies(round: State): void {
     astray[dummy.seat] = undefined;
     const [spot] = round.returns.filter(at => away(at) > APART && floorBelow(round, at)).sort((a, b) => away(a) - away(b));
     if (spot) putBack(round, dummy, spot);
+  }
+}
+
+/** Left alone for this long, and a dummy is as good as new. Nothing else here would ever steady it. */
+const CALM_TICKS = 2 * TICK_RATE;
+/** Slower than this counts as standing still. */
+const STILL = 10;
+
+function calmDummies(round: State): void {
+  const still = round.still ??= [];
+  for (const dummy of round.players.filter(({ driver }) => driver.kind === 'dummy')) {
+    const { seat, grounded, velocity, heldBy, hitAt } = dummy;
+    if (!grounded || length(velocity) > STILL || heldBy !== undefined || hitAt === round.tick) still[seat] = undefined;
+    else if (round.tick - (still[seat] ??= round.tick) >= CALM_TICKS) dummy.wobble = 0;
   }
 }
 
