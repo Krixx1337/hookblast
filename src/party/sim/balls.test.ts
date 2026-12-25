@@ -2,15 +2,15 @@ import { vec, type Vec2 } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block } from './arenas/arena';
 import { throwDisc } from './boomerangs';
-import { idle, only, room, run, shoot } from './fixtures';
+import { idle, only, ROOM, room, run, shoot } from './fixtures';
 import type { State } from './state';
 import { BOOMERANG, TILE } from './tuning';
-import { WIDTH, type EventId, type WeaponId } from './types';
+import type { EventId, WeaponId } from './types';
 import { deal } from './weapons';
 
 /** What weapons do to the ball, whichever ball it is. `interactions.test.ts` has who moves what at all. */
 
-const GROUND = block('solid', 0, 640, WIDTH, 64);
+const GROUND = block('solid', 0, 640, ROOM.width, 64);
 
 /** A ball at rest in the open, and seat 0 to the left of it with this weapon. */
 function court(event: EventId, weapon: WeaponId, ball: Vec2, places = [GROUND]): State {
@@ -82,8 +82,8 @@ describe.each(['volley', 'football'] as const)('the ball in %s', event => {
 
 it('leaves a beach ball on the other half alone', () => {
   for (const weapon of ['hammer', 'boomerang', 'laser'] as const) {
-    const round = court('volley', weapon, vec(WIDTH / 2 + 60, 400));
-    round.players[0].position = vec(WIDTH / 2 - 40, 400);
+    const round = court('volley', weapon, vec(ROOM.width / 2 + 60, 400));
+    round.players[0].position = vec(ROOM.width / 2 - 40, 400);
     const events = [...run(round, 1, [shoot]), ...run(round, 10)];
     expect(only(events, 'touch'), weapon).toEqual([]);
   }
@@ -113,7 +113,7 @@ it('lets a laser through to the rival behind the ball', () => {
 it.each(['volley', 'football'] as const)('two hammers at once: luck decides who sends the ball in %s, not the seat', event => {
   let left = 0;
   for (let seed = 0; seed < 40; seed++) {
-    const middle = vec(WIDTH / 2, 400);
+    const middle = vec(ROOM.width / 2, 400);
     const round = court(event, 'hammer', middle);
     round.random = seed * 7919;
     round.players[0].position = vec(middle.x - 90, 400);

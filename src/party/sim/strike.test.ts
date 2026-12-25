@@ -4,16 +4,16 @@ import { step } from '.';
 import { block } from './arenas/arena';
 import { blastFalloff, bowl, explode } from './combat';
 import { popBalloon } from './ducks';
-import { idle, only, room, shoot } from './fixtures';
+import { idle, only, ROOM, room, shoot } from './fixtures';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
 import { BLAST, SOLID } from './tuning';
-import { WIDTH, type EventId, type RoundEvent, type WeaponId } from './types';
+import type { EventId, RoundEvent, WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
 /** What a hit on a rival does goes by `Rules.strike`, whatever the weapon. */
 
-const GROUND = block('solid', 0, 640, WIDTH, 64);
+const GROUND = block('solid', 0, 640, ROOM.width, 64);
 const SPOTS = [vec(500, 626), vec(590, 626), vec(1500, 626), vec(1700, 626)];
 const ALL = Object.keys(WEAPONS) as WeaponId[];
 /** As far from a blast as makes this share of a full hit. */

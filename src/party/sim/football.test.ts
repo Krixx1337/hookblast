@@ -1,10 +1,10 @@
 import { vec, type Vec2 } from '@hookblast/physics';
 import { expect, it } from 'vitest';
 import { createRound, step } from '.';
-import { idle, only, run, setup } from './fixtures';
+import { idle, only, run, setup, sizeOf } from './fixtures';
 import { random, type State } from './state';
 import { FOOTBALL, HOLD_TICKS, TICK_RATE } from './tuning';
-import { WIDTH, type Input, type RoundEvent, type Seat } from './types';
+import type { Input, RoundEvent, Seat } from './types';
 
 /** A round in play, with the ball somewhere and everyone standing in their corners. */
 function kicked(position: Vec2, velocity = vec(), seed = 1): State {
@@ -17,6 +17,7 @@ function kicked(position: Vec2, velocity = vec(), seed = 1): State {
 const place = (round: State, seat: Seat, position: Vec2) => { round.players[seat].position = position; };
 const FLOOR = 992;
 
+const { width: WIDTH } = sizeOf('pitch');
 const SERVE = vec(WIDTH / 2, FOOTBALL.serve);
 
 it('counts a goal once the whole ball is in, then starts over from the middle', () => {

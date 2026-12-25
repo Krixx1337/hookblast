@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { landingOf } from '../sim/queries';
 import { METEOR } from '../sim/tuning';
-import { HEIGHT, type Meteor } from '../sim/types';
+import type { Meteor } from '../sim/types';
 import { History } from './history';
 
 const volcano = (seed: number) => {
@@ -41,7 +41,7 @@ it('lands lower once the floor under it is gone', () => {
   const at = { x: floor.x + floor.width / 2, y: -40 };
   round.blocks = [floor];
   expect(landingOf({ ...round }, at)).toBe(floor.y);
-  expect(landingOf({ ...round, blocks: [] }, at)).toBe(round.water ?? HEIGHT);
+  expect(landingOf({ ...round, blocks: [] }, at)).toBe(round.water ?? round.size.height);
 });
 
 it('blends a falling rock between two steps', () => {

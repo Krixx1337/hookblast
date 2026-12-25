@@ -4,15 +4,21 @@ import { ARENAS } from './arenas';
 import { block, type Arena, type Place } from './arenas/arena';
 import { random, type State } from './state';
 import { terrainOf } from './terrain';
-import { BODY_HALF } from './tuning';
-import type { ArenaId, EventId, Input, RoundEvent, RoundSetup } from './types';
+import { BODY_HALF, TILE } from './tuning';
+import type { ArenaId, EventId, Input, RoundEvent, RoundSetup, Size } from './types';
 
 /** Helpers for tests. */
 
 export const idle: Input = { move: 0, aim: vec(1, 0), jump: false, hook: false, fire: false };
 export const shoot: Input = { ...idle, fire: true };
-/** How big a `room` is. */
-const ROOM = { width: 1920, height: 1080 };
+/** How big a `room` is: what most maps are. */
+export const ROOM: Readonly<Size> = { width: 1920, height: 1080 };
+
+export function sizeOf(id: ArenaId): Size {
+  const { cols, rows } = ARENAS.find(arena => arena.id === id)!.size;
+  return { width: cols * TILE, height: rows * TILE };
+}
+
 export const FLOOR = block('solid', 0, 620, ROOM.width, 50);
 
 export function setup(event: EventId, arena: ArenaId, seed = 1, seats = 4): RoundSetup {

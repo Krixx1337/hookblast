@@ -2,13 +2,14 @@ import { distance, vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '../sim';
 import { block, deck, anchor } from '../sim/arenas/arena';
-import { room, run } from '../sim/fixtures';
+import { room, run, sizeOf } from '../sim/fixtures';
 import { HITS, LOW_GRAVITY } from '../sim/tuning';
-import { WIDTH, type BotId, type Difficulty, type RoundSetup } from '../sim/types';
+import type { BotId, Difficulty, RoundSetup } from '../sim/types';
 import { mindOf } from './mind';
 import { PREYS, RANGES, rollOf, seedOf, strength, type PreyId } from './temper';
 import { isMine } from './volley';
 
+const { width: WIDTH } = sizeOf('court');
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
 
 const match = (seed: number, difficulty: Difficulty = 'normal', event: RoundSetup['event'] = 'dry'): RoundSetup => ({

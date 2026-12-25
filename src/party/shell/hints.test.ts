@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { ROOM } from '../sim/fixtures';
 import { kitOf, physicsOf, rulesOf, type Changes } from '../sim/rules';
 import type { Round, RoundEvent, Shot } from '../sim/types';
 import { Hints } from './hints';
@@ -10,7 +11,7 @@ function game(event: 'dry' | 'volley' | 'fuse' = 'dry', people = [1], changes?: 
   const mix = { event, rules: changes };
   const rules = rulesOf(mix);
   const round = {
-    setup: { event }, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules, areas: [], physics: physicsOf(mix),
+    setup: { event }, size: ROOM, tick: 0, startsAt: 0, over: false, events: [] as RoundEvent[], crates: [], shots: [], rules, areas: [], physics: physicsOf(mix),
     ball: event === 'volley' ? { position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 } : undefined,
     water: event === 'dry' ? 1000 : undefined,
     players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 0, y: 0 }, wobble: 0, own: kitOf(rules.loadout[0]), ...kitOf(rules.loadout[0]) })),

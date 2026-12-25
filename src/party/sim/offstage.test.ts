@@ -2,22 +2,22 @@ import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { block } from './arenas/arena';
 import { influence } from './combat';
-import { idle, only, room, run } from './fixtures';
+import { idle, only, ROOM, room, run } from './fixtures';
 import { OFFSTAGE } from './tuning';
-import { WIDTH, type EventId } from './types';
+import type { EventId } from './types';
 
-const DECK = block('solid', 160, 400, WIDTH - 320, 64);
+const DECK = block('solid', 160, 400, ROOM.width - 320, 64);
 const off = (x: number, y = 300, event: EventId = 'dry') => Object.assign(room([vec(x, y), vec(900, 386)], [DECK], event), { water: 672 });
 
 describe.each(['dry', 'fuse'] as const)('off the sides in %s', event => {
   it('only the water knocks you out, however far out you are', () => {
-    for (const x of [-60, -700, WIDTH + 60, WIDTH + 700]) {
+    for (const x of [-60, -700, ROOM.width + 60, ROOM.width + 700]) {
       const round = off(x, 300, event);
       expect(only(run(round, 15), 'splash')).toEqual([]);
       const [splash] = only(run(round, 120), 'splash');
       expect(splash).toMatchObject({ seat: 0 });
       expect(splash.position.y).toBeGreaterThan(round.water! - 20);
-      expect(splash.position.x).toBe(Math.max(-OFFSTAGE, Math.min(WIDTH + OFFSTAGE, x)));
+      expect(splash.position.x).toBe(Math.max(-OFFSTAGE, Math.min(ROOM.width + OFFSTAGE, x)));
     }
   });
 

@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { catchesOf, createRound, step } from '.';
 import { block } from './arenas/arena';
 import { arenaOf } from './arenas';
-import { idle, only, room, run, setup, shoot } from './fixtures';
+import { idle, only, ROOM, room, run, setup, shoot } from './fixtures';
 import type { State } from './state';
 import { CATCH, LASER, TICK_RATE } from './tuning';
-import { HEIGHT, WIDTH, type BotId, type Difficulty, type Driver } from './types';
+import type { BotId, Difficulty, Driver } from './types';
 
 const HALL = arenaOf('range').build(() => 0).blocks;
 /** Standing on the long floor of the real arena, whose left half has nothing in the way. */
@@ -29,7 +29,7 @@ describe('zCatch', () => {
     const aim = vec(Math.cos(Math.PI / 3), -Math.sin(Math.PI / 3));
     // Up to a low roof and down again: the bounce sits halfway between the two.
     const rise = 977 - 700;
-    const round = room([floor(100), floor(100 + 2 * rise / Math.tan(Math.PI / 3))], [block('solid', 0, 992, WIDTH, 88), block('solid', 0, 600, WIDTH, 100)], 'catch');
+    const round = room([floor(100), floor(100 + 2 * rise / Math.tan(Math.PI / 3))], [block('solid', 0, 992, ROOM.width, 88), block('solid', 0, 600, ROOM.width, 100)], 'catch');
     const [beam] = only(run(round, 1, [{ ...shoot, aim }]), 'beam');
     expect(beam.points).toHaveLength(3);
     expect(Math.abs(beam.points[1].y - 700)).toBeLessThan(1);
@@ -112,7 +112,7 @@ it.each(['easy', 'normal', 'hard'] as Difficulty[])('bots on %s always finish, r
       if (seed === 0) step(b, []);
       expect(a.tick).toBeLessThanOrEqual(a.startsAt + CATCH.seconds * TICK_RATE + 1);
       for (const { seat, position: { x, y }, caught } of a.players) {
-        expect(x > 0 && x < WIDTH && y > 0 && y < HEIGHT, `seed ${seed}, seat ${seat} at ${x}, ${y}`).toBe(true);
+        expect(x > 0 && x < a.size.width && y > 0 && y < a.size.height, `seed ${seed}, seat ${seat} at ${x}, ${y}`).toBe(true);
         // Whoever holds somebody is free themselves, so everyone always has a way back.
         if (caught) expect(a.players[caught.by].caught).toBeUndefined();
       }

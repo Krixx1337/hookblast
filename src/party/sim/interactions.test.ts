@@ -2,14 +2,14 @@ import { distance, normalizeOrZero, sub, vec, type Vec2 } from '@hookblast/physi
 import { describe, expect, it } from 'vitest';
 import { step } from '.';
 import { block, type Place } from './arenas/arena';
-import { idle, room } from './fixtures';
+import { idle, ROOM, room } from './fixtures';
 import { MODS } from './mods';
 import { bare } from './paint';
 import { PARTY } from './physics';
 import { rulesOf, type Rules } from './rules';
 import { addShot, type State } from './state';
 import { POWERS, SLASH, TILE } from './tuning';
-import { WIDTH, type EventId, type ModId, type RoundEvent, type WeaponId } from './types';
+import type { EventId, ModId, RoundEvent, WeaponId } from './types';
 import { deal, WEAPONS } from './weapons';
 
 /**
@@ -41,7 +41,7 @@ interface Trial {
 }
 
 /** In line with the tiles, or nothing sticks to it. */
-const GROUND = block('solid', 0, 640, WIDTH, 64);
+const GROUND = block('solid', 0, 640, ROOM.width, 64);
 const SHOOTER = vec(500, 626);
 /** In reach of a hammer, and too far for bodies to touch. */
 const RIVAL = vec(590, 626);

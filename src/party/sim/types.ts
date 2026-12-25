@@ -4,16 +4,12 @@ import type { Changes, Rules } from './rules';
 
 /**
  * What the simulation, bots, renderer, shell and sound share. Positions are world pixels from the top left
- * of a map as big as `round.size`, durations are 60 Hz ticks. Only the simulation writes a Round; everyone else reads.
+ * of a map as big as `round.size`, durations are 60 Hz ticks. How much of it is on screen is up to
+ * `render/camera`. Only the simulation writes a Round; everyone else reads.
  */
-
-/** One screen. Only for drawing, until the camera has numbers of its own: the simulation and bots ask `round.size`. */
-export const WIDTH = 1920;
-export const HEIGHT = 1080;
 
 /** How big a map is. */
 export interface Size { width: number; height: number }
-export const ONE_SCREEN: Readonly<Size> = { width: WIDTH, height: HEIGHT };
 export const SEATS = 4;
 
 export type EventId = 'dry' | 'volley' | 'fuse' | 'football' | 'catch' | 'paint' | 'playground';

@@ -5,7 +5,7 @@ import { createRound, step } from '.';
 import { MODS } from './mods';
 import { pickKit, startAgain } from './practice';
 import type { State } from './state';
-import { WIDTH, type Kit, type ModId } from './types';
+import type { Kit, ModId } from './types';
 import { WEAPONS } from './weapons';
 
 const KITS = (Object.keys(WEAPONS) as Kit['weapon'][]).flatMap((weapon): Kit[] =>
@@ -138,7 +138,7 @@ describe.each(['football', 'volley'] as const)('practising %s', event => {
     startAgain(round);
     step(round, []);
     expect(only(round.events, 'serve')).toHaveLength(1);
-    expect(round.ball!.position).toEqual({ x: WIDTH / 2, y: event === 'volley' ? 330 : 300 });
+    expect(round.ball!.position).toEqual({ x: round.size.width / 2, y: event === 'volley' ? 330 : 300 });
     expect(round.players[0]).toMatchObject({ weapon: 'hammer', mod: 'big' });
     expect(Math.abs(round.players[0].position.x - round.spawns[0].x)).toBeLessThan(2);
   });
@@ -151,7 +151,7 @@ it('serves to whoever is there: always to you when alone, and to both sides with
     for (let i = 0; i < 60 * 60; i++) {
       step(round, []);
       // Land one on the other side now and then.
-      if (i % 400 === 0) round.ball!.position.x = WIDTH * 0.75;
+      if (i % 400 === 0) round.ball!.position.x = round.size.width * 0.75;
       for (const { team } of only(round.events, 'serve')) seen.add(team);
     }
     return [...seen].sort();
@@ -163,7 +163,7 @@ it('serves to whoever is there: always to you when alone, and to both sides with
 it('a football goal in practice blows up and brings the next ball', () => {
   const round = court('football');
   for (let i = 0; i < 120; i++) step(round, []);
-  round.ball!.position = vec(WIDTH - 60, 760);
+  round.ball!.position = vec(round.size.width - 60, 760);
   const events = run(round, 60 * 8);
   expect(only(events, 'point')).toHaveLength(1);
   expect(only(events, 'bang')).toHaveLength(1);

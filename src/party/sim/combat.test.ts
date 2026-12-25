@@ -2,11 +2,10 @@ import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { anchor, block, deck } from './arenas/arena';
 import { creditFor, hitPower } from './combat';
-import { FLOOR, idle, only, room, run, setup, shoot } from './fixtures';
+import { FLOOR, idle, only, ROOM, room, run, setup, shoot } from './fixtures';
 import { aimAt, createRound, step } from '.';
 import { GRENADE } from './tuning';
 import type { State } from './state';
-import { WIDTH } from './types';
 import { equip } from './weapons';
 
 const right = { ...shoot, aim: vec(1, -0.05) };
@@ -247,7 +246,7 @@ describe('floor', () => {
 
 describe('after the round is decided', () => {
   it('plays on without changing the result, even if the winner lands in the water', () => {
-    for (const x of [500, WIDTH - 10]) {
+    for (const x of [500, ROOM.width - 10]) {
       const round = room([vec(300, 660), vec(x, 400)], []);
       round.players[1].velocity.x = 300;
       round.shots.push({ id: 99, kind: 'grenade', owner: 0, position: vec(700, 200), velocity: vec(0, 0), age: 0 });
@@ -261,7 +260,7 @@ describe('after the round is decided', () => {
       expect(round.players.map(({ out }) => out)).toEqual(places);
       expect(winners).toEqual([1]);
       const { position } = round.players[1];
-      expect(position.x).toBeLessThanOrEqual(WIDTH - 14);
+      expect(position.x).toBeLessThanOrEqual(ROOM.width - 14);
       expect(position.y).toBeLessThanOrEqual(Math.max(0, round.water! - 14) + 1e-6);
     }
   });

@@ -7,7 +7,6 @@ import { inFrost } from './ice';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF, TILE, TUNING } from './tuning';
-import { WIDTH } from './types';
 
 describe.each(ARENAS)('$id', ({ id, event }) => {
   it('starts everybody on a floor, in every layout, and keeps them there through the countdown', () => {
@@ -38,7 +37,7 @@ describe.each(ARENAS)('$id', ({ id, event }) => {
 it.each(['court', 'pitch', 'range', 'canvas'] as const)('drops as many crates on one side of %s as on the other, onto a floor', id => {
   const [round] = layoutsOf(id);
   expect(round.crateSpots.length).toBeGreaterThan(1);
-  expect(round.crateSpots.map(x => WIDTH - x).sort()).toEqual([...round.crateSpots].sort());
+  expect(round.crateSpots.map(x => round.size.width - x).sort()).toEqual([...round.crateSpots].sort());
   for (const x of round.crateSpots) expect(floorUnder(round, { x, y: 120 }), `${x}`).toBeDefined();
 });
 

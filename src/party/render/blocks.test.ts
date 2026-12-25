@@ -1,7 +1,7 @@
 import { BrowserAdapter, Container, DOMAdapter, Graphics } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ARENAS, createRound } from '../sim';
-import { HEIGHT, WIDTH, type ArenaId, type Block } from '../sim/types';
+import type { ArenaId, Block } from '../sim/types';
 import { arenaLook } from './arenas';
 import { Blocks } from './blocks';
 import { History } from './history';
@@ -26,7 +26,7 @@ it.each(ARENAS.map(({ id, event }) => ({ id, event })))('paints every block of $
     const boxes = drawings(blocks.view).map(g => g.getBounds()).filter(({ width }) => width > 0);
     const missing = round.blocks.filter(({ x, y, width, height }) => {
       const [middleX, middleY] = [x + width / 2, y + height / 2];
-      return middleX > 0 && middleX < WIDTH && middleY > 0 && middleY < HEIGHT
+      return middleX > 0 && middleX < round.size.width && middleY > 0 && middleY < round.size.height
         && !boxes.some(box => box.minX <= x + 1 && box.maxX >= x + width - 1 && box.minY <= y + 1 && box.maxY >= y + height - 1);
     });
     expect(missing).toEqual([]);

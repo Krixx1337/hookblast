@@ -1,12 +1,12 @@
 import { vec } from '@hookblast/physics';
 import { describe, expect, it } from 'vitest';
 import { createRound, step } from '.';
-import { idle, only, room, run, setup, shoot } from './fixtures';
+import { idle, only, room, run, setup, shoot, sizeOf } from './fixtures';
 import type { State } from './state';
 import { DT, HOLD_TICKS, VOLLEY } from './tuning';
-import { WIDTH } from './types';
 import { forecast } from './volleyball';
 
+const { width: WIDTH } = sizeOf('court');
 const MIDDLE = WIDTH / 2;
 /** Where the ball's middle is when it touches the floor, and a player's when standing. */
 const LANDED = 960 - VOLLEY.radius;

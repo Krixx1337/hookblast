@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ONE_SCREEN, type Round, type RoundEvent } from '../../sim/types';
+import { ROOM } from '../../sim/fixtures';
+import type { Round, RoundEvent } from '../../sim/types';
 import { cuesFor, makeRoom, passing, Whirrs } from './cues';
 
 const round = (events: RoundEvent[] = []) => ({
-  events, size: ONE_SCREEN, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
+  events, size: ROOM, blocks: [{ id: 7, x: 1700, y: 400 }], geysers: [{ id: 0, x: 200, y: 600 }], players: [0, 1, 2, 3].map((seat) => ({ seat, position: { x: 100 + seat * 350, y: 300 } })),
 }) as unknown as Round;
 const listeners = { human: [true, false, false, false], voice: [1, 0.75, 1.3, 1], sight: { left: 0, right: 1920 } };
 const cues = (event: RoundEvent) => cuesFor(event, round(), listeners);

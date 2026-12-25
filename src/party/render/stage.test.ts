@@ -1,11 +1,17 @@
-import { BrowserAdapter, DOMAdapter, Texture } from 'pixi.js';
+import { BrowserAdapter, DOMAdapter, Graphics, Texture, type Mesh } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
-import { HEIGHT, ONE_SCREEN, WIDTH, type RoundEvent, type Size } from '../sim/types';
+import { goalFor } from '../sim/beachball';
+import { masher, ROOM, setup } from '../sim/fixtures';
+import { SIZED } from '../sim/sizes';
+import { FOOTBALL } from '../sim/tuning';
+import type { ArenaId, EventId, Round, RoundEvent, Size } from '../sim/types';
 import { castOf, dummyOf, type Contender } from '../shell/cast';
 import { PAST } from './arenas/scenery';
+import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
 import { Stage } from './stage';
+import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
 
 // A stage paints textures and measures words on canvases, which there are none of here. Nobody looks at them.
@@ -22,12 +28,13 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+const { width: WIDTH, height: HEIGHT } = ROOM;
 const SPECKS: Speck[] = ['dot', 'drop', 'shard', 'star', 'puff', 'boom', 'ring', 'streak', 'confetti'];
 const textures = Object.fromEntries(SPECKS.map(speck => [speck, Texture.EMPTY])) as Record<Speck, Texture>;
 const [you, bot] = castOf([{ device: 'any', gummy: 'cat' }]);
 const [one, two] = castOf([{ device: 'keyboard', gummy: 'cat' }, { device: { pad: 0 }, gummy: 'blob' }]);
 
-function focusOf(crew: readonly Contender[], followCamera = true, size: Size = ONE_SCREEN) {
+function focusOf(crew: readonly Contender[], followCamera = true, size: Size = ROOM) {
   const round = createRound({ event: 'playground', arena: 'playground', seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
   Object.assign(round, { size });
   const view = new View();
@@ -82,15 +89,15 @@ describe('on a map of three screens', () => {
 });
 
 /** A round that is only drawn: the test moves people and says what happens. */
-function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], size = ONE_SCREEN, view = new View() }: {
-  event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; size?: Size; view?: View;
+function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true, zoom = 1, window = [WIDTH, HEIGHT], arena, size, camera, view = new View() }: {
+  event?: 'dry' | 'fuse' | 'football' | 'playground' | 'catch'; followCamera?: boolean; zoom?: number; window?: number[]; arena?: ArenaId; size?: Size; camera?: Partial<CameraPlan>; view?: View;
 } = {}) {
-  const arena = { dry: 'raft', fuse: 'dome', football: 'pitch', playground: 'playground', catch: 'range' } as const;
-  const round = createRound({ event, arena: arena[event], seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
-  Object.assign(round, { size, tick: 400, startsAt: 0, events: [] });
+  const usual = { dry: 'raft', fuse: 'dome', football: 'pitch', playground: 'playground', catch: 'range' } as const;
+  const round = createRound({ event, arena: arena ?? usual[event], seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
+  Object.assign(round, { size: size ?? (arena ? round.size : ROOM), tick: 400, startsAt: 0, events: [] });
   round.players.forEach((player, seat) => { player.position = { x: 700 + seat * 150, y: 500 }; });
   view.resize(window[0], window[1]);
-  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera, zoom }, view);
+  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera, zoom, camera }, view);
   const { width: wide, height: high } = view.pane;
   const shot = {
     round, stage, view,
@@ -123,30 +130,151 @@ it('the mouse points at what is under it, in every shot', () => {
   }
 });
 
-it('sea and backdrop reach as far as the view does, in any window and on any map', () => {
-  for (const size of [ONE_SCREEN, { width: 1280, height: 720 }, { width: WIDTH * 6, height: HEIGHT * 2 }, { width: 1200, height: 2400 }]) {
-    for (const window of [[3840, 1080], [2560, 1080], [1920, 1080], [600, 900]]) {
-      for (const x of [-420, 200, size.width + 420]) {
-        for (const y of [-300, size.height]) {
-          const { place, draw, stage } = shoot(crewOf(), { zoom: 0.7, window, size });
-          place(0, x, y);
-          const { left, right, top, bottom } = draw(2);
-          const what = `${size.width} × ${size.height} in ${window}, at ${x} ${y}`;
-          // A shake moves the picture a bit on top.
-          const shake = 17 / 0.7;
-          const [{ position, scale }] = stage.view.children;
-          expect(position.x - PAST * scale.x, what).toBeLessThan(left - shake);
-          expect(position.x + (1280 + PAST) * scale.x, what).toBeGreaterThan(right + shake);
-          expect(position.y - PAST * scale.y, what).toBeLessThan(top - shake);
-          expect(position.y + (720 + PAST) * scale.y, what).toBeGreaterThan(bottom + shake);
-          const sea = stage.sea.front.getLocalBounds();
-          expect(sea.minX, what).toBeLessThan(left - shake);
-          expect(sea.maxX, what).toBeGreaterThan(right + shake);
-          expect(sea.maxY, what).toBeGreaterThan(bottom + shake);
+const WINDOWS = [[3840, 1080], [2560, 1080], [1920, 1080], [600, 900]];
+const SIZES: Size[] = [ROOM, { width: 1280, height: 720 }, { width: WIDTH * 6, height: HEIGHT * 2 }, { width: 1200, height: 2400 }, { width: 640, height: 4800 }];
+
+/** Whether there is sea and backdrop wherever you look right now. */
+function covered({ stage, seen }: ReturnType<typeof shoot>, what: string): void {
+  const { left, right, top, bottom, zoom } = seen();
+  // A shake moves the picture a bit on top.
+  const shake = 17 / zoom;
+  const [{ position, scale }] = stage.view.children;
+  const sea = stage.sea.front.getLocalBounds();
+  const gaps = {
+    left: left - shake - (position.x - PAST * scale.x), right: position.x + (1280 + PAST) * scale.x - right - shake,
+    top: top - shake - (position.y - PAST * scale.y), bottom: position.y + (720 + PAST) * scale.y - bottom - shake,
+    seaLeft: left - shake - sea.minX, seaRight: sea.maxX - right - shake, seaBottom: sea.maxY - bottom - shake,
+  };
+  expect(Object.entries(gaps).filter(([, gap]) => gap <= 0), what).toEqual([]);
+}
+
+describe('sea and backdrop reach as far as the view does, in any window and on any map', () => {
+  it('for follow, furthest out', () => {
+    for (const size of SIZES) for (const window of WINDOWS) for (const x of [-420, 200, size.width + 420]) for (const y of [-300, size.height]) {
+      const shot = shoot(crewOf(), { zoom: 0.7, window, size });
+      shot.place(0, x, y);
+      shot.draw(2);
+      covered(shot, `${size.width} × ${size.height} in ${window}, at ${x} ${y}`);
+    }
+  });
+
+  it('for group and map, also with people off the sides, and while it goes to the last knockout', () => {
+    for (const shared of ['group', 'map'] as const) for (const size of SIZES) for (const window of WINDOWS) for (const zoom of shared === 'group' ? [0.5, 0.25] : [0.5]) {
+      for (const [one, other] of [[0.2, 0.8], [-1, 0.5], [0.5, 2], [-1, 2]]) {
+        const shot = shoot(crewOf(), { followCamera: false, window, size, camera: { shared, zoom: [zoom, 1] } });
+        const at = (share: number) => (share < 0 ? -420 : share > 1 ? size.width + 420 : size.width * share);
+        shot.place(0, at(one), size.height * 0.2);
+        [1, 2, 3].forEach(seat => shot.place(seat, at(other), size.height * 0.9));
+        const what = `${shared} ${zoom} of ${size.width} × ${size.height} in ${window}, at ${one} ${other}`;
+        // Until it is as far out as it goes.
+        shot.draw(40);
+        covered(shot, what);
+        shot.draw(1, { type: 'splash', seat: 1, how: 'slip', position: { x: at(other), y: size.height } }, { type: 'over' });
+        for (let i = 1; i <= 3; i++) {
+          shot.draw(15);
+          covered(shot, `${what}, ${i * 15} frames after the end`);
         }
       }
     }
-  }
+  });
+
+  it('for the ground too, on a pitch of any size', () => {
+    for (const { event, name, arena } of SIZED) if (event === 'football') for (const window of WINDOWS) {
+      const shot = shoot(crewOf(), { event, arena, followCamera: false, window, camera: { shared: 'map' } });
+      const { bottom, zoom } = shot.draw(2);
+      const solids = shot.stage['blocks'].view.getLocalBounds();
+      expect(solids.maxY, `${name} in ${window}`).toBeGreaterThan(bottom + 17 / zoom);
+    }
+  });
+
+  it('without more columns for the sea to move on a taller map', () => {
+    const columns = (size: Size) => (shoot(crewOf(), { size }).stage.sea.front.children[0] as Mesh).geometry.positions.length / 4;
+    expect(columns({ width: 1920, height: 9600 }) - columns(ROOM)).toBeLessThan(40);
+  });
+});
+
+/** Every map size, watched from the first step to well after the end. */
+describe.each(SIZED)('$event on a $name map', ({ event, arena }) => {
+  const watch = (events: (round: Round) => RoundEvent[] = () => []) => {
+    const round = createRound(setup(event, arena, 1, 4));
+    const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 1, flashes: true, followCamera: false }, new View());
+    const hands = [0, 1, 2, 3].map(seat => masher(seat + 1));
+    for (let i = 0; i < 400; i++) {
+      step(round, hands.map(hand => hand()));
+      if (i === 300) round.events = [...round.events, ...events(round)];
+      stage.observe(round);
+      if (i % 4 === 0) stage.draw(round, 1, 1 / 15);
+    }
+    return { round, stage };
+  };
+
+  it('is drawn, with loud things happening near its far end', () => {
+    const { round, stage } = watch(({ size, blocks }) => {
+      const position = { x: size.width - 60, y: size.height / 2 };
+      const some = blocks.slice(0, 2).map(({ id }) => id);
+      return [
+        { type: 'break', blocks: some, position, by: 0 }, { type: 'blast', owner: 0, position, radius: 120, weapon: 'grenade' }, { type: 'splash', seat: 1, by: 0, how: 'floor', position },
+        { type: 'tide', phase: 'warning' }, { type: 'hurry', seconds: 10 }, { type: 'bang', team: 0, position, force: 1, thrown: [] }, { type: 'caught', seat: 2, by: 3, position }, { type: 'over' },
+      ] as RoundEvent[];
+    });
+    const { x, y } = stage.view.pivot;
+    expect(Number.isFinite(x + y + stage.view.scale.x)).toBe(true);
+    for (const { x, y } of stage.effects.callouts.view.children) expect(Number.isFinite(x + y)).toBe(true);
+    expect(round.tick).toBeGreaterThan(300);
+  });
+});
+
+describe.each(['small', 'wide', 'tall', 'large'])('on a %s map', name => {
+  const stageOf = (wanted: EventId) => {
+    const { event, arena } = SIZED.find(one => one.event === wanted && one.name === name)!;
+    const round = createRound(setup(event, arena));
+    const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 0, flashes: true }, new View());
+    stage.draw(round, 1, 1 / 60);
+    return { round, stage };
+  };
+
+  it('the nets hang in the goals, up to the line where a ball counts', () => {
+    const { round: { size, blocks }, stage } = stageOf('football');
+    const [left, , right] = stage['goals'].view.children.map(child => child.getLocalBounds());
+    const { radius } = FOOTBALL;
+    for (const [line, way, team] of [[left.maxX, -1, 1], [right.minX, 1, 0]]) {
+      expect(goalFor({ x: line + way * (radius + 3), y: 0 }, size.width)).toBe(team);
+      expect(goalFor({ x: line + way * (radius - 3), y: 0 }, size.width)).toBeUndefined();
+    }
+    for (const { minX, maxX, minY, maxY } of [left, right]) {
+      expect(minX).toBeGreaterThan(0);
+      expect(maxX).toBeLessThan(size.width);
+      expect(blocks.filter(({ x, y, width, height }) => x < maxX - 3 && x + width > minX + 3 && y < maxY - 3 && y + height > minY + 3)).toEqual([]);
+    }
+  });
+
+  it('the net that a ball blows up in is the one that bulges', () => {
+    const { round: { size }, stage } = stageOf('football');
+    const [, , right] = stage['goals'].view.children as Graphics[];
+    const before = right.getLocalBounds().minX;
+    stage['goals'].bulge({ x: size.width - 100, y: 740 }, 1);
+    let furthest = 0;
+    for (let i = 0; i < 20; i++) {
+      stage['goals'].advance(1 / 60);
+      furthest = Math.max(furthest, Math.abs(right.getLocalBounds().minX - before));
+    }
+    expect(furthest).toBeGreaterThan(3);
+  });
+
+  it('the curtain hangs over the net, and each team has its colour on its own half', () => {
+    const { round: { size, blocks }, stage } = stageOf('volley');
+    const net = blocks.find(({ kind }) => kind === 'net')!;
+    const { minX, maxX, minY, maxY } = stage['veil'].view.getLocalBounds();
+    expect(Math.abs((minX + maxX) / 2 - (net.x + net.width / 2))).toBeLessThan(4);
+    expect(maxX - minX).toBeLessThan(net.width + 20);
+    expect(minY).toBeLessThan(0);
+    expect(Math.abs(maxY - net.y)).toBeLessThan(8);
+    const fills = stage['blocks'].view.children.flatMap(child => (child instanceof Graphics ? child.context.instructions : []))
+      .flatMap(({ action, data }) => (action === 'fill' ? [data] : []));
+    const [first, second] = TEAMS.map(color => fills.filter(({ style }) => style.color === color).map(({ path }) => path.shapePath.bounds));
+    expect(first.map(({ minX, maxX }) => [minX, maxX])).toEqual([[0, size.width / 2]]);
+    expect(second.map(({ minX, maxX }) => [minX, maxX])).toEqual([[size.width / 2, size.width]]);
+  });
 });
 
 it('a new round starts in place, whatever the last one ended on', () => {
