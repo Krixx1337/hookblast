@@ -8,9 +8,10 @@ export const factory: ArenaLook = {
   solidSkin: 'metal',
   brittleSkin: 'crate',
   solid: { light: 0x9db4cc, main: 0x5d748f, dark: 0x3c4e66, edge: 0x1f2b3d },
+  // Pale and yellow: orange is what is about to fall.
   brittle: [
-    { light: 0xffdfb0, main: 0xe6a85c, dark: 0xbd7b35, edge: 0x6b4016 },
-    { light: 0xf5cc93, main: 0xd48e44, dark: 0xa86424, edge: 0x5c3410 },
+    { light: 0xffeec0, main: 0xf0cf86, dark: 0xc0954a, edge: 0x6b4a1c },
+    { light: 0xffe6ae, main: 0xe6c078, dark: 0xb48a44, edge: 0x5c3f18 },
   ],
   raft: { light: 0xffb36b, main: 0xe87330, dark: 0xb54918, edge: 0x66240a },
   water: { top: 0x3b6e8c, deep: 0x1a334d, foam: 0xffdfba, far: 0xc9967a },

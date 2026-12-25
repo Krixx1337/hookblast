@@ -8,7 +8,7 @@ export const bumper: ArenaLook = {
   brittleSkin: 'crate',
   solid: { light: 0x5cc8d8, main: 0x1f7f9c, dark: 0x145a7a, edge: 0x0b2f4c },
   brittle: [
-    { light: 0xffeef0, main: 0xffc6c8, dark: 0xec98a2, edge: 0x935060 },
+    { light: 0xfffdf6, main: 0xfff0cc, dark: 0xf5cf9a, edge: 0x935060 },
     { light: 0xfffaf0, main: 0xffe6b0, dark: 0xf2bf80, edge: 0x935060 },
   ],
   raft: { light: 0x9db4ff, main: 0x5c7cf5, dark: 0x3b55cf, edge: 0x263a94 },

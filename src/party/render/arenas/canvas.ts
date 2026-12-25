@@ -8,6 +8,7 @@ import { cloud, distant, drift, sky } from './scenery';
 export const canvas: ArenaLook = {
   ...court,
   solidSkin: 'marble',
+  brittleSkin: 'foam',
   solid: { light: 0xffffff, main: 0xf0f4fb, dark: 0xc9d4e8, edge: 0x66769c },
   scenery() {
     const clouds = drift([[160, 190, 0.9, 4], [620, 300, 1.2, 3], [1040, 170, 0.8, 5]], WHITE, 0.7);

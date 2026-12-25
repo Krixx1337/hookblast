@@ -27,7 +27,7 @@ import { towers } from './towers';
 import { volcano } from './volcano';
 
 /** A new arena is one file and one line here. */
-const looks: Partial<Record<ArenaId, ArenaLook>> = {
+const looks: Record<ArenaId, ArenaLook> = {
   raft, bumper, river, geyser, swing, volcano, icebox, towers,
   moonpool, factory,
   cake, cupcakes, grove, pagoda, blocker,
@@ -35,5 +35,4 @@ const looks: Partial<Record<ArenaId, ArenaLook>> = {
   playground,
 };
 
-/** An arena without its own look borrows the main pool. */
-export const arenaLook = (id: ArenaId): ArenaLook => looks[id] ?? raft;
+export const arenaLook = (id: ArenaId): ArenaLook => looks[id];

@@ -6,16 +6,24 @@ import { goalFor, goalOf } from '../sim/beachball';
 import { FLOOR, idle, masher, room, ROOM, setup, shoot as fire } from '../sim/fixtures';
 import { SIZED } from '../sim/sizes';
 import { FOOTBALL } from '../sim/tuning';
-import type { ArenaId, EventId, Round, RoundEvent, Size } from '../sim/types';
+import type { ArenaId, Block, EventId, Round, RoundEvent, Size } from '../sim/types';
 import { castOf, dummyOf, type Contender } from '../shell/cast';
+import { arenaLook } from './arenas';
 import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
 import { apart, outlineOf, shapeOf, sunk } from './fakeCanvas';
+import { madeOf } from './materials';
 import type { MotionChanges } from './motion';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
+
+// Maps that only tests have come without a look. Every real one has to have its own.
+vi.mock('./arenas', async original => {
+  const { arenaLook } = await original<typeof import('./arenas')>();
+  return { arenaLook: (id: ArenaId) => arenaLook(id) ?? arenaLook('raft') };
+});
 
 // A stage paints textures and measures words on canvases, which there are none of here. Nobody looks at them.
 const context: object = new Proxy({}, { get: (_, key) => (key === 'measureText' ? () => ({ width: 10 }) : () => context), set: () => true });
@@ -122,6 +130,21 @@ function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true,
   return shot;
 }
 const crewOf = () => [you, ...castOf([]).slice(1)];
+
+it.each<[ArenaId, Partial<Block>]>([['volcano', {}], ['icebox', { tough: true }], ['pagoda', { load: 1 }], ['towers', { load: 1 }]])('throws pieces on %s in the colours of what broke: %o', (arena, extra) => {
+  const { round, stage, draw } = shoot([you, bot], { arena });
+  const tile: Block = { id: 9999, kind: 'brittle', x: 640, y: 320, width: 32, height: 32, broken: false, ...extra };
+  round.blocks.push(tile);
+  const { colors } = madeOf(tile, arenaLook(arena));
+  const position = { x: 640, y: 330 };
+  const pieces = (type: 'crack' | 'break') => {
+    for (const spark of stage.effects.sparks['live']) spark.age = Infinity;
+    draw(1, { type, blocks: [tile.id], position, by: 0 });
+    return new Set(stage.effects.sparks['live'].filter(({ look }) => look === 'shard').map(({ color }) => color));
+  };
+  expect(pieces('crack')).toEqual(new Set([colors[1].main, colors[1].light]));
+  expect(pieces('break')).toEqual(new Set(colors.map(({ main }) => main)));
+});
 
 describe('words', () => {
   const position = { x: 1000, y: 500 };

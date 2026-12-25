@@ -13,7 +13,10 @@ export type LoadSkin = 'logs' | 'bell';
 /** One place in the water park. Scenery stays paler than anything you can touch. */
 export interface ArenaLook {
   solid: Vinyl;
-  /** Brittle cushions alternate between these two. */
+  /**
+   * What takes one hit, where the skin has no colours of its own. The second is the main one. The first is the bands on foam and
+   * crystal, the frosting on pastry and, by its `light`, the seams of crust. Crates don't show it, but pieces fly off in both.
+   */
   brittle: readonly [Vinyl, Vinyl];
   raft: Vinyl;
   /** What lasts is made of. */
