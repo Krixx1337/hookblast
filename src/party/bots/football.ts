@@ -1,5 +1,5 @@
 import { distance, length, sub, vec, type Vec2 } from '@hookblast/physics';
-import { blasted, goalFor, rollBall, swatted, wallsOf, type Flying } from '../sim/beachball';
+import { blasted, goalFor, goalOf, rollBall, swatted, wallsOf, type Flying } from '../sim/beachball';
 import { inSight } from '../sim/beam';
 import { physicsAt, type Physics } from '../sim/physics';
 import { aimAt } from '../sim/queries';
@@ -62,14 +62,15 @@ function foresee(round: Round, from: Flying, ticks: number): Flying[] {
 const GOAL = 4000;
 
 /** How good a flight is for a team: a goal beats everything, else how far it gets. */
-function worth({ size }: Round, path: readonly Flying[], way: number): number {
+function worth(round: Round, path: readonly Flying[], way: number): number {
+  const { size } = round;
   for (let i = 0; i < path.length; i++) {
     const team = goalFor(path[i].position, size.width);
     if (team !== undefined) return (team ? -1 : 1) * way * (GOAL + size.width - i * 8);
   }
   const { position, velocity } = path[path.length - 1];
   // Near the far goal, a ball in the air is worth more than one on the floor.
-  return position.x * way + velocity.x * way * 0.25 + (FOOTBALL.goal.bottom - position.y) * 0.25;
+  return position.x * way + velocity.x * way * 0.25 + (goalOf(round).bottom - position.y) * 0.25;
 }
 
 /** A person's ball is theirs while they are on their way to it. */
@@ -109,7 +110,7 @@ export function playFootball(round: Round, mind: Mind): Input {
   // In the own net, or for the right side also flying at it hard.
   const danger = worth(round, path, way) < -80 - round.size.width;
   const close = Math.abs(at.x - self.position.x) < 230 && (at.x - self.position.x) * way > 0 && (at.x - own) * way < 520;
-  const run = mind.chasing || danger || close && mate.driver.kind !== 'human' ? pursue(round, self, mind, path, way) : guard(self, at, own, way);
+  const run = mind.chasing || danger || close && mate.driver.kind !== 'human' ? pursue(round, self, mind, path, way) : guard(round, self, at, own, way);
   return { ...input, ...run, jump: run.jump && !self.previousJump, ...hands(round, mind, self, path, way, danger) };
 }
 
@@ -125,11 +126,11 @@ export function walkBack(round: Round, { seat, last }: Mind): Input {
 type Feet = Pick<Input, 'move' | 'jump'>;
 
 /** Between the ball and the own net, further out the further away the ball is. */
-function guard(self: Player, at: Vec2, own: number, way: number): Feet {
+function guard(round: Round, self: Player, at: Vec2, own: number, way: number): Feet {
   const away = Math.abs(at.x - own);
   const to = own + way * Math.min(620, Math.max(70, away * 0.42));
   // Up on the sill when the ball comes over high.
-  const high = at.y < FOOTBALL.goal.bottom - 84 && away < 700 && self.position.y > at.y + 120;
+  const high = at.y < goalOf(round).bottom - 84 && away < 700 && self.position.y > at.y + 120;
   return { move: steer(self, to), jump: high && self.grounded };
 }
 

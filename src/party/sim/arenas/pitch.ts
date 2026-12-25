@@ -14,7 +14,7 @@ export const pitch: Arena = {
     blocks: [
       box('solid', 0, 31, 60, 3), box('solid', 0, 0, 60, 1),
       ...both([
-        // Above the crossbar, behind the net, and the wall below it. FOOTBALL.goal has the same numbers.
+        // Above the crossbar, behind the net, and the wall below it. FOOTBALL.goal has the same numbers, from the floor.
         box('solid', 0, 1, 5, 18), box('solid', 0, 19, 1, 8), box('solid', 0, 27, 5, 4),
         box('solid', 14, 23, 11, 1),
         hold(10, 15), hold(24, 13),

@@ -42,10 +42,11 @@ function court({ cols, rows }: Tiles): Layout {
   };
 }
 
-/** The pitch, with its goals as high as they always are. On a taller one there is more room under them. */
+/** The pitch, with its goals as far above the floor as they always are. */
 function pitch({ cols, rows }: Tiles): Layout {
-  const { depth, top, bottom } = FOOTBALL.goal;
-  const [deep, high, low, floor, middle] = [depth / TILE, top / TILE, bottom / TILE, rows - 3, cols / 2];
+  const { depth, bar, sill } = FOOTBALL.goal;
+  const [floor, middle] = [rows - 3, cols / 2];
+  const [deep, high, low] = [depth / TILE, floor - bar / TILE, floor - sill / TILE];
   const { both } = gridOf({ cols, rows });
   return {
     blocks: [
@@ -65,8 +66,8 @@ function sized(event: EventId, size: Tiles): ArenaId {
   }, `${event} ${size.cols}x${size.rows}`);
 }
 
-/** Football needs its goals to fit, and those are at a fixed height. */
-const small = (event: EventId): Tiles => (event === 'football' ? { cols: 44, rows: 34 } : { cols: 36, rows: 24 });
+/** Football needs a roof a bit above its goals. */
+const small = (event: EventId): Tiles => (event === 'football' ? { cols: 44, rows: 24 } : { cols: 36, rows: 24 });
 
 /** Every way to win on a small, a wide, a tall and a large map. */
 export const SIZED = (['dry', 'fuse', 'catch', 'paint', 'volley', 'football'] as const).flatMap(event =>

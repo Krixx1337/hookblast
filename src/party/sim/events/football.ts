@@ -1,7 +1,7 @@
 import {
   add, clamp, clampLength, distance, dot, length, normalizeOrZero, scale, sub, vec, type Vec2,
 } from '@hookblast/physics';
-import { blasted, goalFor, rollBall, swatted, wallsOf } from '../beachball';
+import { blasted, goalFor, rollBall, serveOf, swatted, wallsOf } from '../beachball';
 import { blastFalloff } from '../combat';
 import { detach, dropBall, dropHook } from '../hooks';
 import { hookPasses, stagger, type Sweep } from '../motion';
@@ -74,7 +74,7 @@ export const football: GameEvent = {
 /** Hang a new ball over the middle. */
 function drop(round: State, team: Team, servedAt: number): void {
   for (const player of round.players) if (player.hauling !== undefined) dropHook(round, player);
-  const serve = vec(middleOf(round), FOOTBALL.serve);
+  const serve = serveOf(round);
   round.ball = { position: serve, velocity: vec(), radius: FOOTBALL.radius, spin: 0, servedAt };
   Object.assign(round.pitch!, { touches: [], stillAt: { ...serve }, stillTicks: 0 });
   emit(round, { type: 'serve', team });

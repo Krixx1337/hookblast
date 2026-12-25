@@ -163,10 +163,10 @@ export const VOLLEY = {
 export const FOOTBALL = {
   seconds: 60, golden: 15, goals: 3, radius: 40, gravity: 1150, fastest: 1500, blast: 1050, swat: 1500, lift: 0.35, bump: 1.35, bounce: 0.68,
   haul: 160, haulSpeed: 850, fling: 1.25, celebrate: 100, drop: 50, stuck: 300,
-  /** The height a new ball hangs at, over the middle. */
-  serve: 300,
-  /** The mouths, as distance from the sides and height. */
-  goal: { depth: 160, top: 608, bottom: 864 },
+  /** How far above the floor a new ball hangs, over the middle. Lower where the roof is in the way. */
+  serve: 692,
+  /** The mouths: how far they are from the sides, and how far above the floor the bar and the sill are. `goalOf` has them for a map. */
+  goal: { depth: 160, bar: 384, sill: 128 },
   /**
    * The ball blows up this many ticks after a goal and throws everybody within `reach`, at full `push` within `core`.
    * Pairs are for a shot as slow as the first `speed` and as fast as the second.

@@ -1,22 +1,25 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics } from 'pixi.js';
-import { FOOTBALL } from '../sim/tuning';
+import { goalOf } from '../sim/beachball';
+import type { Round } from '../sim/types';
 import { Spring } from './spring';
 import { INK, TEAMS, WHITE } from './style';
 
 const BACK = 32;
-const { depth, top, bottom } = FOOTBALL.goal;
 
 /** Both football nets, each in the colour of the team that guards it. They bulge when the ball blows up in them. */
 export class Goals {
   readonly view = new Container();
   private readonly nets = TEAMS.map(() => new Graphics());
   private readonly spring = new Spring(300, 9);
+  private readonly width: number;
+  private readonly mouth: ReturnType<typeof goalOf>;
   private side = 0;
   private at: Vec2 = { x: 0, y: 0 };
 
-  /** `width` is that of the map: there is a goal at either end. */
-  constructor(private readonly width: number) {
+  constructor(round: Round) {
+    this.width = round.size.width;
+    this.mouth = goalOf(round);
     TEAMS.forEach((color, side) => {
       this.weave(side);
       this.view.addChild(this.nets[side], this.frame(color, side));
@@ -42,6 +45,7 @@ export class Goals {
 
   /** The strings, pushed away from the ball by up to `push` pixels. */
   private weave(side: number, push = 0): void {
+    const { depth, top, bottom } = this.mouth;
     const g = this.nets[side].clear();
     const { x: cx, y: cy } = this.at;
     const pushed = (x: number, y: number): [number, number] => {
@@ -60,6 +64,7 @@ export class Goals {
 
   /** Crossbar, sill and the goal line the whole ball has to pass. */
   private frame(color: number, side: number): Graphics {
+    const { depth, top, bottom } = this.mouth;
     const g = new Graphics();
     const box = (from: number, to: number, y: number, height: number) => g.rect(Math.min(this.across(side, from), this.across(side, to)), y, to - from, height);
     for (const y of [top - 9, bottom - 9]) box(BACK, depth + 8, y, 18).fill(color).stroke({ color: INK, width: 3.5 });

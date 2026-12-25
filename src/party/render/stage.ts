@@ -98,7 +98,7 @@ export class Stage {
     this.blocks = new Blocks(round, this.look);
     this.paint = new PaintView(round, looks);
     this.sea = new Water(this.look.water, round.size, pastOf(round.size, cameraFor(round, this.look.camera, options.camera).zoom[0]));
-    this.goals = new Goals(round.size.width);
+    this.goals = new Goals(round);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);

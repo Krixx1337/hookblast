@@ -1,7 +1,7 @@
 import { BrowserAdapter, DOMAdapter, Graphics, Texture, type Mesh } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
-import { goalFor } from '../sim/beachball';
+import { goalFor, goalOf } from '../sim/beachball';
 import { masher, ROOM, setup } from '../sim/fixtures';
 import { SIZED } from '../sim/sizes';
 import { FOOTBALL } from '../sim/tuning';
@@ -249,10 +249,10 @@ describe.each(['small', 'wide', 'tall', 'large'])('on a %s map', name => {
   });
 
   it('the net that a ball blows up in is the one that bulges', () => {
-    const { round: { size }, stage } = stageOf('football');
+    const { round, round: { size }, stage } = stageOf('football');
     const [, , right] = stage['goals'].view.children as Graphics[];
     const before = right.getLocalBounds().minX;
-    stage['goals'].bulge({ x: size.width - 100, y: 740 }, 1);
+    stage['goals'].bulge({ x: size.width - 100, y: goalOf(round).bottom - 124 }, 1);
     let furthest = 0;
     for (let i = 0; i < 20; i++) {
       stage['goals'].advance(1 / 60);

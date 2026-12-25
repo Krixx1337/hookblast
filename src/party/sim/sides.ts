@@ -1,9 +1,34 @@
 import { emit, teamOf, type State } from './state';
 import { free, terrainOf } from './terrain';
 import { BODY_RADIUS, VOLLEY } from './tuning';
-import type { Round, Seat } from './types';
+import type { Block, Round, Seat } from './types';
 
 export const middleOf = ({ size }: Pick<Round, 'size'>): number => size.width / 2;
+
+/** What a map is built on or closed off with. It never moves or breaks. */
+const lasting = ({ kind, velocity, load }: Block): boolean => kind === 'solid' && !velocity && load === undefined;
+/** Where the floor is on a map without one: as high as on the pitch. */
+const USUAL = 88;
+
+/** The top of the ground in the middle of the map: what goes on down to its bottom. Platforms don't. */
+export function floorOf(round: Pick<Round, 'blocks' | 'size'>): number {
+  const [middle, bottom] = [middleOf(round), round.size.height];
+  let floor = Infinity;
+  for (const block of round.blocks) {
+    if (block.y > 0 && block.y < floor && block.y + block.height >= bottom && block.x <= middle && block.x + block.width >= middle && lasting(block)) floor = block.y;
+  }
+  return floor < Infinity ? floor : bottom - USUAL;
+}
+
+/** The underside of the roof in the middle of the map, or its top edge where it is open. */
+export function roofOf(round: Pick<Round, 'blocks' | 'size'>): number {
+  const middle = middleOf(round);
+  let roof = 0;
+  for (const block of round.blocks) {
+    if (block.y <= 0 && block.x <= middle && block.x + block.width >= middle && lasting(block)) roof = Math.max(roof, block.y + block.height);
+  }
+  return roof;
+}
 
 /** Whether a spot is past the middle, seen from this player's side. */
 export const beyond = (round: Pick<Round, 'size'>, x: number, seat: Seat): boolean => (x - middleOf(round)) * (teamOf(seat) ? -1 : 1) > 0;

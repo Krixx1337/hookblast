@@ -1,5 +1,6 @@
 import { add, clamp, clampLength, dot, length, scale, sub, type Rect, type Vec2 } from '@hookblast/physics';
 import { blastFalloff } from './combat';
+import { floorOf, middleOf, roofOf } from './sides';
 import { BALL_BLAST, DT, FOOTBALL } from './tuning';
 import type { Round } from './types';
 
@@ -72,6 +73,17 @@ export function swatted({ velocity }: Pick<Flying, 'velocity'>, way: Vec2, stren
   const push = { x: way.x, y: way.y - FOOTBALL.lift * Math.abs(way.x) };
   return add(scale(velocity, 1 - strength), scale(push, FOOTBALL.swat * strength / (length(push) || 1)));
 }
+
+/** The mouths, as distance from the sides and height on this map. They go by its floor, or on a tall one nobody would get there. */
+export function goalOf(round: Pick<Round, 'blocks' | 'size'>): { depth: number; top: number; bottom: number } {
+  const { depth, bar, sill } = FOOTBALL.goal;
+  const floor = floorOf(round);
+  return { depth, top: floor - bar, bottom: floor - sill };
+}
+
+/** Where a new ball hangs: over the middle, and clear of the roof. */
+export const serveOf = (round: Pick<Round, 'blocks' | 'size'>): Vec2 =>
+  ({ x: middleOf(round), y: Math.max(roofOf(round) + FOOTBALL.radius * 2, floorOf(round) - FOOTBALL.serve) });
 
 /** Whose net the whole ball is in, as the team that scores. */
 export function goalFor({ x }: Vec2, width: number): 0 | 1 | undefined {

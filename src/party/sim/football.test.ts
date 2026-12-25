@@ -18,7 +18,7 @@ const place = (round: State, seat: Seat, position: Vec2) => { round.players[seat
 const FLOOR = 992;
 
 const { width: WIDTH } = sizeOf('pitch');
-const SERVE = vec(WIDTH / 2, FOOTBALL.serve);
+const SERVE = vec(WIDTH / 2, 300);
 
 it('counts a goal once the whole ball is in, then starts over from the middle', () => {
   const round = kicked(vec(1690, 740), vec(700, -100));
@@ -35,7 +35,7 @@ it('counts a goal once the whole ball is in, then starts over from the middle', 
 
 it('does not count a ball sitting on the line', () => {
   const line = WIDTH - FOOTBALL.goal.depth;
-  const round = kicked(vec(line + 30, FOOTBALL.goal.bottom - FOOTBALL.radius));
+  const round = kicked(vec(line + 30, FLOOR - FOOTBALL.goal.sill - FOOTBALL.radius));
   expect(only(run(round, 60), 'point')).toEqual([]);
 });
 

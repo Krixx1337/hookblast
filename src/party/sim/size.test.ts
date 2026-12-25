@@ -8,8 +8,10 @@ import { gridOf, hanging, slab } from './arenas/grid';
 import type { Disc } from './boomerangs';
 import { groundsOf } from './explore';
 import { FLOOR, idle, only, room, run, setup } from './fixtures';
+import { goalOf, serveOf } from './beachball';
 import { bare } from './paint';
 import { SIZED } from './sizes';
+import { floorOf, roofOf } from './sides';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF, BODY_RADIUS, FOOTBALL, TILE } from './tuning';
@@ -84,15 +86,41 @@ describe('the size of a map', () => {
   it('puts a goal at either end, and the ball in the middle', () => {
     const round = sizedRound('football', 'wide');
     const { width } = round.size;
-    const middle = { x: width / 2, y: FOOTBALL.serve };
+    const middle = { x: width / 2, y: floorOf(round) - FOOTBALL.serve };
     expect(round.ball!.position).toEqual(middle);
     for (const [x, team] of [[width - 100, 0], [100, 1]] as const) {
       while (round.tick < round.ball!.servedAt) step(round, []);
-      Object.assign(round.ball!, { position: vec(x, 740), velocity: vec() });
+      Object.assign(round.ball!, { position: vec(x, goalOf(round).bottom - 124), velocity: vec() });
       expect(only(run(round, 1), 'point')).toMatchObject([{ team }]);
       run(round, FOOTBALL.celebrate);
       expect(round.ball!.position).toEqual(middle);
     }
+  });
+
+  it('measures goals and kick-off from the floor of the pitch, clear of its roof', () => {
+    expect(goalOf(createRound(setup('football', 'pitch')))).toEqual({ depth: 160, top: 608, bottom: 864 });
+    expect(serveOf(createRound(setup('football', 'pitch')))).toEqual({ x: 960, y: 300 });
+    for (const name of ['small', 'wide', 'tall', 'large']) {
+      const round = sizedRound('football', name);
+      const floor = round.size.height - 3 * TILE;
+      expect(floorOf(round), name).toBe(floor);
+      expect(goalOf(round), name).toEqual({ depth: 160, top: floor - 384, bottom: floor - 128 });
+      const { position, radius } = round.ball!;
+      expect(position.y, name).toBeGreaterThanOrEqual(roofOf(round) + radius);
+      expect(floor - position.y, name).toBeLessThanOrEqual(692);
+      expect(name === 'small' || floor - position.y === 692, name).toBe(true);
+    }
+  });
+
+  it('takes no platform, and nothing that moves, breaks or hangs, for the floor or the roof', () => {
+    const round = sizedRound('football', 'tall');
+    const [floor, roof, { width, height }] = [floorOf(round), roofOf(round), round.size];
+    const extra = { ...round.blocks[0], x: 0, width };
+    round.blocks.unshift(
+      { ...extra, y: floor - 200, height: 64 }, { ...extra, y: floor - 100, height: height, kind: 'brittle' }, { ...extra, y: floor - 100, height: height, velocity: vec(10, 0) },
+      { ...extra, y: floor - 100, height: height, load: 1 }, { ...extra, y: floor - 100, height: height, width: 200 }, { ...extra, y: 0, height: 300, kind: 'brittle' }, { ...extra, y: 100, height: 64 },
+    );
+    expect([floorOf(round), roofOf(round)]).toEqual([floor, roof]);
   });
 
   it('puts the serve over the net, under the roof, and keeps teams on their halves', () => {
@@ -100,7 +128,7 @@ describe('the size of a map', () => {
       const round = sizedRound('volley', name);
       const { x, y } = round.ball!.position;
       expect(x).toBe(round.size.width / 2);
-      expect(y).toBeGreaterThan(round.ball!.radius);
+      expect(y).toBeGreaterThanOrEqual(roofOf(round) + round.ball!.radius);
       round.tick = round.startsAt;
       round.players[0].position.x = x + 100;
       step(round, []);
