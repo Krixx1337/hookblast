@@ -182,6 +182,11 @@ const HINTS: readonly Hint[] = [
     },
   },
   {
+    id: 'pop', text: 'One good hit pops rivals in your colour',
+    when: (moment) => moment.round.paint !== undefined && moment.round.rules.strike === 'out' && settled(0.2)(moment),
+    done: (event, people) => event.type === 'splash' && event.by !== undefined && people.includes(event.by),
+  },
+  {
     id: 'paint', text: 'Paint walls and ceilings too',
     when: (moment) => moment.round.paint !== undefined && settled(0.2)(moment),
   },

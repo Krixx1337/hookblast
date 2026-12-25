@@ -22,7 +22,7 @@ Small and sure things first, one at a time, each played before the next:
 
 1. ~~Bomb Tag: make a pass clear~~ done
 2. Last One Dry: stronger hits, built, waits for the owner to play it
-3. Paint Fight: harder hits were still boring, so now one of three versions every round, built, waits for the owner to compare them
+3. Paint Fight: harder hits were still boring, so now one good hit pops a rival, built, waits for the owner to play it
 4. Layer Cake: no solid floor, built, waits for the owner to play it
 5. Sky Volley: hook the ball like a player, done
 6. Layer Cake: second map
@@ -115,17 +115,16 @@ Small and sure things first, one at a time, each played before the next:
 - [x] A hard hit makes the victim burst in your colour where they land ("SPLAT!"). That paints more than a shot at a wall.
 - [x] Heavy Hits is no surprise round here any more, as it is the standard now.
 
-**Played on 2026-12-25: still boring with knockback only.** So it is never plain any more, not even in the first round of a match. Every round is one of three cards:
+**The owner on 2026-12-25: still boring with knockback only.** They left the pick among three versions to Claude, which chose popping as the standard: hitting somebody is painting there, so you get both at once.
 
-- [x] **Splat:** one good hit pops a rival. They burst in your colour and are back after a second.
-- [x] **Ice:** every grenade freezes, for 2 s here instead of 3. Smashing the ice makes a big splat.
-- [x] **Ice Rain:** normal grenades, and nonstop crates with freeze grenades, hammers and lasers, two shots each.
-- [ ] The owner plays each two or three times. The best becomes the standard, the others stay as cards or go.
-- [ ] Then others can come back on top, such as Moon Bounce, Long Hooks and Team Up. All the old cards are out for now. Hammer Time stays out: hammers paint nothing.
+- [x] One good hit pops a rival. They burst in your colour and are back after a second.
+- [x] **Ice** is a card: every grenade freezes, for 2 s here instead of 3. Smashing the ice makes a big splat. Hits throw in it, as a pop would come before any freezing.
+- [x] **Ice Rain** is a card: normal grenades, and nonstop crates with freeze grenades, hammers and lasers, two shots each.
+- [x] Quick Grenades, Power Crates, Moon Bounce, Long Hooks and Team Up are back on top. Out: Hammer Time, as hammers paint no walls, and Yank Orbs.
+- [ ] Does it feel too much like Splash Count? Then try Ice as the standard.
+- [ ] Is being frozen annoying in Ice?
 
-**What bots showed:** Splat has about 13 pops a round, and 2% ties in 160 rounds. Ice has 14 freezes and 9 smashes, and everybody spends about 5 of the 30 s frozen. Ice Rain has about 18 crates, but only 5 freezes, as bots miss a lot with those weapons.
-
-**Splat and Ice don't mix:** a direct hit pops somebody before it can freeze them.
+**What bots showed:** 13 pops a round, and 2% ties in 160 rounds. Ice has 14 freezes and 9 smashes, and everybody spends about 5 of the 30 s frozen. Ice Rain has about 18 crates, but only 5 freezes, as bots miss a lot with those weapons.
 
 **Good when** you go after the leader on purpose, because it wins you the round.
 

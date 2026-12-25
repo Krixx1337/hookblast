@@ -60,6 +60,7 @@ describe('Quick Play', () => {
       if (mix === 'boomerang') expect([arena, rules?.strike]).toEqual(['grove', 'out']);
       if (mix === 'cake') expect(arena).toBe('cake');
       if (mix === 'splash') expect(rules).toMatchObject({ goal: { counts: 'splashes' }, deadly: false });
+      if (mix === 'paint') expect(rules).toEqual({ strike: 'out', away: 60 });
       if (mix === 'bonk') expect(rules).toMatchObject({ loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
     }
   });
@@ -68,9 +69,7 @@ describe('Quick Play', () => {
     for (const seed of seeds) {
       const rounds = play(createMatch('quick', seed), 24);
       expect(rounds[0].twist).toBeUndefined();
-      // Paint Fight is never plain.
-      if (rounds[0].event === 'paint') expect(rounds[0].variant).toBeDefined();
-      else expect(rounds[0].variant).toBeUndefined();
+      expect(rounds[0].variant).toBeUndefined();
       for (const { event, rules, twist, variant } of rounds.slice(1)) {
         expect(variant).toEqual({ name: expect.any(String), line: expect.any(String) });
         if (twist) expect([event, twist, variant?.name]).toEqual(['dry', 'bounty', 'Bounty']);
@@ -280,6 +279,12 @@ it('never keeps score in the playground', () => {
 it('plays Layer Cake on its own map only, and nowhere else', () => {
   expect(play(createMatch('cake', 3), 6).map(({ event, arena }) => `${event} ${arena}`)).toEqual(Array(6).fill('dry cake'));
   for (const mode of ['quick', 'dry'] as const) expect(play(createMatch(mode, 3), 40).some(({ arena, mix }) => arena === 'cake' && !mix)).toBe(false);
+});
+
+it('throws instead of popping in the icy rounds of Paint Fight, or nobody would freeze', () => {
+  const rounds = play(createMatch('paint', 3), 15);
+  expect(rounds[0]).toMatchObject({ event: 'paint', arena: 'canvas', rules: { strike: 'out' } });
+  for (const { rules, variant } of rounds) expect(rules?.strike, variant?.name).toBe(['Ice', 'Ice Rain'].includes(variant?.name ?? '') ? 'throw' : 'out');
 });
 
 it('has a real map for every mode, also for mixes that name none', () => {
