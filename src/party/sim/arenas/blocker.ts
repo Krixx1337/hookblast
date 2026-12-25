@@ -18,7 +18,7 @@ const COURTS: (() => Layout)[] = [
   // Blossom Courtyard: high top ceiling with ceiling freeze only, big open central room, side terraces, twin sunken freeze pits, and a 4-tile central drop chute.
   () => ({
     blocks: [
-      slab(14, 1, 32, 2),
+      slab(14, 0, 32, 3),
       slab(5, 13, 12, 2),
       slab(43, 13, 12, 2),
       slab(4, 23, 10, 2),
@@ -45,7 +45,7 @@ const COURTS: (() => Layout)[] = [
   // Freeze Wells: high top ceiling with ceiling freeze only, huge open central hall, twin side galleries, deep sunken freeze wells, and a 6-tile central drop shaft.
   () => ({
     blocks: [
-      slab(12, 1, 36, 2),
+      slab(12, 0, 36, 3),
       ...both([
         slab(3, 13, 11, 2),
         slab(3, 23, 9, 2),

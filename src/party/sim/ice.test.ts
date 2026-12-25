@@ -158,18 +158,19 @@ describe('frost', () => {
     expect(only(events, 'freeze')).toHaveLength(1);
     expect(only(events, 'thaw')).toHaveLength(0);
     expect(round.players[0].ice).toBeDefined();
-    expect(round.players[0].ice!.until).toBeGreaterThan(round.tick);
+    // Never closer to melting than when it froze, so it shows no cracks.
+    expect(round.players[0].ice!.until - round.tick).toBeGreaterThanOrEqual(FREEZE.ticks - 1);
   });
 
-  it('thaws normally once pushed out of frost or smashed even with freeze.hold', () => {
+  it('melts in the full time once pushed out of frost, or at once when smashed, even with freeze.hold', () => {
     // Pushed out of frost
     const pushed = icy({ freeze: { hold: true } }, 'dry', [{ x: 960, y: 605 }, { x: 300, y: 605 }]);
     pushed.frost = [{ ...zone, y: 560 }];
     run(pushed, FREEZE.ticks + 50);
     expect(pushed.players[0].ice).toBeDefined();
     pushed.players[0].position = vec(1200, 605);
-    const outEvents = run(pushed, 30);
-    expect(only(outEvents, 'thaw')).toHaveLength(1);
+    expect(only(run(pushed, FREEZE.ticks - 2), 'thaw')).toHaveLength(0);
+    expect(only(run(pushed, 4), 'thaw')).toHaveLength(1);
     expect(pushed.players[0].ice).toBeUndefined();
 
     // Smashed while still inside frost
@@ -197,7 +198,7 @@ describe('frost', () => {
   });
 
   it('ends the round once every rival is stuck in frost when freeze.hold is on', () => {
-    const round = icy({ hold: true }, 'dry', [{ x: 300, y: 605 }, { x: 960, y: 605 }]);
+    const round = icy({ freeze: { hold: true } }, 'dry', [{ x: 300, y: 605 }, { x: 960, y: 605 }]);
     round.frost = [{ ...zone, y: 560 }];
     run(round, 60);
     expect(round.over).toBe(true);

@@ -56,7 +56,7 @@ export function stepIce(round: State): void {
     if (player.out || player.caught) player.ice = undefined;
     else {
       if (round.rules.freeze.hold && !player.ice.smashed && inFrost(round, player.position)) {
-        player.ice.until = Math.max(player.ice.until, round.tick + 15);
+        player.ice.until = round.tick + round.rules.freeze.ticks;
       }
       if (round.tick >= player.ice.until || round.bomb?.holder === player.seat) thaw(round, player);
     }

@@ -69,7 +69,7 @@ export interface Goal {
 export interface FreezeRules extends Readonly<typeof FREEZE> {
   /** What somebody frozen can still do. */
   keeps: readonly ('move' | 'jump' | 'hook' | 'fire')[];
-  /** Staying inside a frost zone keeps you frozen until knocked out or drowned. */
+  /** Ice doesn't melt inside a frost zone: the full time only starts once out of it. A hit still smashes it. */
   hold?: boolean;
 }
 
