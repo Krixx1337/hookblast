@@ -1,8 +1,9 @@
+import type { Vec2 } from '@hookblast/physics';
 import { BrowserAdapter, DOMAdapter, Graphics, Texture, type Mesh } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRound, step } from '../sim';
 import { goalFor, goalOf } from '../sim/beachball';
-import { masher, ROOM, setup } from '../sim/fixtures';
+import { FLOOR, idle, masher, room, ROOM, setup, shoot as fire } from '../sim/fixtures';
 import { SIZED } from '../sim/sizes';
 import { FOOTBALL } from '../sim/tuning';
 import type { ArenaId, EventId, Round, RoundEvent, Size } from '../sim/types';
@@ -10,6 +11,8 @@ import { castOf, dummyOf, type Contender } from '../shell/cast';
 import { PAST } from './arenas/scenery';
 import type { CameraPlan } from './camera/plans';
 import { View } from './camera/view';
+import { apart, outlineOf, shapeOf, sunk } from './fakeCanvas';
+import type { MotionChanges } from './motion';
 import { Stage } from './stage';
 import { SEAT_LOOKS, TEAMS } from './style';
 import type { Speck } from './textures';
@@ -355,4 +358,178 @@ describe('what used to go wrong', () => {
     place(0, 320);
     expect(gap()).toBeCloseTo(still);
   });
+});
+
+describe('blows and walls', () => {
+  /** The first player's body right after a step that left them at this speed. */
+  const after = (was: Vec2, now: Vec2, ...events: RoundEvent[]) => {
+    const { round, draw, stage } = shoot(crewOf());
+    round.players[0].velocity = was;
+    draw(40);
+    round.players[0].velocity = now;
+    draw(1, ...events);
+    return shapeOf(stage['actors'][0].gummy['body'], 0.68 * 1.5);
+  };
+
+  it('a blow squashes along its way, whatever they were doing', () => {
+    for (const [change, degrees] of [[{ x: 1000, y: 0 }, 0], [{ x: 0, y: -1000 }, 90], [{ x: 700, y: 700 }, 45]] as const) for (const was of [{ x: 0, y: 0 }, { x: -300, y: 200 }]) {
+      const { axis, long, thin } = after(was, { x: was.x + change.x, y: was.y + change.y }, { type: 'hit', seat: 0, by: 1, power: 900, wobble: 0.3, weapon: 'grenade' });
+      expect(apart(axis, degrees + 90), `${degrees}`).toBeLessThan(8);
+      expect(long / thin).toBeGreaterThan(1.4);
+    }
+  });
+
+  it('a hard wall flattens, and running into one does not', () => {
+    const at = (speed: number) => {
+      const round = createRound(setup('playground', 'playground', 1, 1));
+      round.blocks.push({ id: 999, kind: 'solid', x: 714, y: 0, width: 40, height: 600, broken: false });
+      const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 0, flashes: true }, new View());
+      Object.assign(round.players[0], { position: { x: 699.9, y: 300 }, velocity: { x: speed, y: 0 } });
+      // As if they had been flying for a while.
+      stage['impacts']['keep'](round);
+      step(round, []);
+      stage.observe(round);
+      stage.draw(round, 1, 1 / 240);
+      expect(round.players[0].velocity.x).toBe(0);
+      return shapeOf(stage['actors'][0].gummy['body'], 0.68 * 1.5);
+    };
+    const { axis, long, thin } = at(1500);
+    expect(apart(axis, 90)).toBeLessThan(5);
+    expect(long / thin).toBeGreaterThan(1.6);
+    const soft = at(500);
+    expect(soft.long / soft.thin).toBeLessThan(1.06);
+  });
+});
+
+describe('in the real simulation', () => {
+  /** The first player shoots at the second, who stands on the floor right beside them. */
+  function duel(weapon: 'hammer' | 'laser' | 'grenade' | 'boomerang', event: EventId = 'dry') {
+    const round = room([{ x: 600, y: 606 }, { x: 650, y: 606 }], [FLOOR], event);
+    Object.assign(round.players[0], { weapon, ammo: 3, hand: weapon === 'boomerang' ? 1 : undefined });
+    const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 0, flashes: true }, new View());
+    const { gummy } = stage['actors'][1];
+    const next = (input = idle, alpha = 1) => {
+      step(round, [input, idle]);
+      stage.observe(round);
+      stage.draw(round, alpha, 1 / 60);
+      return round.events;
+    };
+    for (let i = 0; i < 30; i++) next();
+    return { round, stage, gummy, next };
+  }
+
+  it('somebody hit where they stand never sinks into the floor', () => {
+    // Hammers and lasers hit before anybody moves, so those lift them in the same step. The others leave them standing for one more.
+    for (const [weapon, standing] of [['hammer', false], ['laser', false], ['grenade', true], ['boomerang', true]] as const) for (const alpha of [0, 0.5, 1]) {
+      const { round, gummy, next } = duel(weapon);
+      let since = -1;
+      for (let i = 0; i < 90 && since < 30; i++) {
+        const hit = next(i < 20 ? fire : idle, alpha).some(event => event.type === 'hit' && event.seat === 1);
+        if (since < 0 && !hit) continue;
+        if (++since === 0) {
+          expect(round.players[1].grounded, weapon).toBe(standing);
+          expect(gummy['flight'].scale.x).toBeGreaterThan(1.2);
+          expect(Math.abs(sunk(gummy))).toBeLessThan(1);
+        }
+        // High up there is room below.
+        expect(sunk(gummy), `${weapon} ${alpha} ${since}`).toBeLessThan(1 + 606 - gummy.view.y);
+      }
+      expect(since).toBe(30);
+    }
+  });
+
+  it('whoever is caught jiggles in their bubble', () => {
+    const { round, gummy, next } = duel('laser', 'catch');
+    // Everybody breathes from a random moment on.
+    gummy['time'] = 0;
+    const talls: ReturnType<typeof shapeOf>[] = [];
+    let events: readonly RoundEvent[] = [];
+    for (let i = 0; i < 60 && !events.some(({ type }) => type === 'caught'); i++) events = next(i > 5 ? fire : idle);
+    expect(round.players[1].caught).toBeDefined();
+    for (let i = 0; i < 90; i++) {
+      next();
+      talls.push(shapeOf(gummy['body']));
+    }
+    expect(Math.max(...talls.map(({ long, thin }) => long / thin))).toBeGreaterThan(1.15);
+    expect(talls.at(-1)!.long / talls.at(-1)!.thin).toBeLessThan(1.06);
+  });
+});
+
+it('other numbers for how speed shows count from the next picture on, and none go back', () => {
+  const { round, draw, stage } = shoot(crewOf());
+  const long = (motion?: MotionChanges) => {
+    if (motion) stage['options'].motion = motion;
+    draw(40);
+    return stage['actors'][0].gummy['flight'].scale.x;
+  };
+  round.players[0].velocity = { x: 1500, y: 0 };
+  const usual = long();
+  expect(usual).toBeGreaterThan(1.3);
+  expect(long({ stretch: { most: 0.1 } })).toBeCloseTo(1.1, 1);
+  expect(long({})).toBeCloseTo(usual, 3);
+});
+
+it('somebody thrown trails until they are out, in a bubble or in pieces', () => {
+  const gone: ((shot: ReturnType<typeof shoot>) => RoundEvent[])[] = [
+    ({ round }) => { round.players[1].out = { tick: 400, place: 4 }; return []; },
+    ({ round }) => { round.players[1].caught = { by: 0, tick: 400 }; return []; },
+    ({ round }) => [{ type: 'splash', seat: 1, by: 0, how: 'cut', position: round.players[1].position }],
+  ];
+  for (const go of gone) {
+    const shot = shoot(crewOf());
+    const { round, draw, place, stage } = shot;
+    const [, { ribbon }] = stage['actors'];
+    const fly = (...events: RoundEvent[]) => {
+      place(1, round.players[1].position.x + 20, 300);
+      draw(1, ...events);
+    };
+    round.players[1].velocity = { x: 1200, y: 0 };
+    fly({ type: 'fling', seat: 0, victim: 1, speed: 1200 });
+    for (let i = 0; i < 12; i++) fly();
+    expect(ribbon.view.visible).toBe(true);
+    expect(ribbon['attached']).toBe(true);
+    fly(...go(shot));
+    expect(ribbon['attached']).toBe(false);
+    for (let i = 0; i < 30; i++) fly();
+    expect(ribbon.view.visible).toBe(false);
+  }
+});
+
+it('no trail shows ahead of the body, however it tumbles, and there is no gap between them', () => {
+  for (let degrees = 0; degrees < 360; degrees += 45) for (const speed of [400, 1200, 1800]) for (const alpha of [0, 0.4, 1]) {
+    const { round, stage, place } = shoot(crewOf());
+    const way = { x: Math.cos(degrees * Math.PI / 180), y: Math.sin(degrees * Math.PI / 180) };
+    const { gummy, ribbon, at } = stage['actors'][1];
+    round.players[1].velocity = { x: way.x * speed, y: way.y * speed };
+    for (let i = 0; i < 40; i++) {
+      place(1, 900 + way.x * speed / 60 * i, 500 + way.y * speed / 60 * i);
+      round.events = i ? [] : [{ type: 'fling', seat: 0, victim: 1, speed: 1200 }];
+      stage.observe(round);
+      stage.draw(round, alpha, 1 / 60);
+      if (i < 12) continue;
+      const { x, y, reach } = outlineOf({ view: gummy.view, flight: gummy['flight'] });
+      const { positions } = ribbon.view.geometry;
+      let ahead = -Infinity;
+      for (let j = 0; j < positions.length; j += 2) if (positions[j] || positions[j + 1]) ahead = Math.max(ahead, (positions[j] - x) * way.x + (positions[j + 1] - y) * way.y);
+      expect(ahead, `${degrees}° ${speed} ${alpha} ${i}`).toBeLessThan(reach(way.x, way.y));
+      // Its tip is under the body.
+      const [tipX, tipY] = [positions[0] - x, positions[1] - y];
+      const far = Math.hypot(tipX, tipY);
+      expect(far, `${degrees}° ${speed} ${alpha} ${i}`).toBeLessThan(reach(tipX / far, tipY / far));
+      expect(Math.hypot(positions[0] - at.x, positions[1] - at.y)).toBeLessThan(12);
+    }
+  }
+});
+
+it('drawing changes nothing about the round', () => {
+  const round = createRound(setup('dry', 'grove', 3, 4));
+  const stage = new Stage(round, SEAT_LOOKS, textures, { shake: 1, flashes: true, followCamera: false }, new View());
+  const hands = [0, 1, 2, 3].map(seat => masher(seat + 5));
+  for (let i = 0; i < 300; i++) {
+    step(round, hands.map(hand => hand()));
+    const before = JSON.stringify(round);
+    stage.observe(round);
+    stage.draw(round, 0.5, 1 / 60);
+    if (i % 5 === 0) expect(JSON.stringify(round) === before, `tick ${i}`).toBe(true);
+  }
 });

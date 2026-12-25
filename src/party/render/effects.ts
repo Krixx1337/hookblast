@@ -18,6 +18,8 @@ import type { Gummy } from './gummy';
 import { COLD } from './ice';
 import type { Goals } from './goals';
 import { Halves } from './halves';
+import type { Impacts } from './impacts';
+import { paceOf, type MotionPlan } from './motion';
 import { Particles } from './particles';
 import { SLASH } from './slash';
 import { mix, TEAMS, WHITE, type SeatLook } from './style';
@@ -31,6 +33,8 @@ type Of<T extends RoundEvent['type']> = Extract<RoundEvent, { type: T }>;
 
 const FOAM = 0xe4f8ff;
 const weaponNames: Record<WeaponId, string> = { grenade: 'ROCKET', hammer: 'HAMMER', boomerang: 'BOOMERANG', laser: 'LASER', yank: 'YANK ORB' };
+/** How fast somebody has to go along the floor to kick up dust. Runners never do. */
+const SKID = { from: 520, full: 1300 };
 const spread = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 export interface Cast {
@@ -44,6 +48,7 @@ export interface Cast {
   /** All it can ask of the camera. */
   camera: { shake(amount: number): void; look(at: Vec2 | undefined): void };
   screen: View;
+  impacts: Impacts;
 }
 
 /** Turns what happened in a step into everything loud: sparks, blasts, shakes, freezes and words. */
@@ -57,7 +62,7 @@ export class Effects {
   readonly callouts;
   readonly warp = new TimeWarp();
   /** Whose colour each player's trail wears: whoever sent them flying. */
-  private readonly sender: number[];
+  readonly sender: number[];
   private ballTrail: number | undefined;
   /** Tiles that shake, so their break looks like a fall and not like a hit. */
   private readonly crumbling = new Set<number>();
@@ -84,9 +89,10 @@ export class Effects {
         break;
       }
       case 'land': {
-        gummies[event.seat].land(event.speed);
+        const { position: { x, y }, velocity } = round.players[event.seat];
+        gummies[event.seat].land(event.speed, velocity.x);
+        this.skid({ x, y: y + 12 }, velocity.x);
         if (event.speed < 260) break;
-        const { x, y } = where(event.seat);
         this.dust({ x, y: y + 12 }, Math.min(8, event.speed / 110), 80 + event.speed / 5);
         break;
       }
@@ -96,14 +102,14 @@ export class Effects {
         break;
       case 'grab': {
         const { x, y } = where(event.victim);
-        gummies[event.victim].hit(400);
+        const by = where(event.seat);
+        gummies[event.victim].hit(400, { x: by.x - x, y: by.y - y });
         this.pop({ x, y }, looks[event.seat].color, 8, 260);
-        sparks.add({ look: 'ring', x, y, life: 0.28, size: 100, end: 40, color: looks[event.seat].color });
         break;
       }
       case 'fling':
         this.sender[event.victim] = looks[event.seat].color;
-        gummies[event.victim].hit(event.speed);
+        gummies[event.victim].hit(event.speed, round.players[event.victim].velocity);
         if (event.speed > 500) this.pop(where(event.victim), looks[event.seat].color, 7, 300);
         break;
       case 'blast': return this.blast(event.position, event.radius, event.weapon, looks[event.owner].color, round);
@@ -222,23 +228,35 @@ export class Effects {
     }
   }
 
-  /** Once per step: trails behind anything sent flying. */
+  /** Once per step: whoever flew into a wall or ceiling is flat against it, with a little dust squeezed out along it. */
+  splat(round: Round, { splat }: MotionPlan): void {
+    round.players.forEach(({ position: { x, y } }, seat) => {
+      const hard = this.cast.impacts.splats[seat];
+      const share = hard ? paceOf(hard.speed, splat) : 0;
+      if (!hard || !share) return;
+      const { way } = hard;
+      this.cast.gummies[seat].splat(way, splat.most * (0.4 + 0.6 * share));
+      for (let i = 0; i < 2 + 4 * share; i++) {
+        const speed = (i % 2 ? 1 : -1) * (70 + 150 * share) * (0.4 + Math.random());
+        this.sparks.add({
+          look: 'puff', x: x + way.x * BODY_RADIUS, y: y + way.y * BODY_RADIUS, vx: way.y * speed - way.x * 40, vy: way.x * speed - way.y * 40, drag: 5,
+          life: 0.25 + Math.random() * 0.12, size: 10 + 5 * share, end: 3, color: WHITE, alpha: 0.8,
+        });
+      }
+    });
+  }
+
+  /** Once per step: trails behind shots and the ball, and streaks around anybody a hit sent flying. Their ribbon is a `Ribbon`. */
   trail(round: Round): void {
     for (const p of round.players) {
-      if (p.out || !this.cast.gummies[p.seat].flying) continue;
-      const { x, y } = p.position;
-      for (const back of [0, 0.33, 0.67]) {
-        this.trails.add({
-          look: 'dot', x: x - p.velocity.x * back / 60, y: y - p.velocity.y * back / 60,
-          life: 0.42, size: 46, end: 12, color: this.sender[p.seat], alpha: 0.75,
-        });
-      }
-      if (round.tick % 2 === 0) {
-        this.trails.add({
-          look: 'streak', x: x + spread(30), y: y + spread(30), vx: p.velocity.x * 0.25, vy: p.velocity.y * 0.25,
-          life: 0.26, size: 13, end: 4, long: 5, color: WHITE, follow: true,
-        });
-      }
+      const { flying, flung } = this.cast.gummies[p.seat];
+      if (p.out || !flying || flung) continue;
+      const { position: { x, y }, velocity } = p;
+      if (round.tick % 2) continue;
+      this.trails.add({
+        look: 'streak', x: x + spread(30), y: y + spread(30), vx: velocity.x * 0.25, vy: velocity.y * 0.25,
+        life: 0.26, size: 13, end: 4, long: 5, color: WHITE, follow: true,
+      });
     }
     for (const shot of round.shots) {
       const { kind, owner, position: { x, y } } = shot;
@@ -345,6 +363,17 @@ export class Effects {
       this.sparks.add({
         look: 'puff', x, y, vx: side * speed * (0.4 + Math.random()), vy: -Math.random() * 60, drag: 5,
         life: 0.3 + Math.random() * 0.15, size: 13 + Math.random() * 7, end: 3, color: WHITE, alpha: 0.85,
+      });
+    }
+  }
+
+  /** Dust that stays behind somebody who comes down fast and flat. */
+  private skid({ x, y }: Vec2, along: number): void {
+    const share = paceOf(Math.abs(along), SKID);
+    for (let i = 0; i < Math.ceil(share * 8); i++) {
+      this.sparks.add({
+        look: 'puff', x: x - Math.sign(along) * i * 5, y, vx: along * (0.1 + Math.random() * 0.3), vy: -30 - Math.random() * 110 * share, drag: 4,
+        life: 0.3 + Math.random() * 0.25, size: 12 + 9 * share, end: 3, color: WHITE, alpha: 0.85,
       });
     }
   }
@@ -501,7 +530,7 @@ export class Effects {
       case 'catch':
         // The ring closes on the hand, then stars burst out of it.
         gummies[seat].recoil(24);
-        gummies[seat].hit(360);
+        gummies[seat].hit(360, { x: owner.x - x, y: owner.y - y });
         sparks.add({ look: 'ring', x: owner.x, y: owner.y - 6, life: 0.2, size: 120, end: 30, color });
         sparks.add({ look: 'star', x, y, life: 0.16, size: 84, end: 20, color: 0xfff3b0 });
         return this.pop(owner, WHITE, 7, 300);
@@ -612,7 +641,7 @@ export class Effects {
 
   private hit({ seat, by, power, weapon }: Of<'hit'>, { x, y }: Vec2, round: Round): void {
     const { looks, gummies } = this.cast;
-    gummies[seat].hit(power);
+    gummies[seat].hit(power, this.cast.impacts.changes[seat]);
     if (by === seat || weapon === 'balloon') return;
     const mine = this.human(seat, by);
     this.sender[seat] = looks[by].color;
@@ -846,7 +875,7 @@ export class Effects {
     const { looks, gummies } = this.cast;
     const mine = this.human(seat, by);
     const name = (look: SeatLook) => look.tag ?? look.name;
-    gummies[seat].hit(900);
+    gummies[seat].jolt();
     this.blasts.add('impact', position, 95, looks[by].color, 0.22, this.glare);
     this.confetti(position, 14, [looks[seat].color, looks[by].color, WHITE]);
     this.cast.camera.shake(mine ? 0.5 : 0.25);
@@ -882,7 +911,7 @@ export class Effects {
     }
     for (const { seat, power } of thrown) {
       this.sender[seat] = color;
-      this.cast.gummies[seat].hit(power);
+      this.cast.gummies[seat].hit(power, this.cast.impacts.changes[seat]);
     }
   }
 

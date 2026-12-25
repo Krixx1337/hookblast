@@ -1,7 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { Player } from '../sim/types';
-import { BODY } from './frame';
 import { INK, mix, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
@@ -28,16 +27,14 @@ export class Rope {
   private readonly contexts;
   private readonly palm;
   private readonly grip;
-  private readonly wrap;
 
   constructor(private readonly look: SeatLook) {
     this.contexts = [openHand(look.color), fist(look.color)];
     this.palm = new Graphics(this.contexts[0]);
     this.grip = new Graphics(this.contexts[1]);
-    this.wrap = new Graphics().circle(0, 0, 34).stroke({ color: INK, width: 11 }).circle(0, 0, 34).stroke({ color: look.color, width: 6.5 });
     this.palm.scale.set(1.1);
     this.grip.scale.set(1.05);
-    this.hand.addChild(this.wrap, this.palm, this.grip);
+    this.hand.addChild(this.palm, this.grip);
   }
 
   update(player: Player, body: Vec2, to: Vec2, time: number): void {
@@ -45,7 +42,6 @@ export class Rope {
     const shown = phase !== 'idle' && !player.out;
     this.line.visible = this.hand.visible = shown;
     if (!shown) return;
-    const holding = player.holding !== undefined;
     const taut = phase === 'attached';
     const away = Math.hypot(to.x - body.x, to.y - body.y) || 1;
     // It leaves from the end of an outstretched arm.
@@ -68,10 +64,9 @@ export class Rope {
     }
     this.hand.position.set(to.x, to.y);
     this.palm.visible = !taut;
-    this.grip.visible = taut && !holding;
-    this.wrap.visible = holding;
+    // Held rivals hide the end of the rope themselves, and a fist would cover their face.
+    this.grip.visible = taut && player.holding === undefined;
     this.palm.rotation = this.grip.rotation = Math.atan2(dy, dx);
-    if (holding) this.wrap.scale.set(BODY * (1 + Math.sin(time * 40) * 0.05), BODY * (1 - Math.sin(time * 40) * 0.05));
   }
 
   destroy(): void {

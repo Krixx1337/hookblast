@@ -120,6 +120,18 @@ describe('history', () => {
 describe('feelings', () => {
   const hit = (power: number, by = 1) => ({ type: 'hit', seat: 0, by, power, wobble: 0.3, weapon: 'grenade' }) as const;
 
+  it('tells a throw off a hook from a hit, whichever came last', () => {
+    const feelings = new Feelings(0);
+    const fling = { type: 'fling', seat: 1, victim: 0, speed: 700 } as const;
+    const hit = { type: 'hit', seat: 0, by: 1, power: 900, wobble: 0.3, weapon: 'grenade' } as const;
+    feelings.react(fling);
+    expect(feelings).toMatchObject({ launched: true, flung: true });
+    feelings.react(hit);
+    expect(feelings).toMatchObject({ launched: true, flung: false });
+    feelings.react(fling);
+    expect(feelings.flung).toBe(true);
+  });
+
   it('winces, panics while flying, and calms down after landing', () => {
     const feelings = new Feelings(0);
     const p = player({ velocity: { x: 900, y: -300 } });

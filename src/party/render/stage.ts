@@ -26,20 +26,23 @@ import { Gummy } from './gummy';
 import { FrostView } from './ice';
 import { Hazards, Roster } from './hazards';
 import { History } from './history';
+import { Impacts } from './impacts';
 import { Lasers } from './lasers';
+import { motionFor, type MotionChanges, type MotionPlan } from './motion';
 import { Marker } from './markers';
 import { PaintView } from './paint';
+import { paletteOf, Ribbon } from './ribbons';
 import { Rope } from './ropes';
 import { shotView } from './shots';
 import { Slashes, Tracks } from './slash';
 import { DangerZones } from './timber';
-import { clamp01, SEAT_LOOKS, WHITE, type SeatLook } from './style';
+import { clamp01, SEAT_LOOKS, TEAMS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { Water } from './water';
 import { Windup } from './windup';
 import { teardown } from './teardown';
 
-interface Actor { look: SeatLook; gummy: Gummy; rope: Rope; marker: Marker; aim: AimGuide; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
+interface Actor { look: SeatLook; gummy: Gummy; ribbon: Ribbon; rope: Rope; marker: Marker; aim: AimGuide; feelings: Feelings; at: Vec2; hook: Vec2; aside: number }
 
 function layer(views: Container[]): Container {
   const group = new Container();
@@ -71,6 +74,7 @@ export class Stage {
   private readonly shots;
   private readonly actors: Actor[];
   private readonly history = new History();
+  private readonly impacts: Impacts;
   private readonly lasers;
   private readonly windup: Windup;
   private readonly slashes: Slashes;
@@ -88,7 +92,7 @@ export class Stage {
 
   constructor(
     round: Round, seats: readonly SeatLook[], textures: Record<Speck, Texture>,
-    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; camera?: Partial<CameraPlan>; grid?: boolean },
+    private readonly options: { shake: number; flashes: boolean; followCamera?: boolean; zoom?: number; camera?: Partial<CameraPlan>; motion?: MotionChanges; grid?: boolean },
     private readonly screen: View,
   ) {
     const looks = round.players.map((_, seat) => seats[seat] ?? SEAT_LOOKS[seat]);
@@ -102,13 +106,15 @@ export class Stage {
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = isTeamEvent(round.setup.event);
+    const palette = paletteOf([...colors, ...TEAMS]);
     this.actors = looks.map((look, seat) => ({
       look, gummy: new Gummy(look, teams ? (seat < 2 ? 0 : 1) : undefined),
-      rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
+      ribbon: new Ribbon(look.color, palette), rope: new Rope(look), marker: new Marker(look), aim: new AimGuide(look), feelings: new Feelings(seat), at: { x: 0, y: 0 }, hook: { x: 0, y: 0 }, aside: 0,
     }));
     this.camera = new Rig(screen);
+    this.impacts = new Impacts(round);
     this.effects = new Effects(textures, {
-      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.sea, arena: this.look, screen, camera: this.camera,
+      looks, gummies: this.actors.map(a => a.gummy), blocks: this.blocks, ball: this.ball, goals: this.goals, water: this.sea, arena: this.look, screen, camera: this.camera, impacts: this.impacts,
     }, options);
 
     this.lasers = new Lasers(looks);
@@ -122,7 +128,7 @@ export class Stage {
     this.view.addChild(
       this.scenery.view, this.shade, ...(this.landmarks ? [this.landmarks.view] : []), this.floaty.view, this.sea.behind, this.veil.view, this.areas.view, this.frost.view, this.blocks.view, ...(round.setup.event === 'football' ? [this.goals.view] : []), this.paint.view, this.danger.view, this.hazards.behind, this.ball.target, this.ball.shadow, this.hazards.front,
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
-      this.effects.blasts.view, this.effects.cuttings.view, this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
+      this.effects.blasts.view, this.effects.cuttings.view, layer(order.map(a => a.ribbon.view)), this.effects.trails.view, this.lasers.strings, this.tracks.view, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.sea.front, this.effects.sparks.view,
       layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
     );
@@ -137,6 +143,7 @@ export class Stage {
 
   observe(round: Round): void {
     this.history.observe(round);
+    this.impacts.observe(round);
     for (const event of round.events) {
       for (const { feelings } of this.actors) feelings.react(event);
       if (event.type === 'tide') this.rising = true;
@@ -146,6 +153,9 @@ export class Stage {
     }
     for (const player of round.players) this.actors[player.seat].feelings.advance(player, round.tick);
     this.effects.trail(round);
+    const motion = motionFor(this.options.motion);
+    this.effects.splat(round, motion);
+    for (const player of round.players) this.trail(player, motion);
     if (round.setup.event === 'volley') this.ball.observe(round);
     this.lasers.observe(round);
     this.veil.observe(round);
@@ -171,7 +181,8 @@ export class Stage {
     this.blocks.update(round, history, alpha, world);
     this.paint.update(round, world);
     this.hazards.update(round, history, alpha, this.time, world, sparks);
-    for (const player of round.players) this.act(player, round, alpha, dt, world, aims?.[player.seat]);
+    const motion = motionFor(this.options.motion);
+    for (const player of round.players) this.act(player, round, alpha, dt, world, motion, aims?.[player.seat]);
     this.veil.update(round, seat => actors[seat].at, this.time, world);
     this.lasers.draw(round, seat => actors[seat].at, alpha, this.time);
     const at = (seat: number) => actors[seat].at;
@@ -185,7 +196,7 @@ export class Stage {
       view.update(shot, this.time);
     });
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
-    this.ball.update(round.ball, round, this.spot, this.time, world);
+    this.ball.update(round.ball, round, this.spot, this.time, world, motion);
     this.goals.advance(world);
     this.grid.update(round, !!this.options.grid);
     this.ambience(round, world);
@@ -280,19 +291,27 @@ export class Stage {
     }
   }
 
-  private act(player: Player, round: Round, alpha: number, dt: number, world: number, crosshair?: Crosshair): void {
-    const { gummy, rope, marker, aim, feelings, at, hook } = this.actors[player.seat];
+  /** Nobody trails on a duck, in a bubble or in pieces. */
+  private trail({ seat, position, velocity, out, caught }: Player, motion: MotionPlan): void {
+    const { ribbon, aside, feelings: { launched, flung } } = this.actors[seat];
+    const here = !out && !caught && !this.effects.halves.has(seat);
+    ribbon.observe(position, aside, here ? { speed: Math.hypot(velocity.x, velocity.y), launched, flung, sender: this.effects.sender[seat] } : undefined, motion);
+  }
+
+  private act(player: Player, round: Round, alpha: number, dt: number, world: number, motion: MotionPlan, crosshair?: Crosshair): void {
+    const { gummy, ribbon, rope, marker, aim, feelings, at, hook } = this.actors[player.seat];
     if (player.holding !== undefined) {
       const held = this.actors[player.holding].at;
       hook.x = held.x;
       hook.y = held.y;
     } else this.history.at('h' + player.seat, player.hook.position, alpha, hook);
-    gummy.update(player, round, feelings, at, world, this.effects.warp.frozen);
+    gummy.update(player, round, feelings, at, world, this.effects.warp.frozen, motion);
     // Everyone plops in one after another at the start of a round.
     const enter = clamp01((round.tick - player.seat * 7) / 16) - 1;
     gummy.view.scale.set(round.tick > 60 ? 1 : Math.max(0.001, 1 + 2.7 * enter ** 3 + 1.7 * enter ** 2));
     if (player.caught) gummy.view.scale.set(0.68);
     gummy.view.visible = marker.view.visible = !this.effects.halves.has(player.seat);
+    ribbon.draw(at, alpha, motion);
     rope.update(player, at, hook, this.time);
     marker.update(player, round, at, dt, this.screen.sight);
     aim.update(player, round, at, this.screen.sight, crosshair);

@@ -10,6 +10,7 @@ import type { Feelings } from './feelings';
 import { BODY } from './frame';
 import { IceBlock } from './ice';
 import { isFrozen } from '../sim/ice';
+import { HEART, paceOf, Stretch, type MotionPlan } from './motion';
 import { Spring } from './spring';
 import { clamp01, INK, TEAMS, WHITE, type SeatLook } from './style';
 import { SLASH } from './slash';
@@ -77,9 +78,13 @@ export class Gummy {
   private readonly figure = this.view.addChild(new Container());
   /** The rubber duck, behind the water's edge. */
   readonly raft = new Container();
+  /** The body, and the ice around it, which keeps its shape. */
+  private readonly core = new Container();
+  /** Points along the flight, so that it can stretch that way. */
+  private readonly flight = new Container();
+  /** Turned back upright inside it, around the middle of the body. */
+  private readonly upright = new Container();
   private readonly spinner = new Container();
-  private readonly axis = new Container();
-  private readonly counter = new Container();
   private readonly body = new Container();
   /** Everything but the feet. */
   private readonly torso = new Container();
@@ -112,6 +117,8 @@ export class Gummy {
   private readonly bump = new Spring(300, 12);
   /** Tumbling through the air after a hit, so a trail follows. */
   flying = false;
+  /** That was off a hook, not a hit. */
+  flung = false;
   /** Has a weapon in hand, not a water balloon. */
   armed = true;
   /** The bomb on its way over: from where, seen from here, and how far along it is, 0 to 1. */
@@ -120,8 +127,7 @@ export class Gummy {
   /** Seconds since the bomb could be passed on. */
   private bombLive = 1;
   private armLength = 1;
-  private stretch = 0;
-  private stretchAngle = 0;
+  private readonly stretch = new Stretch();
   private spin = 0;
   private time = Math.random() * 9;
   private lastVx = 0;
@@ -139,7 +145,9 @@ export class Gummy {
       const back = haloTorso.addChild(new Graphics(d.halo));
       const front = new Graphics(d.context);
       for (const piece of [back, front]) piece.position.set(d.x, d.y);
-      return { ...d, back, front };
+      // The way it points, away from the middle of the body.
+      const far = Math.hypot(d.x, d.y + 5);
+      return { ...d, back, front, outX: d.x / far, outY: (d.y + 5) / far };
     });
     const footHalos = [0, 1].map(() => halo.addChild(new Graphics().ellipse(1, 0, 7.5, 4.6).stroke({ color: WHITE, width: 8.5 })));
     this.feet = footHalos.map(back => ({ back, front: new Graphics(art.foot) }));
@@ -162,29 +170,36 @@ export class Gummy {
     torso.addChild(this.face.view, this.crown);
     body.addChild(halo, ...this.feet.map(f => f.front), torso);
 
-    this.counter.addChild(body);
-    this.axis.addChild(this.counter);
-    this.spinner.addChild(this.axis, this.ice.view);
+    this.spinner.addChild(body);
+    this.upright.addChild(this.spinner);
+    this.flight.addChild(this.upright);
+    this.core.addChild(this.flight, this.ice.view);
     this.collar.moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: INK, width: 8, cap: 'round' })
       .moveTo(-10, 0).quadraticCurveTo(0, 6, 10, 0).stroke({ color: look.color, width: 4.5, cap: 'round' });
     this.balloon.tint = look.color;
     this.raft.addChild(this.duckBack);
     this.figure.scale.set(BODY);
     this.figure.pivot.y = this.figure.y = FEET;
-    this.figure.addChild(this.bombGlow, this.raft, this.spinner, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm);
+    this.figure.addChild(this.bombGlow, this.raft, this.core, ...this.spares, this.gun, this.arms[1], this.duckFront, this.duckHead, this.collar, this.balloon, this.bombWrap, ...this.stars, this.ice.warm);
   }
 
   jump(): void { this.squash.kick(5); }
-  land(speed: number): void { this.squash.kick(-Math.min(9, speed / 95)); }
+  /** All jelly at once, also where nothing stretches, like in a bubble. */
+  jolt(): void { this.squash.kick(-8); }
+  /** `along` is how fast it goes on sideways: a flat landing is a landing too. */
+  land(speed: number, along = 0): void { this.squash.kick(-Math.min(9, (speed + 0.3 * Math.max(0, Math.abs(along) - 500)) / 95)); }
+  /** Flat against something on that side. */
+  splat(way: Vec2, much: number): void { this.stretch.press(way, much); }
   recoil(kick: number): void { this.bump.kick(-kick); }
   catchBomb(from: Vec2): void {
     this.bombFrom = from;
     this.bombFlight = 0;
   }
-  hit(power: number): void { this.squash.kick(Math.min(9, power / 110) * (Math.random() < 0.5 ? -1 : 1)); }
+  /** Squashed along the blow, or from above when it has no direction. */
+  hit(power: number, { x, y }: Vec2 = { x: 0, y: 1 }): void { this.stretch.press(x || y ? { x, y } : { x: 0, y: 1 }, Math.min(0.36, power / 2400)); }
 
   /** `dt` runs with the world, so freezes and slow motion hold the jelly still too. `at` is the drawn position. */
-  update(player: Player, round: Round, feelings: Feelings, at: Vec2, dt: number, frozen: boolean): void {
+  update(player: Player, round: Round, feelings: Feelings, at: Vec2, dt: number, frozen: boolean, motion: MotionPlan): void {
     // Whoever is in the ice holds still, mid-flail.
     if (!isFrozen(player)) this.time += dt;
     this.ice.update(player, round);
@@ -196,6 +211,7 @@ export class Gummy {
     const afloat = !!player.out;
     const charge = afloat ? 0 : player.charge ?? 0;
     this.flying = feelings.launched && !afloat;
+    this.flung = this.flying && feelings.flung;
     this.armed = !afloat;
 
     view.position.set(at.x, at.y);
@@ -208,27 +224,13 @@ export class Gummy {
     this.lastVx = v.x;
     this.lastVy = v.y;
     const swing = this.swing.advance(dt);
+    const behind = this.behind(v, speed, facing);
+    const trailing = Math.min(1.4, speed / 1100);
     for (const d of this.dangles) {
       const flutter = Math.sin(time * 3.4 + d.x) * 0.06 + Math.sin(time * 21 + d.x) * 0.16 * clamp01(speed / 900);
-      const turn = Math.max(-0.9, Math.min(0.9, d.sway * (swing * 0.8 - v.x * facing / 1300) + flutter * (0.4 + Math.abs(d.sway))));
+      const turn = Math.max(-1, Math.min(1, d.sway * swing * 0.8 + Math.abs(d.sway) * trailing * (d.outX * behind.y - d.outY * behind.x) + flutter * (0.4 + Math.abs(d.sway))));
       d.front.rotation = d.back.rotation = turn;
     }
-
-    // Stretch along the pull of a hook, or along the flight when launched.
-    const hook = player.hook;
-    const pulled = hook.phase === 'attached' && !afloat;
-    let want = clamp01((speed - 420) / 1300) * (feelings.launched ? 0.42 : 0.2);
-    let angle = Math.atan2(v.y, v.x);
-    if (pulled) {
-      want = 0.13 + 0.16 * clamp01(speed / 800);
-      angle = Math.atan2(hook.position.y - at.y, hook.position.x - at.x);
-    }
-    if (afloat) want = 0;
-    this.stretch += (want - this.stretch) * (1 - Math.exp(-18 * dt));
-    if (want > 0.02) this.stretchAngle = angle;
-    this.axis.rotation = this.stretchAngle;
-    this.counter.rotation = -this.stretchAngle;
-    this.axis.scale.set(1 + this.stretch, 1 - this.stretch * 0.55);
 
     // Tumble when launched, lean into runs otherwise.
     if (feelings.launched) this.spin += (v.x < 0 ? -1 : 1) * Math.min(15, 4 + speed / 110) * dt;
@@ -237,7 +239,8 @@ export class Gummy {
       const lean = afloat ? 0 : Math.max(-0.22, Math.min(0.22, v.x / 2600)) + drunk(wobble) * 0.16 * Math.sin(time * 4.3) - facing * 0.45 * charge;
       this.spin += (lean - this.spin) * (1 - Math.exp(-14 * dt));
     }
-    this.spinner.rotation = this.spin;
+    this.spinner.rotation = this.ice.view.rotation = this.spin;
+    this.pull(player, at, speed, dt, motion);
 
     // Wobble: looser, faster jelly that also swells a little, so it reads at a glance.
     const loose = drunk(wobble);
@@ -251,7 +254,7 @@ export class Gummy {
     body.scale.set(facing * size / Math.sqrt(tall), size * Math.sqrt(tall) * Math.sqrt(tall));
     body.skew.x = Math.sin(time * 11.3) * 0.16 * loose;
 
-    this.limbs(player, round, mood, facing, at, speed);
+    this.limbs(player, round, mood, facing, at, speed, behind, dt);
     // A swing that hands over the bomb is still seen through.
     const holding = hasWeapon(round, player.seat) || player.cooldown > player.reload / 2;
     this.hands(player, round, at, facing, dt, afloat, holding);
@@ -306,7 +309,34 @@ export class Gummy {
     destroyBody(this.art);
   }
 
-  private limbs(player: Player, round: Round, mood: string, facing: number, at: Vec2, speed: number): void {
+  /** Where they come from, as the turned and mirrored body sees it. Nothing without any speed. */
+  private behind({ x, y }: Vec2, speed: number, facing: number): Vec2 {
+    if (!speed) return { x: 0, y: 0 };
+    const [cos, sin] = [Math.cos(this.spin) / speed, Math.sin(this.spin) / speed];
+    return { x: -(x * cos + y * sin) * facing, y: x * sin - y * cos };
+  }
+
+  /** Long along the pull of a hook, or along the flight. The tumbling goes on inside, so it never turns the stretch. */
+  private pull(player: Player, at: Vec2, speed: number, dt: number, { stretch }: MotionPlan): void {
+    const { flight, upright, spin } = this;
+    const { hook, velocity } = player;
+    // Ducks bob, and ice doesn't give.
+    const stiff = !!player.out || !!player.caught || isFrozen(player);
+    if (stiff) this.stretch.rest();
+    const roped = hook.phase === 'attached';
+    const way = roped ? { x: hook.position.x - at.x, y: hook.position.y - at.y } : velocity;
+    const much = stiff ? 0 : roped ? 0.13 + 0.16 * clamp01(speed / 800) : paceOf(speed, stretch) * (this.flying ? stretch.launched : stretch.most);
+    const { angle, long, thin, shift } = this.stretch.advance(way, much, dt, player.grounded);
+    // Tumbling swings the middle of the body around.
+    const [x, y] = [-Math.sin(spin) * HEART, Math.cos(spin) * HEART];
+    flight.position.set(x + shift.x, y + shift.y);
+    flight.rotation = angle;
+    flight.scale.set(long, thin);
+    upright.rotation = -angle;
+    upright.pivot.set(x, y);
+  }
+
+  private limbs(player: Player, round: Round, mood: string, facing: number, at: Vec2, speed: number, behind: Vec2, dt: number): void {
     const { time, feet, arms } = this;
     const flail = mood === 'panic' || mood === 'terrified';
     const run = player.grounded ? clamp01(Math.abs(player.velocity.x) / 260) : 0;
@@ -322,9 +352,10 @@ export class Gummy {
       let x = side * 8.5 + step * 6 * run;
       let y = 9.5 - Math.max(0, Math.cos(phase + i * Math.PI)) * 6 * run;
       if (!player.grounded && !flail) {
-        x -= Math.min(4, speed / 200);
-        // Low enough to see whether they are dark.
-        y += player.velocity.y < 0 ? 5 : 3;
+        // They stream out behind, but never up under the body: whether they are dark has to show.
+        const far = clamp01((speed - 250) / 850);
+        x += behind.x * 11 * far + side * 5 * far * Math.max(0, -behind.y);
+        y += 3.5 + behind.y * far * (behind.y < 0 ? 3 : 7);
       }
       if (flail) {
         x += side * 4 + Math.cos(time * 34 + i * 2.4) * 8;
@@ -353,7 +384,7 @@ export class Gummy {
     } else if (mood === 'joy') free.rotation = 2.6 + Math.sin(time * 14) * 0.4;
     else free.rotation = 0.55 + Math.sin(phase) * 0.7 * run;
     // Stretchy, like everything about them.
-    this.armLength += (long - this.armLength) * 0.35;
+    this.armLength += (long - this.armLength) * (1 - Math.exp(-26 * dt));
     free.scale.set(1.15, this.armLength);
   }
 
@@ -390,7 +421,7 @@ export class Gummy {
     const reach = above ? 16 + 6 * charge : 0;
     if (above !== this.gunBehind) {
       this.gunBehind = above;
-      this.figure.setChildIndex(gun, this.figure.getChildIndex(this.spinner));
+      this.figure.setChildIndex(gun, this.figure.getChildIndex(this.core));
     }
     const panicking = player.heldBy !== undefined;
     gun.visible = holding && !empty && !afloat && !player.caught;
@@ -424,10 +455,10 @@ export class Gummy {
   }
 
   private float(afloat: boolean, facing: number, player: Player, time: number): void {
-    const { raft, duckFront, duckHead, collar, balloon, view, spinner } = this;
+    const { raft, duckFront, duckHead, collar, balloon, view, core } = this;
     raft.visible = duckFront.visible = duckHead.visible = collar.visible = afloat;
     balloon.visible = afloat && player.cooldown <= 0;
-    spinner.position.y = afloat ? -19 - AFLOAT : 0;
+    core.y = afloat ? -19 - AFLOAT : 0;
     view.rotation = afloat ? Math.sin(time * 2.1) * 0.07 : 0;
     if (!afloat) return;
     raft.y = duckFront.y = -AFLOAT;
