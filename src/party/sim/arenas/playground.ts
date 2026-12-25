@@ -4,12 +4,15 @@ import type { Arena } from './arena';
 import { belt, box, gridOf, hanging, hold, hung, line, mass, on, slab, spring, standing, tough } from './grid';
 
 const SIZE = { cols: 180, rows: 51 };
-const { bamboo, lane } = gridOf(SIZE);
+const { bamboo } = gridOf(SIZE);
 
 const frost = (col: number, row: number, cols: number, rows: number): Omit<Frost, 'id'> =>
   ({ x: col * TILE, y: row * TILE, width: cols * TILE, height: rows * TILE });
 
-/** Six interconnected toybox zones with an overhead Sky Ferry return loop. */
+/**
+ * Six places on one wide map, with open water between them. You start on the hill in the middle.
+ * Out along the ground, back over the roofs, with a spring at either end to get up there.
+ */
 export const playground: Arena = {
   id: 'playground',
   name: 'Playground',
@@ -20,58 +23,52 @@ export const playground: Arena = {
     blocks: [
       box('solid', -1, -20, 1, 71), box('solid', 180, -20, 1, 71),
 
-      // Zone 1 (cols 0–35): The Slingshot Gauntlet.
-      slab(0, 44, 10, 7),
-      slab(16, 44, 5, 7), slab(27, 44, 5, 7),
-      slab(4, 28, 8, 2), slab(24, 26, 8, 2),
-      hold(13, 35), hold(23, 35), hold(22, 19),
+      // Spring Works, from column 0. The spring by the wall lifts you to the belt, and the belt runs you into the next one, off to the Lagoon.
+      spring(0, 44, 3), slab(0, 45, 3, 6), slab(3, 44, 23, 7),
+      // Whoever comes down beside the belt goes up again.
+      box('bumper', 5, 42, 2, 2),
+      belt(8, 30, 12), slab(8, 31, 12, 2),
+      spring(20, 30, 3, 1, { x: 0.8, y: -1 }), slab(20, 31, 3, 2),
+      ...mass(13, 41, 5, 3), ...tough(mass(14, 39, 3, 2)),
 
-      // Zone 2 (cols 36–69): The Velocity Track.
-      slab(36, 44, 2, 7),
-      belt(38, 44, 12, 320), slab(38, 45, 12, 6),
-      spring(50, 44, 3, 1, { x: 0.65, y: -1 }), slab(50, 45, 3, 6),
-      slab(53, 44, 17, 7),
-      slab(56, 31, 12, 2),
-      hold(62, 22),
+      // Lagoon, from column 27. Rings over the gaps, foam up high.
+      slab(29, 44, 10, 7), slab(45, 44, 8, 7), slab(59, 44, 10, 7),
+      hold(41, 35), hold(55, 35),
+      slab(33, 28, 6, 2), ...mass(43, 28, 10), slab(57, 28, 7, 2),
 
-      // Zone 3 (cols 70–103): The Sparring Hub & Bamboo Dojo.
-      slab(70, 44, 25, 7), ...mass(95, 44, 6, 2), slab(101, 44, 3, 7),
-      slab(74, 31, 14, 2), hold(91, 35),
-      ...bamboo(standing(74, 39, 5)),
-      slab(94, 21, 8, 2),
-      ...bamboo(hanging(97, 23, 5), 1), ...bamboo(hanging(98, 23, 5), 1),
-      ...hung(1, tough(mass(95, 28, 6, 2))),
+      // Picnic Hill, from column 70. Hook up to the deck, or break the cake and get wet.
+      slab(72, 42, 8, 9), slab(80, 40, 7, 11), ...mass(87, 40, 4, 2), slab(91, 40, 9, 11),
+      slab(82, 29, 12, 2), hold(73, 24),
 
-      // Zone 4 (cols 104–133): The Demolition Yard & Pendulum Chasm.
-      ...mass(104, 44, 16, 1), ...tough(mass(108, 45, 8, 1)),
-      hold(104, 33), hold(120, 33),
-      slab(120, 44, 14, 7),
-      ...mass(124, 36, 1, 8), ...tough(mass(125, 36, 1, 8)), ...mass(126, 36, 1, 8), ...tough(mass(127, 36, 1, 8)),
-      slab(131, 34, 2, 10),
-      slab(122, 27, 10, 2),
+      // Bell Temple, from column 101. Both stems have to go before the bell falls.
+      slab(103, 40, 24, 11),
+      slab(103, 30, 4, 2), slab(123, 30, 4, 2),
+      slab(108, 19, 14, 2),
+      ...bamboo(hanging(114, 21, 5), 1), ...bamboo(hanging(115, 21, 5), 1),
+      ...hung(1, tough(mass(112, 26, 6, 3))),
+      ...bamboo(standing(107, 37, 3)), ...bamboo(standing(122, 37, 3)),
 
-      // Zone 5 (cols 134–155): The Ricochet Bunker.
-      slab(134, 44, 22, 7), slab(136, 24, 18, 2),
-      slab(142, 34, 6, 2), ...mass(144, 36, 2, 8),
-      box('bumper', 152, 31, 2, 5),
+      // Hot Quarry, from column 128. Dig through the wall, or take the geyser over it.
+      slab(130, 44, 23, 7),
+      slab(144, 34, 9, 2),
+      ...mass(145, 36, 2, 8), ...tough(mass(147, 36, 2, 8)), ...mass(149, 36, 2, 8),
 
-      // Zone 6 (cols 156–179): The Moon Spire.
-      slab(156, 44, 24, 7),
-      slab(168, 36, 8, 2), slab(158, 28, 7, 2),
-      slab(168, 20, 6, 2), spring(174, 20, 3, 1, { x: -0.9, y: -0.6 }), slab(174, 21, 3, 1),
-
-      // Overhead Return Loop: The Sky Ferry (unobstructed corridor at row 12).
-      ...lane(12, 4, -85, { length: 10, gap: 8 }),
+      // Ice Vault, from column 154. A closed room for lasers, and a spring back up to the roofs.
+      slab(156, 44, 18, 7),
+      slab(157, 28, 17, 2), slab(157, 30, 2, 9), slab(172, 30, 2, 9),
+      ...mass(162, 38, 7, 2),
+      spring(174, 44, 6), slab(174, 45, 6, 6),
     ],
-    spawns: [on(81, 44), on(86, 44), on(90, 44), on(93, 44)],
+    // Two on either side of the middle, for teams.
+    spawns: [on(82, 40), on(85, 40), on(93, 40), on(96, 40)],
     returns: [
-      on(6, 44), on(17, 44), on(29, 44), on(37, 44), on(55, 44), on(62, 31),
-      on(75, 44), on(80, 31), on(86, 44), on(102, 44), on(122, 44),
-      on(139, 44), on(150, 44), on(156, 44), on(164, 44), on(171, 20), on(173, 44),
+      on(9, 44), on(22, 44), on(31, 44), on(36, 44), on(49, 44), on(63, 44), on(75, 42), on(84, 40), on(95, 40),
+      on(110, 40), on(119, 40), on(133, 44), on(152, 44), on(160, 44), on(170, 44),
     ],
-    crates: [line(18), line(48), line(84), line(124), line(145), line(168)],
-    frost: [frost(11, 40, 4, 2), frost(19, 31, 4, 2)],
-    geysers: [{ x: line(54), y: 44 * TILE, height: 960, width: 64 }],
-    weights: [{ pivot: { x: line(112), y: 21 * TILE }, length: 520, angle: 0.55, size: 64 }],
+    crates: [line(24), line(49), line(84), line(110), line(133), line(162)],
+    frost: [frost(163, 30, 5, 2)],
+    geysers: [{ x: line(141), y: 44 * TILE, height: 960, width: 64 }],
+    // Swings between the edge of the quarry and the geyser.
+    weights: [{ pivot: { x: line(134), y: 21 * TILE }, length: 500, angle: 0.3, size: 64 }],
   }),
 };

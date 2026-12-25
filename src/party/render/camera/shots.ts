@@ -52,7 +52,7 @@ export const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * d
 /** The zoom that shows a whole map. */
 export const fitOf = ({ width, height }: Readonly<Size>, pane: Readonly<Size>): number => Math.min(pane.width / width, pane.height / height);
 
-/** One player, always dead in the middle. */
+/** One player, always dead in the middle, unless the plan says not to look below the map. */
 export class Follow implements Shot {
   private zoom?: number;
 
@@ -60,10 +60,10 @@ export class Follow implements Shot {
     this.zoom = undefined;
   }
 
-  aim(dt: number, { you, close, size }: Scene): Pose {
+  aim(dt: number, { you, close, size, pane, plan }: Scene): Pose {
     this.zoom = this.zoom === undefined ? close : this.zoom + (close - this.zoom) * ease(9, dt);
     const { x, y } = you ?? { x: size.width / 2, y: size.height / 2 };
-    return { x, y, zoom: this.zoom };
+    return { x, y: plan.floor ? Math.min(y, size.height - pane.height / 2 / this.zoom) : y, zoom: this.zoom };
   }
 }
 

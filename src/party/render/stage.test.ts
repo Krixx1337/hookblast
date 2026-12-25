@@ -49,7 +49,8 @@ function focusOf(crew: readonly Contender[], followCamera = true, size: Size = R
   const round = createRound({ event: 'playground', arena: 'playground', seed: 1, difficulty: 'normal', drivers: crew.map(({ driver }) => driver) });
   Object.assign(round, { size });
   const view = new View();
-  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera }, view);
+  // The playground itself has it stop at the bottom.
+  const stage = new Stage(round, crew.map(({ look }) => look), textures, { shake: 0, flashes: true, followCamera, camera: { floor: false } }, view);
   for (let i = 0; i < 5; i++) {
     step(round, []);
     stage.observe(round);

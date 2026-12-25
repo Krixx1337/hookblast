@@ -16,6 +16,7 @@ export const playground: ArenaLook = {
   raft: { light: 0xffd873, main: 0xffad2b, dark: 0xec7f18, edge: 0x9c4b10 },
   water: { top: 0x1fb4ee, deep: 0x0a62b8, foam: 0xffffff, far: 0xb9ecff },
   motes: { color: WHITE, rise: 22 },
+  camera: { floor: true },
   landmarks: playgroundLandmarks,
   scenery() {
     const clouds = drift([[120, 150, 0.8, 5], [560, 210, 1, 4], [1050, 140, 0.9, 6]], WHITE, 0.85);

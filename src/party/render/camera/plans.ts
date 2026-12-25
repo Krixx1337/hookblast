@@ -22,9 +22,11 @@ export interface CameraPlan {
   slack: Readonly<Vec2>;
   /** `map` opens up for people off the sides, who should see their way back. */
   sides: boolean;
+  /** `follow` stops at the bottom of the map, where there is only water, instead of always having you in the middle. */
+  floor: boolean;
 }
 
-export const DEFAULTS: CameraPlan = { solo: 'follow', shared: 'auto', ball: false, zoom: [0.5, 1], room: 260, slack: { x: 90, y: 60 }, sides: false };
+export const DEFAULTS: CameraPlan = { solo: 'follow', shared: 'auto', ball: false, zoom: [0.5, 1], room: 260, slack: { x: 90, y: 60 }, sides: false, floor: false };
 
 /** How far out people can set `follow`. */
 export const FURTHEST = 0.7;
