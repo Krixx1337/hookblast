@@ -8,7 +8,7 @@ interface Mod {
   change?: PhysicsChange;
   /** How much farther its hits throw than the usual ones of the round. */
   harder?: number;
-  effect?: 'freeze' | 'giant' | 'triple' | 'bomb' | 'kick' | 'bounce';
+  effect?: 'freeze' | 'giant' | 'triple' | 'bomb' | 'bounce';
 }
 
 export const MODS: Readonly<Record<ModId, Mod>> = {
@@ -36,7 +36,6 @@ export const MODS: Readonly<Record<ModId, Mod>> = {
   },
   triple: { name: 'Triple', weapons: ['grenade', 'boomerang', 'laser', 'spear'], effect: 'triple' },
   bomb: { name: 'Bomb', weapons: ['boomerang'], effect: 'bomb' },
-  kick: { name: 'Kick', weapons: ['grenade', 'hammer', 'boomerang', 'laser', 'spear'], effect: 'kick' },
   bounce: {
     name: 'Bounce',
     weapons: ['grenade', 'boomerang', 'laser', 'spear'],

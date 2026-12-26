@@ -1,7 +1,6 @@
 import { dot, length, normalizeOrZero, sub } from '@hookblast/physics';
 import { deflect, hit } from '../combat';
 import { pushBall } from '../events';
-import { effectOf } from '../mods';
 import { lunge } from '../motion';
 import { physicsAt, type Physics } from '../physics';
 import { canHurt, mates } from '../rules';
@@ -50,6 +49,6 @@ export const hammer: Weapon = {
       if (shot.owner === player.seat || mates(round, shot.owner, player.seat) || length(offset) > range + 20) continue;
       if (dot(normalizeOrZero(offset), player.aim) > Math.cos(halfAngle * 1.25)) deflect(shot, player.seat, player.aim);
     }
-    if (effectOf(player.mod) !== 'kick') lunge(player, tuning);
+    lunge(player, tuning);
   },
 };

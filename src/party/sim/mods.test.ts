@@ -6,7 +6,7 @@ import { hitPower } from './combat';
 import { FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { MODS } from './mods';
 import { changed, PARTY, physicsAt } from './physics';
-import { BOOMERANG, KICK, LASER, SPEAR, TILE } from './tuning';
+import { BOOMERANG, LASER, SPEAR, TILE } from './tuning';
 import { equip } from './weapons';
 
 it.each([undefined, 'freeze'] as const)('a %s grenade keeps its kit when a hammer sends it back', mod => {
@@ -82,24 +82,6 @@ it('uses the laser reach at the firing spot', () => {
   const events = run(round, 1, [shoot]);
   expect(only(events, 'beam')).toMatchObject([{ points: [position, vec(600, 606)] }]);
   expect(only(events, 'hit')).toEqual([]);
-});
-
-it('kick adds recoil opposite aim for all weapons and skips hammer lunge', () => {
-  for (const weapon of ['grenade', 'hammer', 'laser'] as const) {
-    const round = room([vec(500, 606), vec(1300, 606)], [FLOOR], 'playground');
-    const [player] = round.players;
-    equip(player, weapon, 'kick');
-    player.kitUntil = Infinity;
-    run(round, 1, [{ ...shoot, aim: vec(1, 0) }]);
-    expect(player.velocity.x).toBeLessThan(-KICK[weapon] * 0.5);
-  }
-  const round = room([vec(500, 606), vec(1300, 606)], [FLOOR], 'playground');
-  const [player] = round.players;
-  equip(player, 'spear', 'kick');
-  player.kitUntil = Infinity;
-  run(round, 10, [{ ...shoot, aim: vec(1, 0) }]);
-  run(round, 1, [{ ...idle, aim: vec(1, 0) }]);
-  expect(player.velocity.x).toBeLessThan(-KICK.spear * 0.5);
 });
 
 it('bounce grenade ricochets once off terrain and explodes on the second hit, but explodes directly on rivals', () => {

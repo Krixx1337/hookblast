@@ -254,10 +254,7 @@ it('keeps a momentary wobble tip visible for its full duration after a weapon sw
   expect(run(1)).toBeUndefined();
 });
 
-it('teaches recoil kick only while a human holds that mod, and skips wobble on one-hit rules', () => {
-  const kicker = game('dry', [1], { loadout: [{ weapon: 'grenade', mod: 'kick' }] });
-  expect(kicker.run(40)).toBe('kick');
-
+it('skips wobble on one-hit rules', () => {
   const oneHit = game('dry', [1], { strike: 'out' });
   oneHit.round.players[1].wobble = 0.8;
   expect(oneHit.run(40)).toBeUndefined();

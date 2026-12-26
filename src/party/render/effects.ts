@@ -426,9 +426,6 @@ export class Effects {
     const gummy = this.cast.gummies[seat];
     if (!gummy.armed) return;
     const accent = mod ? MOD_COLORS[mod] : undefined;
-    if (effectOf(mod) === 'kick') {
-      this.sparks.add({ look: 'ring', x: from.x - aim.x * 16, y: from.y - aim.y * 16, life: 0.2, size: 18, end: 64, color: MOD_COLORS.kick });
-    }
     if (weapon === 'boomerang' || weapon === 'spear') return this.fling(seat, aim, charge, from, accent);
     gummy.recoil(weapon === 'hammer' ? -22 : 13);
     const at = { x: from.x + aim.x * MUZZLE[weapon], y: from.y + aim.y * MUZZLE[weapon] };

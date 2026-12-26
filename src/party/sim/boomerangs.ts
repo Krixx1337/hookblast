@@ -12,7 +12,7 @@ import { alive, emit, random, type Body, type State } from './state';
 import { blockAt, damageBlocks, free, isWeak, supportOf, terrainOf, tilesNear } from './terrain';
 import { BODY_HALF, BODY_RADIUS, BOOMERANG, CURVE, DEFLECT_SPEED, DT, OFFSTAGE, ORBIT, PARRY, POWERS, SLASH, SWAT } from './tuning';
 import { type Player, type Round, type Seat, type Shot, type Trick } from './types';
-import { applyKick, arm, equip } from './weapons';
+import { arm, equip } from './weapons';
 
 /** A boomerang out there, with what only the simulation needs to know. Its owner never changes: whoever steals one gets it in hand. */
 export interface Disc extends Shot {
@@ -158,7 +158,6 @@ export function slash(round: State, player: Body): void {
   player.swing = { aim, struck: [] };
   player.cooldown = player.reload = SLASH.lead + SLASH.ticks + Math.round(SLASH.rest * (player.mod === 'quick' ? 0.65 : 1));
   emit(round, { type: 'slash', seat: player.seat, position: { ...player.position }, aim: { ...aim } });
-  applyKick(round, player, 'boomerang', aim, player.mod);
 }
 
 /** Whether a swing this way covers a spot, with nothing solid in between. `size` is how big the thing there is. */

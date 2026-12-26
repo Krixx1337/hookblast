@@ -9,7 +9,7 @@ it('picks a weapon by its number, and its next modifier when pressed again', () 
   let kit: Kit = { weapon: 'grenade' };
   const seen = [1, 1, 1, 1, 1, 1, 1, 1].map(slot => (kit = picked(kit, { slot }, hurt)!));
   expect(seen.map(({ weapon, mod }) => `${weapon} ${mod ?? 'plain'}`))
-    .toEqual(['hammer plain', 'hammer freeze', 'hammer strong', 'hammer big', 'hammer quick', 'hammer kick', 'hammer plain', 'hammer freeze']);
+    .toEqual(['hammer plain', 'hammer freeze', 'hammer strong', 'hammer big', 'hammer quick', 'hammer plain', 'hammer freeze', 'hammer strong']);
   expect(picked({ weapon: 'spear' }, { slot: 4 }, hurt)).toEqual({ weapon: 'spear', mod: 'freeze' });
   expect(picked({ weapon: 'spear' }, { slot: 5 }, hurt)).toBeUndefined();
 });

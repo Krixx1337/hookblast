@@ -108,11 +108,6 @@ const HINTS: readonly Hint[] = [
     done: (event, people) => event.type === 'fire' && event.weapon === 'spear' && (event.charge ?? 0) > 0.5 && by(event, people),
   },
   {
-    id: 'kick', text: 'Recoil blasts you backward — shoot away to fly!',
-    when: settled(0.5),
-    available: ({ round, people }) => people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'kick'),
-  },
-  {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
     when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => isGone(round.players[seat])),

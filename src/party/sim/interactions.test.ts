@@ -134,11 +134,6 @@ const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
       : shots.filter(({ owner }) => owner === 0).length === 3,
   }),
   bomb: () => ({ ...TRIALS.rival, worked: (_, events) => events.some(event => event.type === 'blast' && event.owner === 0 && event.radius === POWERS.blast) }),
-  kick: () => ({
-    event: 'playground',
-    at: vec(1500, 626),
-    worked: ({ players }, events) => events.some(event => event.type === 'fire' && event.seat === 0) && players[0].velocity.x < -100,
-  }),
   bounce: weapon => weapon === 'laser'
     ? {
       event: 'playground',

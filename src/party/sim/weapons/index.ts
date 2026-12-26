@@ -1,11 +1,9 @@
-import { add, clampLength, length, normalizeOrZero, scale, type Vec2 } from '@hookblast/physics';
+import { length, normalizeOrZero, type Vec2 } from '@hookblast/physics';
 import { keepHand, noteTurn } from '../boomerangs';
-import { effectOf } from '../mods';
 import { alive, emit, type Body, type State } from '../state';
 import { physicsAt, type Physics } from '../physics';
 import { draw } from '../pools';
 import { hasWeapon, kitOf, sameKit, type Pool } from '../rules';
-import { KICK } from '../tuning';
 import type { Input, ModId, WeaponId } from '../types';
 import { boomerang, oneThrowMod } from './boomerang';
 import { grenade } from './grenade';
@@ -27,14 +25,6 @@ export interface Weapon {
 
 export const turned = ({ x, y }: Vec2, angle: number): Vec2 =>
   ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) });
-
-/** Recoil impulse opposite aim for `kick`-modded weapons, preserving existing momentum. */
-export function applyKick(round: State, player: Body, weapon: WeaponId, aim: Vec2, mod = player.mod): void {
-  if (effectOf(mod) !== 'kick') return;
-  const dir = normalizeOrZero(aim);
-  const max = Math.max(physicsAt(round, player.position, mod).move.maxVelocity, length(player.velocity));
-  player.velocity = clampLength(add(player.velocity, scale(dir, -KICK[weapon])), max);
-}
 
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { grenade, hammer, boomerang, laser, spear };
 
@@ -60,7 +50,6 @@ export function useWeapons(round: State, inputs: readonly Input[]): void {
     player.safeUntil = undefined;
     emit(round, { type: 'fire', seat: player.seat, weapon, ...(mod && { mod }), position: { ...position }, aim: { ...aim }, ...(player.charge !== undefined && { charge: player.charge }) });
     fire(round, player);
-    applyKick(round, player, weapon, aim, mod);
     if (--player.ammo <= 0 && !returnsAmmo) arm(round, player);
   }
 }

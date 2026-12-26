@@ -28,7 +28,6 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   duos: { name: 'Partner Splash', goal: 'Two against two. Keep your side dry to win as a pair.' },
   mayhem: { name: 'Crate Mayhem', goal: 'Wild weapons nonstop. Rack up the most splashes!' },
   meteor: { name: 'Meteor Shower', goal: 'Dodge falling meteors and shove rivals into the lava.' },
-  kicker: { name: 'Recoil Duel', goal: 'Every shot kicks you back. Shoot to fly and blast rivals in!' },
   blocker: { name: 'Blocker', goal: 'Hook and bonk rivals into the freeze!' },
 };
 
@@ -47,7 +46,6 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'duos', name: 'Partner Splash', line: 'Two on two, last team dry.' },
   { mode: 'mayhem', name: 'Crate Mayhem', line: 'Nonstop crates. Pure chaos.' },
   { mode: 'meteor', name: 'Meteor Shower', line: 'Watch the sky. Stay dry.' },
-  { mode: 'kicker', name: 'Recoil Duel', line: 'Shoot to fly. Blast rivals.' },
   { mode: 'blocker', name: 'Blocker', line: 'Throw them in the freeze.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Pass the bomb or go boom.' },

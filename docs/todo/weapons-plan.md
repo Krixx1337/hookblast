@@ -42,7 +42,7 @@ Heavy, and thrown harder the longer you hold. Takes along whoever it hits, and a
 - **How strong, by bots:** 800 rounds of Last One Dry, everybody with a different weapon and no crates. The Spear wins 20% and gets 0.46 knockouts a round, where 25% is even. The Orb won 25% and got 0.74, the hammer 30% and 0.66. Bots that only tap the Spear win 14%.
 - **Next, if it feels good:** standing on stuck spears, pulling them out to throw back, carrying balls, modifiers. It could also join the usual crates and Grab Bag.
 
-**Tried and dropped:** the Yank Orb, which stuck to walls and pulled everybody in. It pulled people to safe floor, and aiming it hardly mattered. Before that, Switcheroo: trading places, going along with it like an ender pearl, and arriving with a shockwave. The owner didn't like teleporting: it was good for escaping, not for fighting. The Pull modifier, whose hits threw rivals towards you, went too, with its mode Vortex Pull and the Vortex Crates card: the owner found it bad to play.
+**Tried and dropped:** the Yank Orb, which stuck to walls and pulled everybody in. It pulled people to safe floor, and aiming it hardly mattered. Before that, Switcheroo: trading places, going along with it like an ender pearl, and arriving with a shockwave. The owner didn't like teleporting: it was good for escaping, not for fighting. The Pull modifier, whose hits threw rivals towards you, went too, with its mode Vortex Pull and the Vortex Crates card: the owner found it bad to play. So did the Kick modifier, whose shots threw you backwards, with Recoil Duel and the Jetpack Lasers card.
 
 ### 2. Tow Rocket
 
