@@ -13,5 +13,5 @@ Fix one when the next mode runs into it, not all of them up front. In order of w
 - [ ] **Every deck is written by hand.** A new card has to be added to each mode that wants it. A card could say what it needs, and join every deck it fits, like new modifiers join `POWERED`.
 - [ ] **Maps belong to one event.** Others get them by hand, through `GUESTS` in `shell/match.ts`. A map could say what it has (water, two sides, a floor that stays), and a mode what it needs.
 - [ ] **Physics presets have no home.** `LOW_GRAVITY` is the only one with a name; the others sit inside cards. A named list could be used by cards, recipes, maps and spells.
-- [ ] **The screen and tips ask which event it is,** in `shell/hud.ts` and `shell/hints.ts`. Let them ask for what is there: a clock, a score, a bomb.
+- [ ] **Tips ask which event it is,** in `shell/hints.ts`. Let them ask for what is there: a clock, a score, a bomb. The HUD does, in `shell/readouts.ts`.
 - [ ] **Bots have a brain for each way to win.** Without one they play it like `dry`. Splitting up the ways to win should split these too.

@@ -1,5 +1,6 @@
 import { dropHook } from './hooks';
 import { effectOf } from './mods';
+import { isGone } from './queries';
 import { carried } from './spear';
 import { alive, emit, type Body, type State } from './state';
 import { BODY_RADIUS, DT, RISING_FROST, STUCK, TICK_RATE } from './tuning';
@@ -52,6 +53,17 @@ function thaw(round: State, player: Body): void {
 /** Stuck in frost that holds. Only a hit gets them out. */
 export const isStuck = (round: Pick<Round, 'rules' | 'frost' | 'tick'>, player: Pick<Player, 'ice' | 'out' | 'position'>): boolean =>
   !!round.rules.freeze.hold && isFrozen(player) && !player.ice!.smashed && round.tick - player.ice!.from >= STUCK && inFrost(round, player.position);
+
+/** Why somebody isn't in the round right now, if they aren't: out for good, or caught or stuck until somebody frees them. */
+export function awayOf(round: Pick<Round, 'rules' | 'frost' | 'tick'>, player: Player): 'out' | 'caught' | 'stuck' | undefined {
+  if (isGone(player)) return 'out';
+  if (player.caught) return 'caught';
+  return isStuck(round, player) ? 'stuck' : undefined;
+}
+
+/** From the warning on. */
+export const frostRises = ({ rules: { freeze: { rises } }, frost, tick, startsAt }: Round): boolean =>
+  !!rises && frost.length > 0 && tick - startsAt >= rises * TICK_RATE - RISING_FROST.warning;
 
 /** The lowest frost grows upwards, until nobody can stay out of it. */
 function raise(round: State): void {

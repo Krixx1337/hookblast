@@ -36,8 +36,14 @@ function show(event: EventId, rules: Changes = {}, { people = [YOU], arena = ARE
       hud.watch(round);
       hud.update(round, undefined, undefined, view);
     },
-    middle: () => find('.middle')[0].textContent,
-    clock: () => find('.clock')[0],
+    /** Another round on the same HUD. */
+    again: (event: EventId, rules: Changes) => {
+      const arena = ARENAS.find((map) => map.event === event)!.id;
+      const other = createRound({ event, arena, seed: 3, difficulty: 'normal', rules, drivers: cast.map(({ driver }) => driver) });
+      hud.startRound(cast, { event, arena, seed: 3, seats, rules }, { points, target: 4 });
+      hud.update(other, undefined, undefined, view);
+    },
+    clock: () => find('.clock').find((clock) => !clock.closest('[hidden]'))!,
     badge: (seat: number) => find('.badge')[seat],
   };
 }
@@ -167,10 +173,7 @@ it('says who has the bomb, and turns to hurry only near the end', () => {
   expect(bomb(1, 600, [YOU, FRIEND])).toEqual(['P2 HAS IT! 10.0s', true, false]);
 });
 
-/**
- * Every goal in every event that takes it, where no goal is the usual one. The one slot in the middle can't say two things at once yet, which is step 2 of
- * docs/todo/hud-plan.md. `gaps` is what is known to be missing until then: shorter is better, and nothing else may go wrong.
- */
+/** Every goal in every event that takes it, where no goal is the usual one. Whatever is going on has to be on screen. */
 it('has the score, the clock and the fuse of every mix', () => {
   const events = ARENAS.map(({ event }) => event).filter((event, index, all) => event !== 'playground' && all.indexOf(event) === index);
   let mixes = 0;
@@ -178,26 +181,92 @@ it('has the score, the clock and the fuse of every mix', () => {
     for (const ends of [{}, { seconds: 30 }, { points: 5, seconds: undefined }, { points: 5, seconds: 30 }]) for (const deadly of [false, true]) {
       const rules: Changes = { teams, deadly, goal: { ...(counts && { counts }), ...ends } };
       if (problemWith(event, rules)) continue;
-      const { round, next, middle, find } = show(event, rules);
+      const { round, next, find } = show(event, rules);
       next();
       if (round.over) continue;
       mixes += 1;
       const { goal } = round.rules;
-      const [splashes, fuse] = [goal.counts === 'splashes', event === 'fuse'];
-      const versus = goal.counts === 'goals' || splashes && round.rules.teams;
-      const gaps = [
-        ...(splashes && !versus && (!round.clock || fuse) ? ['score'] : []),
-        ...(round.clock && fuse && !versus ? ['clock'] : []),
-        ...(fuse && versus ? ['fuse'] : []),
-      ];
-      const missing = [
-        ...((splashes && !versus ? find('.splashes b') : versus ? find('.middle > b') : []).some(({ textContent }) => !/^\d+$/.test(textContent!)) ? ['score'] : []),
-        ...(round.clock && !/\d:\d\d/.test(middle()!) ? ['clock'] : []),
-        ...(round.bomb && !/BOMB|IT!/.test(middle()!) ? ['fuse'] : []),
-        ...(/wins!|goal!|up!/.test(middle()!) ? ['overtime out of nowhere'] : []),
-      ];
-      expect(missing, `${event} ${JSON.stringify(rules)}`).toEqual(gaps);
+      const says = (part: string) => find(`.middle .${part}`).filter((element) => !element.closest('[hidden]')).map(({ textContent }) => textContent!);
+      const numbers = goal.counts === 'goals' || goal.counts === 'splashes';
+      expect({
+        score: [...says('us'), ...says('them')], counts: says('counts i'), shares: says('shares').length,
+        clock: says('time').map((text) => /^\d:\d\d$/.test(text)), fuse: says('bomb').map((text) => /\d\.\ds$/.test(text)), rising: says('rising'),
+      }, `${event} ${JSON.stringify(rules)}`).toEqual({
+        score: numbers && round.rules.teams ? ['0', '0'] : [], counts: numbers && !round.rules.teams ? ['0', '0', '0', '0'] : [], shares: goal.counts === 'paint' ? 1 : 0,
+        clock: round.clock === undefined ? [] : [true], fuse: round.bomb ? [true] : [], rising: [],
+      });
     }
   }
   expect(mixes).toBeGreaterThan(100);
+});
+
+describe('several things at once', () => {
+  const shown = (find: (selector: string) => HTMLElement[]) => find('.middle .clock, .middle .counts, .middle .shares, .middle .rising, .middle .us')
+    .filter((element) => !element.closest('[hidden]')).map(({ className }) => className.split(' ').find((name) => ['time', 'bomb', 'counts', 'shares', 'rising', 'us'].includes(name)));
+  const bomb = { holder: 2, fuse: 300, fuseMax: 600, cooldown: 0 };
+
+  it('a bomb goes with rising water, with paint, and with the score of two teams', () => {
+    const tide = show('dry');
+    Object.assign(tide.round, { bomb, tick: tide.round.startsAt + 60 * 60 });
+    tide.draw();
+    expect(shown(tide.find)).toEqual(['bomb', 'rising']);
+    const paint = show('paint');
+    Object.assign(paint.round, { bomb });
+    paint.draw();
+    expect(shown(paint.find)).toEqual(['time', 'shares', 'bomb']);
+    const teams = show('dry', over(SPLASH_RULES, { teams: true }));
+    Object.assign(teams.round, { bomb });
+    teams.draw();
+    expect(shown(teams.find)).toEqual(['us', 'time', 'bomb']);
+  });
+
+  it('the clock goes with rising frost, from its warning on', () => {
+    const { round, draw, find } = show('dry', BLOCKER_RULES, { arena: 'blocker' });
+    draw();
+    expect(shown(find)).toEqual(['time']);
+    round.tick = round.startsAt + 60 * 60;
+    draw();
+    expect(shown(find)).toEqual(['time', 'rising']);
+    expect(find('.rising')[0].textContent).toBe('Frost rising');
+  });
+
+  it('nothing is left over from the round before, and practice has nothing in the middle', () => {
+    const { round, draw, find, again } = show('fuse');
+    Object.assign(round, { bomb });
+    draw();
+    expect(shown(find)).toEqual(['bomb']);
+    again('football', { practice: true, endless: true, crates: false });
+    expect(shown(find)).toEqual([]);
+  });
+
+  it('tips go below all of it, and back up in the same frame', () => {
+    const { round, draw, find } = show('dry');
+    const [middle] = find('.middle');
+    Object.defineProperty(middle, 'offsetTop', { value: 6 });
+    // As if every part were 50 high.
+    Object.defineProperty(middle, 'offsetHeight', { get: () => [...middle.children].filter((part) => !(part as HTMLElement).hidden).length * 50 });
+    const top = () => find('.hint')[0].style.top;
+    draw();
+    expect(top()).toBe('88px');
+    Object.assign(round, { bomb, tick: round.startsAt + 60 * 60 });
+    draw();
+    expect(top()).toBe('114px');
+    round.bomb = undefined;
+    draw();
+    expect(top()).toBe('88px');
+  });
+
+  it('speaks up as soon as the round itself says the water or the frost rises', () => {
+    for (const { round, find, next } of [show('dry'), show('dry', BLOCKER_RULES, { arena: 'blocker' })]) {
+      round.players.forEach((player) => { player.driver = { kind: 'dummy' }; });
+      let said = false;
+      while (!said && round.tick < round.startsAt + 60 * 60) {
+        next();
+        said = round.events.some(({ type }) => type === 'tide');
+        if (!said && round.tick % 30 === 0) expect(shown(find)).not.toContain('rising');
+      }
+      expect(said).toBe(true);
+      expect(shown(find)).toContain('rising');
+    }
+  });
 });

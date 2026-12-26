@@ -1,6 +1,6 @@
 # The HUD: audit and plan
 
-Audit of 2026-12-26, on `0bc9192`, Party only. Step 1 and the ball's arrow are built, on the owner's word. The rest is not agreed yet, and the scores are from before.
+Audit of 2026-12-26, on `0bc9192`, Party only. Steps 1 and 2 and the ball's arrow are built, on the owner's word. The rest is not agreed yet, and the scores are from before.
 
 Temporary file: delete it once every step is done or dropped.
 
@@ -44,25 +44,15 @@ Each is its own branch and leaves the game working. Sizes: S, M, L.
 ### 1. Fix what is wrong today, with tests (done)
 
 - [x] All nine bugs of the audit: frozen players in Blocker, false overtime in three modes, match point in a showdown, crate weapons in zCatch, fading on wide windows, arrows under the panels, the carrier's pulse, and who has the bomb with several people.
-- [x] A sweep in `hud.test.ts` over every event × goal × teams that `problemWith` allows. `gaps` in it is what one slot can't show yet, and step 2 has to empty it.
+- [x] A sweep in `hud.test.ts` over every event × goal × teams that `problemWith` allows.
 
-### 2. One function says what to show (M)
+### 2. One function says what to show (done)
 
-`shell/readouts.ts`: a round goes in, plain data comes out, no DOM. It asks what is in the round, never which event it is. **Same look as before**, so that a difference is a bug.
-
-```ts
-/** What the HUD says about a round. Several can show at once. */
-type Readout =
-  | { kind: 'clock'; ticks: number; hurry: boolean; level: boolean }
-  | { kind: 'tally'; as: 'count' | 'share'; sides: readonly { seats: readonly Seat[]; count: number }[]; of?: number }
-  | { kind: 'alarm'; id: 'bomb' | 'tide' | 'frost'; ticks?: number; seat?: Seat }
-  | { kind: 'mark'; seat: Seat; id: 'bomb' | 'held' | 'gone'; count?: number };
-```
-
-- A recipe declares nothing, a new thing adds one function, a new way to count adds a case in `tallyOf`.
-- One question for who is out: playing, away on a duck, caught, frozen, out. The referee's `isStuck` and `isGone` answer it, so the two can't disagree.
-- `gaps` in the sweep of step 1 ends up empty.
-- **Before step 3 of [mixable-wins.md](mixable-wins.md),** or Bomb Tag with rising water hides one of the two.
+- [x] `shell/readouts.ts`: a round goes in, plain data comes out, no DOM. `Hud` draws it, and every part shows whenever it has something to say. Only the words for overtime in the ball games still ask for the event.
+- [x] One question for who is out, `awayOf` in `sim/ice.ts`, for the referee, the badges and the waiting screen.
+- [x] The sweep has no `gaps` any more. 21 staged screens measured the same as before, to a tenth of a pixel.
+- New on screen: "Frost rising" in Blocker, which used to say nothing.
+- Not in it: a target such as "first to 5". That needs a place in the layout, so step 3.
 
 ### 3. The new layout (L)
 
@@ -88,17 +78,17 @@ The fuse stays in the strip too, as the carrier can be out of view. The risk of 
 
 ### 6. Write it down (S)
 
-`new-piece.md` lists `hud.ts` for every new way to win: point it to `readouts.ts`. Tick the HUD half of the point in [scaling-modes.md](scaling-modes.md); its tips half stays open.
+What the layout of step 3 changes in `new-piece.md` and [DESIGN.md](../DESIGN.md).
 
-**Order:** 2, 3, the rest of 4, 5, 6. Step 3 does more for the player, step 2 more for new modes.
+**Order:** 3, the rest of 4, 5, 6.
 
 ## What future modes would need
 
-| Idea | Today | After step 2 |
+| Idea | Before step 2 | Now |
 |---|---|---|
-| Bomb Tag with rising water | Shows one, hides the other | Works |
-| Bomb in Paint Fight | No fuse | Works |
-| Next splash wins | Works, but doesn't say so | Shows the target |
+| Bomb Tag with rising water | Shows one, hides the other | The HUD shows both. The rules can't mix them yet, see [mixable-wins.md](mixable-wins.md) |
+| Bomb in Paint Fight | No fuse | The same |
+| Next splash wins | Works, but doesn't say so | Still doesn't, see step 3 |
 | King of the hill, race, 2v2 with a new score | New layout, CSS and count | A new count |
 | Carry something | Only the bomb has a mark | A new mark |
 | Lives | New badge code | A mark with a number |

@@ -7,6 +7,7 @@ import { floorBelow } from '../queries';
 import { alive, emit, type Body, type State } from '../state';
 import { free, terrainOf } from '../terrain';
 import { BODY_RADIUS, COUNTDOWN_TICKS, DT, TICK_RATE } from '../tuning';
+import type { Round } from '../types';
 import type { GameEvent } from '.';
 
 const TIDE_WARNING = 3 * TICK_RATE;
@@ -45,13 +46,18 @@ export const dry: GameEvent = {
 /** The surface. A map without water gets some from below the picture, once the tide comes. */
 const surfaceOf = ({ water, size }: State): number => water ?? size.height;
 
-export function tideStart(round: State): number {
+export function tideStart(round: Pick<Round, 'setup' | 'startsAt'>): number {
   return round.startsAt + (arenaOf(round.setup.arena).tideAfter ?? 16) * TICK_RATE;
 }
 
 /** Not where falling in puts you back: nobody could stay out of it. */
+const hasTide = ({ setup, rules }: Round): boolean => setup.event === 'dry' && rules.deadly;
+
+/** From the warning on. */
+export const tideRises = (round: Round): boolean => hasTide(round) && round.tick >= tideStart(round) - TIDE_WARNING;
+
 function rise(round: State): void {
-  if (!round.rules.deadly) return;
+  if (!hasTide(round)) return;
   const since = round.tick - tideStart(round);
   if (!round.over && since === -TIDE_WARNING) emit(round, { type: 'tide', phase: 'warning' });
   if (!round.over && since === 0) emit(round, { type: 'tide', phase: 'rising' });

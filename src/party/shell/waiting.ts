@@ -1,4 +1,4 @@
-import { isStuck } from '../sim/ice';
+import { awayOf } from '../sim/ice';
 import { finalCatch, isGone } from '../sim/queries';
 import type { Round, Seat } from '../sim/types';
 
@@ -27,7 +27,7 @@ export interface Watching {
 
 export function absenceOf(round: Round, people: readonly Seat[]): Absence | undefined {
   const players = people.map((seat) => round.players[seat]);
-  if (players.length === 0 || players.some((player) => !isGone(player) && !player.caught && !isStuck(round, player))) return undefined;
+  if (players.length === 0 || players.some((player) => !awayOf(round, player))) return undefined;
   return players.some((player) => !isGone(player)) && !finalCatch(round) ? 'caught' : 'out';
 }
 

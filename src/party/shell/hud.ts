@@ -1,19 +1,18 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { View } from '../render';
 import type { SeatLook } from '../render/style';
-import { emptyHanded, MOD_COLORS } from '../render/weapons';
-import { isStuck } from '../sim/ice';
+import { MOD_COLORS } from '../render/weapons';
 import { MODS } from '../sim/mods';
-import { finalCatch, isGone } from '../sim/queries';
-import { borrowed, hasWeapon, rulesOf, sameKit, tallyOf } from '../sim/rules';
+import { isGone } from '../sim/queries';
+import { rulesOf } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
-import type { Player, Round, Seat } from '../sim/types';
+import type { Round, Seat } from '../sim/types';
 import type { Contender } from './cast';
 import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
 import type { Contestant, Fixture, Match } from './match';
-import { showCatches } from './catches';
 import { portrait, weaponIcon } from './portrait';
 import { withCaps } from './prompts';
+import { markOf, readoutsOf, type Mark, type Readouts } from './readouts';
 import type { Offer } from './waiting';
 
 export const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
@@ -21,6 +20,8 @@ export const tint = ({ color, shade }: SeatLook): string => `--gummy:${hex(color
 
 /** How close, in interface pixels, something has to come to a panel. */
 const NEAR = 22;
+/** Where tips are, unless what is in the middle reaches further down. */
+const HINT = 88;
 /** Below this there are no panels. */
 const LOWEST = 160;
 
@@ -39,25 +40,6 @@ function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
-const minutes = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-/** The clock, and once it is at 0 with the round still going, what ends it. */
-function clockText(round: Round): string {
-  if (round.clock === undefined) return '';
-  if (round.clock > 0 || round.over) return minutes(Math.ceil(round.clock / TICK_RATE));
-  if (round.rules.goal.counts !== 'goals') return 'Next one wins!';
-  if (round.setup.event === 'football') return 'Golden goal!';
-  // A rally that began in time is played out, and may only make it level.
-  return round.score[0] === round.score[1] ? 'Next point wins!' : 'Time’s up!';
-}
-
-/** Out of play, maybe only until somebody frees them, and who did it. `taker` is whoever knocked them out. */
-function awayBy(round: Round, player: Player, taker?: Seat): { by?: Seat } | undefined {
-  if (isGone(player)) return { by: taker };
-  if (player.caught) return { by: player.caught.by };
-  return isStuck(round, player) ? { by: player.ice!.by } : undefined;
-}
-
 /** Everything drawn over the arena during play. It stays along the edges. */
 export class Hud {
   /** The countdown step that appeared this frame. */
@@ -65,11 +47,13 @@ export class Hud {
   private badges: HTMLElement[] = [];
   private readonly bar: HTMLElement;
   private readonly middle: HTMLElement;
+  private readonly parts: Readonly<Record<'line' | 'us' | 'time' | 'them' | 'counts' | 'shares' | 'bomb' | 'rising', HTMLElement>>;
+  /** By seat: their part of `counts` and of `shares`. */
+  private chips: { count: HTMLElement; share: HTMLElement }[] = [];
   private readonly count: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly skip: HTMLElement;
   private readonly pickers: HTMLElement;
-  private versus = false;
   private shownCount = '';
   private panels: readonly HTMLElement[] = [];
   private shownHint?: string;
@@ -80,11 +64,15 @@ export class Hud {
   private takers: (Seat | undefined)[] = [];
 
   constructor(private readonly root: HTMLElement) {
-    root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
+    root.innerHTML = `<div class="badges"></div><div class="middle">
+        <div class="line"><b class="us"></b><span class="clock time"></span><b class="them"></b></div>
+        <span class="counts"></span><span class="shares"></span><span class="clock bomb"></span><span class="rising"></span>
+      </div><div class="count"></div>
       <div class="hint"></div><div class="skip"><p></p><i></i></div><div class="pickers"></div>`;
     const find = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
     this.bar = find('badges');
     this.middle = find('middle');
+    this.parts = { line: find('line'), us: find('us'), time: find('time'), them: find('them'), counts: find('counts'), shares: find('shares'), bomb: find('bomb'), rising: find('rising') };
     this.count = find('count');
     this.hint = find('hint');
     this.skip = find('skip');
@@ -92,15 +80,11 @@ export class Hud {
   }
 
   startRound(cast: readonly Contender[], fixture: Fixture, { points, target }: Pick<Match, 'points' | 'target'>): void {
-    const { event, seats } = fixture;
-    const { practice, teams, goal: { counts, seconds } } = rulesOf(fixture);
+    const { seats } = fixture;
+    const { practice, teams } = rulesOf(fixture);
     this.seats = seats;
     this.takers = [];
     this.looks = cast.map(({ look }) => look);
-    // Two numbers, one for each team.
-    this.versus = counts === 'goals' || counts === 'splashes' && teams;
-    const clock = '<span class="clock"></span>';
-    const parts = (name: string, whose = seats) => `${clock}<span class="${name}">${whose.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>`;
     // Partners stand together, in volley on their side of the net.
     const order = teams ? seats : [...seats].sort((a, b) => a - b);
     this.bar.innerHTML = practice ? '' : order.map((id) => {
@@ -113,9 +97,13 @@ export class Hud {
         <span class="equipment"><span class="toy"></span><span class="kit"></span></span></div>`;
     }).join('');
     this.badges = [...this.root.querySelectorAll<HTMLElement>('.badge')];
-    this.middle.innerHTML = practice ? '' : this.versus ? `<b>0</b>${clock}<b>0</b>` : counts === 'paint' ? parts(`shares ${teams ? 'teams' : ''}`)
-      : counts === 'splashes' ? parts('splashes', order) : event === 'fuse' || seconds ? clock : '<span class="tide">Water rising</span>';
-    this.middle.className = `middle ${this.versus ? 'volley' : counts === 'splashes' ? 'splashes' : event}`;
+    // The counts go like the badges, and the bar like the seats.
+    const { counts, shares } = this.parts;
+    const chips = (ids: readonly Contestant[]) => ids.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('');
+    counts.innerHTML = chips(order);
+    shares.innerHTML = chips(seats);
+    shares.classList.toggle('teams', teams);
+    this.chips = seats.map((id, seat) => ({ count: counts.children[order.indexOf(id)] as HTMLElement, share: shares.children[seat] as HTMLElement }));
     const people = practice ? seats.filter((id) => cast[id].human !== undefined) : [];
     this.pickers.innerHTML = people.map((id) => `<div class="picker" data-id="${id}" style="${tint(cast[id].look)}"></div>`).join('');
     this.panels = [...this.badges, this.middle, this.hint, this.skip];
@@ -127,7 +115,6 @@ export class Hud {
   watch(round: Round): void {
     const { counts } = round.rules.goal;
     for (const event of round.events) {
-      if (event.type === 'tide') this.middle.classList.add('rising');
       if (event.type !== 'splash') continue;
       if (isGone(round.players[event.seat])) this.takers[event.seat] = event.by;
       else if (counts !== 'splashes') continue;
@@ -143,58 +130,16 @@ export class Hud {
   /** Once per frame. `offer` is for people who are out. */
   update(round: Round, hint: { id: string; text: string } | undefined, offer: Offer | undefined, view: View): void {
     this.updateCount(round);
-    this.stepAside(round, view);
     if (round.rules.practice) this.updatePickers(round);
-    else if (this.versus) {
-      const [us, , them] = tallyOf(round);
-      const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
-      setText(left, String(us));
-      setText(right, String(them));
-      setText(clock, clockText(round));
-      clock.classList.toggle('hurry', (round.clock ?? Infinity) <= 10 * TICK_RATE);
-    } else if (round.setup.event === 'fuse') {
-      const [clock] = this.middle.children as unknown as HTMLElement[];
-      if (clock) {
-        const left = round.bomb ? round.bomb.fuse / 60 : 0;
-        const holder = round.bomb ? round.players[round.bomb.holder] : undefined;
-        // Only people have a tag. With more of them on one screen, "you" could be anybody.
-        const tag = holder && this.looks[this.seats[holder.seat]].tag;
-        const alone = round.players.filter(({ driver }) => driver.kind === 'human').length === 1;
-        setText(clock, round.bomb ? `${!tag ? 'BOMB' : alone ? 'YOU’RE IT!' : `${tag} HAS IT!`} ${left.toFixed(1)}s` : '');
-        clock.classList.toggle('mine', !!tag);
-        clock.classList.toggle('hurry', left > 0 && left <= 3);
-      }
-    }
-    const { goal, practice } = round.rules;
-    if (goal.counts === 'paint') this.updateShares(round);
-    else if (goal.seconds && !practice && !this.versus && round.setup.event !== 'fuse') {
-      const [clock] = this.middle.children as unknown as HTMLElement[];
-      setText(clock, clockText(round));
-      clock.classList.toggle('hurry', goal.counts === 'held' ? finalCatch(round) : (round.clock ?? Infinity) <= 10 * TICK_RATE);
-      if (goal.counts === 'splashes') this.updateSplashes(round);
-    }
+    const readouts = readoutsOf(round);
+    this.updateMiddle(readouts, round);
+    this.stepAside(round, view);
     for (const badge of this.badges) {
       const seat = this.seats.indexOf(Number(badge.dataset.id));
       const player = round.players[seat];
       if (!player) continue;
-      const { weapon, mod, ammo, hand = 1 } = player;
-      const { event } = round.setup;
-      this.showAway(badge, round, player);
-      if (event === 'catch') showCatches(badge, round, seat, other => this.looks[this.seats[other]]);
-      badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
-      const finite = Number.isFinite(ammo);
-      const spares = weapon === 'boomerang' ? Math.max(0, hand - 1) : 0;
-      // Who holds what matters once players start with different kits.
-      const varied = round.players.some(({ own }) => !sameKit(own, round.players[0].own));
-      const show = !player.out && hasWeapon(round, seat) && (mod || varied || borrowed(player) || event !== 'catch' && (weapon !== 'grenade' || finite));
-      const held = show ? `${weapon}/${mod ?? ''}/${finite ? ammo : ''}/${spares}` : '';
-      const kit = badge.querySelector<HTMLElement>('.kit')!;
-      kit.classList.toggle('gone', held !== '' && (emptyHanded(round, player) || !!player.caught));
-      if ((badge.dataset.kit ?? '') === held) continue;
-      badge.dataset.kit = held;
-      const look = this.looks[this.seats[seat]];
-      const name = mod ? `<span class="mod-badge" style="--mod:${hex(MOD_COLORS[mod])}">${MODS[mod].name}</span>` : '';
-      kit.innerHTML = held && `${weaponIcon(weapon, look, mod)}${weaponIcon(weapon, look).repeat(spares)}${finite ? '<i></i>'.repeat(ammo) : ''}${name}`;
+      this.updateBadge(badge, seat, markOf(round, player, this.takers[seat]));
+      badge.classList.toggle('leads', !!(readouts.counts ?? readouts.shares)?.[seat].leads);
     }
     if (this.shownHint !== hint?.id) {
       this.shownHint = hint?.id;
@@ -209,17 +154,70 @@ export class Hud {
     }
   }
 
-  /** Whoever is out of play sulks, next to who did it, until they are back in. */
-  private showAway(badge: HTMLElement, round: Round, player: Player): void {
-    const away = awayBy(round, player, this.takers[player.seat]);
-    const state = away ? `by ${away.by ?? 'nobody'}` : '';
-    if ((badge.dataset.away ?? '') === state) return;
-    badge.dataset.away = state;
-    badge.classList.toggle('out', !!away);
-    const lookOf = (seat: Seat) => this.looks[this.seats[seat]];
-    badge.querySelector('.face')!.innerHTML = portrait(lookOf(player.seat), away && 'sulk');
-    badge.querySelector('.taker')!.innerHTML = away?.by === undefined || away.by === player.seat ? '' : portrait(lookOf(away.by), 'smug');
+  /** Every part shows whenever there is something for it to say, below the ones before it. */
+  private updateMiddle({ clock, score, counts, shares, bomb, rising }: Readouts, { players }: Round): void {
+    const { parts } = this;
+    parts.line.hidden = !clock && !score;
+    parts.us.hidden = parts.them.hidden = !score;
+    parts.time.hidden = !clock;
+    parts.counts.hidden = !counts;
+    parts.shares.hidden = !shares;
+    parts.bomb.hidden = !bomb;
+    parts.rising.hidden = !rising;
+    if (score) {
+      setText(parts.us, String(score[0]));
+      setText(parts.them, String(score[1]));
+    }
+    if (clock) {
+      setText(parts.time, clock.text);
+      parts.time.classList.toggle('hurry', clock.hurry);
+    }
+    counts?.forEach(({ count, leads }, seat) => {
+      const { count: chip } = this.chips[seat];
+      setText(chip.firstElementChild as HTMLElement, String(count));
+      chip.classList.toggle('leads', leads);
+    });
+    shares?.forEach(({ part, text, leads }, seat) => {
+      const { share } = this.chips[seat];
+      const width = `${part * 100}%`;
+      if (share.dataset.width !== width) share.style.width = share.dataset.width = width;
+      setText(share.firstElementChild as HTMLElement, text);
+      share.classList.toggle('leads', leads);
+    });
+    if (bomb) {
+      // Only people have a tag. With more of them on one screen, "you" could be anybody.
+      const { tag } = this.lookOf(bomb.holder);
+      const alone = players.filter(({ driver }) => driver.kind === 'human').length === 1;
+      setText(parts.bomb, `${!tag ? 'BOMB' : alone ? 'YOU’RE IT!' : `${tag} HAS IT!`} ${bomb.seconds.toFixed(1)}s`);
+      parts.bomb.classList.toggle('mine', !!tag);
+      parts.bomb.classList.toggle('hurry', bomb.hurry);
+    }
+    if (rising) setText(parts.rising, rising === 'frost' ? 'Frost rising' : 'Water rising');
   }
+
+  private updateBadge(badge: HTMLElement, seat: Seat, { away, bomb, holds, kit }: Mark): void {
+    const find = (name: string) => badge.querySelector<HTMLElement>(`.${name}`)!;
+    /** Pictures are only drawn again when what they show has changed. */
+    const changed = (key: 'away' | 'holds' | 'kit', state: string) => (badge.dataset[key] ?? '') !== state && (badge.dataset[key] = state, true);
+    badge.classList.toggle('has-bomb', bomb);
+    // Whoever is out of play sulks, next to who did it, until they are back in.
+    if (changed('away', away ? `by ${away.by ?? 'nobody'}` : '')) {
+      badge.classList.toggle('out', !!away);
+      find('face').innerHTML = portrait(this.lookOf(seat), away && 'sulk');
+      find('taker').innerHTML = away?.by === undefined || away.by === seat ? '' : portrait(this.lookOf(away.by), 'smug');
+    }
+    if (changed('holds', holds.join())) {
+      find('toy').innerHTML = holds.length ? `${holds.map((other) => portrait(this.lookOf(other), 'sulk')).join('')}<b>${holds.length}/${this.seats.length - 1}</b>` : '';
+    }
+    find('kit').classList.toggle('gone', !!kit?.gone);
+    if (changed('kit', kit ? `${kit.weapon}/${kit.mod ?? ''}/${kit.ammo ?? ''}/${kit.spares}` : '')) {
+      const look = this.lookOf(seat);
+      find('kit').innerHTML = kit ? `${weaponIcon(kit.weapon, look, kit.mod)}${weaponIcon(kit.weapon, look).repeat(kit.spares)}${'<i></i>'.repeat(kit.ammo ?? 0)}${
+        kit.mod ? `<span class="mod-badge" style="--mod:${hex(MOD_COLORS[kit.mod])}">${MODS[kit.mod].name}</span>` : ''}` : '';
+    }
+  }
+
+  private lookOf(seat: Seat): SeatLook { return this.looks[this.seats[seat]]; }
 
   /** Practice: every weapon as a toy, and for a moment after a switch what it is and what fits it. With more people there is only room for what each one holds. */
   private updatePickers(round: Round): void {
@@ -243,43 +241,6 @@ export class Hud {
     }
   }
 
-  private updateSplashes(round: Round): void {
-    const most = Math.max(1, ...round.splashes);
-    round.splashes.forEach((count, seat) => {
-      // In the order of the badges, which without teams is by contestant.
-      const part = this.middle.children[1].children[this.seats[seat]] as HTMLElement;
-      setText(part.firstElementChild as HTMLElement, String(count));
-      part.classList.toggle('leads', count === most);
-      this.badgeOf(this.seats[seat]).classList.toggle('leads', count === most);
-    });
-  }
-
-  /** Everyone's part of the whole place, and what is still bare. */
-  private updateShares(round: Round): void {
-    const { paint, clock = 0, rules } = round;
-    const { edges, counts } = paint!;
-    const shares = tallyOf(round);
-    const seconds = Math.ceil(clock / 60);
-    const [timer, bar] = this.middle.children as unknown as HTMLElement[];
-    setText(timer, `0:${String(seconds).padStart(2, '0')}`);
-    timer.classList.toggle('hurry', seconds <= 10);
-    const most = Math.max(1, ...shares);
-    // Partners share one number, on the bigger of their two parts.
-    const speaks = (seat: number) => !rules.teams || counts[seat] > counts[seat ^ 1] || counts[seat] === counts[seat ^ 1] && seat % 2 === 0;
-    counts.forEach((count, seat) => {
-      const part = bar.children[seat] as HTMLElement;
-      const percent = Math.round(shares[seat] / edges.length * 100);
-      const shown = `${count}/${shares[seat]}`;
-      if (part.dataset.count !== shown) {
-        part.dataset.count = shown;
-        part.style.width = `${count / edges.length * 100}%`;
-        setText(part.firstElementChild as HTMLElement, percent < 5 || !speaks(seat) ? '' : `${percent}%`);
-      }
-      part.classList.toggle('leads', shares[seat] === most);
-      this.badgeOf(this.seats[seat]).classList.toggle('leads', shares[seat] === most);
-    });
-  }
-
   /** Panels turn see-through while something is going on behind them. */
   private stepAside(round: Round, view: View): void {
     const things = behindPanels(round, view, this.root.offsetWidth);
@@ -293,6 +254,9 @@ export class Hud {
       panel.classList.toggle('see-through', things.some(({ x, y }) =>
         x > start - NEAR && x < start + width + NEAR && y > top - NEAR && y < top + height + NEAR));
     }
+    // Tips make room when a lot is going on.
+    const under = `${Math.max(HINT, this.middle.offsetTop + this.middle.offsetHeight + 8)}px`;
+    if (this.hint.style.top !== under) this.hint.style.top = under;
   }
 
   private badgeOf(id: Contestant): HTMLElement {
