@@ -92,7 +92,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   gallery: { name: 'The Studio', twist: 'Paint the atrium. Own the pillars' },
   blocker: { name: 'Blossom Block', twist: 'Everything outside the room is freeze' },
   lanterns: { name: 'Lantern Well', twist: 'Get up high. The freeze climbs after you' },
-  coldstore: { name: 'Cold Storage', twist: 'The belts carry you into the freeze' },
+  coldstore: { name: 'Cold Storage', twist: 'A drop on both sides of the middle' },
   playground: { name: 'The Playground', twist: 'The dummy had it coming' },
 };
 
