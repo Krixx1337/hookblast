@@ -24,10 +24,7 @@ export const MIXES: Readonly<Record<MixId, { name: string; goal: string }>> = {
   paint: { name: 'Paint Fight', goal: 'Hits splat in your colour. Most paint wins!' },
   joust: { name: 'Spear Joust', goal: 'Hold to charge your spear and launch rivals into the drink.' },
   ricochet: { name: 'Ricochet', goal: 'Bank your lasers off every wall. Most splashes wins!' },
-  moon: { name: 'Moon Bounce', goal: 'Low gravity, big air. Knock everyone in and stay dry.' },
-  duos: { name: 'Partner Splash', goal: 'Two against two. Keep your side dry to win as a pair.' },
   mayhem: { name: 'Crate Mayhem', goal: 'Wild weapons nonstop. Rack up the most splashes!' },
-  meteor: { name: 'Meteor Shower', goal: 'Dodge falling meteors and shove rivals into the lava.' },
   blocker: { name: 'Blocker', goal: 'Hook and bonk rivals into the freeze!' },
 };
 
@@ -42,10 +39,7 @@ export const MODES: readonly { mode: MatchMode; name: string; line: string }[] =
   { mode: 'splash', name: 'Splash Count', line: 'One hit, splash. Get even.' },
   { mode: 'joust', name: 'Spear Joust', line: 'Hold, aim, launch them.' },
   { mode: 'ricochet', name: 'Ricochet', line: 'Bank lasers off every wall.' },
-  { mode: 'moon', name: 'Moon Bounce', line: 'Float high. Splash hard.' },
-  { mode: 'duos', name: 'Partner Splash', line: 'Two on two, last team dry.' },
   { mode: 'mayhem', name: 'Crate Mayhem', line: 'Nonstop crates. Pure chaos.' },
-  { mode: 'meteor', name: 'Meteor Shower', line: 'Watch the sky. Stay dry.' },
   { mode: 'blocker', name: 'Blocker', line: 'Throw them in the freeze.' },
   { mode: 'volley', name: 'Sky Volley', line: 'Two on two, one beach ball.' },
   { mode: 'fuse', name: 'Bomb Tag', line: 'Pass the bomb or go boom.' },

@@ -8,7 +8,7 @@ import { DRY_HAMMER, HITS } from '../sim/tuning';
 import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
 import {
-  AXIS, BLOCKER_RULES, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, DUOS_RULES, JOUST_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES,
+  AXIS, BLOCKER_RULES, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, JOUST_RULES, MAYHEM_RULES,
   RICOCHET_RULES, VARIANTS, type CardId, type VariantMode,
 } from './variants';
 
@@ -101,10 +101,7 @@ describe('expanded surprise cards and new mode recipes', () => {
   const NEW_MODES = [
     ['joust', JOUST_RULES],
     ['ricochet', RICOCHET_RULES],
-    ['moon', MOON_RULES],
-    ['duos', DUOS_RULES],
     ['mayhem', MAYHEM_RULES],
-    ['meteor', METEOR_RULES],
     ['blocker', BLOCKER_RULES],
   ] as const;
 

@@ -4,7 +4,7 @@ import { SEATS, type ArenaId, type EventId, type Round, type Seat, type TwistId 
 import { isTeamEvent, rulesOf, tallyOf, type Changes } from '../sim/rules';
 import { lineUp, random, shuffled, type Random } from './random';
 import {
-  BLOCKER_RULES, BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, DUOS_RULES, JOUST_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES, PAINT_RULES, RICOCHET_RULES, SPLASH_RULES, type VariantMode,
+  BLOCKER_RULES, BONK_RULES, BOOMERANG_RULES, CAKE_RULES, dealVariant, JOUST_RULES, MAYHEM_RULES, PAINT_RULES, RICOCHET_RULES, SPLASH_RULES, type VariantMode,
 } from './variants';
 
 /** Someone in the match, 0–3. Unlike a seat, it stays theirs all match. */
@@ -26,10 +26,7 @@ const RECIPES = {
   paint: { event: 'paint', rules: PAINT_RULES },
   joust: { event: 'dry', arenas: ['towers', 'bumper', 'swing', 'raft', 'factory'], rules: JOUST_RULES },
   ricochet: { event: 'dry', arenas: ['range', 'prism', 'bumper'], rules: RICOCHET_RULES },
-  moon: { event: 'dry', arenas: ['towers', 'swing', 'geyser', 'volcano'], rules: MOON_RULES },
-  duos: { event: 'dry', arenas: ['raft', 'towers', 'bumper', 'icebox', 'factory'], rules: DUOS_RULES },
   mayhem: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory'], rules: MAYHEM_RULES },
-  meteor: { event: 'dry', arenas: ['volcano'], rules: METEOR_RULES },
   blocker: { event: 'dry', arenas: ['blocker', 'lanterns', 'coldstore'], rules: BLOCKER_RULES },
 } satisfies Record<string, Recipe>;
 
@@ -38,16 +35,16 @@ export type MatchMode = 'quick' | MixId | EventId;
 
 /** What Quick Play deals. Every one comes up before any comes back. */
 export const MODES: readonly VariantMode[] = [
-  'dry', 'cake', 'bonk', 'boomerang', 'splash', 'joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'blocker',
+  'dry', 'cake', 'bonk', 'boomerang', 'splash', 'joust', 'ricochet', 'mayhem', 'blocker',
   'volley', 'football', 'fuse', 'catch', 'paint',
 ];
 
 /** Gameplay family of each mode, so Quick Play never deals two of the same kind in a row. */
 export const FAMILY: Readonly<Record<VariantMode, 'knockout' | 'duel' | 'score' | 'teams' | 'tag'>> = {
-  dry: 'knockout', cake: 'knockout', meteor: 'knockout', moon: 'knockout',
+  dry: 'knockout', cake: 'knockout',
   bonk: 'duel', boomerang: 'duel', joust: 'duel', blocker: 'duel',
   splash: 'score', ricochet: 'score', mayhem: 'score', paint: 'score',
-  volley: 'teams', football: 'teams', duos: 'teams',
+  volley: 'teams', football: 'teams',
   fuse: 'tag', catch: 'tag',
 };
 

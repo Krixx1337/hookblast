@@ -25,18 +25,18 @@ it('introduces a mixed mode by its own name and goal, and any other by its event
   expect(card('boomerang')).not.toContain(EVENTS.dry.goal);
   expect(card('dry')).toContain(EVENTS.dry.goal);
   expect(card('cake')).toContain(MIXES.cake.name);
-  for (const mix of ['joust', 'ricochet', 'moon', 'duos', 'mayhem', 'meteor', 'blocker'] as const) {
+  for (const mix of ['joust', 'ricochet', 'mayhem', 'blocker'] as const) {
     const html = card(mix);
     expect(html).toContain(MIXES[mix].name);
     expect(html).toContain(MIXES[mix].goal);
   }
 });
 
-it('renders featured Quick Play & Playground plus all 17 modes in the mode menu', () => {
+it('renders featured Quick Play & Playground plus all 14 modes in the mode menu', () => {
   const html = modes('joust', 'normal', []);
   expect(html.match(/data-do="start"/g)).toHaveLength(MODE_CARDS.length);
   expect(html.match(/class="card featured-card mode /g)).toHaveLength(2);
-  expect(html.match(/class="card mode /g)).toHaveLength(17);
+  expect(html.match(/class="card mode /g)).toHaveLength(14);
   expect(html).toContain('class="card mode joust first"');
   expect(html).toContain('class="card mode blocker "');
 });

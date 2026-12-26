@@ -1,6 +1,6 @@
 import { MODS } from '../sim/mods';
 import { over, problemWith, LEGACY_TWISTS, type Changes, type Pool } from '../sim/rules';
-import { CRATE, HITS, LOW_GRAVITY, SPLASHES } from '../sim/tuning';
+import { CRATE, HITS, SPLASHES } from '../sim/tuning';
 import type { EventId, ModId, WeaponId } from '../sim/types';
 import type { Fixture, MatchMode, Turns } from './match';
 import { lineUp, type Random } from './random';
@@ -140,25 +140,10 @@ export const RICOCHET_RULES: Changes = {
   physics: { laser: { bounces: 3, reach: 2600, reload: 32 } },
 };
 
-export const MOON_RULES: Changes = {
-  deadly: true, spareJump: false, knock: 1.4,
-  physics: { ...LOW_GRAVITY, move: { ...LOW_GRAVITY.move, hookLength: 480 }, blast: { self: 820 } },
-};
-
-export const DUOS_RULES: Changes = {
-  teams: true, deadly: true, bowl: true,
-  crates: { pool: ['hammer', 'boomerang', 'spear', { weapon: 'laser', mod: 'freeze' }], most: 2, first: [180, 60], gap: [300, 120] },
-};
-
 export const MAYHEM_RULES: Changes = {
   goal: { counts: 'splashes', seconds: 40, golden: 10, hurry: [10, 3, 2, 1] }, deadly: false, away: 50, regrow: 240,
   loadout: [...PLAIN, ...POWERED], deal: 'each', endless: true,
   crates: { pool: [...POWERED, 'spear'], most: 3, first: [60, 30], gap: [120, 60], lasts: 300 },
-};
-
-export const METEOR_RULES: Changes = {
-  loadout: ['hammer'], endless: true, spareJump: false,
-  crates: { pool: ['spear', 'boomerang', { weapon: 'hammer', mod: 'strong' }], most: 1, first: [240, 60], gap: [300, 120] },
 };
 
 /** Frost puts people out here, not water. So it rises in place of the tide, and time is up once it has reached every floor. */
@@ -184,10 +169,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   paint: ['ice', 'quick-grenades', 'straight-rockets', 'bounce-grenades', 'ice-rain', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
   joust: ['freeze-lasers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'frost-crates', 'giant-hammer-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge'],
   ricochet: ['quick-laser', 'lucky-dip', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'turbo-surge', 'no-hooks'],
-  moon: ['straight-rockets', 'bounce-grenades', 'spear-round', 'crates', 'power-crates', 'jackpot-crates', 'bounty', 'heavy-planet', 'turbo-surge', 'no-hooks'],
-  duos: ['hammers', 'spear-round', 'freeze-lasers', 'grab-bag', 'crates', 'power-crates', 'frost-crates', 'moon', 'heavy', 'mega-blasts', 'no-safety-net'],
   mayhem: ['spear-round', 'freeze-lasers', 'turbo-hammers', 'jackpot-crates', 'frost-crates', 'boomerang-crates', 'moon', 'heavy', 'turbo-surge', 'triple-jump'],
-  meteor: ['big-hammer', 'strong-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'power-crates', 'giant-hammer-crates', 'bounty', 'moon', 'heavy-planet', 'triple-jump'],
   blocker: ['strong-hammer', 'big-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'giant-hammer-crates', 'frost-crates', 'long-hooks', 'triple-jump', 'no-safety-net', 'turbo-surge'],
 };
 

@@ -44,6 +44,8 @@ All of them are in Quick Play. Their names and goals are in `src/party/shell/wor
 - **Two against two, with a ball:** Sky Volley, Hook Football
 - **For points, and nobody goes out:** Paint Fight, Splash Count
 
+**Tried and dropped:** Vortex Pull, Recoil Duel, Meteor Shower, Moon Bounce and Partner Splash. The last three were Last One Dry with one thing changed. Low gravity and pairs live on as cards.
+
 After the first round of a match, nearly every round has a surprise card that changes one thing. They are in `src/party/shell/variants.ts`.
 
 ### Last One Dry
