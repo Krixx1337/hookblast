@@ -9,7 +9,7 @@ const edge = { color: INK, width: 2.4, join: 'round' } as const;
 
 export const MOD_COLORS: Readonly<Record<ModId, number>> = {
   freeze: COLD, strong: 0xff5d9d, big: 0xb18aff, quick: 0xffe45c, triple: 0x67ffc2, bomb: 0xff8750,
-  kick: 0xff4455, bounce: 0x52ff4d, pull: 0x4d88ff,
+  kick: 0xff4455, bounce: 0x52ff4d,
 };
 
 /** A wooden spear with a steel tip, pointing right. The tip is `x` from its middle. */

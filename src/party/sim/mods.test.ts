@@ -144,23 +144,6 @@ it('bounce laser gets +2 bounces', () => {
   expect(physicsAt(round, vec(500, 606), 'bounce').laser.bounces).toBe(LASER.bounces + 2);
 });
 
-it('pull inverts knockback on rivals while keeping grenade self-blast outward', () => {
-  // Hammer pull yanks rival toward attacker (left).
-  const round = room([vec(500, 606), vec(580, 606)], [FLOOR], 'playground');
-  equip(round.players[0], 'hammer', 'pull');
-  round.players[0].kitUntil = Infinity;
-  run(round, 1, [{ ...shoot, aim: vec(1, 0) }]);
-  expect(round.players[1].velocity.x).toBeLessThan(0);
-
-  // Grenade pull yanks rival inward, but self-blast still pushes shooter up when shooting feet.
-  const selfRound = room([vec(500, 606), vec(1300, 606)], [FLOOR], 'playground');
-  equip(selfRound.players[0], 'grenade', 'pull');
-  selfRound.players[0].kitUntil = Infinity;
-  run(selfRound, 1, [{ ...shoot, aim: vec(0, 1) }]);
-  run(selfRound, 6);
-  expect(selfRound.players[0].velocity.y).toBeLessThan(-100);
-});
-
 it('freeze spear freezes rivals and quick spear/boomerang wind up and reload faster', () => {
   const round = room([vec(500, 606), vec(590, 606)], [FLOOR], 'playground');
   equip(round.players[0], 'spear', 'freeze');

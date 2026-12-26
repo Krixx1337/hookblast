@@ -113,11 +113,6 @@ const HINTS: readonly Hint[] = [
     available: ({ round, people }) => people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'kick'),
   },
   {
-    id: 'pull', text: 'Your shots pull rivals in — drag them off!',
-    when: settled(0.5),
-    available: ({ round, people }) => round.rules.hurt && people.some((seat) => armed(round, seat) && effectOf(round.players[seat].mod) === 'pull'),
-  },
-  {
     id: 'duck', text: 'Throw balloons with <k fire>',
     // Alone, the offer to stay says it.
     when: ({ round, people }) => round.water !== undefined && people.length > 1 && people.some((seat) => isGone(round.players[seat])),

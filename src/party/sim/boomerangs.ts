@@ -541,7 +541,7 @@ function strikeBall(round: State, disc: Disc, from: Vec2): void {
   if (passing) return;
   // One that circles sends it outwards.
   const way = normalizeOrZero(!disc.orbiting && length(disc.velocity) > 1 ? disc.velocity : sub(ball.position, disc.orbiting ? round.players[disc.owner].position : disc.position));
-  pushBall(round, { by: cutterOf(disc), weapon: 'boomerang', way: effectOf(disc.mod) === 'pull' ? scale(way, -1) : way, strength: between(...SWAT.throw, disc.charge!) });
+  pushBall(round, { by: cutterOf(disc), weapon: 'boomerang', way, strength: between(...SWAT.throw, disc.charge!) });
 }
 
 /** A swing cuts the tile it is aimed at, just as a throw would. */
@@ -578,7 +578,7 @@ function slashBall(round: State): void {
     const { seat, position, swing } = player;
     if (!swing || swing.batted || !cuts(round, player) || !inSwing(round, position, swing.aim, ball.position, ball.radius)) continue;
     swing.batted = true;
-    pushBall(round, { by: seat, weapon: 'boomerang', way: effectOf(player.mod) === 'pull' ? scale(swing.aim, -1) : swing.aim, strength: SWAT.slash });
+    pushBall(round, { by: seat, weapon: 'boomerang', way: swing.aim, strength: SWAT.slash });
     // One use, as for a rival.
     player.ammo -= 1;
     player.hand = Math.min(player.hand!, player.ammo);

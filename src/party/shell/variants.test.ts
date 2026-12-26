@@ -9,7 +9,7 @@ import { createMatch, MODES, type Turns } from './match';
 import { random } from './random';
 import {
   AXIS, BLOCKER_RULES, BONK_RULES, cardOf, CAKE_RULES, cardsFor, dealVariant, DUOS_RULES, JOUST_RULES, KICKER_RULES, MAYHEM_RULES, METEOR_RULES, MOON_RULES,
-  RICOCHET_RULES, VARIANTS, VORTEX_RULES, type CardId, type VariantMode,
+  RICOCHET_RULES, VARIANTS, type CardId, type VariantMode,
 } from './variants';
 
 describe('round variants', () => {
@@ -106,13 +106,12 @@ describe('expanded surprise cards and new mode recipes', () => {
     ['mayhem', MAYHEM_RULES],
     ['meteor', METEOR_RULES],
     ['kicker', KICKER_RULES],
-    ['vortex', VORTEX_RULES],
     ['blocker', BLOCKER_RULES],
   ] as const;
 
-  it('defines all 46 surprise cards with valid physics and spell changes', () => {
+  it('defines all 45 surprise cards with valid physics and spell changes', () => {
     const ids = Object.keys(AXIS) as CardId[];
-    expect(ids).toHaveLength(46);
+    expect(ids).toHaveLength(45);
     for (const id of ids) {
       const { rules } = cardOf(id);
       if (rules?.physics) expect(() => changed(PARTY, rules.physics!), id).not.toThrow();

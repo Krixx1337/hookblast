@@ -21,7 +21,7 @@ export type ArenaId =
   | 'court' | 'atoll' | 'ratrace' | 'pitch' | 'pinpitch' | 'range' | 'prism' | 'canvas' | 'gallery'
   | 'playground';
 export type WeaponId = 'grenade' | 'hammer' | 'boomerang' | 'laser' | 'spear';
-export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb' | 'kick' | 'bounce' | 'pull';
+export type ModId = 'freeze' | 'strong' | 'big' | 'quick' | 'triple' | 'bomb' | 'kick' | 'bounce';
 export type Kit = { weapon: WeaponId; mod?: ModId };
 export type TwistId = 'bounty' | 'hammers' | 'crates' | 'moon';
 /** The move behind a knockout, for the callout. */

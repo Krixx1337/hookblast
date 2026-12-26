@@ -159,10 +159,6 @@ const MOD_TRIALS: Record<ModId, (weapon: WeaponId) => Trial> = {
         places: [block('solid', 640, 480, TILE, 160)],
         worked: (_, events) => events.some(event => event.type === 'bounce'),
       },
-  pull: () => ({
-    ...TRIALS.rival,
-    worked: ({ players }, events) => events.some(event => event.type === 'hit' && event.seat === 1 && event.by === 0) && players[1].velocity.x < 0,
-  }),
 };
 
 describe.each(Object.keys(MODS) as ModId[])('the %s modifier', mod => {

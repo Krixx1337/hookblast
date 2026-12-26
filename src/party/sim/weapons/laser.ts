@@ -1,4 +1,4 @@
-import { normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { normalizeOrZero, sub } from '@hookblast/physics';
 import { crossing, traceBeam } from '../beam';
 import { hit } from '../combat';
 import { pushBall } from '../events';
@@ -21,7 +21,7 @@ export const laser: Weapon = {
         const way = round.ball && crossing(beam, round.ball.position, round.ball.radius);
         if (way) {
           ballHit = true;
-          pushBall(round, { by: player.seat, weapon: 'laser', way: effectOf(player.mod) === 'pull' ? scale(way, -1) : way, strength: SWAT.laser });
+          pushBall(round, { by: player.seat, weapon: 'laser', way, strength: SWAT.laser });
         }
       }
       if (beam.hit !== undefined && !hitSeats.has(beam.hit)) {

@@ -1,4 +1,4 @@
-import { dot, length, normalizeOrZero, scale, sub } from '@hookblast/physics';
+import { dot, length, normalizeOrZero, sub } from '@hookblast/physics';
 import { deflect, hit } from '../combat';
 import { pushBall } from '../events';
 import { effectOf } from '../mods';
@@ -43,8 +43,7 @@ export const hammer: Weapon = {
       hit(round, rival, player.seat, 'hammer', direction, 1, { mod: player.mod });
     }
     if (ballInReach(round, player, tuning)) {
-      const way = effectOf(player.mod) === 'pull' ? scale(player.aim, -1) : player.aim;
-      pushBall(round, { by: player.seat, weapon: 'hammer', way, strength: SWAT.hammer });
+      pushBall(round, { by: player.seat, weapon: 'hammer', way: player.aim, strength: SWAT.hammer });
     }
     for (const shot of round.shots) {
       const offset = sub(shot.position, player.position);

@@ -2,14 +2,14 @@ import { add, applyImpulse, clamp, dot, length, normalizeOrZero, scale, sub, typ
 import { batAway, type Disc } from './boomerangs';
 import { pushBall } from './events';
 import { chillOf, freeze, smashIce } from './ice';
-import { effectOf, MODS } from './mods';
+import { MODS } from './mods';
 import { stagger } from './motion';
 import { physicsAt } from './physics';
 import { canHurt, mates } from './rules';
 import { alive, emit, type Body, type Influence, type State } from './state';
 import { blockDistance, damageBlocks, supportOf, terrainOf } from './terrain';
 import {
-  BALL_BLAST, BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
+  BOWL, DEFLECT_SPEED, HIT_LIFT, SOLID, STAGGER, TUNING,
 } from './tuning';
 import type { Block, ModId, Seat, Shot, Trick, WeaponId } from './types';
 
@@ -90,8 +90,7 @@ export function hit(round: State, victim: Body, by: Seat, weapon: WeaponId, dire
   const force = chill === 'freeze' ? rules.freeze.push : chill ? rules.freeze.smash : 1;
   const power = hitPower(round, victim, weapon, mod) * strength * rules.knock * force;
   const wobble = physicsAt(round, victim.position, mod).hits[weapon].wobble * (0.35 + 0.65 * strength);
-  const way = effectOf(mod) === 'pull' ? scale(direction, -1) : direction;
-  knock(round, victim, by, weapon, way, power, wobble);
+  knock(round, victim, by, weapon, direction, power, wobble);
   if (chill === 'freeze') freeze(round, victim, by);
 }
 
@@ -188,14 +187,7 @@ export function explode(round: State, center: Vec2, owner: Seat, weapon: WeaponI
     const strength = blastFalloff(length(offset), charge);
     if (strength > 0.15) deflect(shot, owner, normalizeOrZero(offset));
   }
-  if (effectOf(mod) === 'pull') {
-    const { ball } = round;
-    if (ball) {
-      const offset = sub(position, ball.position);
-      const strength = blastFalloff(length(offset) - ball.radius / 2, BALL_BLAST);
-      if (strength > 0) pushBall(round, { by: owner, weapon, way: length(offset) ? normalizeOrZero(offset) : { x: 0, y: -1 }, strength });
-    }
-  } else pushBall(round, { by: owner, weapon, blast: position });
+  pushBall(round, { by: owner, weapon, blast: position });
   for (const pendulum of round.pendulums) {
     const block = round.blocks.find(({ id }) => id === pendulum.block)!;
     const offset = sub({ x: block.x + block.width / 2, y: block.y + block.height / 2 }, position);

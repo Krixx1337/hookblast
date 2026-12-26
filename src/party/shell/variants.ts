@@ -80,10 +80,6 @@ const CARDS = {
       name: 'Frost Crates', line: 'Crates hold freeze lasers and freeze hammers!',
       rules: { crates: { pool: [{ weapon: 'laser', mod: 'freeze' }, { weapon: 'hammer', mod: 'freeze' }], shots: 2, most: 2, first: [120, 60], gap: [210, 90] } },
     },
-    'vortex-crates': {
-      name: 'Vortex Crates', line: 'Crates drop inward-pulling vortex weapons!',
-      rules: { crates: { pool: [{ weapon: 'grenade', mod: 'pull' }, { weapon: 'hammer', mod: 'pull' }, { weapon: 'laser', mod: 'pull' }, { weapon: 'boomerang', mod: 'pull' }], most: 2, first: [120, 60], gap: [210, 90] } },
-    },
   },
   world: {
     bounty: { ...TWISTS.bounty, twist: 'bounty' },
@@ -171,11 +167,6 @@ export const KICKER_RULES: Changes = {
   crates: { pool: [{ weapon: 'grenade', mod: 'kick' }, { weapon: 'boomerang', mod: 'kick' }, { weapon: 'hammer', mod: 'kick' }], most: 2, first: [240, 90], gap: [300, 120] },
 };
 
-export const VORTEX_RULES: Changes = {
-  loadout: [{ weapon: 'grenade', mod: 'pull' }], endless: true,
-  crates: { pool: [{ weapon: 'hammer', mod: 'pull' }, { weapon: 'laser', mod: 'pull' }, { weapon: 'boomerang', mod: 'pull' }], most: 2, first: [240, 90], gap: [300, 120] },
-};
-
 /** Frost puts people out here, not water. So it rises in place of the tide, and time is up once it has reached every floor. */
 export const BLOCKER_RULES: Changes = {
   // The frost is close on every side, so a hit is a push and not a launch.
@@ -185,27 +176,26 @@ export const BLOCKER_RULES: Changes = {
 
 /** Which cards a mode deals. A mode that is about one weapon keeps it. No kind may be more than half of a deck, or it comes up twice in a row. */
 export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
-  dry: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'bounce-grenades', 'kick-lasers', 'crates', 'power-crates', 'spears', 'ice-crates', 'vortex-crates', 'bounty', 'moon', 'team-up', 'turbo-surge', 'mega-blasts', 'no-safety-net'],
+  dry: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'bounce-grenades', 'kick-lasers', 'crates', 'power-crates', 'spears', 'ice-crates', 'bounty', 'moon', 'team-up', 'turbo-surge', 'mega-blasts', 'no-safety-net'],
   // No Lucky Dip: half of those weapons can't break the floor.
   cake: ['quick-grenades', 'grab-bag', 'straight-rockets', 'bounce-grenades', 'crates', 'power-crates', 'spears', 'jackpot-crates', 'floor-busters', 'bounty', 'moon', 'mega-blasts', 'no-safety-net'],
   bonk: ['quick-bonks', 'freeze-lasers', 'freeze-boomerangs', 'strong-hammer', 'ice-crates', 'power-crates', 'spears', 'frost-crates', 'bounty', 'moon', 'heavy', 'turbo-surge', 'no-safety-net'],
-  boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'spear-round', 'crates', 'boomerang-crates', 'jackpot-crates', 'vortex-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
-  splash: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'kick-lasers', 'crates', 'power-crates', 'spears', 'jackpot-crates', 'vortex-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
+  boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'spear-round', 'crates', 'boomerang-crates', 'jackpot-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
+  splash: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'kick-lasers', 'crates', 'power-crates', 'spears', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
   volley: ['volley-grenades', 'big-hammer', 'turbo-hammers', 'grab-bag', 'crates', 'power-crates', 'giant-hammer-crates', 'boomerang-crates', 'moon', 'long-hooks', 'turbo-surge', 'heavy-planet', 'triple-jump'],
-  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'straight-rockets', 'crates', 'power-crates', 'spears', 'vortex-crates', 'moon', 'long-hooks', 'turbo-surge', 'mega-blasts', 'triple-jump'],
+  football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'straight-rockets', 'crates', 'power-crates', 'spears', 'moon', 'long-hooks', 'turbo-surge', 'mega-blasts', 'triple-jump'],
   fuse: ['freeze-hammers', 'strong-hammer', 'turbo-hammers', 'lucky-dip', 'crates', 'power-crates', 'giant-hammer-crates', 'frost-crates', 'moon', 'long-hooks', 'turbo-surge', 'heavy-planet', 'triple-jump'],
-  catch: ['grenades', 'quick-laser', 'kick-lasers', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'vortex-crates', 'moon', 'long-hooks', 'bouncy-lasers', 'turbo-surge', 'triple-jump'],
+  catch: ['grenades', 'quick-laser', 'kick-lasers', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'bouncy-lasers', 'turbo-surge', 'triple-jump'],
   // With ice, hits throw instead of popping, or nobody would ever freeze.
-  paint: ['ice', 'quick-grenades', 'straight-rockets', 'bounce-grenades', 'ice-rain', 'power-crates', 'jackpot-crates', 'vortex-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
+  paint: ['ice', 'quick-grenades', 'straight-rockets', 'bounce-grenades', 'ice-rain', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
   joust: ['freeze-lasers', 'kick-lasers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'frost-crates', 'giant-hammer-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge'],
-  ricochet: ['quick-laser', 'kick-lasers', 'lucky-dip', 'power-crates', 'jackpot-crates', 'vortex-crates', 'moon', 'long-hooks', 'turbo-surge', 'no-hooks'],
-  moon: ['straight-rockets', 'bounce-grenades', 'spear-round', 'kick-lasers', 'crates', 'power-crates', 'vortex-crates', 'jackpot-crates', 'bounty', 'heavy-planet', 'turbo-surge', 'no-hooks'],
-  duos: ['hammers', 'spear-round', 'freeze-lasers', 'grab-bag', 'crates', 'power-crates', 'frost-crates', 'vortex-crates', 'moon', 'heavy', 'mega-blasts', 'no-safety-net'],
-  mayhem: ['spear-round', 'freeze-lasers', 'kick-lasers', 'turbo-hammers', 'jackpot-crates', 'frost-crates', 'vortex-crates', 'boomerang-crates', 'moon', 'heavy', 'turbo-surge', 'triple-jump'],
-  meteor: ['big-hammer', 'strong-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'power-crates', 'giant-hammer-crates', 'vortex-crates', 'bounty', 'moon', 'heavy-planet', 'triple-jump'],
-  kicker: ['kick-lasers', 'bounce-grenades', 'straight-rockets', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'vortex-crates', 'bounty', 'moon', 'no-hooks', 'triple-jump'],
-  vortex: ['bounce-grenades', 'straight-rockets', 'freeze-boomerangs', 'grab-bag', 'crates', 'power-crates', 'vortex-crates', 'frost-crates', 'bounty', 'moon', 'mega-blasts', 'no-safety-net'],
-  blocker: ['strong-hammer', 'big-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'giant-hammer-crates', 'frost-crates', 'vortex-crates', 'long-hooks', 'triple-jump', 'no-safety-net', 'turbo-surge'],
+  ricochet: ['quick-laser', 'kick-lasers', 'lucky-dip', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'turbo-surge', 'no-hooks'],
+  moon: ['straight-rockets', 'bounce-grenades', 'spear-round', 'kick-lasers', 'crates', 'power-crates', 'jackpot-crates', 'bounty', 'heavy-planet', 'turbo-surge', 'no-hooks'],
+  duos: ['hammers', 'spear-round', 'freeze-lasers', 'grab-bag', 'crates', 'power-crates', 'frost-crates', 'moon', 'heavy', 'mega-blasts', 'no-safety-net'],
+  mayhem: ['spear-round', 'freeze-lasers', 'kick-lasers', 'turbo-hammers', 'jackpot-crates', 'frost-crates', 'boomerang-crates', 'moon', 'heavy', 'turbo-surge', 'triple-jump'],
+  meteor: ['big-hammer', 'strong-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'power-crates', 'giant-hammer-crates', 'bounty', 'moon', 'heavy-planet', 'triple-jump'],
+  kicker: ['kick-lasers', 'bounce-grenades', 'straight-rockets', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'bounty', 'moon', 'no-hooks', 'triple-jump'],
+  blocker: ['strong-hammer', 'big-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'giant-hammer-crates', 'frost-crates', 'long-hooks', 'triple-jump', 'no-safety-net', 'turbo-surge'],
 };
 
 /** The cards of a mode with everything they change, without those that don't go with its rules. */
