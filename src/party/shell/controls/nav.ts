@@ -264,7 +264,7 @@ export class MenuNav {
   }
 
   private isDisabled(el: HTMLElement): boolean {
-    return el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' || el.hidden;
+    return el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' || Boolean(el.hidden);
   }
 
   private setFocus(target: HTMLElement | undefined, scroll = true): void {
