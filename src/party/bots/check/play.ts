@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createRound, step } from '../../sim';
 import type { ArenaId, BotId, Difficulty, EventId, Input, Round, RoundEvent, TwistId, WeaponId } from '../../sim/types';
+import { isStuck } from '../../sim/ice';
 import { TILE } from '../../sim/tuning';
 import { borrowed, type Changes } from '../../sim/rules';
 import { imitate, type Person } from '../people';
@@ -112,12 +113,14 @@ export function play(fixture: Fixture): Played {
   while (!round.over && round.tick < LONGEST) {
     if (who !== 'bots') inputs[0] = imitate(who, round, 0);
     step(round, inputs);
-    for (const { seat, position, out, caught } of round.players) {
+    for (const player of round.players) {
+      const { seat, position, out, caught } = player;
       sitting[seat] = out || caught ? sitting[seat] + 1 : 0;
       if (sitting[seat]) sat[seat] += 1 / 60;
       wait = Math.max(wait, sitting[seat] / 60);
       const camp = camps[seat];
-      if (out || caught || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
+      // Stuck in frost isn't standing about: they can't do anything.
+      if (out || caught || isStuck(round, player) || Math.hypot(position.x - camp.at.x, position.y - camp.at.y) > STILL.radius) camps[seat] = { at: { ...position }, since: Math.max(round.tick, round.startsAt) };
       else if (round.tick - camp.since === STILL.ticks && (seat || who !== 'idle')) {
         stood = true;
         note(seat, 'stood about');
