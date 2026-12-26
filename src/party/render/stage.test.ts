@@ -131,6 +131,40 @@ function shoot(crew: readonly Contender[], { event = 'dry', followCamera = true,
 }
 const crewOf = () => [you, ...castOf([]).slice(1)];
 
+describe.each(['blocker', 'lanterns', 'coldstore'] as const)('stuck in the freeze on %s', arena => {
+  /** Holds the first player in the frost, for this many ticks so far. */
+  const stuckAt = (shot: ReturnType<typeof shoot>, x: number, y: number, ticks: number) => {
+    const { round, place } = shot;
+    Object.assign(round, { rules: { ...round.rules, freeze: { ...round.rules.freeze, hold: true } } });
+    [1, 2, 3].forEach(seat => place(seat, round.size.width / 2 + seat * 60, round.size.height * 0.6));
+    place(0, x, y);
+    round.players[0].ice = { from: round.tick - ticks, until: round.tick + 180 };
+  };
+
+  it('goes with you as you fall, then back to the room, and to you again once free', () => {
+    const shot = shoot(crewOf(), { arena });
+    const { width, height } = shot.round.size;
+    stuckAt(shot, 300, height + 400, 5);
+    expect(shot.draw(3)).toMatchObject({ x: 300, y: height + 400 });
+    stuckAt(shot, 300, height + 400, 60);
+    const back = shot.draw(60);
+    expect(back.y).toBeLessThan(height * 0.75);
+    expect(back.x).toBeGreaterThan(width * 0.25);
+    expect(back.bottom).toBeLessThan(height + 200);
+    shot.round.players[0].ice = undefined;
+    expect(shot.draw(60).y).toBeCloseTo(height + 400);
+  });
+
+  it('does not open up a shared screen for them', () => {
+    const shot = shoot(crewOf(), { arena, followCamera: false, camera: { shared: 'map' } });
+    stuckAt(shot, -400, 500, 60);
+    const { x, zoom } = shot.draw(60);
+    expect(x).toBeCloseTo(shot.round.size.width / 2);
+    stuckAt(shot, -400, 500, 5);
+    expect(shot.draw(60).zoom).toBeLessThan(zoom);
+  });
+});
+
 it.each<[ArenaId, Partial<Block>]>([['volcano', {}], ['icebox', { tough: true }], ['pagoda', { load: 1 }], ['towers', { load: 1 }],
   // Each in another part of it.
   ['playground', { x: 320 }], ['playground', { x: 2720 }], ['playground', { x: 3520, load: 1 }], ['playground', { x: 4640, tough: true }], ['playground', { x: 5120 }],

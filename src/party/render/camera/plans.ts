@@ -1,4 +1,5 @@
 import type { Vec2 } from '@hookblast/physics';
+import { isStuck } from '../../sim/ice';
 import { isGone } from '../../sim/queries';
 import type { EventId, Player, Round, Size } from '../../sim/types';
 import { fitOf } from './shots';
@@ -44,17 +45,22 @@ export function shotFor({ solo, shared }: CameraPlan, alone: boolean, size: Read
   return shared !== 'auto' ? shared : fitOf(size, pane) >= FITS ? 'map' : 'group';
 }
 
-type People = Pick<Round, 'players' | 'rules'>;
+type People = Pick<Round, 'players' | 'rules' | 'frost' | 'tick'>;
 
-/** The only person playing, until they are out. */
-export function soloOf({ players }: Pick<Round, 'players'>): Player | undefined {
-  const [person, ...others] = players.filter(({ driver }) => driver.kind === 'human');
-  return others.length || person && isGone(person) ? undefined : person;
+/** Out for good, or stuck in frost that holds: they sink out of sight, and the round goes on without them. */
+export const isDone = (round: People, player: Player): boolean => isGone(player) || isStuck(round, player);
+
+/** The only person playing, until they are out or stuck. */
+export function soloOf(round: People): Player | undefined {
+  const [person, ...others] = round.players.filter(({ driver }) => driver.kind === 'human');
+  return others.length || person && isDone(round, person) ? undefined : person;
 }
 
 /** Whom `group` is about: the people still in, or else whoever is left. Never a dummy, as those get knocked far away. */
-export function crowdOf({ players, rules }: People): readonly Player[] {
+export function crowdOf(round: People): readonly Player[] {
+  const { players, rules } = round;
+  const isIn = (player: Player) => !isDone(round, player);
   const people = players.filter(({ driver }) => driver.kind === 'human');
   const others = rules.practice ? [] : players.filter(({ driver }) => driver.kind === 'bot');
-  return [people.filter(player => !isGone(player)), others.filter(player => !isGone(player)), people, others].find(({ length }) => length) ?? [];
+  return [people.filter(isIn), others.filter(isIn), people, others].find(({ length }) => length) ?? [];
 }

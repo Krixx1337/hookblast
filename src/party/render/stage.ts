@@ -13,7 +13,7 @@ import { BallView } from './ball';
 import { Blocks } from './blocks';
 import { AwayView } from './camera/away';
 import { pastOf } from './camera/past';
-import { cameraFor, crowdOf, shotFor, soloOf, type CameraPlan } from './camera/plans';
+import { cameraFor, crowdOf, isDone, shotFor, soloOf, type CameraPlan } from './camera/plans';
 import { Rig } from './camera/rig';
 import { ASTRAY, clamp } from './camera/shots';
 import { REACH, type View } from './camera/view';
@@ -232,7 +232,7 @@ export class Stage {
       size, pane, plan, close: options.zoom ?? 1, you: solo && (this.away.aim(round, solo.seat, seat => actors[seat].at, alpha) ?? actors[solo.seat].at),
       crowd: players.map(player => (crowd.includes(player) ? actors[player.seat].at : undefined)),
       ball: plan.ball && round.ball ? this.history.at('ball', round.ball.position, alpha, { x: 0, y: 0 }) : undefined,
-      loose: plan.sides ? players.filter(({ out }) => !out).map(({ seat }) => actors[seat].at) : [],
+      loose: plan.sides ? players.filter(player => !player.out && !isDone(round, player)).map(({ seat }) => actors[seat].at) : [],
     }, effects.warp.drama, options.shake);
     view.pivot.set(focus.x, focus.y);
     view.position.set(offset.x, offset.y);
