@@ -38,8 +38,8 @@ export const CLIPS: readonly Take[] = [
   { mode: 'cake', seed: 27, from: 610, x: 1630, y: 821, zoom: 2.7, follow: 0.7, seconds: 3.6 },
   { mode: 'boomerang', seed: 15, from: 500, x: 900, y: 774, zoom: 2.4, seconds: 3.4 },
   { mode: 'football', seed: 59, from: 375, x: 430, y: 790, zoom: 2.4, follow: 0.6, seconds: 3.7 },
-  { mode: 'meteor', seed: 25, from: 810, x: 999, y: 590, zoom: 2.8, follow: 0.8, seconds: 3.4 },
-  { mode: 'vortex', seed: 19, from: 490, x: 410, y: 620, zoom: 2.9, follow: 0.8, seconds: 3.4 },
+  { mode: 'joust', seed: 4, from: 450, x: 998, y: 800, zoom: 2.5, follow: 0.7, seconds: 3.4 },
+  { mode: 'paint', seed: 40, from: 1650, x: 899, y: 850, zoom: 2.4, follow: 0.7, seconds: 3.4 },
   { mode: 'bonk', seed: 8, from: 400, x: 1696, y: 640, zoom: 2.9, follow: 0.8, seconds: 3.4 },
 ];
 
@@ -48,7 +48,7 @@ export const REEL: readonly Take[] = [
   { mode: 'cake', seed: 27, from: 650, x: 1630, y: 821, zoom: 2.5, follow: 0.8, seconds: 1.4 },
   { mode: 'joust', seed: 9, from: 1375, x: 720, y: 760, zoom: 2.6, follow: 0.8, seconds: 1.5 },
   { mode: 'boomerang', seed: 15, from: 600, x: 890, y: 774, zoom: 2.2, seconds: 1.4 },
-  { mode: 'meteor', seed: 25, from: 815, x: 999, y: 590, zoom: 2.6, follow: 0.8, seconds: 1.4 },
+  { mode: 'bonk', seed: 8, from: 440, x: 1696, y: 640, zoom: 2.6, follow: 0.8, seconds: 1.4 },
   { mode: 'paint', seed: 12, from: 535, x: 690, y: 700, zoom: 2.4, follow: 0.7, seconds: 1.4 },
   { mode: 'football', seed: 16, from: 1412, x: 1590, y: 770, zoom: 2.2, follow: 0.5, seconds: 1.6 },
 ];
@@ -58,16 +58,11 @@ export const DUCK: Take = { mode: 'dry', seed: 24, from: 610, x: 1090, y: 865, z
 /** A photo of every mode without a clip: the last frame of the take. */
 export const WALL: readonly Take[] = [
   { mode: 'dry', seed: 35, from: 370, x: 1141, y: 699, seconds: 1 },
-  { mode: 'moon', seed: 9, from: 370, x: 882, y: 547, seconds: 2 },
   { mode: 'volley', seed: 3, from: 370, x: 867, y: 788, seconds: 2.33 },
-  { mode: 'joust', seed: 9, from: 1370, x: 690, y: 737, seconds: 2.33 },
   { mode: 'fuse', seed: 8, from: 370, x: 1157, y: 661, seconds: 3.33 },
   { mode: 'blocker', seed: 33, from: 290, x: 1431, y: 554, seconds: 2 },
   { mode: 'ricochet', seed: 34, from: 650, x: 1224, y: 691, seconds: 0.33 },
-  { mode: 'paint', seed: 12, from: 440, x: 683, y: 722, seconds: 1.67 },
   { mode: 'catch', seed: 33, from: 310, x: 1111, y: 665, seconds: 3.33 },
-  { mode: 'duos', seed: 7, from: 90, x: 738, y: 758, seconds: 2.33 },
   { mode: 'mayhem', seed: 7, from: 370, x: 822, y: 304, seconds: 0.33 },
-  { mode: 'kicker', seed: 23, from: 210, x: 668, y: 611, seconds: 0.67 },
   { mode: 'splash', seed: 32, from: 850, x: 708, y: 639, seconds: 3.33 },
 ];

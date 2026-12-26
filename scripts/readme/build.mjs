@@ -1,7 +1,7 @@
 /**
  * Makes every picture of the README from the game itself, into `docs/media/readme`.
  *
- *   npm i --no-save playwright opentype.js && npx playwright install chromium
+ *   npm i --no-save playwright opentype.js@1 && npx playwright install chromium
  *   node scripts/readme/build.mjs          everything
  *   node scripts/readme/build.mjs art      only the drawings, which takes seconds
  *   node scripts/readme/build.mjs cake     only the pictures with this in their name

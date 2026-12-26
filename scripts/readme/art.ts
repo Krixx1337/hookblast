@@ -157,7 +157,7 @@ function how(theme: Theme): Plate {
 function cards(): Plate {
   const hand: readonly { id: CardId; fill: string; art: string }[] = [
     { id: 'heavy-planet', fill: '#5a49e0', art: `<circle r="46" fill="#8d7bff" stroke="${INK}" stroke-width="7"/><path d="M-14 26q16-7 32-2" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" opacity=".5"/><g transform="rotate(-16)"><ellipse rx="74" ry="17" fill="none" stroke="${INK}" stroke-width="18"/><ellipse rx="74" ry="17" fill="none" stroke="${YELLOW}" stroke-width="8"/><path d="M-46 0A46 46 0 0 1 46 0Z" fill="#8d7bff"/><path d="M-46-2A46 46 0 0 1 46-2" fill="none" stroke="${INK}" stroke-width="7"/><path d="M-24-25q12 7 28-1" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" opacity=".45"/></g>` },
-    { id: 'kick-lasers', fill: '#ee3150', art: `<g transform="translate(-6 4) rotate(-18)">${weapon('laser', 0, 0, 2.7)}</g>` },
+    { id: 'freeze-lasers', fill: '#2f9fe0', art: `<g transform="translate(-6 4) rotate(-18)">${weapon('laser', 0, 0, 2.7)}</g>` },
     { id: 'bomb-boomerang', fill: '#ff8a24', art: weapon('boomerang', 0, 0, 2.5, -20, 0xff3f95, 'bomb') },
     { id: 'hammers', fill: PINK, art: weapon('hammer', 0, 0, 3.1, -48) },
     { id: 'bounty', fill: PURPLE, art: `<path d="M-52 40-62-26-26 4 0-48 26 4 62-26 52 40Z" fill="${YELLOW}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><circle cy="18" r="9" fill="#ff3b5c" stroke="${INK}" stroke-width="4"/><circle cx="-30" cy="20" r="6" fill="#38b6ff"/><circle cx="30" cy="20" r="6" fill="#38b6ff"/>` },
@@ -285,8 +285,11 @@ function frame(mode: MatchMode, about: 'all' | 'name' | 'nothing', scale = 1): s
 
 /** Photos of all the other modes, stuck on the page the way stickers end up on a fridge. */
 function wall(photos: readonly { mode: MatchMode; src: string }[]): string {
-  const rows = [4, 5, 4];
-  if (photos.length !== 13) throw new Error('The wall is laid out for 13 modes');
+  // However many modes there are: up to five in a row, and the longer rows in the middle.
+  const lines = Math.ceil(photos.length / 5);
+  const spare = photos.length % lines;
+  const first = Math.floor((lines - spare) / 2);
+  const rows = Array.from({ length: lines }, (_, row) => Math.floor(photos.length / lines) + Number(row >= first && row < first + spare));
   const [w, h] = [262, 168];
   let next = 0;
   const body = rows.map((count, row) => Array.from({ length: count }, (_, i) => {
@@ -299,7 +302,7 @@ function wall(photos: readonly { mode: MatchMode; src: string }[]): string {
     const wide = count === 5 ? 236 : 288;
     return `<g transform="translate(${x} ${y}) rotate(${turn})"><rect x="${-wide / 2}" y="${-h / 2 + 7}" width="${wide}" height="${h}" rx="22" fill="${INK}" stroke="${INK}" stroke-width="8"/><clipPath id="w${next}"><rect x="${-wide / 2}" y="${-h / 2}" width="${wide}" height="${h}" rx="22"/></clipPath><image href="${src}" x="${-w * 0.6}" y="${-h / 2}" width="${w * 1.2}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#w${next})"/><rect x="${-wide / 2}" y="${-h / 2}" width="${wide}" height="${h}" rx="22" fill="none" stroke="${INK}" stroke-width="8"/><g transform="translate(${round(-width / 2)} ${h / 2 + 4}) rotate(-1.5)">${svg}</g></g>`;
   }).join('')).join('');
-  return sheet({ width: 1280, height: 690, card: false, alt: '', css: ICON_CSS, body });
+  return sheet({ width: 1280, height: 30 + rows.length * 220, card: false, alt: '', css: ICON_CSS, body });
 }
 
 const THEMED = { hero, how, cast, finale };
@@ -309,7 +312,7 @@ const PLAIN: Readonly<Record<string, () => Plate>> = {
   cards,
   awards,
   'sash-how': () => sash('How to ruin a friendship', PINK, 'cat', 'scheming', 'candy', 'terrified'),
-  'sash-modes': () => sash('19 games in one', '#ff8a24', 'blob', 'shout', 'cat', 'whee'),
+  'sash-modes': () => sash('10+ games in one', '#ff8a24', 'blob', 'shout', 'cat', 'whee'),
   'sash-cards': () => sash('Then the game cheats', PURPLE, 'bunny', 'smug', 'candy', 'panic'),
   'sash-duck': () => sash("Fell in? You're a duck now", BLUE, 'candy', 'sulk', 'cat', 'joy'),
   'sash-tricks': () => sash('By accident, then on purpose', '#159c8b', 'blob', 'whee', 'candy', 'dizzy'),

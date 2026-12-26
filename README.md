@@ -14,7 +14,7 @@ A party game for up to four gummies with one hook each and no manners.
 🎉 **Free. In your browser. No download, no account.**<br>
 🖱️ Keyboard and mouse or 🎮 controllers, on a computer
 
-<a href="https://hookblast.krxteam.com/"><img src="docs/media/readme/reel.webp" width="100%" alt="Real gameplay from six modes in quick cuts: chocolate floors shot to pieces, spears, boomerangs, meteors, paint and a football that explodes in the net"></a>
+<a href="https://hookblast.krxteam.com/"><img src="docs/media/readme/reel.webp" width="100%" alt="Real gameplay in quick cuts: chocolate floors shot to pieces, spears, boomerangs, hammers, paint and a football that explodes in the net"></a>
 
 <h3><img src="docs/media/readme/sash-how.svg" width="680" alt="How to ruin a friendship"></h3>
 
@@ -27,24 +27,24 @@ A party game for up to four gummies with one hook each and no manners.
 🥴 **Every hit makes them wobblier.** The wobblier they are, the further they fly.<br>
 👑 **First to four wins** the match, and gets to be unbearable about it.
 
-<h3><img src="docs/media/readme/sash-modes.svg" width="680" alt="19 games in one"></h3>
+<h3><img src="docs/media/readme/sash-modes.svg" width="680" alt="10+ games in one"></h3>
 
 Hit **Play** and you get dealt a round. The next one is a completely different game.<br>
-All 19 turn up before any of them comes back. 🎲
+They all turn up before any of them comes back. 🎲
 
 <img src="docs/media/readme/cake.webp" width="49%" alt="Layer Cake: shoot the floor, drop friends. Gummies blow holes in platforms made of chocolate and icing">
 <img src="docs/media/readme/boomerang.webp" width="49%" alt="Boomerang: slash, throw, send it back. Boomerangs cut through bamboo and the big bell comes crashing down">
 <img src="docs/media/readme/football.webp" width="49%" alt="Hook Football: two on two, two goals. A scramble at the goal line ends with the ball exploding in the net">
-<img src="docs/media/readme/meteor.webp" width="49%" alt="Meteor Shower: watch the sky, stay dry. Gummies with hammers fight on a volcano while meteors land between them">
-<img src="docs/media/readme/vortex.webp" width="49%" alt="Vortex Pull: pull them close, drop them. Purple shots drag gummies together in the night sky">
+<img src="docs/media/readme/joust.webp" width="49%" alt="Spear Joust: hold, aim, launch them. Gummies hurl spears at each other over the raft">
+<img src="docs/media/readme/paint.webp" width="49%" alt="Paint Fight: pop them all over the place. Blasts cover the walls in everybody's colours">
 <img src="docs/media/readme/bonk.webp" width="49%" alt="Bonk and Freeze: freeze them, launch them. Hammers turn gummies into ice cubes at a night circus">
 
-**And the other 13:**
+**And that's not all of them:**
 
-<img src="docs/media/readme/wall.webp" width="100%" alt="Photos of the other modes: Last One Dry, Moon Bounce, Sky Volley, Spear Joust, Bomb Tag, Blocker, Ricochet, Paint Fight, zCatch, Partner Splash, Crate Mayhem, Recoil Duel and Splash Count">
+<img src="docs/media/readme/wall.webp" width="100%" alt="Photos of more modes, such as Last One Dry, Sky Volley, Bomb Tag and Crate Mayhem">
 
 <details>
-<summary><b>👀 What are those 13?</b></summary>
+<summary><b>👀 What are those?</b></summary>
 <br>
 
 | | | |
@@ -52,13 +52,8 @@ All 19 turn up before any of them comes back. 🎲
 | 🛟 | **Last One Dry** | Knock everyone in. Stay out. The water is coming up. |
 | 💣 | **Bomb Tag** | Got the bomb? Hit someone! No bomb? Run! |
 | 🏐 | **Sky Volley** | Two on two, one beach ball, no mercy |
-| 🔱 | **Spear Joust** | Hold to charge. Let go to launch somebody |
 | 🔦 | **Ricochet** | Lasers bounce off the walls. There is no hiding round the corner |
-| 🌙 | **Moon Bounce** | Low gravity, big air, long time to think on the way down |
-| 🎨 | **Paint Fight** | Pop rivals all over the place. Messiest gummy wins |
-| 🤝 | **Partner Splash** | Two against two. Blame your partner |
 | 📦 | **Crate Mayhem** | Wild weapons from the sky, nonstop |
-| 🚀 | **Recoil Duel** | Every shot kicks you back. Your gun is your jetpack |
 | 🧊 | **Blocker** | Hook them, bonk them, feed them to the frost |
 | 🫧 | **zCatch** | One clean hit traps them. Trap everyone at once |
 | 💧 | **Splash Count** | You're back in a moment. So is your revenge |
@@ -67,9 +62,9 @@ All 19 turn up before any of them comes back. 🎲
 
 <h3><img src="docs/media/readme/sash-cards.svg" width="680" alt="Then the game cheats"></h3>
 
-Every round after the first comes with a **surprise card**. There are 45. None of them will calm you down. 🃏
+Every round after the first comes with a **surprise card**. There are dozens, and none of them will calm you down. 🃏
 
-<img src="docs/media/readme/cards.svg" width="100%" alt="Five surprise cards. Heavy Planet: extra-heavy gravity comes and goes. Jetpack Lasers: every laser shot blasts you backward. Bomb Boomerangs: every throw goes boom. Hammer Time: all hammers, infinite swings. Bounty: splash the crown for a bonus point">
+<img src="docs/media/readme/cards.svg" width="100%" alt="Five surprise cards. Heavy Planet: extra-heavy gravity comes and goes. Freeze Lasers: every laser beam freezes who it hits. Bomb Boomerangs: every throw goes boom. Hammer Time: all hammers, infinite swings. Bounty: splash the crown for a bonus point">
 
 <h3><img src="docs/media/readme/sash-duck.svg" width="680" alt="Fell in? You're a duck now"></h3>
 
