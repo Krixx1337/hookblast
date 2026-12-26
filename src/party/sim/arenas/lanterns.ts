@@ -21,8 +21,8 @@ export const lanterns: Arena = {
     return {
       blocks: [
         ...around.blocks,
-        // The roof is open over the island. The walls leave a window at the top, so that the well is the main way out.
-        ...both([slab(17, 27, 8, 1), slab(17, 17, 6, 1), slab(17, 6, 5, 1), slab(17, 7, 1, 4), slab(17, 18, 1, 9)]),
+        // The roof is open over the island. The sides are open too, above a low wall at the bottom ledges.
+        ...both([slab(17, 27, 8, 1), slab(17, 17, 6, 1), slab(17, 6, 5, 1), slab(17, 7, 1, 4), slab(17, 24, 1, 3)]),
         slab(26, 22, 8, 1),
       ],
       frost: around.frost,
