@@ -16,7 +16,7 @@ describe('limb art assets', () => {
 
   it('loads every SVG supersampled with mipmaps and linear sampling', async () => {
     const textures = Object.fromEntries(
-      Object.keys(LIMB_ASSET_URLS).map((key) => [key, new Texture({ source: Texture.WHITE.source })]),
+      Object.keys(LIMB_ASSET_URLS).map((key) => [key, new Texture({ source: Texture.WHITE.source }) as Texture]),
     ) as Record<keyof typeof LIMB_ASSET_URLS, Texture>;
     let index = 0;
     const load = vi.spyOn(Assets, 'load').mockImplementation(() => (
