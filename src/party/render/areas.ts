@@ -1,6 +1,6 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { PhysicsArea } from '../sim/types';
-import { LIGHT } from './floaty';
+import { LIGHT } from './spells';
 import { mix, WHITE } from './style';
 
 const shine = mix(LIGHT, WHITE, 0.62);

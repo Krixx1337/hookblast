@@ -1,5 +1,6 @@
 import type { Vec2 } from '@hookblast/physics';
 import type { Breaks } from '../../render/materials';
+import { spellKind } from '../../render/spells';
 import type { Block, Round, RoundEvent, Seat } from '../../sim/types';
 import type { Sound } from './synth';
 
@@ -211,7 +212,12 @@ export function cuesFor(event: RoundEvent, round: Round, { human, voice, sight, 
       say('phew', event.seat, 0.4, { delay: 0.12 }),
     ];
     case 'tide': return [event.phase === 'warning' ? cue('horn', 0.5, undefined, { priority: 4 }) : cue(event.frost ? 'freeze' : 'gurgle', 0.6, undefined, { priority: 3, rate: 0.7 })];
-    case 'spell': return [event.phase === 'warning' ? cue('horn', 0.4, undefined, { priority: 4, rate: 1.35 }) : cue(event.phase === 'start' ? 'floaty' : 'sinking', 0.5, undefined, { priority: 4 })];
+    case 'spell': {
+      if (event.phase === 'warning') return [cue('horn', 0.4, undefined, { priority: 4, rate: 1.35 })];
+      // Up as it comes and down as it goes. Heavy is the other way around.
+      const up = (event.phase === 'start') === (spellKind(round) !== 'heavy');
+      return [cue(up ? 'floaty' : 'sinking', 0.5, undefined, { priority: 4 })];
+    }
     case 'tag': return event.by !== undefined && human[event.by] && !human[event.seat]
       ? [
           cue('swish', 0.6, event.position, { priority: 3, rate: 0.8 }),

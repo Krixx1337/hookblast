@@ -12,7 +12,6 @@ import { Blasts } from './blasts';
 import { Cuttings } from './bamboo';
 import type { Blocks } from './blocks';
 import { Callouts, type Callout, type words } from './callouts';
-import { LIGHT } from './floaty';
 import type { Gummy } from './gummy';
 import { COLD } from './ice';
 import type { Goals } from './goals';
@@ -22,6 +21,7 @@ import { isLoad, madeOf, THICK, THIN, type Made } from './materials';
 import { paceOf, type MotionPlan } from './motion';
 import { Particles } from './particles';
 import { SLASH } from './slash';
+import { spellLook } from './spells';
 import { mix, TEAMS, WHITE, type SeatLook } from './style';
 import type { Speck } from './textures';
 import { TimeWarp } from './time';
@@ -189,9 +189,9 @@ export class Effects {
         break;
       case 'spell': {
         const middle = this.middle(0.3);
-        if (event.phase === 'warning') this.say(round, 1, 'Getting lighter...', middle, LIGHT, 44, NEWS);
-        if (event.phase === 'start') this.say(round, 1, 'LOW GRAVITY!', middle, LIGHT, 54, NEWS);
-        if (event.phase === 'fading') this.say(round, 1, 'Heavy again...', middle, LIGHT, 40, 1.1);
+        const { color, ...words } = spellLook(round);
+        const [size, life] = { warning: [44, NEWS], start: [54, NEWS], fading: [40, 1.1] }[event.phase];
+        this.say(round, 1, words[event.phase], middle, color, size, life);
         break;
       }
       case 'touch': return this.touch(event, round);
