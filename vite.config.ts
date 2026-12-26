@@ -6,7 +6,7 @@ const input = ['index.html', 'classic.html', 'party.html'];
 export default defineConfig({
   plugins: [tailwindcss()],
   build: {
-    rollupOptions: { input },
+    rolldownOptions: { input },
   },
   server: {
     proxy: {
