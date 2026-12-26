@@ -62,7 +62,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   river: { name: 'Lazy River', twist: 'The floor drifts away' },
   geyser: { name: 'Geyser Grounds', twist: 'Bubbles mean: jump, or fly' },
   swing: { name: 'Swing Set', twist: 'Hook the weights. Mind your head' },
-  volcano: { name: 'Magma Crater', twist: 'Watch the sky. Dodge the meteors!' },
+  volcano: { name: 'Magma Crater', twist: 'Crumbling rock over rising lava' },
   icebox: { name: 'The Icebox', twist: 'Cold clouds in the gaps. Stay out of the frost' },
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   moonpool: { name: 'Moonlit Lagoon', twist: 'Stepped terraces over deep water' },

@@ -26,12 +26,6 @@ export function floorUnder(round: Round, { x, y }: Vec2): { y: number; gap: numb
   return { y: best.y, gap: best.y - y - BODY_RADIUS, block: best };
 }
 
-/** Where a meteor is going to land: the first thing solid under it, or the lava. */
-export function landingOf(round: Round, { x, y }: Vec2): number {
-  const bottom = Math.max(y, round.water ?? round.size.height);
-  return y + (bottom - y) * (terrainOf(round).bodies.castSegment({ x, y }, { x, y: bottom })?.fraction ?? 1);
-}
-
 /** Everybody this player is up against, also those who are out or caught. */
 export const against = (round: Round, seat: Seat): Player[] => round.players.filter(player => player.seat !== seat && !mates(round, seat, player.seat));
 

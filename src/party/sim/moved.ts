@@ -69,12 +69,12 @@ function roundOff(thing: object): void {
 }
 
 /** All there is to see of a round, with places as they are on the map without the extra room. */
-function seen({ tick, events, players, shots, crates, ball, bomb, blocks, meteors, water, score, clock, winners }: State, by: Vec2): string {
+function seen({ tick, events, players, shots, crates, ball, bomb, blocks, water, score, clock, winners }: State, by: Vec2): string {
   const moving = blocks.filter(({ velocity }) => velocity);
   const looks = players.map(({ position, velocity, aim, hook, wobble, weapon, out }) => ({ position, velocity, aim, hook, wobble, weapon, out }));
   const all = {
     tick, events, players: looks, shots, crates, ball, bomb, water: water && water - by.y, score, clock, winners, broken: blocks.flatMap(({ id, broken }) => (broken ? [id] : [])),
-    spots: [...moving, ...meteors ?? []].map(({ x, y }) => ({ position: { x, y } })),
+    spots: moving.map(({ x, y }) => ({ position: { x, y } })),
   };
   const back = (value: unknown, place: boolean): unknown => {
     if (Array.isArray(value)) return value.map(one => back(one, place));
@@ -108,8 +108,8 @@ export function compare(arena: Arena, { way, room, crates, seeds = [0, 1], byHan
       const inputs = byHand ? hands.map(hand => hand()) : [];
       const [one, other] = rounds.map((state, i) => {
         step(state, inputs);
-        const { events, players, shots, crates, ball, pendulums, meteors, rally, pitch, blocks } = state;
-        roundOff({ events, players, shots, crates, ball, pendulums, meteors, rally, pitch, blocks: blocks.filter(({ velocity }) => velocity) });
+        const { events, players, shots, crates, ball, pendulums, rally, pitch, blocks } = state;
+        roundOff({ events, players, shots, crates, ball, pendulums, rally, pitch, blocks: blocks.filter(({ velocity }) => velocity) });
         if (state.water !== undefined) state.water = round(state.water);
         return seen(state, offsetOf(room[i], way));
       });

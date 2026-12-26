@@ -195,14 +195,6 @@ export interface Crate extends Kit {
   falling: boolean;
 }
 
-export interface Meteor {
-  id: number;
-  x: number;
-  y: number;
-  /** Ticks of warning telegraph before the meteor falls. */
-  warn: number;
-}
-
 export interface Geyser {
   id: number;
   x: number;
@@ -358,8 +350,6 @@ export interface Round {
   geysers: Geyser[];
   areas: PhysicsArea[];
   frost: Frost[];
-  /** Volcano world: telegraphed magma meteors that smash craters in the floor. */
-  meteors?: Meteor[];
   /** Surface height. Touching it is out. Undefined where there is no water, as in volley. */
   water?: number;
   ball?: Ball;

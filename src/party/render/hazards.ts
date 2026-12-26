@@ -2,7 +2,6 @@ import { Container, Graphics, GraphicsContext, Texture, TilingSprite } from 'pix
 import { effectOf } from '../sim/mods';
 import type { Crate, Geyser, ModId, Round } from '../sim/types';
 import type { History } from './history';
-import { Meteors } from './meteors';
 import type { Particles } from './particles';
 import { INK, mix, WHITE } from './style';
 import { boomerangArt, MOD_COLORS, weaponArt } from './weapons';
@@ -196,17 +195,15 @@ export class Hazards {
   private readonly texture = jetTexture();
   private readonly jets = new Roster((g: Geyser) => new Jet(g, this.texture));
   private readonly parcels = new Roster((c: Crate) => new Parcel(c));
-  private readonly meteors = new Meteors();
   private readonly spot = { x: 0, y: 0 };
 
   constructor() {
     this.behind.addChild(this.jets.view);
-    this.front.addChild(this.parcels.view, this.meteors.view);
+    this.front.addChild(this.parcels.view);
   }
 
   update(round: Round, history: History, alpha: number, time: number, dt: number, sparks: Particles): void {
     this.jets.update(round.geysers, (jet, g) => jet.update(g, time, dt, sparks));
-    this.meteors.update(round, history, alpha, dt, sparks);
     this.parcels.update(round.crates, (parcel, crate) => {
       history.at('c' + crate.id, crate.position, alpha, this.spot);
       parcel.view.position.set(this.spot.x, this.spot.y);
@@ -217,7 +214,6 @@ export class Hazards {
   destroy(): void {
     teardown(this.behind);
     teardown(this.front);
-    this.meteors.destroy();
     this.texture.destroy(true);
   }
 }
