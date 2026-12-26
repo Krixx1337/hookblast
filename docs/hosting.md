@@ -1,6 +1,6 @@
 # Hosting
 
-Needs Node 22.12 or newer.
+Needs Node 22.12 or newer, and 22.19 for `npm run deploy`.
 
 **Static, on Cloudflare Workers:** `npm run deploy` builds and serves `dist/`. Party runs in full, Classic without online multiplayer.
 

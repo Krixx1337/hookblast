@@ -23,4 +23,5 @@ For modes, maps, blocks, weapons and rules, read the [party-modes skill](.agents
 - Bots import `sim/queries`, `tuning` and `types`, never `sim` itself.
 - Shared code asks `round.rules`, not which event it is.
 - Party is a sandbox of building blocks, meant to grow to 100 modes and more. Mix what is there before you write code, and build what is missing as a piece that works in all modes. Why: **Vision** in [party-plan.md](docs/party-plan.md).
+- Party and the shared tools stay on the latest stable major versions: one upgrade per commit, with types, build and tests. Leave what only Classic uses alone, such as Colyseus and DiceBear. `@fontsource` stays on 5: version 6 drops the `.woff` files that [scripts/readme](scripts/readme/kit.ts) reads.
 - Ask before pushing or deploying.
