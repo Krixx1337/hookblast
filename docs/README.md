@@ -12,6 +12,7 @@ Start here. How to work in the code, with its commands and rules, is in [AGENTS.
 | Shape a map | [map-design-lessons.md](map-design-lessons.md). Map files of Classic: [maps/README.md](../maps/README.md) |
 | Build or tune a mode, map, block or weapon | [party-modes skill](../.agents/skills/party-modes/SKILL.md) |
 | Use the Kenney tiles in Classic | [assets/kenney-new-platformer-tiles.md](assets/kenney-new-platformer-tiles.md) |
+| Change a picture in the README | [scripts/readme/build.mjs](../scripts/readme/build.mjs): one command draws and films them all |
 | Host the game, or run Classic online | [hosting.md](hosting.md) |
 | Work on a package of Classic | [game-core](../packages/game-core/README.md), [physics](../packages/physics/README.md) (Party uses it too), [server](../packages/server/README.md) |
 
