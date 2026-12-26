@@ -316,7 +316,7 @@ kbd svg { height: 1.2em }
 .badge.out { opacity: .72; border-color: #8fa3c9 } .badge.out .face { filter: saturate(.35) }
 .badge.has-bomb { border-color: #ff3b30; box-shadow: 0 0 0 4px #ff3b3088, 0 6px 0 var(--ink); animation: throb .45s infinite }
 .taker { position: absolute; right: -4px; bottom: -20px; width: 44px } .badge.out .taker { animation: pop .3s var(--bounce) }
-.badge.cheer { animation: cheer .55s var(--bounce) }
+.badge.cheer { animation: cheer .55s var(--bounce) } .badge.has-bomb.cheer { animation: cheer .55s var(--bounce), throb .45s infinite }
 @keyframes cheer { 40% { transform: scale(1.22) rotate(-4deg) } }
 .badge.team-0 { box-shadow: 0 0 0 3px #2f7bff } .badge.team-1 { box-shadow: 0 0 0 3px #ff4557 }
 .equipment { position: absolute; left: 44px; top: 55px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px }
@@ -332,7 +332,8 @@ kbd svg { height: 1.2em }
 .middle b { font-size: 50px; line-height: 1; min-width: 40px; text-align: center }
 .middle b:first-child { color: #63a4ff } .middle b:last-child { color: #ff7684 }
 .clock { min-width: 74px; padding: 4px 14px; text-align: center; border-radius: 20px; background: #1a2f6ac0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
-.clock.hurry { background: var(--pink) }
+.clock.mine { background: var(--yellow); color: var(--ink) }
+.clock.hurry { background: var(--pink); color: white }
 .middle.paint { flex-direction: column; gap: 4px }
 .middle.paint .clock { font-size: 26px; padding: 0 14px }
 /* Who knocked in how many. */

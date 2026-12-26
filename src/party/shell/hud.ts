@@ -2,11 +2,12 @@ import type { Vec2 } from '@hookblast/physics';
 import type { View } from '../render';
 import type { SeatLook } from '../render/style';
 import { emptyHanded, MOD_COLORS } from '../render/weapons';
+import { isStuck } from '../sim/ice';
 import { MODS } from '../sim/mods';
 import { finalCatch, isGone } from '../sim/queries';
-import { hasWeapon, rulesOf, sameKit, tallyOf } from '../sim/rules';
+import { borrowed, hasWeapon, rulesOf, sameKit, tallyOf } from '../sim/rules';
 import { TICK_RATE } from '../sim/tuning';
-import type { Round } from '../sim/types';
+import type { Player, Round, Seat } from '../sim/types';
 import type { Contender } from './cast';
 import { modsOf, WEAPON_IDS, WEAPON_NAMES } from './kits';
 import type { Contestant, Fixture, Match } from './match';
@@ -38,14 +39,31 @@ function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
-/** Time is up, but nobody is ahead. */
-const LEVEL = 'Next one wins!';
+const minutes = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** The clock, and once it is at 0 with the round still going, what ends it. */
+function clockText(round: Round): string {
+  if (round.clock === undefined) return '';
+  if (round.clock > 0 || round.over) return minutes(Math.ceil(round.clock / TICK_RATE));
+  if (round.rules.goal.counts !== 'goals') return 'Next one wins!';
+  if (round.setup.event === 'football') return 'Golden goal!';
+  // A rally that began in time is played out, and may only make it level.
+  return round.score[0] === round.score[1] ? 'Next point wins!' : 'Time’s up!';
+}
+
+/** Out of play, maybe only until somebody frees them, and who did it. `taker` is whoever knocked them out. */
+function awayBy(round: Round, player: Player, taker?: Seat): { by?: Seat } | undefined {
+  if (isGone(player)) return { by: taker };
+  if (player.caught) return { by: player.caught.by };
+  return isStuck(round, player) ? { by: player.ice!.by } : undefined;
+}
 
 /** Everything drawn over the arena during play. It stays along the edges. */
 export class Hud {
   /** The countdown step that appeared this frame. */
   counted?: 'number' | 'go';
   private badges: HTMLElement[] = [];
+  private readonly bar: HTMLElement;
   private readonly middle: HTMLElement;
   private readonly count: HTMLElement;
   private readonly hint: HTMLElement;
@@ -58,11 +76,14 @@ export class Hud {
   private offered?: Offer['kind'];
   private seats: readonly Contestant[] = [];
   private looks: readonly SeatLook[] = [];
+  /** By seat: who knocked them out. */
+  private takers: (Seat | undefined)[] = [];
 
   constructor(private readonly root: HTMLElement) {
     root.innerHTML = `<div class="badges"></div><div class="middle"></div><div class="count"></div>
       <div class="hint"></div><div class="skip"><p></p><i></i></div><div class="pickers"></div>`;
     const find = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
+    this.bar = find('badges');
     this.middle = find('middle');
     this.count = find('count');
     this.hint = find('hint');
@@ -74,6 +95,7 @@ export class Hud {
     const { event, seats } = fixture;
     const { practice, teams, goal: { counts, seconds } } = rulesOf(fixture);
     this.seats = seats;
+    this.takers = [];
     this.looks = cast.map(({ look }) => look);
     // Two numbers, one for each team.
     this.versus = counts === 'goals' || counts === 'splashes' && teams;
@@ -81,9 +103,9 @@ export class Hud {
     const parts = (name: string, whose = seats) => `${clock}<span class="${name}">${whose.map((id) => `<i style="${tint(cast[id].look)}"><b></b></i>`).join('')}</span>`;
     // Partners stand together, in volley on their side of the net.
     const order = teams ? seats : [...seats].sort((a, b) => a - b);
-    this.root.querySelector('.badges')!.innerHTML = practice ? '' : order.map((id) => {
+    this.bar.innerHTML = practice ? '' : order.map((id) => {
       const pips = Array.from({ length: target }, (_, index) => `<i class="${index < points[id] ? 'on' : ''}"></i>`).join('');
-      const matchPoint = points[id] === target - 1 ? 'match-point' : '';
+      const matchPoint = (fixture.decider ? fixture.decider.includes(id) : points[id] === target - 1) ? 'match-point' : '';
       const team = teams ? `team-${seats.indexOf(id) < 2 ? 0 : 1}` : '';
       return `<div class="badge ${matchPoint} ${team}" data-id="${id}" style="${tint(cast[id].look)}">
         <span class="face">${portrait(cast[id].look)}</span><span class="taker"></span>
@@ -102,23 +124,15 @@ export class Hud {
   }
 
   /** Once per simulation step. */
-  watch(round: Round, cast: readonly Contender[]): void {
+  watch(round: Round): void {
     const { counts } = round.rules.goal;
     for (const event of round.events) {
       if (event.type === 'tide') this.middle.classList.add('rising');
       if (event.type !== 'splash') continue;
-      const out = isGone(round.players[event.seat]);
-      if (!out && counts !== 'splashes') continue;
-      const id = this.seats[event.seat];
-      const badge = this.badgeOf(id);
-      if (out) {
-        badge.classList.add('out');
-        badge.querySelector('.face')!.innerHTML = portrait(cast[id].look, 'sulk');
-      }
+      if (isGone(round.players[event.seat])) this.takers[event.seat] = event.by;
+      else if (counts !== 'splashes') continue;
       if (event.by === undefined || event.by === event.seat) continue;
-      const by = this.seats[event.by];
-      if (out) badge.querySelector('.taker')!.innerHTML = portrait(cast[by].look, 'smug');
-      const winner = this.badgeOf(by);
+      const winner = this.badgeOf(this.seats[event.by]);
       winner.classList.remove('cheer');
       // Restarts the animation for a second knockout in a row.
       void winner.offsetWidth;
@@ -136,26 +150,27 @@ export class Hud {
       const [left, clock, right] = this.middle.children as unknown as HTMLElement[];
       setText(left, String(us));
       setText(right, String(them));
-      const seconds = Math.ceil((round.clock ?? 0) / 60);
-      setText(clock, seconds === 0 ? round.setup.event === 'football' ? 'Golden goal!' : round.setup.event === 'volley' ? 'Next point wins!' : LEVEL : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-      clock.classList.toggle('hurry', seconds <= 10);
+      setText(clock, clockText(round));
+      clock.classList.toggle('hurry', (round.clock ?? Infinity) <= 10 * TICK_RATE);
     } else if (round.setup.event === 'fuse') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
       if (clock) {
         const left = round.bomb ? round.bomb.fuse / 60 : 0;
         const holder = round.bomb ? round.players[round.bomb.holder] : undefined;
-        const mine = holder?.driver.kind === 'human';
-        setText(clock, round.bomb ? (mine ? `YOU’RE IT! ${left.toFixed(1)}s` : `BOMB ${left.toFixed(1)}s`) : '');
-        clock.classList.toggle('hurry', !!mine || (left > 0 && left <= 3));
+        // Only people have a tag. With more of them on one screen, "you" could be anybody.
+        const tag = holder && this.looks[this.seats[holder.seat]].tag;
+        const alone = round.players.filter(({ driver }) => driver.kind === 'human').length === 1;
+        setText(clock, round.bomb ? `${!tag ? 'BOMB' : alone ? 'YOU’RE IT!' : `${tag} HAS IT!`} ${left.toFixed(1)}s` : '');
+        clock.classList.toggle('mine', !!tag);
+        clock.classList.toggle('hurry', left > 0 && left <= 3);
       }
     }
     const { goal, practice } = round.rules;
     if (goal.counts === 'paint') this.updateShares(round);
     else if (goal.seconds && !practice && !this.versus && round.setup.event !== 'fuse') {
       const [clock] = this.middle.children as unknown as HTMLElement[];
-      const seconds = Math.ceil((round.clock ?? 0) / 60);
-      setText(clock, seconds === 0 && !round.over ? LEVEL : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-      clock.classList.toggle('hurry', goal.counts === 'held' ? finalCatch(round) : seconds <= 10);
+      setText(clock, clockText(round));
+      clock.classList.toggle('hurry', goal.counts === 'held' ? finalCatch(round) : (round.clock ?? Infinity) <= 10 * TICK_RATE);
       if (goal.counts === 'splashes') this.updateSplashes(round);
     }
     for (const badge of this.badges) {
@@ -164,14 +179,14 @@ export class Hud {
       if (!player) continue;
       const { weapon, mod, ammo, hand = 1 } = player;
       const { event } = round.setup;
+      this.showAway(badge, round, player);
       if (event === 'catch') showCatches(badge, round, seat, other => this.looks[this.seats[other]]);
       badge.classList.toggle('has-bomb', round.bomb?.holder === seat && !player.out);
       const finite = Number.isFinite(ammo);
       const spares = weapon === 'boomerang' ? Math.max(0, hand - 1) : 0;
-      const modifierOnly = event === 'catch';
       // Who holds what matters once players start with different kits.
       const varied = round.players.some(({ own }) => !sameKit(own, round.players[0].own));
-      const show = !player.out && hasWeapon(round, seat) && (mod || varied || !modifierOnly && (weapon !== 'grenade' || finite));
+      const show = !player.out && hasWeapon(round, seat) && (mod || varied || borrowed(player) || event !== 'catch' && (weapon !== 'grenade' || finite));
       const held = show ? `${weapon}/${mod ?? ''}/${finite ? ammo : ''}/${spares}` : '';
       const kit = badge.querySelector<HTMLElement>('.kit')!;
       kit.classList.toggle('gone', held !== '' && (emptyHanded(round, player) || !!player.caught));
@@ -192,6 +207,18 @@ export class Hud {
       this.offered = offer.kind;
       this.skip.firstElementChild!.innerHTML = withCaps(offer.kind === 'stay' ? '<k fire> <span>Stay and throw balloons</span>' : '<k jump> <span>Hold to skip</span>');
     }
+  }
+
+  /** Whoever is out of play sulks, next to who did it, until they are back in. */
+  private showAway(badge: HTMLElement, round: Round, player: Player): void {
+    const away = awayBy(round, player, this.takers[player.seat]);
+    const state = away ? `by ${away.by ?? 'nobody'}` : '';
+    if ((badge.dataset.away ?? '') === state) return;
+    badge.dataset.away = state;
+    badge.classList.toggle('out', !!away);
+    const lookOf = (seat: Seat) => this.looks[this.seats[seat]];
+    badge.querySelector('.face')!.innerHTML = portrait(lookOf(player.seat), away && 'sulk');
+    badge.querySelector('.taker')!.innerHTML = away?.by === undefined || away.by === player.seat ? '' : portrait(lookOf(away.by), 'smug');
   }
 
   /** Practice: every weapon as a toy, and for a moment after a switch what it is and what fits it. With more people there is only room for what each one holds. */
@@ -256,10 +283,13 @@ export class Hud {
   /** Panels turn see-through while something is going on behind them. */
   private stepAside(round: Round, view: View): void {
     const things = behindPanels(round, view, this.root.offsetWidth);
+    const { bar } = this;
     for (const panel of this.panels) {
-      const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = panel;
-      // The middle ones hang from their own centre.
-      const start = panel.parentElement === this.root && panel !== this.skip ? left - width / 2 : left;
+      const { offsetLeft: left, offsetWidth: width, offsetHeight: height } = panel;
+      // Badges are measured from their bar. That and the middle ones hang from their own centre.
+      const inBar = panel.parentElement === bar;
+      const start = inBar ? bar.offsetLeft - bar.offsetWidth / 2 + left : panel === this.skip ? left : left - width / 2;
+      const top = panel.offsetTop + (inBar ? bar.offsetTop : 0);
       panel.classList.toggle('see-through', things.some(({ x, y }) =>
         x > start - NEAR && x < start + width + NEAR && y > top - NEAR && y < top + height + NEAR));
     }

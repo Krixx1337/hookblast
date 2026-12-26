@@ -224,7 +224,7 @@ export class App {
 
   private stepGame(): void {
     const { round } = this;
-    const { cast, fixture, tally } = this.game!;
+    const { fixture, tally } = this.game!;
     step(round, this.readInputs());
     if (round.crown !== undefined && this.bountyBy === undefined) {
       for (const event of round.events) {
@@ -234,7 +234,7 @@ export class App {
       }
     }
     this.renderer.observe(round);
-    this.hud.watch(round, cast);
+    this.hud.watch(round);
     tally.watch(round, fixture.seats);
     this.excitement.watch(round);
     this.hints.watch(round, this.peopleSeats());
