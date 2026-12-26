@@ -7,7 +7,7 @@ import { inFrost } from './ice';
 import type { ArenaId } from './types';
 import type { State } from './state';
 import { terrainOf } from './terrain';
-import { BODY_HALF, TILE, TUNING } from './tuning';
+import { BODY_HALF, CRATE, TILE, TUNING } from './tuning';
 
 describe.each(ARENAS)('$id', ({ id, event }) => {
   it('starts everybody on a floor, in every layout, and keeps them there through the countdown', () => {
@@ -125,6 +125,18 @@ describe.each(FREEZE_ROOMS)('the room of %s', id => {
       expect(cutOff(round, 120, floorsIn(round)).map(({ left, y }) => `${left / TILE}, ${y / TILE}`)).toEqual([]);
     }
   }, 30_000);
+
+  it('drops crates through the gaps in the roof, onto a floor in the room', () => {
+    for (const round of layoutsOf(id)) {
+      const floors = floorsIn(round);
+      expect(round.crateSpots.length).toBeGreaterThan(1);
+      for (const x of round.crateSpots) {
+        const under = round.blocks.filter(block => block.x < x + CRATE.radius && block.x + block.width > x - CRATE.radius);
+        const top = Math.min(...under.map(({ y }) => y));
+        expect(floors.some(({ left, right, y }) => y === top && left < x && right > x), `${x / TILE}`).toBe(true);
+      }
+    }
+  });
 
   it('has air over all of its floors but their ends', () => {
     for (const round of layoutsOf(id)) {

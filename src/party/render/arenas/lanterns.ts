@@ -19,7 +19,7 @@ function lantern(size: number, paper: number): Container {
 }
 
 /** A row of houses with stacked roofs, their eaves turned up. */
-function town(y: number, step: number, tall: number, color: number, window: number): Graphics {
+function town(y: number, step: number, tall: number, color: number, window: number): Container {
   const g = new Graphics();
   const lit = new Graphics();
   for (let x = -PAST, i = 0; x < 1280 + PAST; x += step, i++) {
@@ -36,8 +36,9 @@ function town(y: number, step: number, tall: number, color: number, window: numb
   g.fill(color);
   g.rect(-PAST, y - 2, 1280 + PAST * 2, 200).fill(color);
   lit.fill({ color: window, alpha: 0.8 });
-  g.addChild(lit);
-  return g;
+  const view = new Container();
+  view.addChild(g, lit);
+  return view;
 }
 
 /** A lantern festival at night. Teal dark, warm paper lights, and red lacquered wood to stand on. */

@@ -48,7 +48,8 @@ and that there is a way back from the sides.
 ## Traps
 
 - **Rooms in endless frost (Blocker):** `freezeAround()` in `sim/arenas/freeze-room.ts` makes all of it. Open sides end rounds
-  in seconds: wall them in, down to a window of 3 tiles or so, and let the drops in the middle do the work. A new one needs a line in
+  in seconds: wall them in, down to a window of 3 tiles or so, and let the drops in the middle do the work.
+  Crates come from above, so their spots go under the gaps in the roof. A new one needs a line in
   `FREEZE_ROOMS` in `arenas.slow.test.ts` and in `MORE_ROOM` in `moved.slow.test.ts`.
 - **Frost over open water or low under early tide:** Frost over open outer water is a death trap
   (nobody hooks out of it), and frost placed near the starting waterline drowns immediately when
