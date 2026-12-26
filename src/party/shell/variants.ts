@@ -95,10 +95,6 @@ const CARDS = {
       name: 'Turbo Surge', line: 'Super speed comes and goes!',
       rules: { spells: { change: { move: { groundControlSpeed: 800, airControlSpeed: 420, groundControlAcceleration: 3200 } }, first: [240, 120], gap: [360, 180], lasts: 360 } },
     },
-    'heavy-planet': {
-      name: 'Heavy Planet', line: 'Extra-heavy gravity comes and goes!',
-      rules: { spells: { change: { move: { gravity: 2300 }, grenade: { gravity: 2200 } }, first: [240, 120], gap: [360, 180], lasts: 360 } },
-    },
     'no-hooks': { name: 'No Grabbing', line: 'Your hook can’t grab rivals!', rules: { hook: false } },
     'triple-jump': { name: 'Triple Jump', line: 'Three air jumps for everyone!', rules: { physics: { move: { allowedAirJumps: 3 } } } },
     'mega-blasts': { name: 'Mega Blasts', line: 'Huge explosions and super rocket jumps!', rules: { physics: { blast: { radius: 200, core: 72, self: 820 } } } },
@@ -166,9 +162,9 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   bonk: ['quick-bonks', 'freeze-lasers', 'freeze-boomerangs', 'strong-hammer', 'ice-crates', 'power-crates', 'spears', 'frost-crates', 'bounty', 'moon', 'heavy', 'turbo-surge', 'no-safety-net'],
   boomerang: ['triple-boomerang', 'big-boomerang', 'bomb-boomerang', 'spear-round', 'crates', 'boomerang-crates', 'jackpot-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
   splash: ['hammers', 'grab-bag', 'lucky-dip', 'spear-round', 'crates', 'power-crates', 'spears', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
-  volley: ['volley-grenades', 'big-hammer', 'turbo-hammers', 'grab-bag', 'crates', 'power-crates', 'giant-hammer-crates', 'boomerang-crates', 'moon', 'long-hooks', 'turbo-surge', 'heavy-planet', 'triple-jump'],
+  volley: ['volley-grenades', 'big-hammer', 'turbo-hammers', 'grab-bag', 'crates', 'power-crates', 'giant-hammer-crates', 'boomerang-crates', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
   football: ['hammers', 'freeze-grenades', 'grab-bag', 'lucky-dip', 'straight-rockets', 'crates', 'power-crates', 'spears', 'moon', 'long-hooks', 'turbo-surge', 'mega-blasts', 'triple-jump'],
-  fuse: ['freeze-hammers', 'strong-hammer', 'turbo-hammers', 'lucky-dip', 'crates', 'power-crates', 'giant-hammer-crates', 'frost-crates', 'moon', 'long-hooks', 'turbo-surge', 'heavy-planet', 'triple-jump'],
+  fuse: ['freeze-hammers', 'strong-hammer', 'turbo-hammers', 'lucky-dip', 'crates', 'power-crates', 'giant-hammer-crates', 'frost-crates', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'bouncy-lasers', 'turbo-surge', 'triple-jump'],
   // With ice, hits throw instead of popping, or nobody would ever freeze.
   paint: ['ice', 'quick-grenades', 'straight-rockets', 'bounce-grenades', 'ice-rain', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],

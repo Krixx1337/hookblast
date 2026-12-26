@@ -156,7 +156,7 @@ function how(theme: Theme): Plate {
 /** Real cards, with the words they have in the game. */
 function cards(): Plate {
   const hand: readonly { id: CardId; fill: string; art: string }[] = [
-    { id: 'heavy-planet', fill: '#5a49e0', art: `<circle r="46" fill="#8d7bff" stroke="${INK}" stroke-width="7"/><path d="M-14 26q16-7 32-2" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" opacity=".5"/><g transform="rotate(-16)"><ellipse rx="74" ry="17" fill="none" stroke="${INK}" stroke-width="18"/><ellipse rx="74" ry="17" fill="none" stroke="${YELLOW}" stroke-width="8"/><path d="M-46 0A46 46 0 0 1 46 0Z" fill="#8d7bff"/><path d="M-46-2A46 46 0 0 1 46-2" fill="none" stroke="${INK}" stroke-width="7"/><path d="M-24-25q12 7 28-1" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" opacity=".45"/></g>` },
+    { id: 'moon', fill: '#5a49e0', art: `<circle r="56" fill="${YELLOW}" stroke="${INK}" stroke-width="7"/><g fill="#f0b429" stroke="${INK}" stroke-width="5"><circle cx="-20" cy="-18" r="13"/><circle cx="22" cy="6" r="9"/><circle cx="-10" cy="26" r="7"/></g>` },
     { id: 'freeze-lasers', fill: '#2f9fe0', art: `<g transform="translate(-6 4) rotate(-18)">${weapon('laser', 0, 0, 2.7)}</g>` },
     { id: 'bomb-boomerang', fill: '#ff8a24', art: weapon('boomerang', 0, 0, 2.5, -20, 0xff3f95, 'bomb') },
     { id: 'hammers', fill: PINK, art: weapon('hammer', 0, 0, 3.1, -48) },
