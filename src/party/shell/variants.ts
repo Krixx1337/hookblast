@@ -101,7 +101,7 @@ const CARDS = {
       name: 'Heavy Planet', line: 'Extra-heavy gravity comes and goes!',
       rules: { spells: { change: { move: { gravity: 2300 }, grenade: { gravity: 2200 } }, first: [240, 120], gap: [360, 180], lasts: 360 } },
     },
-    'no-hooks': { name: 'No Hooks', line: 'Hooks are off — jump and blast to get around!', rules: { hook: false } },
+    'no-hooks': { name: 'No Grabbing', line: 'Your hook can’t grab rivals!', rules: { hook: false } },
     'triple-jump': { name: 'Triple Jump', line: 'Three air jumps for everyone!', rules: { physics: { move: { allowedAirJumps: 3 } } } },
     'mega-blasts': { name: 'Mega Blasts', line: 'Huge explosions and super rocket jumps!', rules: { physics: { blast: { radius: 200, core: 72, self: 820 } } } },
     'no-safety-net': { name: 'No Safety Net', line: 'No extra air jump after getting hit!', rules: { spareJump: false } },
