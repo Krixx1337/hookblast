@@ -121,8 +121,7 @@ export function odds(round: State, start: Vec2, velocity: Vec2, to: readonly Gro
 }
 
 /** The floors that nobody can get to, or away from, with jumps and hooks. */
-export function cutOff(round: State, tries: number): Ground[] {
-  const grounds = groundsOf(round);
+export function cutOff(round: State, tries: number, grounds = groundsOf(round)): Ground[] {
   const spread = (next: (from: Ground[], rest: Ground[]) => Ground | undefined): Ground[] => {
     const linked = [grounds[0]];
     let rest = grounds.slice(1);

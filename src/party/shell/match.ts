@@ -32,7 +32,7 @@ const RECIPES = {
   meteor: { event: 'dry', arenas: ['volcano'], rules: METEOR_RULES },
   kicker: { event: 'dry', arenas: ['moonpool', 'towers', 'swing', 'raft', 'factory'], rules: KICKER_RULES },
   vortex: { event: 'dry', arenas: ['raft', 'bumper', 'geyser', 'icebox', 'moonpool'], rules: VORTEX_RULES },
-  blocker: { event: 'dry', arenas: ['blocker'], rules: BLOCKER_RULES },
+  blocker: { event: 'dry', arenas: ['blocker', 'lanterns', 'coldstore'], rules: BLOCKER_RULES },
 } satisfies Record<string, Recipe>;
 
 export type MixId = keyof typeof RECIPES;

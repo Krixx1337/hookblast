@@ -4,6 +4,7 @@ import { ARENAS } from './arenas';
 import { cutOff, DRY, explore, groundsOf, layoutsOf, odds } from './explore';
 import { run, setup } from './fixtures';
 import { inFrost } from './ice';
+import type { ArenaId } from './types';
 import type { State } from './state';
 import { terrainOf } from './terrain';
 import { BODY_HALF, TILE, TUNING } from './tuning';
@@ -111,8 +112,31 @@ describe.each(DRY)('getting around %s', id => {
   });
 });
 
-it('has nothing but frost around the room on blocker, never less than 2 × 2 tiles of it, and a floor far below', () => {
-  for (const round of layoutsOf('blocker')) {
+/** Rooms with nothing but frost around them, so their floors may end in it. */
+const FREEZE_ROOMS: readonly ArenaId[] = ['blocker', 'lanterns', 'coldstore'];
+
+/** Not the roof or the floor far below, as those are in the frost. */
+const floorsIn = (round: State) => groundsOf(round).filter(({ left, right, y }) => !inFrost(round, { x: (left + right) / 2, y: y - BODY_HALF.y }));
+
+describe.each(FREEZE_ROOMS)('the room of %s', id => {
+  it('takes jumps and hooks to every floor in it and back', () => {
+    for (const round of layoutsOf(id)) {
+      expect(floorsIn(round).length).toBeGreaterThan(1);
+      expect(cutOff(round, 120, floorsIn(round)).map(({ left, y }) => `${left / TILE}, ${y / TILE}`)).toEqual([]);
+    }
+  }, 30_000);
+
+  it('has air over all of its floors but their ends', () => {
+    for (const round of layoutsOf(id)) {
+      for (const { left, right, y } of floorsIn(round)) {
+        for (let x = left + 2 * TILE; x <= right - 2 * TILE; x += 8) expect(inFrost(round, { x, y: y - BODY_HALF.y }), `${x}, ${y}`).toBe(false);
+      }
+    }
+  });
+});
+
+it.each(FREEZE_ROOMS)('has nothing but frost around the room on %s, never less than 2 × 2 tiles of it, and a floor far below', id => {
+  for (const round of layoutsOf(id)) {
     const { width, height } = round.size;
     for (const zone of round.frost) expect(Math.min(zone.width, zone.height)).toBeGreaterThanOrEqual(2 * TILE);
     for (let x = -1500; x <= width + 1500; x += TILE) {
@@ -128,7 +152,7 @@ it('keeps frost off the floors: nobody freezes just by standing or walking somew
   for (const { id } of ARENAS) {
     for (const round of layoutsOf(id)) {
       zones += round.frost.length;
-      if (id !== 'blocker') {
+      if (!FREEZE_ROOMS.includes(id)) {
         for (const { left, right, y } of groundsOf(round)) {
           for (let x = left; x <= right; x += 8) expect(inFrost(round, { x, y: y - BODY_HALF.y }), `${id} ${x}, ${y}`).toBe(false);
         }

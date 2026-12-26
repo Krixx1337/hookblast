@@ -4,6 +4,7 @@ import { blocker } from './blocker';
 import { bumper } from './bumper';
 import { cake } from './cake';
 import { canvas } from './canvas';
+import { coldstore } from './coldstore';
 import { court } from './court';
 import { cupcakes } from './cupcakes';
 import { factory } from './factory';
@@ -11,6 +12,7 @@ import { gallery } from './gallery';
 import { geyser } from './geyser';
 import { grove } from './grove';
 import { icebox } from './icebox';
+import { lanterns } from './lanterns';
 import type { ArenaLook } from './look';
 import { moonpool } from './moonpool';
 import { pagoda } from './pagoda';
@@ -30,7 +32,8 @@ import { volcano } from './volcano';
 const looks: Record<ArenaId, ArenaLook> = {
   raft, bumper, river, geyser, swing, volcano, icebox, towers,
   moonpool, factory,
-  cake, cupcakes, grove, pagoda, blocker,
+  cake, cupcakes, grove, pagoda,
+  blocker, lanterns, coldstore,
   court, atoll, ratrace, pitch, pinpitch, range, prism, canvas, gallery,
   playground,
 };

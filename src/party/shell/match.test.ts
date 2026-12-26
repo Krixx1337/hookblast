@@ -76,7 +76,7 @@ describe('Quick Play', () => {
       if (mix === 'kicker') expect(['moonpool', 'towers', 'swing', 'raft', 'factory']).toContain(arena);
       if (mix === 'vortex') expect(['raft', 'bumper', 'geyser', 'icebox', 'moonpool']).toContain(arena);
       if (mix === 'blocker') {
-        expect(arena).toBe('blocker');
+        expect(['blocker', 'lanterns', 'coldstore']).toContain(arena);
         expect(rules).toMatchObject({ loadout: ['hammer'], endless: true, crates: false, freeze: { hold: true, ticks: 180, safe: 60 } });
       }
     }
