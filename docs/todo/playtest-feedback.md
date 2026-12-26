@@ -69,6 +69,7 @@ Small and sure things first, one at a time, each played before the next:
 **Why:** there are two layouts already, the whole cake and the cut cake, but they look so alike that they feel like one map. Both have stretches of bottom floor that never break (`slab` in `arenas/cake.ts`).
 
 - [x] Swap those stretches for breakable floor. All of the bottom takes two hits now. Bots: no ties in 32 rounds, half of them over 41 s, one in ten under 32 s.
+- [x] Three floors at most, as the owner asked on 2026-12-26: both cakes had four, the Wedding Tower five. The floors are tougher instead, as rounds got 6 to 8 s shorter with the old mix of tiles. Waits for the owner to play it.
 - [ ] A second map that looks and plays differently at first glance. Ideas: a tall tower cake with narrow floors and gaps around it, or cupcakes, several small stacks to hook between.
 - [ ] Never the same one twice in a row.
 

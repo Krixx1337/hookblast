@@ -5,7 +5,7 @@ import { imitate, type Person } from './people';
 /** Layer Cake floor by floor: npx tsx src/party/bots/cake.report.ts [rounds] [difficulty] [bots|idle|weak|decent] */
 
 const BOTS: BotId[] = ['pip', 'zest', 'mochi', 'taffy'];
-const FLOORS = [8, 15, 22, 29].map(row => row * 32);
+const FLOORS = [13, 20, 27].map(row => row * 32);
 const [, , rounds = '96', difficulty = 'normal', who = 'bots'] = process.argv;
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? 0;
 const share = (values: number[]) => { const all = values.reduce((a, b) => a + b, 0) || 1; return values.map(value => `${Math.round(100 * value / all)}%`).join(' '); };
@@ -13,8 +13,8 @@ const share = (values: number[]) => { const all = values.reduce((a, b) => a + b,
 /** Two layouts, each either way round, told apart by how many tiles they have. */
 const cakes = new Map<number, ReturnType<typeof blank>>();
 const blank = () => ({
-  lengths: [] as number[], deaths: [] as number[], first: [] as number[], ties: 0, wins: 0, ups: 0, downs: 0, winnerFloor: [0, 0, 0, 0],
-  time: [0, 0, 0, 0], arrive: FLOORS.map(() => [] as number[]), broken: [0, 0, 0, 0], cracked: 0, how: {} as Record<string, number>, late: 0,
+  lengths: [] as number[], deaths: [] as number[], first: [] as number[], ties: 0, wins: 0, ups: 0, downs: 0, winnerFloor: [0, 0, 0],
+  time: [0, 0, 0], arrive: FLOORS.map(() => [] as number[]), broken: [0, 0, 0], cracked: 0, how: {} as Record<string, number>, late: 0,
 });
 
 for (let seed = 1; seed <= Number(rounds); seed++) {

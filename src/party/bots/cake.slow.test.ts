@@ -75,7 +75,7 @@ it('bots play every floor of Layer Cake, and somebody climbs back up', () => {
     }
     expect(round.over).toBe(true);
   }
-  expect([...seen].sort((a, b) => a - b)).toEqual([8, 15, 22, 29]);
+  expect([...seen].sort((a, b) => a - b)).toEqual([13, 20, 27]);
   expect(climbs).toBeGreaterThan(6);
 });
 

@@ -11,39 +11,34 @@ const { both, pick } = gridOf(SIZE);
 const mixed = (col: number, row: number, cols: number): Place[] =>
   mass(col, row, cols).map((place, i) => (i % 8 < 4 ? place : { ...place, tough: true }));
 
-/** Top brittle row of each layout, so `crumbleTop` only eats the highest tier. */
-const TOP_ROWS = [5 * TILE, 13 * TILE];
+/** The row of each tier, the same in both layouts. */
+const [TOP, MIDDLE, BOTTOM] = [13, 20, 27];
 
 const STANDS: (() => Layout)[] = [
   // Cupcakes: three separate three-tier brittle stacks over water.
   () => ({
     blocks: [
       ...both([
-        ...mass(7, 13, 10),
-        ...mixed(6, 20, 12),
-        ...tough(mass(5, 27, 14)),
+        ...mass(7, TOP, 10),
+        ...mixed(6, MIDDLE, 12),
+        ...tough(mass(5, BOTTOM, 14)),
       ]),
-      ...mass(24, 13, 12),
-      ...mixed(23, 20, 14),
-      ...tough(mass(22, 27, 16)),
+      ...mass(24, TOP, 12),
+      ...mixed(23, MIDDLE, 14),
+      ...tough(mass(22, BOTTOM, 16)),
     ],
-    spawns: [on(11, 13), on(26, 13), on(33, 13), on(48, 13)],
+    spawns: [on(11, TOP), on(26, TOP), on(33, TOP), on(48, TOP)],
     crates: over(11, 26, 33, 48),
   }),
-  // Wedding Tower: a tall, narrow five-tier spire in the center with small brittle flank ledges.
+  // Wedding Tower: one stack in the center, every tier wider than the one above, with a small ledge on each side.
   () => ({
     blocks: [
-      ...mass(24, 5, 12),
-      ...mass(21, 11, 18),
-      ...mixed(18, 17, 24),
-      ...tough(mass(15, 23, 30)),
-      ...tough(mass(12, 29, 36)),
-      ...both([
-        ...mass(6, 17, 6),
-        ...tough(mass(4, 25, 6)),
-      ]),
+      ...mixed(22, TOP, 16),
+      ...tough(mass(16, MIDDLE, 28)),
+      ...tough(mass(10, BOTTOM, 40)),
+      ...both(tough(mass(4, MIDDLE, 7))),
     ],
-    spawns: [on(26, 5), on(33, 5), on(22, 11), on(37, 11)],
+    spawns: [on(25, TOP), on(34, TOP), on(19, MIDDLE), on(40, MIDDLE)],
     crates: over(9, 25, 34, 50),
   }),
 ];
@@ -55,13 +50,13 @@ const CRUMBLE = { after: 15 * TICK_RATE, every: 36 };
 function crumbleTop(round: State): void {
   const since = round.tick - round.startsAt - CRUMBLE.after;
   if (round.over || since < 0 || since % CRUMBLE.every) return;
-  const left = round.blocks.filter(({ y, broken, crumbleAt }) => TOP_ROWS.includes(y) && !broken && crumbleAt === undefined);
+  const left = round.blocks.filter(({ y, broken, crumbleAt }) => y === TOP * TILE && !broken && crumbleAt === undefined);
   if (!left.length) return;
   const { x } = left[Math.floor(random(round) * left.length)];
   crumbleBlocks(round, left.filter(block => Math.abs(block.x - x) <= TILE));
 }
 
-/** 100% brittle stacks suspended over water: swing between crumbling islands or blast down a five-tier spire. */
+/** 100% brittle stacks suspended over water: swing between crumbling islands or blast down a three-tier tower. */
 export const cupcakes: Arena = {
   id: 'cupcakes',
   name: 'Cupcake Stand',

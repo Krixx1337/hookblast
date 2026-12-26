@@ -67,7 +67,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   towers: { name: 'Twin Towers', twist: 'Hook across, or stay home' },
   moonpool: { name: 'Moonlit Lagoon', twist: 'Stepped terraces over deep water' },
   factory: { name: 'Spring Works', twist: 'Belts push you out. Springs launch you back' },
-  cake: { name: 'Layer Cake', twist: 'Four floors. None of them last' },
+  cake: { name: 'Layer Cake', twist: 'Three floors. None of them last' },
   cupcakes: { name: 'Cupcake Stand', twist: 'Crumbly stacks. Hop before they drop' },
   grove: { name: 'Bamboo Grove', twist: 'Cut the bamboo. Mind what it holds up' },
   pagoda: { name: 'Hanging Pagoda', twist: 'Cut the bell loose. Watch below' },

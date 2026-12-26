@@ -8,18 +8,17 @@ const SIZE = { cols: 60, rows: 33.75 };
 const { both, pick } = gridOf(SIZE);
 
 /** The row of each floor. Six free tiles between two of them: room to jump, and a double jump back up. */
-const [TOP, SECOND, THIRD, BOTTOM] = [8, 15, 22, 29];
+const [TOP, MIDDLE, BOTTOM] = [13, 20, 27];
 
 /** Foam and tough by turns, in runs of five. */
 const mixed = (col: number, row: number, cols: number): Place[] =>
   mass(col, row, cols).map((place, i) => (i % 10 < 5 ? place : { ...place, tough: true }));
 
 const CAKES: (() => Layout)[] = [
-  // The whole cake: four floors without a gap. The only way down is a hole somebody made.
+  // The whole cake: three floors without a gap. The only way down is a hole somebody made.
   () => ({
     blocks: [
-      ...mass(6, TOP, 48), ...both(mixed(5, SECOND, 25)), ...tough(mass(4, THIRD, 52)),
-      ...tough(mass(3, BOTTOM, 54)),
+      ...both(mixed(6, TOP, 24)), ...tough(mass(5, MIDDLE, 50)), ...tough(mass(4, BOTTOM, 52)),
     ],
     spawns: [on(12, TOP), on(23, TOP), on(36, TOP), on(47, TOP)],
     crates: over(12, 23, 36, 47),
@@ -27,10 +26,9 @@ const CAKES: (() => Layout)[] = [
   // The cut cake: a slice is missing from all but the last floor, never twice in the same place running: stairs from the start.
   () => ({
     blocks: [
-      ...mass(5, TOP, 33), ...mass(43, TOP, 12),
-      ...mixed(4, SECOND, 12), ...mixed(21, SECOND, 35),
-      ...tough([...mass(4, THIRD, 35), ...mass(44, THIRD, 12)]),
-      ...tough(mass(3, BOTTOM, 52)),
+      ...mixed(5, TOP, 33), ...mixed(43, TOP, 12),
+      ...tough([...mass(4, MIDDLE, 12), ...mass(21, MIDDLE, 35)]),
+      ...tough(mass(4, BOTTOM, 52)),
     ],
     spawns: [on(10, TOP), on(21, TOP), on(32, TOP), on(49, TOP)],
     crates: over(10, 22, 33, 49),
@@ -50,7 +48,7 @@ function crumbleTop(round: State): void {
   crumbleBlocks(round, left.filter(block => Math.abs(block.x - x) <= TILE));
 }
 
-/** Four floors on top of each other. Everyone starts on the top one, and holes lead down. */
+/** Three floors on top of each other. Everyone starts on the top one, and holes lead down. */
 export const cake: Arena = {
   id: 'cake',
   name: 'Layer Cake',

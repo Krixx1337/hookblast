@@ -108,14 +108,14 @@ describe('crumbling floor', () => {
 });
 
 describe('Layer Cake', () => {
-  const TOP = 8 * 32;
+  const TOP = 13 * 32;
   const top = (round: State) => round.blocks.filter(({ y, broken }) => y === TOP && !broken).length;
 
-  it('starts everybody at the same height on the top one of four floors, with nothing above', () => {
+  it('starts everybody at the same height on the top one of three floors, with nothing above', () => {
     for (let seed = 0; seed < 20; seed++) {
       const { players, blocks } = createRound(setup('dry', 'cake', seed));
       expect(new Set(players.map(({ position }) => position.y))).toEqual(new Set([TOP - 15]));
-      expect([...new Set(blocks.map(({ y }) => y / 32))]).toEqual([8, 15, 22, 29]);
+      expect([...new Set(blocks.map(({ y }) => y / 32))]).toEqual([13, 20, 27]);
       expect(blocks.some(({ kind }) => kind === 'anchor')).toBe(false);
     }
   });
