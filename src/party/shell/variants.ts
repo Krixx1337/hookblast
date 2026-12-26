@@ -44,6 +44,9 @@ const CARDS = {
     'big-boomerang': { name: 'Giant Boomerangs', line: 'Twice the size on every throw!', rules: { loadout: [{ weapon: 'boomerang', mod: 'big' }], endless: true, crates: false } },
     'bomb-boomerang': { name: 'Bomb Boomerangs', line: 'Every throw goes boom!', rules: { loadout: [{ weapon: 'boomerang', mod: 'bomb' }], endless: true, crates: false } },
     'spear-round': { name: 'Spear Round', line: 'Everyone starts with endless spears! Hold to throw harder!', rules: { loadout: ['spear'], endless: true } },
+    'triple-spears': { name: 'Triple Spears', line: 'Every throw sends three spears!', rules: { loadout: [{ weapon: 'spear', mod: 'triple' }], endless: true } },
+    'big-spears': { name: 'Giant Spears', line: 'Bigger spears that smash more floor!', rules: { loadout: [{ weapon: 'spear', mod: 'big' }], endless: true } },
+    'quick-spears': { name: 'Quick Spears', line: 'Spears charge and reload faster!', rules: { loadout: [{ weapon: 'spear', mod: 'quick' }], endless: true } },
     'freeze-lasers': { name: 'Freeze Lasers', line: 'Every laser beam freezes who it hits!', rules: { loadout: [{ weapon: 'laser', mod: 'freeze' }], endless: true } },
     'freeze-boomerangs': { name: 'Frost Boomerangs', line: 'Every boomerang freezes who it hits!', rules: { loadout: [{ weapon: 'boomerang', mod: 'freeze' }], endless: true } },
     'straight-rockets': { name: 'Straight Rockets', line: 'Zero-gravity grenades that fly straight and fast!', rules: { loadout: ['grenade'], physics: { grenade: { gravity: 0, speed: 1450 } } } },
@@ -129,9 +132,11 @@ export const SPLASH_RULES: Changes = {
 /** One good hit pops a rival in the attacker's colour. Pushing people about was boring: painting a wall paid better. */
 export const PAINT_RULES: Changes = { strike: 'out', away: SPLASHES.away };
 
+/** A throw wound up by about 40% kills. A tap only shoves: when it killed too, bots had no reason to charge, and rounds took 16 s instead of 37. */
 export const JOUST_RULES: Changes = {
-  loadout: ['spear'], endless: true, spareJump: false,
-  crates: { pool: [{ weapon: 'hammer', mod: 'strong' }, { weapon: 'laser', mod: 'freeze' }, { weapon: 'spear', mod: 'bounce' }], most: 1, first: [300, 120], gap: [360, 150] },
+  goal: { counts: 'splashes', points: 5, seconds: 40, golden: 10, hurry: [10, 3, 2, 1] }, deadly: false, away: 45, regrow: 300, strike: 'out',
+  loadout: ['spear'], endless: true, spareJump: false, crates: false,
+  physics: { spear: { weak: 0.2 } },
 };
 
 export const RICOCHET_RULES: Changes = {
@@ -167,7 +172,7 @@ export const VARIANTS: Readonly<Record<VariantMode, readonly CardId[]>> = {
   catch: ['grenades', 'quick-laser', 'lucky-dip', 'crates', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'bouncy-lasers', 'turbo-surge', 'triple-jump'],
   // With ice, hits throw instead of popping, or nobody would ever freeze.
   paint: ['ice', 'quick-grenades', 'straight-rockets', 'bounce-grenades', 'ice-rain', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'team-up', 'turbo-surge', 'mega-blasts'],
-  joust: ['freeze-lasers', 'grab-bag', 'lucky-dip', 'crates', 'power-crates', 'frost-crates', 'giant-hammer-crates', 'bounty', 'moon', 'long-hooks', 'turbo-surge'],
+  joust: ['triple-spears', 'big-spears', 'quick-spears', 'power-crates', 'jackpot-crates', 'boomerang-crates', 'moon', 'long-hooks', 'turbo-surge', 'triple-jump'],
   ricochet: ['quick-laser', 'lucky-dip', 'power-crates', 'jackpot-crates', 'moon', 'long-hooks', 'turbo-surge', 'no-hooks'],
   mayhem: ['spear-round', 'freeze-lasers', 'turbo-hammers', 'jackpot-crates', 'frost-crates', 'boomerang-crates', 'moon', 'heavy', 'turbo-surge', 'triple-jump'],
   blocker: ['strong-hammer', 'big-hammer', 'turbo-hammers', 'freeze-hammers', 'crates', 'giant-hammer-crates', 'frost-crates', 'long-hooks', 'triple-jump', 'no-safety-net', 'turbo-surge'],

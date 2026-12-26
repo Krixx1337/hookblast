@@ -105,9 +105,9 @@ describe('expanded surprise cards and new mode recipes', () => {
     ['blocker', BLOCKER_RULES],
   ] as const;
 
-  it('defines all 44 surprise cards with valid physics and spell changes', () => {
+  it('defines all 47 surprise cards with valid physics and spell changes', () => {
     const ids = Object.keys(AXIS) as CardId[];
-    expect(ids).toHaveLength(44);
+    expect(ids).toHaveLength(47);
     for (const id of ids) {
       const { rules } = cardOf(id);
       if (rules?.physics) expect(() => changed(PARTY, rules.physics!), id).not.toThrow();

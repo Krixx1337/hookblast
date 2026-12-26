@@ -67,7 +67,10 @@ describe('Quick Play', () => {
       if (mix === 'splash') expect(rules).toMatchObject({ goal: { counts: 'splashes' }, deadly: false });
       if (mix === 'paint') expect(rules).toEqual({ strike: 'out', away: 60 });
       if (mix === 'bonk') expect(rules).toMatchObject({ loadout: [{ weapon: 'hammer', mod: 'freeze' }] });
-      if (mix === 'joust') expect(['towers', 'bumper', 'swing', 'raft', 'factory']).toContain(arena);
+      if (mix === 'joust') {
+        expect(['towers', 'bumper', 'swing', 'raft', 'factory']).toContain(arena);
+        expect(rules).toMatchObject({ goal: { counts: 'splashes', points: 5, seconds: 40 }, deadly: false, strike: 'out', loadout: ['spear'] });
+      }
       if (mix === 'ricochet') expect(['range', 'prism', 'bumper']).toContain(arena);
       if (mix === 'mayhem') expect(['raft', 'bumper', 'geyser', 'volcano', 'river', 'factory']).toContain(arena);
       if (mix === 'blocker') {

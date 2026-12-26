@@ -42,7 +42,7 @@ All of them are in Quick Play. Their names and goals are in `src/party/shell/wor
 
 - **Don’t get knocked out or caught:** Last One Dry, Layer Cake, Bonk & Freeze, Boomerang, Bomb Tag, zCatch
 - **Two against two, with a ball:** Sky Volley, Hook Football
-- **For points, and nobody goes out:** Paint Fight, Splash Count
+- **For points, and nobody goes out:** Paint Fight, Splash Count, Spear Joust
 
 **Tried and dropped:** Vortex Pull, Recoil Duel, Meteor Shower, Moon Bounce and Partner Splash. The last three were Last One Dry with one thing changed. Low gravity and pairs live on as cards.
 

@@ -42,8 +42,8 @@ export const MODES: readonly VariantMode[] = [
 /** Gameplay family of each mode, so Quick Play never deals two of the same kind in a row. */
 export const FAMILY: Readonly<Record<VariantMode, 'knockout' | 'duel' | 'score' | 'teams' | 'tag'>> = {
   dry: 'knockout', cake: 'knockout',
-  bonk: 'duel', boomerang: 'duel', joust: 'duel', blocker: 'duel',
-  splash: 'score', ricochet: 'score', mayhem: 'score', paint: 'score',
+  bonk: 'duel', boomerang: 'duel', blocker: 'duel',
+  splash: 'score', ricochet: 'score', joust: 'score', mayhem: 'score', paint: 'score',
   volley: 'teams', football: 'teams',
   fuse: 'tag', catch: 'tag',
 };

@@ -4,7 +4,7 @@ import { block, type Place } from './arenas/arena';
 import { explode } from './combat';
 import { check, FLOOR, idle, only, room, run, shoot } from './fixtures';
 import { startAgain } from './practice';
-import { rulesOf, type Rules } from './rules';
+import { physicsOf, rulesOf, type Rules } from './rules';
 import type { State } from './state';
 import { CRUMBLE_TICKS, SPEAR } from './tuning';
 import type { EventId, Input } from './types';
@@ -363,4 +363,12 @@ describe('breakable tiles', () => {
       expect(only(events, 'lodge')).toMatchObject([{ victim: 1 }]);
     });
   });
+});
+
+it.each([[0, false], [0.3, false], [0.45, true], [1, true]])('with light taps, one wound up to %f takes them out: %s', (charge, out) => {
+  const round = duel([vec(500, 605), vec(620, 605)], [FLOOR], 'dry', { strike: 'out' });
+  Object.assign(round, { physics: physicsOf({ event: 'dry', rules: { physics: { spear: { weak: 0.2 } } } }) });
+  const events = until(round, () => !spear(round), [], charge);
+  expect(!!round.players[1].out).toBe(out);
+  expect(only(events, 'hit').length).toBe(out ? 0 : 1);
 });
