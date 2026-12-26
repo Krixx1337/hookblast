@@ -23,6 +23,7 @@ Start here. How to work in the code, with its commands and rules, is in [AGENTS.
 - [mixable-wins.md](todo/mixable-wins.md): plan to split up ways to win, so they can be combined
 - [weapons-plan.md](todo/weapons-plan.md): weapons still to build
 - [camera-plan.md](todo/camera-plan.md): what is left of the camera and map sizes
+- [hud-plan.md](todo/hud-plan.md): audit of the HUD, and the plan to fix it
 
 **Old:** [`archive/`](archive/) is history, not the spec. So far that is the [first design](archive/early-mvp-design.md). Pictures are in `assets/` and `media/`.
 
