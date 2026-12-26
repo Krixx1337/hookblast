@@ -41,6 +41,9 @@ const BEACH_BALL: BallSkin = { draw: beachBall, colors: BEACH };
 /** By mode, where it isn't the beach ball. */
 const SKINS: Partial<Record<EventId, BallSkin>> = { football: { draw: football, colors: [WHITE, INK, WHITE] } };
 
+/** Just the ball, to point at it from the edge. */
+export const ballArt = (event: EventId): Graphics => (SKINS[event] ?? BEACH_BALL).draw();
+
 /** Its glow after each time over the net, from warm to blazing. */
 const GLOWS = [0xffe04d, 0xffb52e, 0xff8a1f, 0xff5a2b, 0xff2f6d, 0xd63bff];
 

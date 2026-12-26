@@ -240,6 +240,13 @@ describe('small motions', () => {
     expect(up.x).toBe(640);
     expect(up.y).toBeGreaterThan(0);
     expect(up.angle).toBeCloseTo(-Math.PI / 2);
+    // Below the badges, also when the view moves out and they stay as big. They end 107 interface pixels down.
+    for (const zoom of [0.5, 1, 2]) {
+      const view = new View();
+      view.show({ x: 960, y: 540 }, zoom);
+      const at = edgeArrow({ x: 960, y: -2000 }, view.sight, zoom)!;
+      expect(view.toScreen(at).y * 1280 / 1920).toBeGreaterThan(107);
+    }
   });
 
   it('mixes colours channel by channel', () => {

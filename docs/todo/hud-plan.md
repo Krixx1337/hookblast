@@ -1,6 +1,6 @@
 # The HUD: audit and plan
 
-Audit of 2026-12-26, on `0bc9192`, Party only. Nothing here is built, and nothing is agreed with the owner yet.
+Audit of 2026-12-26, on `0bc9192`, Party only. Step 1 and the ball's arrow are built, on the owner's word. The rest is not agreed yet, and the scores are from before.
 
 Temporary file: delete it once every step is done or dropped.
 
@@ -41,21 +41,10 @@ Temporary file: delete it once every step is done or dropped.
 
 Each is its own branch and leaves the game working. Sizes: S, M, L.
 
-### 1. Fix what is wrong today, with tests (M)
+### 1. Fix what is wrong today, with tests (done)
 
-First the sweep, as it guards everything after it: every event × goal × teams that `problemWith` allows has a score with numbers, a clock if one runs, a fuse if there is a bomb, and no overtime unless there is one. On the day of the audit 46 of 214 mixes failed. No current mode or card seems to use one of them. Mixes that need step 2 start as a list of known gaps.
-
-| # | Bug | Where | How sure |
-|---|---|---|---|
-| 1 | Blocker never marks who is frozen out: 37 at the end of 12 bot rounds, 0 marked | `watch` in `hud.ts` | proved |
-| 2 | "Golden goal!" or "Next one wins!" after a team already won on time | `update` | proved |
-| 3 | Sky Volley says "Next point wins!" at 1–2, where a point can also level it | `update` | proved |
-| 4 | In a showdown, the match-point badge goes to somebody who can't win | `startRound`, ignores `fixture.decider` | proved |
-| 5 | zCatch hides plain weapons from crates, and their ammo | `event === 'catch'` in `update` | proved |
-| 6 | On wide windows panels fade for things that aren't behind them: 500 px off at 32:9 | `stepAside`, ignores where `.badges` starts | measured |
-| 7 | An arrow for somebody above the screen sits under the panels | `INSET` in `render/markers.ts` | seen live |
-| 8 | A knockout by the bomb carrier can stop their badge pulsing | `.cheer` in `style.css` | read |
-| 9 | "YOU'RE IT!" doesn't say who with several people, and hides the last-3-seconds cue | `update` | read |
+- [x] All nine bugs of the audit: frozen players in Blocker, false overtime in three modes, match point in a showdown, crate weapons in zCatch, fading on wide windows, arrows under the panels, the carrier's pulse, and who has the bomb with several people.
+- [x] A sweep in `hud.test.ts` over every event × goal × teams that `problemWith` allows. `gaps` in it is what one slot can't show yet, and step 2 has to empty it.
 
 ### 2. One function says what to show (M)
 
@@ -72,7 +61,7 @@ type Readout =
 
 - A recipe declares nothing, a new thing adds one function, a new way to count adds a case in `tallyOf`.
 - One question for who is out: playing, away on a duck, caught, frozen, out. The referee's `isStuck` and `isGone` answer it, so the two can't disagree.
-- The list of known gaps from step 1 ends up empty.
+- `gaps` in the sweep of step 1 ends up empty.
 - **Before step 3 of [mixable-wins.md](mixable-wins.md),** or Bomb Tag with rising water hides one of the two.
 
 ### 3. The new layout (L)
@@ -85,9 +74,9 @@ The owner picks a direction from a playable prototype first. Three modes are eno
 
 The fuse stays in the strip too, as the carrier can be out of view. The risk of B is clutter around the characters, so only *your* ammo goes there. In the same step: faces on every score, the same order everywhere, the vinyl look, a "match point" tag.
 
-### 4. What is missing in the world (S, can go first)
+### 4. What is missing in the world (S)
 
-- [ ] An edge arrow for the ball. It was out of view 33% of one bot round of Sky Volley, 15% of one of Hook Football. The `ball` option of the camera is the other way.
+- [x] An edge arrow for the ball. It was out of view 33% of one bot round of Sky Volley, 15% of one of Hook Football. Waits for the owner to play it. If it isn't enough, the `ball` option of the camera is the other way.
 - [ ] A short warning before the water rises, and not said twice.
 
 ### 5. Tips and accessibility (M)
@@ -101,7 +90,7 @@ The fuse stays in the strip too, as the carrier can be out of view. The risk of 
 
 `new-piece.md` lists `hud.ts` for every new way to win: point it to `readouts.ts`. Tick the HUD half of the point in [scaling-modes.md](scaling-modes.md); its tips half stays open.
 
-**Order:** 1, the arrow from 4, 2, 3, the rest of 4, 5, 6. If only two happen, do 1 and 3 for the player, or 1 and 2 for more modes.
+**Order:** 2, 3, the rest of 4, 5, 6. Step 3 does more for the player, step 2 more for new modes.
 
 ## What future modes would need
 

@@ -30,7 +30,7 @@ import { History } from './history';
 import { Impacts } from './impacts';
 import { Lasers } from './lasers';
 import { motionFor, type MotionChanges, type MotionPlan } from './motion';
-import { Marker } from './markers';
+import { BallMarker, Marker } from './markers';
 import { PaintView } from './paint';
 import { paletteOf, Ribbon } from './ribbons';
 import { Rope } from './ropes';
@@ -72,6 +72,7 @@ export class Stage {
   private readonly frost = new Roster((zone: Frost) => new FrostView(zone));
   private readonly hazards = new Hazards();
   private readonly ball;
+  private readonly ballMarker: BallMarker;
   private readonly goals;
   private readonly shots;
   private readonly actors: Actor[];
@@ -106,6 +107,7 @@ export class Stage {
     this.sea = new Water(this.look.water, round.size, pastOf(round.size, cameraFor(round, this.look.camera, options.camera).zoom[0]));
     this.goals = new Goals(round);
     this.ball = new BallView(round.setup.event);
+    this.ballMarker = new BallMarker(round.setup.event);
     const colors = looks.map(({ color }) => color);
     this.shots = new Roster((shot: Shot) => shotView(shot, colors));
     const teams = round.rules.teams;
@@ -132,7 +134,7 @@ export class Stage {
       // Blasts go behind the players: whoever got hit, and the face they pull, is the point.
       this.effects.blasts.view, this.effects.cuttings.view, layer(order.map(a => a.ribbon.view)), this.effects.trails.view, this.lasers.strings, this.windup.view, layer(order.map(a => a.rope.line)), layer(order.map(a => a.gummy.view)), layer(order.map(a => a.rope.hand)),
       this.lasers.view, this.slashes.view, this.shots.view, this.effects.halves.view, this.ball.view, this.sea.front, this.effects.sparks.view,
-      layer(order.map(a => a.marker.view)), layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
+      layer(order.map(a => a.marker.view)), this.ballMarker.view, layer(order.map(a => a.aim.view)), this.effects.callouts.view, this.grid.view,
     );
     this.history.start(round);
     // Already in place, for whatever happens before the first picture.
@@ -198,6 +200,7 @@ export class Stage {
     });
     if (round.ball) history.at('ball', round.ball.position, alpha, this.spot);
     this.ball.update(round.ball, round, this.spot, this.time, world, motion);
+    this.ballMarker.update(round, this.spot, this.time, screen);
     this.goals.advance(world);
     this.grid.update(round, !!this.options.grid);
     this.ambience(round, world);
@@ -316,7 +319,7 @@ export class Stage {
     gummy.view.visible = marker.view.visible = !gone && !(player.out && this.effects.halves.has(player.seat));
     ribbon.draw(at, alpha, motion);
     rope.update(player, at, hook, this.time);
-    marker.update(player, round, at, dt, this.screen.sight);
+    marker.update(player, round, at, dt, this.screen);
     aim.update(player, round, at, this.screen.sight, crosshair);
     if (gone) aim.view.visible = false;
   }

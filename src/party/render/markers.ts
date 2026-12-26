@@ -1,30 +1,71 @@
 import type { Vec2 } from '@hookblast/physics';
 import { Container, Graphics, Text } from 'pixi.js';
-import type { Player, Round } from '../sim/types';
+import type { EventId, Player, Round } from '../sim/types';
+import { ballArt } from './ball';
 import { FONT } from './callouts';
 import { createBody, destroyBody } from './characters';
 import { createFace } from './face';
 import { BODY, ART } from './frame';
-import type { Frame } from './camera/view';
+import type { Frame, View } from './camera/view';
 import { clamp01, INK, WHITE, type SeatLook } from './style';
 import { teardown } from './teardown';
 
 const INSET = 34 * ART;
+/** From the top it has to stay below the badges, which are as big as ever when the view moves out. */
+const BELOW = 116 * ART;
 
 /** Where to point for something outside the window, or nothing when it is in view. */
-export function edgeArrow(at: Vec2, { left, top, right, bottom }: Frame): { x: number; y: number; angle: number; distance: number } | undefined {
+export function edgeArrow(at: Vec2, { left, top, right, bottom }: Frame, zoom = 1): { x: number; y: number; angle: number; distance: number } | undefined {
   if (at.x > left - 14 && at.x < right + 14 && at.y > top - 14 && at.y < bottom + 14) return undefined;
   const x = Math.max(left + INSET, Math.min(right - INSET, at.x));
-  const y = Math.max(top + INSET, Math.min(bottom - INSET, at.y));
+  const y = Math.max(top + BELOW / zoom, Math.min(bottom - INSET, at.y));
   return { x, y, angle: Math.atan2(at.y - y, at.x - x), distance: Math.hypot(at.x - x, at.y - y) };
+}
+
+/** A bubble at the edge of the window, with an arrow to whatever is out there. */
+class Pointer {
+  readonly view = new Container();
+  private readonly arrow: Graphics;
+
+  constructor(color: number, fill: number, rim: number, inside: Container) {
+    this.arrow = new Graphics().poly([24, -13, 44, 0, 24, 13]).fill(color).stroke({ color: INK, width: 3, join: 'round' });
+    this.view.addChild(this.arrow, new Graphics().circle(0, 0, 25).fill(fill).stroke({ color: rim, width: 3 }), inside);
+  }
+
+  /** Returns whether it is out of view. */
+  update(at: Vec2 | undefined, frame: Frame, zoom: number, time: number): boolean {
+    const away = at && edgeArrow(at, frame, zoom);
+    this.view.visible = !!away;
+    if (!away) return false;
+    this.view.position.set(away.x, away.y);
+    this.view.scale.set(ART * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
+    this.arrow.rotation = away.angle;
+    return true;
+  }
+}
+
+/** Where the ball is while it is out of view. Dark, so that it isn't taken for one more player. */
+export class BallMarker {
+  readonly view: Container;
+  private readonly pointer: Pointer;
+
+  constructor(event: EventId) {
+    const ball = ballArt(event);
+    ball.scale.set(0.62);
+    this.pointer = new Pointer(WHITE, INK, WHITE, ball);
+    this.view = this.pointer.view;
+  }
+
+  update(round: Round, at: Vec2, time: number, { sight, zoom }: View): void {
+    this.pointer.update(round.ball && !round.over ? at : undefined, sight, zoom, time);
+  }
 }
 
 export class Marker {
   readonly view = new Container();
   private readonly tag = new Container();
   private readonly ping: Graphics;
-  private readonly bubble = new Container();
-  private readonly arrow: Graphics;
+  private readonly pointer: Pointer;
   private readonly art;
   private readonly lift: number;
   private time = 0;
@@ -49,7 +90,6 @@ export class Marker {
     this.tag.addChild(plate, text);
 
     this.ping = new Graphics().circle(0, 0, 40).stroke({ color: WHITE, width: 5 });
-    this.arrow = new Graphics().poly([24, -13, 44, 0, 24, 13]).fill(color).stroke({ color: INK, width: 3, join: 'round' });
     this.art = createBody(look);
     const face = createFace();
     face.show('panic', false);
@@ -61,27 +101,20 @@ export class Marker {
     }), new Graphics(this.art.context), face.view);
     head.scale.set(0.72);
     head.y = 6;
-    this.bubble.addChild(this.arrow, new Graphics().circle(0, 0, 25).fill(tag ? WHITE : 0xdff3ff).stroke({ color: INK, width: 3 }), head);
-    this.view.addChild(this.ping, this.tag, this.bubble);
+    this.pointer = new Pointer(color, tag ? WHITE : 0xdff3ff, INK, head);
+    this.view.addChild(this.ping, this.tag, this.pointer.view);
   }
 
-  update(player: Player, round: Round, at: Vec2, dt: number, frame: Frame): void {
+  update(player: Player, round: Round, at: Vec2, dt: number, { sight, zoom }: View): void {
     this.time += dt;
-    const { tag, ping, bubble, look, time } = this;
-    const away = player.out ? undefined : edgeArrow(at, frame);
-    bubble.visible = !!away;
-    if (away) {
-      bubble.position.set(away.x, away.y);
-      bubble.scale.set(ART * (1.05 - 0.35 * clamp01(away.distance / 500)) * (1 + Math.sin(time * 12) * 0.05));
-      this.arrow.rotation = away.angle;
-    }
-    tag.visible = !away;
+    const { tag, ping, look, time } = this;
+    tag.visible = !this.pointer.update(player.out ? undefined : at, sight, zoom, time);
     // A saw blade comes past up there, and it must not hide behind a name.
     const spinning = round.shots.some(({ orbiting, owner }) => orbiting && owner === player.seat);
     tag.alpha = spinning ? 0.3 : look.tag ? 1 : 0.85;
     // Near the ceiling the tag would leave the screen, so it stops at the top.
     const lift = player.out ? 104 * BODY + 14 * ART : this.lift;
-    const { left, top, right } = frame;
+    const { left, top, right } = sight;
     tag.scale.set(ART * 0.86);
     tag.position.set(Math.max(left + INSET, Math.min(right - INSET, at.x)), Math.max(top + 20 * ART, at.y - lift + Math.sin(time * 4) * 2));
     ping.visible = round.tick < round.startsAt && !!look.tag;

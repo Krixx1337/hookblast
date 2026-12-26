@@ -453,6 +453,22 @@ describe('what used to go wrong', () => {
     place(0, 320);
     expect(gap()).toBeCloseTo(still);
   });
+
+  it('an arrow shows where the ball is, but only while it is out of view', () => {
+    const { round, place, draw, stage } = shoot(crewOf(), { event: 'football' });
+    const pointer = stage['ballMarker'].view;
+    place(0, 300);
+    round.ball = { position: { x: 300, y: 500 }, velocity: { x: 0, y: 0 }, radius: 30, spin: 0, servedAt: 0 };
+    draw(5);
+    expect(pointer.visible).toBe(false);
+    round.ball.position = { x: 1800, y: 500 };
+    const { right } = draw(5);
+    expect(pointer.visible).toBe(true);
+    expect(pointer.x).toBeLessThan(right);
+    round.ball = undefined;
+    draw(1);
+    expect(pointer.visible).toBe(false);
+  });
 });
 
 describe('blows and walls', () => {
