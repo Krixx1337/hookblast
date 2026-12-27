@@ -75,7 +75,7 @@ export const ARENAS: Readonly<Record<ArenaId, { name: string; twist: string }>> 
   atoll: { name: 'Spring Court', twist: 'Floor springs for soaring saves' },
   ratrace: { name: 'Conveyor Box', twist: 'Keep moving. The floor won’t stop' },
   pitch: { name: 'The Pitch', twist: 'Mind the crossbar' },
-  pinpitch: { name: 'Bumper Stadium', twist: 'Bank shots, belts, and spring launches' },
+  pinpitch: { name: 'Bumper Stadium', twist: 'Low roof, quick shots' },
   range: { name: 'The Range', twist: 'Long halls. Few places to hide' },
   prism: { name: 'Hall of Mirrors', twist: 'Bank your lasers. Hook the gaps' },
   canvas: { name: 'The Canvas', twist: 'Nothing breaks. Everything stains' },

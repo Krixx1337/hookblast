@@ -98,8 +98,8 @@ describe('the size of a map', () => {
   });
 
   it('measures goals and kick-off from the floor of the pitch, clear of its roof', () => {
-    expect(goalOf(createRound(setup('football', 'pitch')))).toEqual({ depth: 160, top: 608, bottom: 864 });
-    expect(serveOf(createRound(setup('football', 'pitch')))).toEqual({ x: 960, y: 300 });
+    expect(goalOf(createRound(setup('football', 'pitch')))).toEqual({ depth: 160, top: 224, bottom: 480 });
+    expect(serveOf(createRound(setup('football', 'pitch')))).toEqual({ x: 960, y: 112 });
     for (const name of ['small', 'wide', 'tall', 'large']) {
       const round = sizedRound('football', name);
       const floor = round.size.height - 3 * TILE;
