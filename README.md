@@ -12,7 +12,8 @@ A party game for up to four gummies with one hook each and no manners.
 <a href="https://hookblast.krxteam.com/"><img src="docs/media/readme/play.svg" width="300" alt="Play now"></a>
 
 🎉 **Free. In your browser. No download, no account.**<br>
-🖱️ Keyboard and mouse or 🎮 controllers, on a computer
+🖱️ Keyboard and mouse or 🎮 controllers, on a computer<br>
+🕹️ Also on [itch.io](https://krixx1337.itch.io/hookblast-party)
 
 <a href="https://hookblast.krxteam.com/"><img src="docs/media/readme/reel.webp" width="100%" alt="Real gameplay in quick cuts: chocolate floors shot to pieces, spears, boomerangs, hammers, paint and a football that explodes in the net"></a>
 
