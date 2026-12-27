@@ -10,7 +10,7 @@ import type { ArenaId, Input, Round, RoundSetup, Seat, TwistId } from '../sim/ty
 import { pickAwards } from './awards';
 import { castOf, dummyOf, GUMMY_IDS, VOICES, type Contender } from './cast';
 import { Clock } from './clock';
-import { rebind, type PadStyle } from './controls/bindings';
+import { actionOf, PAUSE_KEY, rebind, type PadStyle } from './controls/bindings';
 import { MenuNav } from './controls/nav';
 import { SafeStore } from './controls/storage';
 import { Couch, type Human } from './couch';
@@ -791,6 +791,10 @@ export class App {
       if (this.screen === 'couch') this.couchKey(event);
       else if (event.defaultPrevented) return;
       else if (!this.screen && event.code === 'Escape' && this.phase !== 'play') this.pause();
+      else if (event.code === PAUSE_KEY && !actionOf(this.settings.keys, PAUSE_KEY)) {
+        if (this.screen === 'pause') this.back();
+        else this.pauseMatch();
+      }
       else if (event.code === 'Space' || event.code === 'Enter') this.skipCard();
     });
     window.addEventListener('mousedown', () => {

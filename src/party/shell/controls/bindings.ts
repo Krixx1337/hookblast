@@ -1,6 +1,8 @@
 /** Escape and Start always pause, so there is always a way back to this menu. */
 const FIXED_KEYS = new Set(['Escape', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight']);
 export const PAUSE_BUTTON = 9;
+/** Pauses as Escape does, but the browser doesn't leave fullscreen over it. An action that was moved here wins. */
+export const PAUSE_KEY = 'KeyP';
 
 export const canBindKey = (code: string): boolean =>
   (/^Mouse/.test(code) ? /^Mouse[0-4]$/.test(code) : /^[A-Z][A-Za-z0-9]+$/.test(code)) && !FIXED_KEYS.has(code);

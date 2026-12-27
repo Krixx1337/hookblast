@@ -1,11 +1,12 @@
-import { buttonName, keyName, PAUSE_BUTTON, type PadStyle } from './controls/bindings';
+import { actionOf, buttonName, keyName, PAUSE_BUTTON, PAUSE_KEY, type PadStyle } from './controls/bindings';
 import type { Prompts } from './input';
 import type { Action, ButtonAction, Settings } from './settings';
 
 /** Buttons that mean the same in every menu. */
 const MENU = {
   confirm: { key: 'Enter', button: 0 },
-  back: { key: 'Esc', button: 1 },
+  // Escape would leave itch.io's fullscreen too.
+  back: { key: import.meta.env.MODE === 'itch' ? 'Backspace' : 'Esc', button: 1 },
   join: { key: 'Space', button: 0 },
   start: { key: 'Enter', button: PAUSE_BUTTON },
   pause: { key: 'Esc', button: PAUSE_BUTTON },
@@ -20,6 +21,7 @@ const mouse = (side: string): string => `<svg class="mouse ${side}" viewBox="0 0
   <path class="b" d="M1.600 11.200h16.800V16a8.400 8.400 0 0 1-16.800 0z"/></svg>`;
 
 function label(key: PromptKey, prompts: Prompts, settings: Readonly<Settings>): string {
+  if (key === 'pause' && prompts === 'keyboard' && !actionOf(settings.keys, PAUSE_KEY)) return keyName(PAUSE_KEY);
   if (key in MENU) {
     const { key: name, button } = MENU[key as keyof typeof MENU];
     return prompts === 'keyboard' ? name : padButton(button, prompts);
