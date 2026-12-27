@@ -72,6 +72,8 @@ export function bindKeyboardMouse(options: DeviceOptions): { resume(): void } {
     if (hub.useMouse(distance, seconds())) keyboard.followCursor(playerScreen);
   });
 
+  // In a frame, as on itch.io, a click that we prevent leaves the keyboard with the page around it.
+  window.addEventListener('mousedown', () => window.focus(), true);
   // Side buttons would leave the page.
   for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
     window.addEventListener(type, (event) => { if (event.button >= 3) event.preventDefault(); });
