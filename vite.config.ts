@@ -3,11 +3,11 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 const input = ['index.html', 'classic.html', 'party.html'];
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [tailwindcss()],
-  build: {
-    rolldownOptions: { input },
-  },
+  // itch.io serves a game from a subfolder, and gets Party only.
+  base: mode === 'itch' ? './' : '/',
+  build: mode === 'itch' ? { outDir: 'dist-itch', rolldownOptions: { input: 'index.html' } } : { rolldownOptions: { input } },
   server: {
     proxy: {
       '/api': {
@@ -23,4 +23,4 @@ export default defineConfig({
     // Copies of the repo that agents work in.
     exclude: [...configDefaults.exclude, '.claude/**'],
   },
-});
+}));

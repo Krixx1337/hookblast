@@ -161,7 +161,7 @@ export class PartyAudio {
 
   private async load(context: AudioContext, name: string): Promise<void> {
     try {
-      const response = await fetch(`/audio/${name}.ogg`);
+      const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}.ogg`);
       if (response.ok) this.buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()));
     } catch { /* The synth layer still plays. */ }
   }
